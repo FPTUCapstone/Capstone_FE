@@ -44,7 +44,7 @@ describe('private Administrator contract template proxy', () => {
   });
   it('forwards multipart bytes without replacing the boundary', async () => {
     backend.mockResolvedValue(Response.json({ id: '1' }));
-    const form = new FormData(); form.set('title', 'Partner'); form.set('file', new Blob(['docx']), 'sample.docx');
+    const form = new FormData(); form.set('title', 'Partner'); form.set('file', new Blob(['pdf']), 'sample.pdf');
     const incoming = request('POST', '', form, { origin: 'http://localhost:3001' });
     expect((await proxyContractTemplates(incoming, [])).status).toBe(200);
     expect(backend.mock.calls[0][1].headers['Content-Type']).toContain('multipart/form-data; boundary=');
@@ -57,6 +57,14 @@ describe('private Administrator contract template proxy', () => {
     expect(response.headers.get('content-type')).toBe('application/pdf');
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+  it('serves the source document as PDF with an attachment filename', async () => {
+    backend.mockResolvedValue(new Response('%PDF-source', { headers: { 'content-type': 'application/pdf' } }));
+    const response = await proxyContractTemplates(request(), ['42', 'documents', 'source']);
+    expect(await response.text()).toBe('%PDF-source');
+    expect(response.headers.get('content-type')).toBe('application/pdf');
+    expect(response.headers.get('content-disposition')).toContain('attachment');
+    expect(response.headers.get('content-disposition')).toContain('.pdf');
   });
   it('does not expose upstream internals when rendering is unavailable', async () => {
     backend.mockResolvedValue(Response.json({ traceId: 'internal', detail: 'storage password' }, { status: 500 }));
