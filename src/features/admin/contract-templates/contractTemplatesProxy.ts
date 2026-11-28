@@ -33,12 +33,12 @@ export async function proxyContractTemplates(request: Request, segments: string[
   const contentType = request.headers.get('content-type') ?? '';
   let body: BodyInit | undefined;
   if (entry.body === 'multipart') {
-    if (!contentType.toLowerCase().startsWith('multipart/form-data;')) return jsonNoStore({ title: 'A DOCX multipart upload is required.' }, 415);
+    if (!contentType.toLowerCase().startsWith('multipart/form-data;')) return jsonNoStore({ title: 'A PDF AcroForm multipart upload is required.' }, 415);
     const declared = Number(request.headers.get('content-length'));
     if (declared > maxUploadBytes) return jsonNoStore({ title: 'The upload is too large.' }, 413);
     // Bound streamed input as well as declared Content-Length; do not buffer an unlimited upload.
     const reader = request.body?.getReader();
-    if (!reader) return jsonNoStore({ title: 'A DOCX upload is required.' }, 400);
+    if (!reader) return jsonNoStore({ title: 'A PDF AcroForm upload is required.' }, 400);
     const chunks: Uint8Array[] = [];
     let length = 0;
     try {
@@ -73,10 +73,9 @@ export async function proxyContractTemplates(request: Request, segments: string[
     if (upstream.status >= 500) return jsonNoStore(unavailable, 503);
     if (upstream.status === 204) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
     if (entry.document && upstream.ok) {
-      const type = segments[2] === 'preview' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       return new Response(upstream.body, { status: upstream.status, headers: {
-        'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-        'Content-Disposition': `${segments[2] === 'preview' ? 'inline' : 'attachment'}; filename="contract-template-${segments[0]}.${segments[2] === 'preview' ? 'pdf' : 'docx'}"`,
+        'Content-Type': 'application/pdf', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+        'Content-Disposition': `${segments[2] === 'preview' ? 'inline' : 'attachment'}; filename="contract-template-${segments[0]}.pdf"`,
       } });
     }
     const result: unknown = await upstream.json().catch(() => null);

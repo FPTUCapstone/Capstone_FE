@@ -5,22 +5,22 @@ import type { ContractTemplateDetail } from './contractTemplates';
 afterEach(() => vi.unstubAllGlobals());
 const detail = { id: '9007199254740993', draftRevision: 2, rowVersion: 'AQ==', sourceSha256: 'hash', publicationHead: { currentPublishedId: '4', generation: 3 } } as ContractTemplateDetail;
 describe('contract template mutations', () => {
-  it('explains why a small DOCX with external links is blocked', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ errorCode: 'contract_template.invalid_document', validationIssue: 'external_content_or_fields' }, { status: 400 })));
-    await expect(createTemplate('Template', new File(['docx'], 'sample.docx'))).rejects.toThrow('liên kết ngoài');
+  it('explains why an invalid PDF AcroForm is blocked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ errorCode: 'contract_template.invalid_document', validationIssue: 'not_a_pdf' }, { status: 400 })));
+    await expect(createTemplate('Template', new File(['pdf'], 'sample.pdf'))).rejects.toThrow('không phải PDF hợp lệ');
   });
-  it('explains invalid DOCX placeholders without exposing backend diagnostics', async () => {
+  it('explains invalid PDF AcroForm placeholders without exposing backend diagnostics', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ missingVariables: ['operator.name'], unknownVariables: ['invalid.variable'], detail: 'private diagnostics' }, { status: 400 })));
-    await expect(createTemplate('Official template', new File(['docx'], 'sample.docx'))).rejects.toThrow('Biến bắt buộc còn thiếu: operator.name. Biến không được hỗ trợ: invalid.variable.');
+    await expect(createTemplate('Official template', new File(['pdf'], 'sample.pdf'))).rejects.toThrow('Biến bắt buộc còn thiếu: operator.name. Biến không được hỗ trợ: invalid.variable.');
   });
-  it('rejects non-DOCX and oversized files before sending', () => {
-    expect(validateTemplateUpload(new File(['pdf'], 'sample.pdf'))).toBeTruthy();
-    expect(validateTemplateUpload(new File([], 'empty.docx'))).toBeTruthy();
-    expect(validateTemplateUpload(new File(['docx'], 'sample.docx'))).toBeNull();
+  it('rejects non-PDF and oversized files before sending', () => {
+    expect(validateTemplateUpload(new File(['docx'], 'sample.docx'))).toBeTruthy();
+    expect(validateTemplateUpload(new File([], 'empty.pdf'))).toBeTruthy();
+    expect(validateTemplateUpload(new File(['pdf'], 'sample.pdf'))).toBeNull();
   });
   it('sends original multipart file and metadata without setting the boundary', async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json(detail)); vi.stubGlobal('fetch', fetchMock);
-    const file = new File(['docx'], 'sample.docx');
+    const file = new File(['pdf'], 'sample.pdf');
     await createTemplate('Official template', file);
     const options = fetchMock.mock.calls[0][1];
     expect(options.body.get('file')).toBe(file);

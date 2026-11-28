@@ -17,7 +17,7 @@ describe('contract template list and draft upload', () => {
     render(<ContractTemplatesScreen />);
     await screen.findByText('Chưa có mẫu hợp đồng.');
     fireEvent.change(screen.getByLabelText('Tên mẫu hợp đồng'), { target: { value: 'Partner 2026' } });
-    fireEvent.change(screen.getByLabelText(/^Mẫu DOCX/), { target: { files: [new File(['docx'], 'partner.docx')] } });
+    fireEvent.change(screen.getByLabelText(/^Mẫu PDF AcroForm/), { target: { files: [new File(['pdf'], 'partner.pdf')] } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }));
     await waitFor(() => expect(createTemplate).toHaveBeenCalledTimes(1));
     expect((await screen.findByRole('link', { name: 'Mở bản nháp vừa tạo' })).getAttribute('href')).toBe('/admin/contract-templates/21');
