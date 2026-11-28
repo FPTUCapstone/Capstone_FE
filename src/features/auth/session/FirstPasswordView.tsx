@@ -18,12 +18,25 @@ export function FirstPasswordView({ administration = false, destination = '/admi
   const capability = administration ? createAdminChangePasswordCapability() : createWebChangePasswordCapability();
   async function logout() {
     setLoggingOut(true);
+    if (administration) {
+      try {
+        await signOutAdminSession();
+        AuthStorage.clear();
+        router.replace('/admin/login');
+        router.refresh();
+      } catch { setMessage('Unable to sign out. Please try again.'); setLoggingOut(false); }
+      return;
+    }
     try {
-      await (administration ? signOutAdminSession() : webLogout());
+      await webLogout();
+    } catch {
+      // BR-13: always clear local session even if server-side sign-out fails.
+    } finally {
       AuthStorage.clear();
-      router.replace(administration ? '/admin/login' : '/sign-in');
+      setLoggingOut(false);
+      router.replace('/sign-in');
       router.refresh();
-    } catch { setMessage('Unable to sign out. Please try again.'); setLoggingOut(false); }
+    }
   }
   function success() {
     if (administration) { router.replace(destination); router.refresh(); return; }

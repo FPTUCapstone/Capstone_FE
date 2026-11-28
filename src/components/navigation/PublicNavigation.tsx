@@ -171,12 +171,13 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
   const handlePartnerLogoutConfirm = async () => {
     try {
       await webLogout();
+    } catch {
+      // BR-13: always clear local session even if server-side sign-out fails.
+    } finally {
       AuthStorage.clear();
       setIsLogoutDialogOpen(false);
       router.replace(ROUTES.signIn);
       router.refresh();
-    } catch {
-      setIsLogoutDialogOpen(false);
     }
   };
 
