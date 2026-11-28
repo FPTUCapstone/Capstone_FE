@@ -19,14 +19,14 @@ export default function LogoutButton() {
     setErrorMessage(null);
     try {
       await webLogout();
+    } catch {
+      // BR-13: client session must still be cleared if server-side sign-out fails.
+    } finally {
       AuthStorage.clear();
       setOpen(false);
+      logoutInFlightRef.current = false;
       router.replace("/sign-in");
       router.refresh();
-    } catch {
-      setErrorMessage(operatorCommonEn.logout.errorMessage);
-    } finally {
-      logoutInFlightRef.current = false;
     }
   };
 
