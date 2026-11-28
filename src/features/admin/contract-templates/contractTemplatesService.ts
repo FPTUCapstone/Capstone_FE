@@ -6,9 +6,9 @@ export class ContractTemplateError extends Error {
     super(status === 409 ? 'Nội dung đã thay đổi. Hãy tải lại để kiểm tra phiên bản mới nhất.' : status === 401 ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' : status === 403 ? 'Chỉ Administrator được quản lý mẫu hợp đồng.' : status === 413 ? 'File vượt quá dung lượng cho phép.' : status === 400 ? 'File hoặc thông tin mẫu chưa hợp lệ. Vui lòng kiểm tra lại.' : 'Chưa thể xử lý mẫu hợp đồng. Vui lòng thử lại.');
     if (status === 400 && validation) {
       if (errorCode === 'contract_template.invalid_document') {
-        this.message = validation.validationIssue === 'external_content_or_fields'
-          ? 'File DOCX có liên kết ngoài hoặc nội dung nhúng/trường tự động không được hỗ trợ. Hãy gỡ hyperlink (giữ lại chữ), nội dung nhúng và trường tự động trong Word rồi tải lại. Dung lượng không phải nguyên nhân của lỗi này.'
-          : 'Không đọc được cấu trúc DOCX an toàn. Hãy mở file trong Word, lưu lại dạng .docx và kiểm tra nội dung nhúng/liên kết ngoài trước khi tải lại.';
+        this.message = validation.validationIssue === 'not_a_pdf'
+          ? 'File tải lên không phải PDF hợp lệ. Hãy kiểm tra lại định dạng và tải lên file PDF AcroForm.'
+          : 'Không đọc được cấu trúc PDF AcroForm. Hãy kiểm tra file có đúng định dạng PDF AcroForm với các trường tên theo quy định trước khi tải lại.';
       }
       const names = (value: unknown) => Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string').slice(0, 30).join(', ') : '';
       const missing = names(validation.missingVariables);
@@ -27,8 +27,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 export function validateTemplateUpload(file: File): string | null {
-  if (!file.name.toLowerCase().endsWith('.docx')) return 'Chỉ nhận file DOCX.';
-  if (!file.size || file.size > 10 * 1024 * 1024) return 'Chọn file DOCX có nội dung, tối đa 10 MB.';
+  if (!file.name.toLowerCase().endsWith('.pdf')) return 'Chỉ nhận file PDF AcroForm.';
+  if (!file.size || file.size > 10 * 1024 * 1024) return 'Chọn file PDF có nội dung, tối đa 10 MB.';
   return null;
 }
 export function listTemplates(status = '', page = 1, signal?: AbortSignal): Promise<ContractTemplatePage> {
