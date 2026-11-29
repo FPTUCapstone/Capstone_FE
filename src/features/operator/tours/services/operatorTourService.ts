@@ -1193,8 +1193,13 @@ function toPendingChangeSchedule(
   schedule: CreateTourPackagePayload['schedules'][number],
   payload: CreateTourPackagePayload,
 ): ApiPendingChangeScheduleItem {
-  const base = toBackendSchedule(schedule, payload);
-  return { scheduleId: toPendingChangeScheduleId(schedule.id), ...base };
+  const scheduleId = toPendingChangeScheduleId(schedule.id);
+  const mapped = toBackendSchedule(schedule, payload);
+  return {
+    ...mapped,
+    scheduleId,
+    adultPrice: scheduleId === null ? mapped.adultPrice : schedule.adultPrice ?? null,
+  };
 }
 
 /** Mirrors `toBackendPayload`, but for `PUT .../pending-changes/{id}` (TM-82 §4 — a distinct DTO). */
