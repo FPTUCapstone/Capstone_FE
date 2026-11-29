@@ -115,14 +115,16 @@ describe('pending-change moderation proxy: access control', () => {
 });
 
 describe('pending-change moderation proxy: queue and detail', () => {
-  it('forwards only the page field and forces the page size', async () => {
+  it('forwards page and keyword and forces the page size', async () => {
     fetchBackendMock.mockResolvedValue(Response.json({ items: [] }));
 
-    const response = await proxyModerationQueue(get('/api/admin/tours/moderation-queue?page=2&pageSize=999&status=Draft'));
+    const response = await proxyModerationQueue(get('/api/admin/tours/moderation-queue?page=2&pageSize=999&status=Draft&keyword=Tour+100%25'));
 
     expect(response.status).toBe(200);
     const [path, init] = fetchBackendMock.mock.calls[0];
-    expect(path).toBe('/api/v1/admin/tours/moderation-queue?page=2&pageSize=20');
+    const url = new URL(path, ORIGIN);
+    expect(url.pathname).toBe('/api/v1/admin/tours/moderation-queue');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ page: '2', pageSize: '20', keyword: 'Tour 100%' });
     expect(init.headers.Authorization).toBe('Bearer staff-token');
     expect(response.headers.get('cache-control')).toContain('no-store');
   });

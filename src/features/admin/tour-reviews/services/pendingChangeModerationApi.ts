@@ -1,5 +1,6 @@
 import type { ApiPendingChange, ApiTourDetail } from '@/features/operator/tours/services/operatorTourApi';
 
+import type { TourQueueQuery } from '../types';
 import { ModerationApiError } from './tourModerationApi';
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
@@ -7,7 +8,7 @@ const SAFE_ERROR_CODE = /^[a-z0-9._-]{1,100}$/i;
 
 export type ModerationQueueKind = 'NewSubmission' | 'DraftVersion';
 
-/** One row of `GET /api/admin/tours/moderation-queue` (TM-82 §5.6) — deliberately minimal. */
+/** One row of `GET /api/admin/tours/moderation-queue`. */
 export interface ModerationQueueItem {
   readonly id: number;
   readonly tourId: number;
@@ -16,6 +17,10 @@ export interface ModerationQueueItem {
   readonly title: string;
   readonly status: string;
   readonly submittedAtUtc: string | null;
+  readonly operatorName: string | null;
+  readonly location: string | null;
+  readonly priceVnd: number | null;
+  readonly nextDepartureAtUtc: string | null;
 }
 
 export interface ModerationQueuePage {
@@ -99,6 +104,10 @@ function parseQueueItem(raw: unknown): ModerationQueueItem {
     title: text(raw.title),
     status: text(raw.status),
     submittedAtUtc: textOrNull(raw.submittedAtUtc),
+    operatorName: textOrNull(raw.operatorName),
+    location: textOrNull(raw.location),
+    priceVnd: raw.priceVnd == null ? null : num(raw.priceVnd),
+    nextDepartureAtUtc: textOrNull(raw.nextDepartureAtUtc),
   };
 }
 
@@ -126,9 +135,10 @@ function parseDecisionResult(payload: unknown): DraftVersionDecisionResult {
 }
 
 /** TM-82 §5.6: the combined queue (first-time submissions + draft versions), additive to `fetchPendingTourPage`. */
-export async function fetchModerationQueue(page: number, signal?: AbortSignal): Promise<ModerationQueuePage> {
+export async function fetchModerationQueue({ page, keyword }: TourQueueQuery, signal?: AbortSignal): Promise<ModerationQueuePage> {
   const params = new URLSearchParams();
   if (page > 1) params.set('page', String(page));
+  if (keyword) params.set('keyword', keyword);
   const qs = params.toString();
   return parseModerationQueuePage(
     await requestJson(`/api/admin/tours/moderation-queue${qs ? `?${qs}` : ''}`, { method: 'GET', signal }),
