@@ -175,6 +175,31 @@ describe('draft-version functions against the TM-82 backend contract', () => {
     expect(sentBody.schedules[1].scheduleId).toBeNull();
   });
 
+  it('keeps inherited prices nullable while retaining explicit departure prices', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 55, tourId: 42, status: 'Draft' }));
+    fetchMock.mockResolvedValueOnce(jsonResponse(pendingChange));
+    await saveDraftVersion('42', '55', {
+      ...updatePayload,
+      description: 'Mô tả mới',
+      schedules: [
+        updatePayload.schedules[0],
+        {
+          ...updatePayload.schedules[0],
+          id: '6',
+          departureDate: '2026-11-21',
+          returnDate: '2026-11-21',
+          adultPrice: 1_500_000,
+        },
+      ],
+    }, liveTour);
+
+    const [, saveInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(saveInit.body as string).schedules).toMatchObject([
+      { scheduleId: 5, adultPrice: null },
+      { scheduleId: 6, adultPrice: 1_500_000 },
+    ]);
+  });
+
   it('saveDraftVersion surfaces a 409 schedule_has_active_bookings (MSG143) as a thrown error', async () => {
     fetchMock.mockResolvedValueOnce(problemResponse(409, 'operator_tour.schedule_has_active_bookings'));
     await expect(saveDraftVersion('42', '55', updatePayload, liveTour)).rejects.toMatchObject({
