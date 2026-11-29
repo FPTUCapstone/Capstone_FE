@@ -32,10 +32,52 @@ export function detailToForm(detail: AdminPoiDetail): PoiFormData {
 /** Create allows a blank duration (BE defaults it); Update is a full replace, so it is required. */
 export function validateUpdateForm(data: PoiFormData): ValidationErrors {
   const errors = validatePoiForm(data);
+  if (!data.name.trim()) {
+    errors.name = 'This field is required.';
+  }
+  if (!String(data.category_id).trim()) {
+    errors.category_id = 'This field is required.';
+  }
   if (String(data.avg_visit_duration_minutes).trim() === '') {
-    errors.avg_visit_duration_minutes = 'Enter the average visit duration in whole minutes.';
+    errors.avg_visit_duration_minutes = 'This field is required.';
   }
   return errors;
+}
+
+const FIELD_MAP: Record<string, string> = {
+  name: 'name',
+  categoryid: 'category_id',
+  address: 'address',
+  description: 'description',
+  latitude: 'latitude',
+  longitude: 'longitude',
+  indooroutdoor: 'environment_setting',
+  averagevisitdurationminutes: 'avg_visit_duration_minutes',
+  hasshelter: 'has_shelter',
+  tagids: 'tags',
+  openinghours: 'operating_schedule',
+  expectedupdatedatutc: 'expectedUpdatedAtUtc',
+};
+
+/** Maps ASP.NET ValidationProblemDetails keys case-insensitively onto form field keys. */
+export function mapUpdatePoiErrors(errors: Record<string, string[]>, data: PoiFormData): ValidationErrors {
+  const mapped: ValidationErrors = {};
+  for (const [rawKey, messages] of Object.entries(errors)) {
+    const cleaned = rawKey.replace(/^\$\./, '');
+    const lower = cleaned.toLowerCase();
+    const nestedHour = /^openinghours\[(\d+)\]/.exec(lower);
+    let target: string;
+    if (nestedHour) {
+      const day = data.operating_schedule[Number(nestedHour[1])]?.day_of_week;
+      target = day !== undefined ? `operating_schedule.${day}` : 'operating_schedule';
+    } else if (lower.startsWith('tagids[')) {
+      target = 'tags';
+    } else {
+      target = FIELD_MAP[lower] ?? cleaned;
+    }
+    mapped[target] = [mapped[target], ...messages].filter(Boolean).join(' ');
+  }
+  return mapped;
 }
 
 export function toUpdatePoiRequest(
