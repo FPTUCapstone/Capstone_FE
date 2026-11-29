@@ -150,6 +150,7 @@ export function mapPasswordSignInError(error: unknown): string {
     'auth.invalid_credentials': 'Invalid email or password. Please try again.',
     MSG_UNVERIFIED: 'Please verify your email before signing in.',
     'auth.account_locked': 'Your account is locked. Please contact support.',
+    'auth.login_temporarily_locked': 'Too many failed sign-in attempts. Your account is temporarily locked for 15 minutes. Please try again later.',
     'auth.account_inactive': 'Your account is inactive. Please contact support.',
     'auth.admin_access_required': 'T\u00e0i kho\u1ea3n n\u00e0y kh\u00f4ng c\u00f3 quy\u1ec1n truy c\u1eadp khu v\u1ef1c qu\u1ea3n tr\u1ecb. Vui l\u00f2ng \u0111\u0103ng nh\u1eadp t\u1ea1i trang d\u00e0nh cho ng\u01b0\u1eddi d\u00f9ng.',
     'auth.account_state_unresolved': 'Ch\u01b0a th\u1ec3 x\u00e1c \u0111\u1ecbnh tr\u1ea1ng th\u00e1i t\u00e0i kho\u1ea3n. Vui l\u00f2ng li\u00ean h\u1ec7 h\u1ed7 tr\u1ee3.',
