@@ -13,6 +13,7 @@ import { PoiFavoriteButton } from './PoiFavoriteButton';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { TripadvisorReviews } from './TripadvisorReviews';
+import { AddPoiToItinerary } from './AddPoiToItinerary';
 
 interface PoiDetailPageProps {
   id: string;
@@ -207,13 +208,12 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                 <TripadvisorReviews poiId={detail.id} />
               </section>
             ) : null}
-            {/* Add to Itinerary Reservation (UC-12 / BR-51 Design Reservation) */}
             <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="font-black text-[#174B4A] text-base">Lập lịch trình cùng địa điểm này</h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#2d6259]">
-                    Thêm điểm tham quan này vào hành trình tự động cân đối thời gian và cung đường tại công cụ Lập lịch trình TripMate.
+                    Chọn một lịch trình hiện có hoặc mở công cụ lập lịch trình TripMate.
                   </p>
                 </div>
                 <Link
@@ -223,6 +223,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                   Lập lịch trình →
                 </Link>
               </div>
+              {isTraveler && <AddPoiToItinerary key={detail.id} poiId={detail.id} accessToken={sessionContext?.accessToken} />}
             </div>
 
             <div className="mt-8 rounded-2xl border border-[#cfe1de] bg-[#eef9f6] p-5">
