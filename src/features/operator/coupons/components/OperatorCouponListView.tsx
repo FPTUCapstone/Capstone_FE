@@ -12,16 +12,24 @@ import {
   OPERATOR_COUPON_ROUTES,
   buildCouponListUrl,
 } from '../routes';
+import {
+  activateCoupon,
+  deactivateCoupon,
+  isCouponExpired,
+} from '../services/operatorCouponService';
 import { OperatorCouponStatusBadge } from './OperatorCouponStatusBadge';
-import { couponEn } from '../resources/en';
+import { DeactivateCouponDialog } from './DeactivateCouponDialog';
+import { couponVi } from '../resources/vi';
 
 interface OperatorCouponListViewProps {
   coupons: CouponDto[];
+  currentUserId?: number | string;
+  onCouponUpdated?: (updated: CouponDto) => void;
 }
 
 type FilterTab = 'ALL' | CouponStatus;
 
-const VALID_STATUSES: FilterTab[] = ['ALL', 'Active', 'Scheduled', 'Inactive'];
+const VALID_STATUSES: FilterTab[] = ['ALL', 'Active', 'Scheduled', 'Inactive', 'Expired'];
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '';
@@ -36,21 +44,21 @@ function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('vi-VN').format(amount) + ' ₫';
 }
 
-function formatDiscountSummary(coupon: CouponDto): string {
+function formatDiscountHeadline(coupon: CouponDto): string {
   if (coupon.discountType === 'Percentage') {
-    const maxPart = coupon.maxDiscountAmount
-      ? ` (Max ${formatCurrency(coupon.maxDiscountAmount)})`
-      : '';
-    return `${coupon.discountValue}%${maxPart}`;
+    return `Giảm ${coupon.discountValue}%`;
   }
-  return formatCurrency(coupon.discountValue);
+  return `Giảm ${formatCurrency(coupon.discountValue)}`;
 }
 
-export function OperatorCouponListView({ coupons }: OperatorCouponListViewProps) {
+export function OperatorCouponListView({
+  coupons,
+  currentUserId,
+  onCouponUpdated,
+}: OperatorCouponListViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Parse initial query params (CR-01)
   const initialStatusParam = searchParams?.get('status') as FilterTab | null;
   const initialStatus: FilterTab =
     initialStatusParam && VALID_STATUSES.includes(initialStatusParam)
@@ -61,15 +69,39 @@ export function OperatorCouponListView({ coupons }: OperatorCouponListViewProps)
   const initialPage = Number.isFinite(initialPageParam) && initialPageParam > 0 ? initialPageParam : 1;
 
   const [activeTab, setActiveTab] = useState<FilterTab>(initialStatus);
+  const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState<number>(initialPage);
 
-  // Filter coupons by activeTab
-  const filteredCoupons = useMemo(() => {
-    if (activeTab === 'ALL') return coupons;
-    return coupons.filter((c) => c.status === activeTab);
-  }, [coupons, activeTab]);
+  // Quick lifecycle dialog state
+  const [dialogCoupon, setDialogCoupon] = useState<CouponDto | null>(null);
+  const [dialogAction, setDialogAction] = useState<'deactivate' | 'activate'>('deactivate');
+  const [dialogLoading, setDialogLoading] = useState(false);
+  const [actionNotice, setActionNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const [renderNow] = useState(() => Date.now());
 
-  // Pagination calculation (CR-01: 20 per page)
+  const tabCounts = useMemo(() => {
+    const counts: Record<FilterTab, number> = {
+      ALL: coupons.length,
+      Active: 0,
+      Scheduled: 0,
+      Inactive: 0,
+      Expired: 0,
+    };
+    for (const c of coupons) {
+      counts[c.status] = (counts[c.status] || 0) + 1;
+    }
+    return counts;
+  }, [coupons]);
+
+  const filteredCoupons = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return coupons.filter((c) => {
+      if (activeTab !== 'ALL' && c.status !== activeTab) return false;
+      if (query && !`${c.couponCode} ${c.name}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }, [coupons, activeTab, searchQuery]);
+
   const totalItems = filteredCoupons.length;
   const pageSize = OPERATOR_COUPON_DEFAULT_PAGE_SIZE;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -83,7 +115,6 @@ export function OperatorCouponListView({ coupons }: OperatorCouponListViewProps)
   const startIndexDisplay = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const endIndexDisplay = Math.min(safePage * pageSize, totalItems);
 
-  // Update URL on filter or page change.
   const updateUrl = (newPage: number, newStatus: FilterTab) => {
     const url = buildCouponListUrl({
       page: newPage,
@@ -94,14 +125,45 @@ export function OperatorCouponListView({ coupons }: OperatorCouponListViewProps)
 
   const handleTabChange = (tab: FilterTab) => {
     setActiveTab(tab);
-    setCurrentPage(1); // CR-01: changing filter resets page to 1
+    setCurrentPage(1);
     updateUrl(1, tab);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
   };
 
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > totalPages) return;
     setCurrentPage(newPage);
     updateUrl(newPage, activeTab);
+  };
+
+  const handleConfirmQuickStatus = async () => {
+    if (!dialogCoupon) return;
+    setDialogLoading(true);
+    setActionNotice(null);
+    try {
+      const fn = dialogAction === 'deactivate' ? deactivateCoupon : activateCoupon;
+      const res = await fn(dialogCoupon.id, { currentUserId });
+      if (res.status === 'SUCCESS' && res.data) {
+        onCouponUpdated?.(res.data);
+        setDialogCoupon(null);
+        setActionNotice({
+          tone: 'success',
+          message: res.message || couponVi.update.notices.statusSuccess,
+        });
+      } else {
+        setDialogCoupon(null);
+        setActionNotice({
+          tone: 'error',
+          message: res.message || couponVi.update.notices.genericError,
+        });
+      }
+    } finally {
+      setDialogLoading(false);
+    }
   };
 
   const stats = useMemo(() => {
@@ -111,7 +173,6 @@ export function OperatorCouponListView({ coupons }: OperatorCouponListViewProps)
     return { total, active, totalRedemptions };
   }, [coupons]);
 
-  // Current list URL with context for back navigation from detail/create/edit
   const currentListUrl = buildCouponListUrl({
     page: safePage,
     status: activeTab,
@@ -119,15 +180,25 @@ export function OperatorCouponListView({ coupons }: OperatorCouponListViewProps)
 
   const createHref = `${OPERATOR_COUPON_ROUTES.create}?returnUrl=${encodeURIComponent(currentListUrl)}`;
 
+  const filterTabs: { key: FilterTab; label: string }[] = [
+    { key: 'ALL', label: couponVi.list.filterTabs.all },
+    { key: 'Active', label: couponVi.list.filterTabs.active },
+    { key: 'Scheduled', label: couponVi.list.filterTabs.scheduled },
+    { key: 'Inactive', label: couponVi.list.filterTabs.inactive },
+    { key: 'Expired', label: couponVi.list.filterTabs.expired },
+  ];
+
+  const canQuickToggle = currentUserId !== undefined;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-24">
       {/* Workspace Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-extrabold text-[#1C2928] sm:text-2xl">
-            {couponEn.list.title}
+            {couponVi.list.title}
           </h1>
-          <p className="mt-1 text-xs text-slate-500">{couponEn.list.description}</p>
+          <p className="mt-1 text-xs text-[#5B6E69]">{couponVi.list.description}</p>
         </div>
 
         <Link
@@ -135,316 +206,410 @@ export function OperatorCouponListView({ coupons }: OperatorCouponListViewProps)
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition"
         >
           <span className="material-symbols-outlined text-[18px]">add</span>
-          <span>{couponEn.list.createButton}</span>
+          <span>{couponVi.list.createButton}</span>
         </Link>
       </div>
 
+      {/* Action Notice */}
+      {actionNotice && (
+        <div
+          role="alert"
+          className={`rounded-2xl border px-4 py-3 text-xs font-bold ${
+            actionNotice.tone === 'success'
+              ? 'border-[#B6E7D3] bg-[#E5F6EF] text-[#0E7A56]'
+              : 'border-rose-200 bg-rose-50 text-[#C8233F]'
+          }`}
+        >
+          {actionNotice.message}
+        </div>
+      )}
+
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {couponEn.list.kpi.total}
+        <div className="rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
+            {couponVi.list.kpi.total}
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1C2928]">{stats.total}</p>
-          <p className="mt-1 text-[11px] text-slate-500">{couponEn.list.kpi.totalSubtext}</p>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-black text-[#1C2928]">{stats.total}</p>
+            <p className="text-[11px] text-[#5B6E69]">{couponVi.list.kpi.totalSubtext}</p>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {couponEn.list.kpi.active}
+        <div className="rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
+            {couponVi.list.kpi.active}
           </p>
-          <p className="mt-1 text-2xl font-black text-emerald-600">{stats.active}</p>
-          <p className="mt-1 text-[11px] text-slate-500">{couponEn.list.kpi.activeSubtext}</p>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-black text-[#0E9F6E]">{stats.active}</p>
+            <p className="text-[11px] font-medium text-[#0E7A56]">{couponVi.list.kpi.activeSubtext}</p>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {couponEn.list.kpi.occupied}
+        <div className="rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
+            {couponVi.list.kpi.occupied}
           </p>
-          <p className="mt-1 text-2xl font-black text-blue-600">{stats.totalRedemptions}</p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            {couponEn.list.kpi.occupiedSubtext}
-          </p>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-black text-[#174B4A]">{stats.totalRedemptions}</p>
+            <p className="text-[11px] text-[#5B6E69]">{couponVi.list.kpi.occupiedSubtext}</p>
+          </div>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="border-b border-slate-200">
-        <nav
-          className="flex space-x-2 overflow-x-auto pb-1"
-          aria-label={couponEn.list.filterTabs.ariaLabel}
-        >
-          {(
-            [
-              { key: 'ALL', label: couponEn.list.filterTabs.all },
-              { key: 'Active', label: couponEn.list.filterTabs.active },
-              { key: 'Scheduled', label: couponEn.list.filterTabs.scheduled },
-              { key: 'Inactive', label: couponEn.list.filterTabs.inactive },
-            ] as const
-          ).map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleTabChange(tab.key)}
-                className={`whitespace-nowrap border-b-2 px-3 py-2 text-xs font-bold transition ${
-                  isActive
-                    ? 'border-[#174B4A] text-[#174B4A]'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+      {/* Unified Filter + Search + Table Container */}
+      <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-xs">
+        <div className="flex flex-col gap-3 border-b border-[#ECEFE9] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <nav
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            aria-label={couponVi.list.filterTabs.ariaLabel}
+          >
+            {filterTabs.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => handleTabChange(tab.key)}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    isActive
+                      ? 'bg-[#174B4A] text-white shadow-2xs'
+                      : 'bg-[#F7F5EF] text-[#536560] hover:bg-[#E8F0EA] hover:text-[#174B4A]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`text-[11px] font-bold ${isActive ? 'text-white/80' : 'text-[#5B6E69]'}`}
+                  >
+                    ({tabCounts[tab.key]})
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
 
-      {/* Coupons List / Table */}
-      {filteredCoupons.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <span className="material-symbols-outlined text-[48px] text-slate-300">
-            confirmation_number
-          </span>
-          <h3 className="mt-2 text-sm font-bold text-slate-700">
-            {couponEn.list.empty.title}
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            {couponEn.list.empty.description}
-          </p>
+          <div className="relative w-full sm:w-64">
+            <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#5B6E69]">
+              search
+            </span>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder={couponVi.list.searchPlaceholder}
+              aria-label={couponVi.list.searchAriaLabel}
+              className="w-full rounded-xl border border-[#DCE2DD] bg-[#FAF9F5] py-2 pl-9 pr-3 text-xs text-[#1C2928] placeholder:text-[#7A8B86] focus:border-[#174B4A] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
+            />
+          </div>
         </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-          {/* Desktop Table View */}
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50 text-[11px] font-extrabold uppercase text-slate-500">
-                <tr>
-                  <th scope="col" className="px-5 py-3.5">
-                    {couponEn.list.table.codeAndName}
-                  </th>
-                  <th scope="col" className="px-5 py-3.5 text-right">
-                    {couponEn.list.table.discount}
-                  </th>
-                  <th scope="col" className="px-5 py-3.5">
-                    {couponEn.list.kpi.occupied}
-                  </th>
-                  <th scope="col" className="px-5 py-3.5">
-                    {couponEn.list.table.validityPeriod}
-                  </th>
-                  <th scope="col" className="px-5 py-3.5">
-                    {couponEn.list.table.scope}
-                  </th>
-                  <th scope="col" className="px-5 py-3.5">
-                    {couponEn.list.table.status}
-                  </th>
-                  <th scope="col" className="px-5 py-3.5 text-right">
-                    {couponEn.list.table.actions}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {paginatedCoupons.map((coupon) => {
-                  const usagePercentage = coupon.usageLimit === null ? 0 : Math.min(
-                    100, Math.round((coupon.usageCount / coupon.usageLimit) * 100)
-                  );
-                  const editHref = `${OPERATOR_COUPON_ROUTES.edit(coupon.id)}?returnUrl=${encodeURIComponent(currentListUrl)}`;
 
-                  return (
-                    <tr key={coupon.id} className="hover:bg-slate-50/60 transition">
-                      <td className="px-5 py-4">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-mono text-xs font-black tracking-wider text-[#1C2928]">
-                            {coupon.couponCode}
-                          </span>
-                          <span className="text-slate-600 font-medium line-clamp-1">
-                            {coupon.name}
-                          </span>
-                        </div>
-                      </td>
+        {/* Coupons List / Table */}
+        {filteredCoupons.length === 0 ? (
+          <div className="p-12 text-center">
+            <span className="material-symbols-outlined text-[48px] text-[#C4CEC8]">
+              confirmation_number
+            </span>
+            <h3 className="mt-2 text-sm font-bold text-[#1C2928]">
+              {couponVi.list.empty.title}
+            </h3>
+            <p className="mt-1 text-xs text-[#5B6E69]">
+              {couponVi.list.empty.description}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table View */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#ECEFE9] bg-[#FAF9F5] text-[11px] font-extrabold uppercase text-[#5B6E69]">
+                  <tr>
+                    <th scope="col" className="px-5 py-3.5">
+                      {couponVi.list.table.codeAndName}
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-right">
+                      {couponVi.list.table.discount}
+                    </th>
+                    <th scope="col" className="px-5 py-3.5">
+                      {couponVi.list.table.usageProgress}
+                    </th>
+                    <th scope="col" className="px-5 py-3.5">
+                      {couponVi.list.table.validityPeriod}
+                    </th>
+                    <th scope="col" className="px-5 py-3.5">
+                      {couponVi.list.table.scope}
+                    </th>
+                    <th scope="col" className="px-5 py-3.5">
+                      {couponVi.list.table.status}
+                    </th>
+                    <th scope="col" className="px-5 py-3.5 text-right">
+                      {couponVi.list.table.actions}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#ECEFE9]">
+                  {paginatedCoupons.map((coupon) => {
+                    const usagePercentage =
+                      coupon.usageLimit === null
+                        ? 0
+                        : Math.min(100, Math.round((coupon.usageCount / coupon.usageLimit) * 100));
+                    const editHref = `${OPERATOR_COUPON_ROUTES.edit(coupon.id)}?returnUrl=${encodeURIComponent(currentListUrl)}`;
+                    const expired =
+                      coupon.status === 'Expired' ||
+                      (coupon.validToUtc ? Date.parse(coupon.validToUtc) <= renderNow : isCouponExpired(coupon.validTo));
 
-                      <td className="px-5 py-4 text-right tabular-nums font-bold text-[#174B4A]">
-                        {formatDiscountSummary(coupon)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="w-32">
-                          <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-1">
-                            <span>
-                              {couponEn.list.table.occupiedCount.replace('{count}', String(coupon.usageCount))}
+                    return (
+                      <tr key={coupon.id} className="hover:bg-[#FAF9F5]/80 transition">
+                        <td className="px-5 py-4">
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="rounded-md border border-[#174B4A]/20 bg-[#E8F0EA] px-2 py-0.5 font-mono text-xs font-black tracking-wider text-[#174B4A]">
+                              {coupon.couponCode}
                             </span>
-                            <span>
-                              {coupon.usageLimit === null ? couponEn.list.table.unlimited : couponEn.list.table.usagesLimit.replace(
-                                '{limit}', String(coupon.usageLimit)
+                            <span className="font-semibold text-[#1C2928] line-clamp-1">
+                              {coupon.name}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4 text-right tabular-nums whitespace-nowrap">
+                          <p className="font-bold text-[#1C2928]">
+                            {formatDiscountHeadline(coupon)}
+                          </p>
+                          {coupon.discountType === 'Percentage' && coupon.maxDiscountAmount != null && (
+                            <p className="mt-0.5 text-[11px] text-[#5B6E69]">
+                              {couponVi.list.table.maxDiscountShort.replace(
+                                '{amount}',
+                                formatCurrency(coupon.maxDiscountAmount)
+                              )}
+                            </p>
+                          )}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="w-36">
+                            <div className="mb-1 flex justify-between text-[11px] font-semibold">
+                              <span className="text-[#1C2928]">
+                                {couponVi.list.table.occupiedCount.replace('{count}', String(coupon.usageCount))}
+                              </span>
+                              <span className="text-[#5B6E69]">
+                                {coupon.usageLimit === null
+                                  ? couponVi.list.table.unlimited
+                                  : couponVi.list.table.usagesLimit.replace('{limit}', String(coupon.usageLimit))}
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ECEFE9]">
+                              <div
+                                className={`h-full rounded-full ${expired ? 'bg-[#7A8B86]' : 'bg-[#174B4A]'}`}
+                                style={{
+                                  width: `${coupon.usageLimit === null ? 0 : Math.max(usagePercentage, coupon.usageCount > 0 ? 6 : 0)}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4 whitespace-nowrap text-[#536560]">
+                          <span>{formatDate(coupon.validFrom)}</span>
+                          <span className="mx-1 text-[#9AA8A3]">&ndash;</span>
+                          <span>{formatDate(coupon.validTo)}</span>
+                        </td>
+
+                        <td className="px-5 py-4 text-[#536560]">
+                          {coupon.appliesToAllTours ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1C2928]">
+                              <span className="material-symbols-outlined text-[16px] text-[#5B6E69]">
+                                public
+                              </span>
+                              {couponVi.list.table.allTours}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-semibold text-[#1C2928]">
+                              {couponVi.list.table.toursCount.replace(
+                                '{count}',
+                                String(coupon.appliedTourIds.length)
                               )}
                             </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-[#174B4A]"
-                              style={{ width: `${usagePercentage}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
+                          )}
+                        </td>
 
-                      <td className="px-5 py-4 text-slate-600 whitespace-nowrap">
-                        <span>{formatDate(coupon.validFrom)}</span>
-                        <span className="mx-1 text-slate-400">&ndash;</span>
-                        <span>{formatDate(coupon.validTo)}</span>
-                      </td>
+                        <td className="px-5 py-4">
+                          <OperatorCouponStatusBadge status={coupon.status} />
+                        </td>
 
-                      <td className="px-5 py-4 text-slate-600">
-                        {coupon.appliesToAllTours ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                            <span className="material-symbols-outlined text-[16px] text-slate-400">
-                              public
-                            </span>
-                            {couponEn.list.table.allTours}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-semibold text-slate-700">
-                            {couponEn.list.table.toursCount.replace(
+                        <td className="px-5 py-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Link
+                              href={editHref}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1C2928] hover:border-[#174B4A] hover:text-[#174B4A] transition"
+                            >
+                              <span className="material-symbols-outlined text-[16px]">edit</span>
+                              <span>{couponVi.list.table.editAction}</span>
+                            </Link>
+                            {canQuickToggle && !expired && coupon.status !== 'Inactive' && (
+                              <button
+                                type="button"
+                                aria-label={couponVi.list.table.quickDeactivateAria.replace('{code}', coupon.couponCode)}
+                                title={couponVi.list.table.quickDeactivateAria.replace('{code}', coupon.couponCode)}
+                                onClick={() => {
+                                  setDialogAction('deactivate');
+                                  setDialogCoupon(coupon);
+                                }}
+                                className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-[#C8233F] hover:bg-rose-100 transition"
+                              >
+                                <span className="material-symbols-outlined text-[16px]">pause_circle</span>
+                              </button>
+                            )}
+                            {canQuickToggle && !expired && coupon.status === 'Inactive' && (
+                              <button
+                                type="button"
+                                aria-label={couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)}
+                                title={couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)}
+                                onClick={() => {
+                                  setDialogAction('activate');
+                                  setDialogCoupon(coupon);
+                                }}
+                                className="inline-flex items-center justify-center rounded-lg border border-[#B6E7D3] bg-[#E5F6EF] p-1.5 text-[#0E7A56] hover:bg-emerald-100 transition"
+                              >
+                                <span className="material-symbols-outlined text-[16px]">play_circle</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile / Tablet Cards View */}
+            <div className="lg:hidden divide-y divide-[#ECEFE9]">
+              {paginatedCoupons.map((coupon) => {
+                const usagePercentage =
+                  coupon.usageLimit === null
+                    ? 0
+                    : Math.min(100, Math.round((coupon.usageCount / coupon.usageLimit) * 100));
+                const editHref = `${OPERATOR_COUPON_ROUTES.edit(coupon.id)}?returnUrl=${encodeURIComponent(currentListUrl)}`;
+
+                return (
+                  <div key={coupon.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="rounded-md border border-[#174B4A]/20 bg-[#E8F0EA] px-2 py-0.5 font-mono text-xs font-black tracking-wider text-[#174B4A]">
+                          {coupon.couponCode}
+                        </span>
+                        <p className="mt-1 text-xs font-bold text-[#1C2928]">{coupon.name}</p>
+                      </div>
+                      <OperatorCouponStatusBadge status={coupon.status} />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 border-t border-[#F0EFEA] pt-2 text-xs">
+                      <div>
+                        <span className="text-[11px] font-bold text-[#5B6E69]">
+                          {couponVi.list.table.discount}
+                        </span>
+                        <p className="font-bold text-[#174B4A]">{formatDiscountHeadline(coupon)}</p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-bold text-[#5B6E69]">
+                          {couponVi.list.table.validityPeriod}
+                        </span>
+                        <p className="font-medium text-[#536560]">
+                          {formatDate(coupon.validFrom)} &ndash; {formatDate(coupon.validTo)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[11px] font-medium text-[#5B6E69]">
+                        <span>{couponVi.list.kpi.occupied}</span>
+                        <span className="font-semibold text-[#1C2928]">
+                          {coupon.usageCount} /{' '}
+                          {coupon.usageLimit === null ? couponVi.list.table.unlimited : coupon.usageLimit}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ECEFE9]">
+                        <div
+                          className="h-full rounded-full bg-[#174B4A]"
+                          style={{ width: `${usagePercentage}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-[#F0EFEA] pt-2">
+                      <span className="text-[11px] text-[#5B6E69]">
+                        {coupon.appliesToAllTours
+                          ? couponVi.list.table.allTours
+                          : couponVi.list.table.toursCount.replace(
                               '{count}',
                               String(coupon.appliedTourIds.length)
                             )}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <OperatorCouponStatusBadge status={coupon.status} />
-                      </td>
-
-                      <td className="px-5 py-4 text-right">
-                        <Link
-                          href={editHref}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-[#174B4A] transition"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">edit</span>
-                          <span>{couponEn.list.table.editAction}</span>
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile / Tablet Cards View */}
-          <div className="lg:hidden divide-y divide-slate-100">
-            {paginatedCoupons.map((coupon) => {
-              const usagePercentage = coupon.usageLimit === null ? 0 : Math.min(
-                100, Math.round((coupon.usageCount / coupon.usageLimit) * 100)
-              );
-              const editHref = `${OPERATOR_COUPON_ROUTES.edit(coupon.id)}?returnUrl=${encodeURIComponent(currentListUrl)}`;
-
-              return (
-                <div key={coupon.id} className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="font-mono text-sm font-black tracking-wider text-[#1C2928]">
-                        {coupon.couponCode}
                       </span>
-                      <p className="mt-0.5 text-xs font-bold text-slate-700">{coupon.name}</p>
-                    </div>
-                    <OperatorCouponStatusBadge status={coupon.status} />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-50">
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold">
-                        {couponEn.list.table.discount}:
-                      </span>
-                      <p className="text-right tabular-nums font-bold text-[#174B4A]">{formatDiscountSummary(coupon)}</p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold">
-                        {couponEn.list.table.validityPeriod}:
-                      </span>
-                      <p className="text-slate-600 font-medium">
-                        {formatDate(coupon.validFrom)} &ndash; {formatDate(coupon.validTo)}
-                      </p>
+                      <Link
+                        href={editHref}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-bold text-[#1C2928] hover:border-[#174B4A] transition"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">edit</span>
+                        <span>{couponVi.list.table.editAction}</span>
+                      </Link>
                     </div>
                   </div>
+                );
+              })}
+            </div>
 
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] font-medium text-slate-500">
-                      <span>{couponEn.list.kpi.occupied}</span>
-                      <span>
-                        {coupon.usageCount} / {coupon.usageLimit === null ? couponEn.list.table.unlimited : coupon.usageLimit}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-[#174B4A]"
-                        style={{ width: `${usagePercentage}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="text-[11px] text-slate-500">
-                      {coupon.appliesToAllTours
-                        ? couponEn.list.table.allTours
-                        : couponEn.list.table.toursCount.replace(
-                            '{count}',
-                            String(coupon.appliedTourIds.length)
-                          )}
-                    </span>
-                    <Link
-                      href={editHref}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">edit</span>
-                      <span>{couponEn.list.table.editAction}</span>
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* CR-01 Pagination Footer */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-5 py-3 text-xs">
-            <span className="font-medium text-slate-600">
-              {couponEn.list.pagination.showing
-                .replace('{start}', String(startIndexDisplay))
-                .replace('{end}', String(endIndexDisplay))
-                .replace('{total}', String(totalItems))}
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handlePageChange(safePage - 1)}
-                disabled={safePage <= 1}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-              >
-                <span className="material-symbols-outlined text-[16px]">chevron_left</span>
-                <span>{couponEn.list.pagination.previous}</span>
-              </button>
-
-              <span className="px-2 font-bold text-slate-700">
-                {couponEn.list.pagination.page
-                  .replace('{current}', String(safePage))
-                  .replace('{total}', String(totalPages))}
+            {/* Pagination Footer */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#ECEFE9] bg-[#FAF9F5] px-5 py-3 text-xs">
+              <span className="font-medium text-[#536560]">
+                {couponVi.list.pagination.showing
+                  .replace('{start}', String(startIndexDisplay))
+                  .replace('{end}', String(endIndexDisplay))
+                  .replace('{total}', String(totalItems))}
               </span>
 
-              <button
-                type="button"
-                onClick={() => handlePageChange(safePage + 1)}
-                disabled={safePage >= totalPages}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-              >
-                <span>{couponEn.list.pagination.next}</span>
-                <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(safePage - 1)}
+                  disabled={safePage <= 1}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 font-bold text-[#1C2928] shadow-2xs hover:bg-[#F7F5EF] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+                  <span>{couponVi.list.pagination.previous}</span>
+                </button>
+
+                <span className="px-2 font-bold text-[#1C2928]">
+                  {couponVi.list.pagination.page
+                    .replace('{current}', String(safePage))
+                    .replace('{total}', String(totalPages))}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(safePage + 1)}
+                  disabled={safePage >= totalPages}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 font-bold text-[#1C2928] shadow-2xs hover:bg-[#F7F5EF] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  <span>{couponVi.list.pagination.next}</span>
+                  <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
+      </div>
+
+      {/* Quick Lifecycle Confirmation Modal */}
+      {dialogCoupon && (
+        <DeactivateCouponDialog
+          open={Boolean(dialogCoupon)}
+          action={dialogAction}
+          couponCode={dialogCoupon.couponCode}
+          usageCount={dialogCoupon.usageCount}
+          loading={dialogLoading}
+          onClose={() => setDialogCoupon(null)}
+          onConfirm={handleConfirmQuickStatus}
+        />
       )}
     </div>
   );

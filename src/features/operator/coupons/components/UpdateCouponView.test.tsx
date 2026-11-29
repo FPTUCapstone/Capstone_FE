@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UpdateCouponView } from './UpdateCouponView';
 import * as couponService from '../services/operatorCouponService';
-import { couponEn } from '../resources/en';
+import { couponVi } from '../resources/vi';
 import { OPERATOR_COUPON_MESSAGES, type CouponDto, type EligibleTourDto } from '../types/couponLifecycle';
 
 const mockPush = vi.fn();
@@ -36,18 +36,19 @@ afterEach(() => {
 });
 
 describe('UpdateCouponView (UC-39)', () => {
-  it('renders immutable coupon code and recorded usage', () => {
+  it('renders immutable coupon code, recorded usage, and live voucher preview', () => {
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
     expect(screen.getAllByText('BANA15').length).toBeGreaterThan(0);
-    expect(screen.getByText(couponEn.update.couponCodeNote)).toBeDefined();
+    expect(screen.getByText(couponVi.update.couponCodeNote)).toBeDefined();
     expect(screen.getAllByText('86').length).toBeGreaterThan(0);
+    expect(screen.getByText(couponVi.update.preview.sectionTitle)).toBeDefined();
     expect(screen.queryByPlaceholderText(/SUMMER2026/i)).toBeNull();
   });
 
   it('marks the maximum discount amount as required for a percentage coupon', () => {
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
 
-    const label = screen.getByText(couponEn.create.fields.maxDiscountAmount).closest('label');
+    const label = screen.getByText(couponVi.create.fields.maxDiscountAmount).closest('label');
 
     expect(label?.textContent).toContain('*');
   });
@@ -56,9 +57,9 @@ describe('UpdateCouponView (UC-39)', () => {
     const save = vi.spyOn(couponService, 'updateCoupon');
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
 
-    const cap = screen.getByLabelText(couponEn.create.fields.maxDiscountAmount, { exact: false });
+    const cap = screen.getByLabelText(couponVi.create.fields.maxDiscountAmount, { exact: false });
     fireEvent.change(cap, { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.update.actions.save, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.actions.save, 'i') }));
 
     await waitFor(() => expect(cap.getAttribute('aria-invalid')).toBe('true'));
     expect(screen.getByText(OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC)).toBeDefined();
@@ -70,7 +71,7 @@ describe('UpdateCouponView (UC-39)', () => {
     const save = vi.spyOn(couponService, 'updateCoupon').mockResolvedValue({ status: 'SUCCESS', data: coupon });
     render(<UpdateCouponView initialCoupon={coupon} eligibleTours={eligibleTours} currentUserId={101} />);
 
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.update.actions.save, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.actions.save, 'i') }));
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save.mock.calls[0][1]).toMatchObject({
       usageLimit: null,
@@ -87,10 +88,10 @@ describe('UpdateCouponView (UC-39)', () => {
     vi.spyOn(couponService, 'updateCoupon').mockReturnValue(pendingSave);
 
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.update.actions.save, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.actions.save, 'i') }));
 
     await waitFor(() => expect(screen.getByRole('form').getAttribute('aria-busy')).toBe('true'));
-    expect(screen.getByRole('status').textContent).toBe(couponEn.update.actions.saving);
+    expect(screen.getByRole('status').textContent).toBe(couponVi.update.actions.saving);
 
     resolveSave({ status: 'SUCCESS', data: initialCoupon });
     await waitFor(() => expect(screen.getByRole('form').getAttribute('aria-busy')).toBe('false'));
@@ -98,20 +99,20 @@ describe('UpdateCouponView (UC-39)', () => {
 
   it('keeps a draft on conflict and reloads only after explicit confirmation', async () => {
     const save = vi.spyOn(couponService, 'updateCoupon').mockResolvedValue({
-      status: 'CONFLICT', message: 'Coupon usage changed. Reload the coupon before saving again.',
+      status: 'CONFLICT', message: couponVi.errors.usageConflict,
     });
     const reload = vi.spyOn(couponService, 'getOperatorCouponById').mockResolvedValue({
       status: 'SUCCESS', data: { ...initialCoupon, name: 'Latest name', usageCount: 90 },
     });
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
-    const name = screen.getByLabelText(new RegExp(couponEn.create.fields.name, 'i'));
+    const name = screen.getByLabelText(new RegExp(couponVi.create.fields.name, 'i'));
     fireEvent.change(name, { target: { value: 'My draft' } });
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.update.actions.save, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.actions.save, 'i') }));
     await waitFor(() => expect(save).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText(/Coupon usage changed/i)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(couponVi.errors.usageConflict)).toBeDefined());
     expect((name as HTMLInputElement).value).toBe('My draft');
     expect(reload).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: couponEn.update.actions.reloadLatest }));
+    fireEvent.click(screen.getByRole('button', { name: couponVi.update.actions.reloadLatest }));
     await waitFor(() => expect((name as HTMLInputElement).value).toBe('Latest name'));
     expect(reload).toHaveBeenCalledWith('31', { currentUserId: 101 });
   });
@@ -119,28 +120,28 @@ describe('UpdateCouponView (UC-39)', () => {
   it('rejects a total limit below recorded usage before calling the API', async () => {
     const save = vi.spyOn(couponService, 'updateCoupon');
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
-    fireEvent.change(screen.getByLabelText(new RegExp(couponEn.create.fields.usageLimit, 'i')), {
+    fireEvent.change(screen.getByLabelText(new RegExp(couponVi.create.fields.usageLimit, 'i')), {
       target: { value: '85' },
     });
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.update.actions.save, 'i') }));
-    await waitFor(() => expect(screen.getByText(couponEn.errors.usageLimitBelowCount)).toBeDefined());
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.actions.save, 'i') }));
+    await waitFor(() => expect(screen.getByText(couponVi.errors.usageLimitBelowCount)).toBeDefined());
     expect(save).not.toHaveBeenCalled();
   });
 
   it('explains that a limit equal to occupied usage leaves no available slots', () => {
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
-    fireEvent.change(screen.getByLabelText(new RegExp(couponEn.create.fields.usageLimit, 'i')), {
+    fireEvent.change(screen.getByLabelText(new RegExp(couponVi.create.fields.usageLimit, 'i')), {
       target: { value: String(initialCoupon.usageCount) },
     });
-    expect(screen.getByText(couponEn.update.usage.currentlyFull)).toBeDefined();
+    expect(screen.getByText(couponVi.update.usage.currentlyFull)).toBeDefined();
   });
 
   it('associates a name longer than 120 characters with the name input', async () => {
     const save = vi.spyOn(couponService, 'updateCoupon');
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
-    const name = screen.getByLabelText(new RegExp(couponEn.create.fields.name, 'i'));
+    const name = screen.getByLabelText(new RegExp(couponVi.create.fields.name, 'i'));
     fireEvent.change(name, { target: { value: 'N'.repeat(121) } });
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.update.actions.save, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.actions.save, 'i') }));
     await waitFor(() => expect(document.getElementById('couponName-error')).not.toBeNull());
     expect(name.getAttribute('aria-invalid')).toBe('true');
     expect(save).not.toHaveBeenCalled();
@@ -151,24 +152,24 @@ describe('UpdateCouponView (UC-39)', () => {
       status: 'SUCCESS', data: { ...initialCoupon, status: 'Inactive' },
     });
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.update.statusAction.deactivate, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.statusAction.deactivate, 'i') }));
     expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.dialog.confirmDeactivate, 'i') }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.dialog.confirmDeactivate, 'i') }));
     await waitFor(() => expect(deactivate).toHaveBeenCalledWith('31', { currentUserId: 101 }));
   });
 
   it('drops obsolete mode flags from the return URL', () => {
     mockSearchParams = new URLSearchParams(`${obsoleteModeParam}=1&returnUrl=%2Fpartner%2Fcoupons%3Fpage%3D2%26status%3DActive`);
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
-    const back = screen.getByRole('link', { name: new RegExp(couponEn.update.backAria, 'i') });
+    const back = screen.getByRole('link', { name: new RegExp(couponVi.update.backAria, 'i') });
     expect(back.getAttribute('href')).toBe('/partner/coupons?page=2&status=Active');
   });
 
   it('disables save when the operator has no eligible tour', () => {
     render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={[]} currentUserId={101} />);
-    expect(screen.getByText(couponEn.create.fields.noEligibleToursTitle)).toBeDefined();
+    expect(screen.getByText(couponVi.create.fields.noEligibleToursTitle)).toBeDefined();
     expect((screen.getByRole('button', {
-      name: new RegExp(couponEn.update.actions.save, 'i'),
+      name: new RegExp(couponVi.update.actions.save, 'i'),
     }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

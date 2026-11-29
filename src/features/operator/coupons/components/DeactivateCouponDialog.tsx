@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { couponEn } from '../resources/en';
+import { couponVi } from '../resources/vi';
 
 interface DeactivateCouponDialogProps {
   open: boolean;
@@ -100,63 +100,61 @@ export function DeactivateCouponDialog({
         aria-modal="true"
         aria-labelledby="coupon-dialog-title"
         aria-describedby="coupon-dialog-desc"
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+        className="w-full max-w-md rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xl"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-start gap-3">
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-              isDeactivating ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'
+              isDeactivating ? 'bg-rose-100 text-[#C8233F]' : 'bg-[#E5F6EF] text-[#0E7A56]'
             }`}
           >
-            <span className="material-symbols-outlined text-[24px]">
-              {isDeactivating ? 'block' : 'check_circle'}
+            <span className="material-symbols-outlined text-[22px]">
+              {isDeactivating ? 'pause_circle' : 'play_circle'}
             </span>
           </div>
-          <h3 id="coupon-dialog-title" className="text-base font-extrabold text-[#1C2928]">
-            {isDeactivating
-              ? couponEn.dialog.deactivateTitle.replace('{code}', couponCode)
-              : couponEn.dialog.activateTitle.replace('{code}', couponCode)}
-          </h3>
-        </div>
-
-        <div id="coupon-dialog-desc" className="mt-3 text-xs leading-relaxed text-slate-600 space-y-2">
-          <p>
-            {isDeactivating
-              ? couponEn.dialog.deactivateDesc
-              : couponEn.dialog.activateDesc}
-          </p>
-          {isDeactivating && usageCount > 0 && (
-            <p className="font-medium text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-              {couponEn.dialog.deactivateNotice.replace('{count}', String(usageCount))}
+          <div>
+            <h3 id="coupon-dialog-title" className="text-base font-extrabold text-[#1C2928]">
+              {isDeactivating
+                ? couponVi.dialog.deactivateTitle.replace('{code}', couponCode)
+                : couponVi.dialog.activateTitle.replace('{code}', couponCode)}
+            </h3>
+            <p id="coupon-dialog-desc" className="mt-1 text-xs leading-relaxed text-[#536560]">
+              {isDeactivating ? couponVi.dialog.deactivateDesc : couponVi.dialog.activateDesc}
             </p>
-          )}
+          </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-3">
+        {isDeactivating && usageCount > 0 && (
+          <p className="mt-4 rounded-xl border border-[#E5D3B3] bg-[#FDF8EE] p-3 text-xs font-semibold leading-relaxed text-[#6B4610]">
+            {couponVi.dialog.deactivateNotice.replace('{count}', String(usageCount))}
+          </p>
+        )}
+
+        <div className="mt-6 flex items-center justify-end gap-2.5">
           <button
             ref={cancelBtnRef}
             type="button"
             onClick={handleClose}
             disabled={loading}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+            className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-2.5 text-xs font-bold text-[#1C2928] hover:bg-[#F7F5EF] transition disabled:opacity-50"
           >
-            {couponEn.dialog.cancelBtn}
+            {couponVi.dialog.cancelBtn}
           </button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className={`rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-50 ${
+            className={`rounded-xl px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition disabled:opacity-50 ${
               isDeactivating
-                ? 'bg-rose-600 hover:bg-rose-700'
+                ? 'bg-[#C8233F] hover:bg-rose-700'
                 : 'bg-[#174B4A] hover:bg-[#103B39]'
             }`}
           >
             {loading
-              ? couponEn.dialog.processing
+              ? couponVi.dialog.processing
               : isDeactivating
-              ? couponEn.dialog.confirmDeactivate
-              : couponEn.dialog.confirmActivate}
+              ? couponVi.dialog.confirmDeactivate
+              : couponVi.dialog.confirmActivate}
           </button>
         </div>
       </div>
