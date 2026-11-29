@@ -1,0 +1,159 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN_POI_DETAIL_JSON, UPDATED_AT_VERBATIM } from '../fixtures/admin-poi-detail.fixture';
+
+const { cookiesMock, fetchBackendMock } = vi.hoisted(() => ({ cookiesMock: vi.fn(), fetchBackendMock: vi.fn() }));
+
+vi.mock('server-only', () => ({}));
+vi.mock('next/headers', () => ({ cookies: cookiesMock }));
+vi.mock('@/lib/server/backend', () => ({ fetchBackend: fetchBackendMock }));
+
+import {
+  ADMIN_ACCESS_TOKEN_COOKIE,
+  ADMIN_SESSION_SEAL_COOKIE,
+  ADMIN_SESSION_SECRET_ENV,
+  createAdminSessionSeal,
+} from '@/lib/server/adminSession';
+import { proxyPoiDetail, proxyPoiUpdate } from './update-poi-proxy';
+
+const SECRET = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString('base64url');
+const URL_ = 'http://localhost:3001/api/admin/pois/42';
+
+function cookiesFor(role: 'Administrator' | 'Staff') {
+  const token = `${role.toLowerCase()}-token`;
+  const seal = createAdminSessionSeal({ token, role, expiresAt: new Date(Date.now() + 600000), secret: SECRET })!;
+  return { get: (name: string) => (name === ADMIN_ACCESS_TOKEN_COOKIE ? { value: token } : name === ADMIN_SESSION_SEAL_COOKIE ? { value: seal.seal } : undefined) };
+}
+const put = (body: unknown, headers: Record<string, string> = { origin: 'http://localhost:3001', 'content-type': 'application/json' }) =>
+  new Request(URL_, { method: 'PUT', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const upstream = (body: unknown, status: number) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+let previous: string | undefined;
+beforeEach(() => {
+  vi.clearAllMocks();
+  previous = process.env[ADMIN_SESSION_SECRET_ENV];
+  process.env[ADMIN_SESSION_SECRET_ENV] = SECRET;
+  cookiesMock.mockResolvedValue(cookiesFor('Staff'));
+});
+afterEach(() => {
+  if (previous === undefined) delete process.env[ADMIN_SESSION_SECRET_ENV]; else process.env[ADMIN_SESSION_SECRET_ENV] = previous;
+});
+
+describe('proxyPoiDetail (GET)', () => {
+  it.each(['Staff', 'Administrator'] as const)('lets %s read, forwards the bearer token and keeps updatedAtUtc verbatim', async (role) => {
+    cookiesMock.mockResolvedValue(cookiesFor(role));
+    fetchBackendMock.mockResolvedValue(upstream(ADMIN_POI_DETAIL_JSON, 200));
+    const response = await proxyPoiDetail(new Request(URL_), '42');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(fetchBackendMock.mock.calls[0][0]).toBe('/api/v1/admin/pois/42');
+    expect(fetchBackendMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${role.toLowerCase()}-token`);
+    expect((await response.json()).updatedAtUtc).toBe(UPDATED_AT_VERBATIM);
+  });
+
+  it('returns 401 without a session and never calls the backend', async () => {
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyPoiDetail(new Request(URL_), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['abc', '0', '-1', '42/../x', '9'.repeat(30)])('treats invalid id %s as not found without calling the backend', async (id) => {
+    const response = await proxyPoiDetail(new Request(URL_), id);
+    expect(response.status).toBe(404);
+    expect((await response.json()).errorCode).toBe('Poi.NotFound');
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('maps backend 403 to the access-required code and 5xx to a 503 POI.Unavailable', async () => {
+    fetchBackendMock.mockResolvedValueOnce(upstream({ title: 'generic' }, 403));
+    const forbidden = await proxyPoiDetail(new Request(URL_), '42');
+    expect(forbidden.status).toBe(403);
+    expect((await forbidden.json()).errorCode).toBe('POI_MANAGEMENT_ACCESS_REQUIRED');
+    fetchBackendMock.mockResolvedValueOnce(upstream({ detail: 'sql stack' }, 500));
+    const down = await proxyPoiDetail(new Request(URL_), '42');
+    expect(down.status).toBe(503);
+    expect(JSON.stringify(await down.json())).not.toContain('sql');
+  });
+
+  it('passes through Poi.NotFound', async () => {
+    fetchBackendMock.mockResolvedValue(upstream({ errorCode: 'Poi.NotFound', title: 'x' }, 404));
+    const response = await proxyPoiDetail(new Request(URL_), '42');
+    expect(response.status).toBe(404);
+    expect((await response.json()).errorCode).toBe('Poi.NotFound');
+  });
+
+  it('503s when the backend returns a body that is not an object', async () => {
+    fetchBackendMock.mockResolvedValue(upstream('not json', 200));
+    expect((await proxyPoiDetail(new Request(URL_), '42')).status).toBe(503);
+  });
+});
+
+describe('proxyPoiUpdate (PUT)', () => {
+  const body = { name: 'My Khe Beach', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, confirmDuplicate: true, referenceSnapshotToken: 'TOKEN' };
+
+  it.each(['Staff', 'Administrator'] as const)('forwards the body unchanged for %s (7-digit string intact)', async (role) => {
+    cookiesMock.mockResolvedValue(cookiesFor(role));
+    fetchBackendMock.mockResolvedValue(upstream({ messageCode: 'MSG192', changedFields: [], poi: JSON.parse(ADMIN_POI_DETAIL_JSON) }, 200));
+    const response = await proxyPoiUpdate(put(body), '42');
+    expect(response.status).toBe(200);
+    const [path, init] = fetchBackendMock.mock.calls[0];
+    expect(path).toBe('/api/v1/admin/pois/42');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual(body);
+    expect(init.body).toContain(UPDATED_AT_VERBATIM);
+    expect((await response.json()).poi.updatedAtUtc).toBe(UPDATED_AT_VERBATIM);
+  });
+
+  it('rejects cross-origin and missing-origin writes before any backend call', async () => {
+    expect((await proxyPoiUpdate(put(body, { origin: 'http://evil.test', 'content-type': 'application/json' }), '42')).status).toBe(403);
+    expect((await proxyPoiUpdate(put(body, { 'content-type': 'application/json' }), '42')).status).toBe(403);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects non-JSON content type (415) and malformed or non-object JSON (400)', async () => {
+    expect((await proxyPoiUpdate(put(body, { origin: 'http://localhost:3001', 'content-type': 'text/plain' }), '42')).status).toBe(415);
+    expect((await proxyPoiUpdate(put('{oops'), '42')).status).toBe(400);
+    expect((await proxyPoiUpdate(put('[1]'), '42')).status).toBe(400);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('401 clears nothing extra without a session', async () => {
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyPoiUpdate(put(body), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps ProblemDetails metadata for 400 / 404 / 409 and drops unknown fields', async () => {
+    const cases: [number, Record<string, unknown>][] = [
+      [400, { errors: { Name: ['required'], 'OpeningHours[0].DayOfWeek': ['bad'] }, traceId: 'secret' }],
+      [404, { errorCode: 'Poi.ReferenceNotFound' }],
+      [409, { errorCode: 'Poi.PossibleDuplicate', existingPoiId: 7 }],
+      [409, { errorCode: 'POI.ReferenceMismatch', messageCode: 'MSG194', activeItinerariesCount: 3, activeRoutesCount: 1, openCommercialBookingsCount: 2, referenceSnapshotToken: 'NEW', detail: 'internal' }],
+      [409, { errorCode: 'Poi.CategoryChangeBlocked', hasProviderLink: true, commercialServiceCount: 2 }],
+      [409, { errorCode: 'Poi.StaleVersion' }],
+      [409, { errorCode: 'Poi.Inactive' }],
+    ];
+    for (const [status, payload] of cases) {
+      fetchBackendMock.mockResolvedValueOnce(upstream(payload, status));
+      const response = await proxyPoiUpdate(put(body), '42');
+      expect(response.status).toBe(status);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      const out = await response.json();
+      const { traceId, detail, ...kept } = payload;
+      void traceId; void detail;
+      expect(out).toEqual(kept);
+    }
+  });
+
+  it('maps backend 403 to the access-required code, 5xx to POI.Unavailable', async () => {
+    fetchBackendMock.mockResolvedValueOnce(upstream({ title: 'generic' }, 403));
+    const forbidden = await proxyPoiUpdate(put(body), '42');
+    expect(forbidden.status).toBe(403);
+    expect((await forbidden.json()).errorCode).toBe('POI_MANAGEMENT_ACCESS_REQUIRED');
+    fetchBackendMock.mockResolvedValueOnce(upstream({ title: 'boom' }, 503));
+    const down = await proxyPoiUpdate(put(body), '42');
+    expect(down.status).toBe(503);
+    expect((await down.json()).errorCode).toBe('POI.Unavailable');
+    fetchBackendMock.mockRejectedValueOnce(new Error('net'));
+    expect((await proxyPoiUpdate(put(body), '42')).status).toBe(503);
+  });
+});
