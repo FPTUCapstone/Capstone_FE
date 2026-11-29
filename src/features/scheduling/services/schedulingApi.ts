@@ -730,14 +730,14 @@ function parseStopInfeasibleDetails(payload: Record<string, unknown>): StopInfea
 export function updateItineraryStops(
   itineraryId: number,
   stops: ItineraryStopInput[],
-  options?: ItineraryMutationOptions & { removedStops?: RemovedStopInput[] },
+  options?: ItineraryMutationOptions & { removedStops?: RemovedStopInput[]; requireCurrentVersion?: boolean },
 ): Promise<ItineraryDetailDto> {
   return mutateItinerary(
     itineraryId,
     '/items',
     'PUT',
     { ...options, idempotencyKey: options?.idempotencyKey ?? generateIdempotencyKey() },
-    { stops, removedStops: options?.removedStops },
+    { stops, removedStops: options?.removedStops, requireCurrentVersion: options?.requireCurrentVersion },
   );
 }
 
