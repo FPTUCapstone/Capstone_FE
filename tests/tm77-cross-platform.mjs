@@ -165,6 +165,7 @@ try {
 
   const operator = await provider.newPage();
   await operator.goto('/provider/stays', { waitUntil: 'domcontentloaded' });
+  await operator.getByText('mobile@example.test', { exact: true }).waitFor({ timeout: 35000 });
   await operator.getByRole('button', { name: 'Thông báo', exact: true }).click({ timeout: 35000 });
   await operator.getByRole('button', { name: 'Yêu cầu lưu trú mới · Chưa đọc', exact: true })
     .first().click({ timeout: 20000 });
@@ -180,6 +181,19 @@ try {
   const replied = operator.waitForResponse(matchesPost('/inquiries/' + webId + '/reply'));
   await operator.getByRole('button', { name: 'Gửi phản hồi', exact: true }).click();
   assert.equal((await replied).status(), 200);
+
+  await operator.goto('/provider/stays', { waitUntil: 'domcontentloaded' });
+  await operator.getByText('TM77 Replied', { exact: true }).waitFor();
+  const filtered = operator.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/provider/stays/inquiries' && url.searchParams.get('status') === 'Declined';
+  }, { timeout: 20000 });
+  await operator.getByRole('button', { name: 'Đã từ chối', exact: true }).click();
+  const filteredResponse = await filtered;
+  assert.equal(filteredResponse.status(), 200);
+  assert.deepEqual((await filteredResponse.json()).map((request) => request.id), [mobileId]);
+  await operator.getByText('TM77 Declined', { exact: true }).waitFor();
+  assert.equal(await operator.getByText('TM77 Replied', { exact: true }).count(), 0);
 
   await web.goto(pathFor(mobileId), { waitUntil: 'domcontentloaded' });
   await web.getByText('TM77 Declined', { exact: true }).waitFor();

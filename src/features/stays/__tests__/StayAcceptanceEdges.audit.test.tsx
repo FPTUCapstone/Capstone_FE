@@ -227,6 +227,60 @@ describe('TM-77 Web acceptance probes', () => {
     expect(api.mock.calls.map(([path]) => path)).toContain('/api/provider/stays/inquiries?beforeId=71');
   });
 
+  it('clears the prior inquiry immediately when opening another and keeps it hidden after a 404', async () => {
+    let deny!: (error: Error) => void;
+    const next = new Promise<never>((_, reject) => { deny = reject; });
+    vi.spyOn(stayApi, 'stayRequest')
+      .mockResolvedValueOnce(inquiry(101))
+      .mockImplementationOnce(() => next);
+    const view = render(<ProviderStays requestId={101} />);
+    await screen.findByText('traveler-a@example.test');
+
+    view.rerender(<ProviderStays requestId={102} />);
+    expect(screen.queryByText('traveler-a@example.test')).toBeNull();
+    await act(async () => deny(new stayApi.StayRequestError('Không tìm thấy dữ liệu.', 404)));
+    expect(screen.getByRole('alert').textContent).toContain('Không tìm thấy dữ liệu.');
+    expect(screen.queryByText('traveler-a@example.test')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gửi phản hồi' })).toBeNull();
+  });
+
+  it('requests the provider status before pagination and retains it on the next page', async () => {
+    const api = vi.spyOn(stayApi, 'stayRequest').mockImplementation(async (path) => {
+      if (path.endsWith('/listings')) return [];
+      if (path.includes('beforeId=41')) return [inquiry(40, { status: 'Replied' })];
+      if (path.includes('status=Replied')) {
+        return Array.from({ length: 30 }, (_, offset) => inquiry(70 - offset, { status: 'Replied' }));
+      }
+      return Array.from({ length: 30 }, (_, offset) => inquiry(100 - offset));
+    });
+    render(<ProviderStays />);
+    await screen.findByText('Yêu cầu mẫu 100');
+    fireEvent.click(screen.getByRole('button', { name: 'Cơ sở đã phản hồi' }));
+    await screen.findByText('Yêu cầu mẫu 70');
+    expect(screen.queryByText('Yêu cầu mẫu 100')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm yêu cầu' }));
+    await screen.findByText('Yêu cầu mẫu 40');
+    expect(api.mock.calls.map(([path]) => path)).toContain('/api/provider/stays/inquiries?status=Replied&beforeId=41');
+  });
+
+  it('lists additional verified properties using the property ID as cursor', async () => {
+    const api = vi.spyOn(stayApi, 'stayRequest').mockImplementation(async (path) => {
+      if (path.endsWith('/listings')) {
+        return Array.from({ length: 30 }, (_, index) => ({
+          ...facility, poiId: 100 - index, name: `Cơ sở ${100 - index}`,
+        }));
+      }
+      if (path.endsWith('/listings?beforeId=71')) return [{ ...facility, poiId: 70, name: 'Cơ sở 70' }];
+      return [];
+    });
+    render(<ProviderStays />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hồ sơ cơ sở lưu trú' }));
+    await screen.findByText('Cơ sở 71');
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm cơ sở' }));
+    await screen.findByText('Cơ sở 70');
+    expect(api.mock.calls.map(([path]) => path)).toContain('/api/provider/stays/listings?beforeId=71');
+  });
+
   it('requires a Traveler session on a fresh private inquiry link', async () => {
     const api = vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce({} as stayApi.StayInquiry);
     AuthStorage.clear();
@@ -274,6 +328,8 @@ describe('TM-77 Web acceptance probes', () => {
     vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce([]).mockResolvedValueOnce([inquiry(101)]);
     render(<ItineraryStays itineraryId={9} />);
     await screen.findByText('Yêu cầu mẫu 101');
+    expect(screen.getByRole('link', { name: 'Chi tiết yêu cầu' }).getAttribute('href'))
+      .toBe('/stays/requests?requestId=101&itineraryId=9');
     act(() => AuthStorage.clear());
     expect(screen.queryByText('Yêu cầu mẫu 101')).toBeNull();
   });

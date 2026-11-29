@@ -426,7 +426,10 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                       {isVehicle ? VEHICLE_DIRECT_PAYMENT_NOTICE : RESTAURANT_DIRECT_PAYMENT_NOTICE}
                     </p>
                     <div className="flex flex-col gap-2 pt-2">
-                      <Link href="/services/requests" className={BTN_PRIMARY}>
+                      <Link
+                        href={itineraryId ? `${ROUTES.serviceRequests}?itineraryId=${itineraryId}` : ROUTES.serviceRequests}
+                        className={BTN_PRIMARY}
+                      >
                         Theo dõi yêu cầu của tôi
                       </Link>
                       {itineraryId ? (
