@@ -31,13 +31,31 @@ async function request(path: string, init?: RequestInit): Promise<{ response: Re
       }
     }
     const id = record(body) && typeof body.existingPoiId === 'number' && Number.isSafeInteger(body.existingPoiId) && body.existingPoiId > 0 ? body.existingPoiId : undefined;
-    throw new PoiApiError(response.status, response.status === 404 && errorCode !== 'Poi.ReferenceNotFound' ? 'The POI service endpoint is unavailable. Contact your administrator.' : messageFor(response.status), errors, id, errorCode);
+    const message = errorCode === 'Poi.InvalidPhoto'
+      ? 'Upload up to four JPG, PNG or WebP images, 4 MB combined.'
+      : errorCode === 'Poi.InvalidCommercialMetadata'
+        ? 'Enter a whole VND reference price and a valid source URL for a commercial category.'
+        : response.status === 404 && errorCode !== 'Poi.ReferenceNotFound'
+          ? 'The POI service endpoint is unavailable. Contact your administrator.'
+          : messageFor(response.status);
+    throw new PoiApiError(response.status, message, errors, id, errorCode);
   }
   return { response, body };
 }
 
-export async function createPoi(dto: CreatePoiRequest): Promise<PoiResponse> {
-  const { response, body } = await request('/api/admin/pois', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dto) });
+export async function createPoi(dto: CreatePoiRequest, photos: File[] = []): Promise<PoiResponse> {
+  let result;
+  if (photos.length > 0) {
+    const form = new FormData();
+    form.set('poi', JSON.stringify(dto));
+    for (const photo of photos) form.append('photos', photo);
+    result = await request('/api/admin/pois/with-photos', {
+      method: 'POST', body: form, signal: AbortSignal.timeout(100_000),
+    });
+  } else {
+    result = await request('/api/admin/pois', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dto) });
+  }
+  const { response, body } = result;
   if (response.status !== 201 || !record(body) || typeof body.id !== 'number' || !Number.isSafeInteger(body.id) || body.id <= 0 || typeof body.name !== 'string' || !body.name.trim() || !['Active', 'Inactive'].includes(String(body.status))) throw new PoiApiError(502, messageFor(502));
   return body as unknown as PoiResponse;
 }

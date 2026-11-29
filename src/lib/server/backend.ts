@@ -7,7 +7,7 @@ export class BackendConfigurationError extends Error {
   }
 }
 
-export async function fetchBackend(path: string, init: RequestInit = {}): Promise<Response> {
+export async function fetchBackend(path: string, init: RequestInit = {}, timeoutMs = 15_000): Promise<Response> {
   let base: URL;
   try {
     base = new URL(process.env.TRIPMATE_API_BASE_URL ?? '');
@@ -24,7 +24,7 @@ export async function fetchBackend(path: string, init: RequestInit = {}): Promis
   }
   const url = new URL(path, base);
   if (url.origin !== base.origin) throw new Error('Invalid backend origin.');
-  const timeout = AbortSignal.timeout(15_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
   return fetch(url, {
     ...init,
     cache: 'no-store',

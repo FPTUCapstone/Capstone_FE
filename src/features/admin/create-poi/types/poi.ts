@@ -71,6 +71,8 @@ export interface CreatePoiRequest {
   openingHours: PoiOpeningHour[];
   tagIds: number[];
   confirmDuplicate: boolean;
+  estimatedVisitCost?: number;
+  commercialSourceUrl?: string;
 }
 
 export interface PoiResponse extends Omit<CreatePoiRequest, 'confirmDuplicate' | 'averageVisitDurationMinutes'> {
