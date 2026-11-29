@@ -5,6 +5,7 @@ import { tourModerationEn } from './resources/en';
 import { rememberApprovalOutcome } from './services/approvalFeedback';
 import { TourReview } from './TourReview';
 import { TourReviewQueue } from './TourReviewQueue';
+import { formatDisplayDate, formatDisplayDateTime, formatVnd } from './utils/format';
 
 const navigation = vi.hoisted(() => ({
   params: new URLSearchParams(),
@@ -114,9 +115,16 @@ const moderationPage = (items: unknown[], totalCount = items.length, pageNumber 
 
 describe('Pending queue backed by the backend (Screen #13 / TM-82 §5.6 combined queue)', () => {
   it('renders both kinds, the total, the page indicator and context-preserving links', async () => {
+    const departure = '2026-12-02T01:00:00+00:00';
+    const newSubmission = moderationQueueItem(12, 'Hoi An lantern night', 'NewSubmission', {
+      operatorName: 'Sunrise Travel', location: 'Hoi An', nextDepartureAtUtc: departure, priceVnd: 1500000,
+    });
+    const draftVersion = moderationQueueItem(55, 'Tour Bà Nà (draft)', 'DraftVersion', {
+      operatorName: 'Da Nang Travel', location: 'Bà Nà', nextDepartureAtUtc: departure, priceVnd: 2500000,
+    });
     mockBackend({
       'GET /api/admin/tours/moderation-queue': () =>
-        json(moderationPage([moderationQueueItem(12, 'Hoi An lantern night'), moderationQueueItem(55, 'Tour Bà Nà (draft)', 'DraftVersion')], 25, 1)),
+        json(moderationPage([newSubmission, draftVersion], 25, 1)),
     });
 
     render(<TourReviewQueue />);
@@ -124,7 +132,20 @@ describe('Pending queue backed by the backend (Screen #13 / TM-82 §5.6 combined
     const list = await screen.findByRole('list', { name: copy.queue.listLabel });
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]).getByText('Hoi An lantern night')).toBeTruthy();
+    for (const [index, item, operator, location, price] of [
+      [0, newSubmission, 'Sunrise Travel', 'Hoi An', 1500000],
+      [1, draftVersion, 'Da Nang Travel', 'Bà Nà', 2500000],
+    ] as const) {
+      expect(Array.from(rows[index].children, (cell) => cell.textContent)).toEqual([
+        expect.stringContaining(item.title),
+        expect.stringContaining(operator),
+        expect.stringContaining(formatDisplayDateTime(item.submittedAtUtc)),
+        expect.stringContaining(formatDisplayDate(departure)),
+        expect.stringContaining(formatVnd(price)),
+        expect.stringContaining(copy.queue.viewDetails),
+      ]);
+      expect(within(rows[index]).getByText(location)).toBeTruthy();
+    }
     expect(within(rows[0]).getByRole('link').getAttribute('href')).toBe('/admin/tours/reviews/12');
     expect(within(rows[1]).getByText('Tour Bà Nà (draft)')).toBeTruthy();
     expect(within(rows[1]).getByText(copy.queue.draftVersionLabel)).toBeTruthy();
@@ -143,15 +164,36 @@ describe('Pending queue backed by the backend (Screen #13 / TM-82 §5.6 combined
     render(<TourReviewQueue />);
 
     const row = (await screen.findAllByRole('listitem'))[0];
-    expect(within(row).getByText(copy.format.unavailable)).toBeTruthy();
+    expect(within(row.children[2] as HTMLElement).getByText(copy.format.unavailable)).toBeTruthy();
+    expect(within(row.children[3] as HTMLElement).getByText(copy.live.noDeparture)).toBeTruthy();
   });
 
-  it('does not show a search box live — the combined queue endpoint has no keyword parameter', async () => {
-    mockBackend({ 'GET /api/admin/tours/moderation-queue': () => json(moderationPage([moderationQueueItem(12, 'A')])) });
-    render(<TourReviewQueue />);
-    await screen.findByRole('list', { name: copy.queue.listLabel });
+  it('applies and clears search explicitly, resets the page, and preserves the keyword on links', async () => {
+    navigation.params = new URLSearchParams('page=2');
+    const fetchMock = mockBackend({
+      'GET /api/admin/tours/moderation-queue?page=2': () => json(moderationPage([moderationQueueItem(12, 'A')], 35, 2)),
+      'GET /api/admin/tours/moderation-queue?keyword=H%E1%BB%99i+An': () =>
+        json(moderationPage([moderationQueueItem(55, 'Hội An draft', 'DraftVersion')], 25)),
+    });
+    const { rerender } = render(<TourReviewQueue />);
+    await screen.findByText('A');
+    const searchBox = screen.getByRole('searchbox', { name: copy.queue.searchLabel });
+    fireEvent.change(searchBox, { target: { value: '  Hội An  ' } });
+    expect(navigation.push).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    expect(screen.queryByRole('searchbox', { name: copy.queue.searchLabel })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: copy.queue.searchButton }));
+    expect(navigation.push).toHaveBeenLastCalledWith('/admin/tours/reviews?q=H%E1%BB%99i+An');
+    navigation.params = new URLSearchParams('q=H%E1%BB%99i+An');
+    rerender(<TourReviewQueue />);
+
+    const row = await screen.findByRole('listitem');
+    expect(within(row).getByRole('link').getAttribute('href')).toBe('/admin/tours/reviews/55?q=H%E1%BB%99i+An&kind=draft-change');
+    expect(screen.getByRole('link', { name: copy.pagination.next }).getAttribute('href')).toBe('/admin/tours/reviews?page=2&q=H%E1%BB%99i+An');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole('button', { name: copy.queue.resetButton }));
+    expect(navigation.push).toHaveBeenLastCalledWith('/admin/tours/reviews');
   });
 
   it('sends only the applied page to the backend (no keyword)', async () => {

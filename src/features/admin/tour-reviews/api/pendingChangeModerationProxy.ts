@@ -26,6 +26,8 @@ export async function proxyModerationQueue(request: Request): Promise<Response> 
   const page = incoming.get('page');
   if (page !== null) query.set('page', page);
   query.set('pageSize', String(MODERATION_QUEUE_SERVER_PAGE_SIZE));
+  const keyword = incoming.get('keyword');
+  if (keyword !== null) query.set('keyword', keyword);
 
   return forward(`/api/v1/admin/tours/moderation-queue?${query}`, session.token, {
     method: 'GET',
