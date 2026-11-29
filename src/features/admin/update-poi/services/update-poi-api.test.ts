@@ -5,9 +5,14 @@ import type { UpdatePoiRequest } from '../types/update-poi';
 
 const json = (body: unknown, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const request = { name: 'x', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM } as UpdatePoiRequest;
-const fail = async (response: Response) => {
+const fail = async (response: Response): Promise<UpdatePoiApiError> => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
-  return submitPoiUpdate('42', request).catch((e: unknown) => e as UpdatePoiApiError);
+  try {
+    await submitPoiUpdate('42', request);
+  } catch (e: unknown) {
+    return e as UpdatePoiApiError;
+  }
+  throw new Error('Expected submitPoiUpdate to reject');
 };
 
 afterEach(() => vi.unstubAllGlobals());
