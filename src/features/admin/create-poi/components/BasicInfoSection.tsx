@@ -6,9 +6,11 @@ interface BasicInfoSectionProps {
   errors: ValidationErrors;
   onChange: (field: keyof PoiFormData, value: unknown) => void;
   disabled?: boolean;
+  /** Locks only the category select (UC-52: POI with provider link or commercial services). */
+  categoryDisabled?: boolean;
 }
 
-export function BasicInfoSection({ formData, errors, onChange, disabled, categories }: BasicInfoSectionProps) {
+export function BasicInfoSection({ formData, errors, onChange, disabled, categories, categoryDisabled = false }: BasicInfoSectionProps) {
   return (
     <section className="bg-white rounded-2xl p-4 sm:p-6 shadow-xs border border-[#DCE2DD] relative">
       <div className="flex items-center justify-between pb-3 border-b border-[#F7F5EF]">
@@ -64,7 +66,7 @@ export function BasicInfoSection({ formData, errors, onChange, disabled, categor
             </div>
             <select
               id="poi-category"
-              disabled={disabled}
+              disabled={disabled || categoryDisabled}
               value={formData.category_id}
               onChange={(e) => onChange('category_id', e.target.value)}
               aria-invalid={Boolean(errors.category_id)}
