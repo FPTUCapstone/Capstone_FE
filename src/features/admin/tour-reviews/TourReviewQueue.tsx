@@ -21,9 +21,8 @@ import { formatDisplayDate, formatDisplayDateTime, formatVnd } from './utils/for
 import { buildDraftVersionDetailHref, buildTourDetailHref, buildTourQueueHref, parseTourQueueQuery } from './utils/queueQuery';
 
 const copy = tourModerationEn.queue;
-// A fixed action track prevents each independent row from sizing columns
-// differently according to its button/status content.
-const queueColumns = 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,0.85fr)_13.5rem]';
+// Keep the header and rows aligned while reserving space for the largest price and the actions.
+const queueColumns = 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(7rem,0.85fr)_13.5rem]';
 
 interface SearchFormProps {
   readonly appliedKeyword: string;
