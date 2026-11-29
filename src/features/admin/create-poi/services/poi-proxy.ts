@@ -19,7 +19,9 @@ export async function proxyPoi(request: Request, path: '/api/v1/admin/pois' | '/
     if (!session) {
       return clearAdminSession(jsonNoStore({ title: 'Staff sign-in required.' }, 401));
     }
-    if (session.role !== 'Staff') {
+    // Create stays Staff-only; the catalogue (categories/tags) is also read by Administrators on the UC-52 edit form.
+    const adminMayRead = path === '/api/v1/admin/pois/catalogue' && request.method === 'GET' && session.role === 'Administrator';
+    if (session.role !== 'Staff' && !adminMayRead) {
       return jsonNoStore({ title: 'Staff access is required.' }, 403);
     }
   }
