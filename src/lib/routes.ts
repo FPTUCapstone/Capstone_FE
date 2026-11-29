@@ -82,6 +82,7 @@ export const ROUTES = {
     tourReviews: '/admin/tours/reviews',
     tourReview: (id: string) => `/admin/tours/reviews/${id}`,
     createPoi: '/admin/catalogue/points-of-interest/new',
+    editPoi: (id: string | number) => `/admin/catalogue/points-of-interest/${encodeURIComponent(String(id))}/edit`,
     activeTrips: '/admin/trips/active',
     bookings: '/admin/bookings',
     algorithmParameters: '/admin/settings/algorithm-parameters',

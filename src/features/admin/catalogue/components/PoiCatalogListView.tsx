@@ -329,6 +329,16 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                       </td>
                       <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
+                          {(role === 'Staff' || role === 'Administrator') && (
+                            <Link
+                              href={ROUTES.admin.editPoi(poi.id)}
+                              aria-label={`Edit ${poi.name}`}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#D0DFD6] bg-[#E8F0EA] px-2.5 py-1.5 text-xs font-semibold text-[#103B39] transition hover:bg-[#D8E7DC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
+                            >
+                              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">edit</span>
+                              <span>Edit</span>
+                            </Link>
+                          )}
                           <Link
                             href={`/pois/${poi.id}`}
                             target="_blank"
