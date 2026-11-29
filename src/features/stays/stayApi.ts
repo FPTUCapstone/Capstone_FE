@@ -26,6 +26,7 @@ export interface StayInquiry {
   note: string | null;
   status: 'Sent' | 'Replied' | 'Declined';
   reply: string | null;
+  canUseStartPoint?: boolean;
 }
 
 export const stayStatus = {
@@ -51,6 +52,48 @@ export function countStayNights(arrival?: string | null, departure?: string | nu
   return Math.round((end - start) / 86_400_000);
 }
 
+export function canUseStayStartPoint({ latitude, longitude }: StayFacility): boolean {
+  return Number.isFinite(latitude) && Number.isFinite(longitude)
+    && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+    && (latitude !== 0 || longitude !== 0);
+}
+
+export function todayInVietnam(): string {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function validStayContact(contact: string): boolean {
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) return true;
+  return /^\+?[0-9() .-]+$/.test(contact) && /^\d{7,15}$/.test(contact.replace(/\D/g, ''));
+}
+
+export class StayRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
+
+export async function retryKeyForStay(userId: number, body: string, fallbackKey: string): Promise<{
+  key: string;
+  clear: () => void;
+}> {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+    const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const storageKey = `tripmate-stay-attempt:${userId}:${fingerprint}`;
+    const key = localStorage.getItem(storageKey) ?? fallbackKey;
+    localStorage.setItem(storageKey, key);
+    return { key, clear: () => {
+      try {
+        if (localStorage.getItem(storageKey) === key) localStorage.removeItem(storageKey);
+      } catch { /* Storage may become unavailable mid-request. */ }
+    } };
+  } catch {
+    // Keep same-page replay working in browsers where storage or digest is unavailable.
+    return { key: fallbackKey, clear: () => undefined };
+  }
+}
+
 export async function stayRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set('Accept', 'application/json');
@@ -62,9 +105,10 @@ export async function stayRequest<T>(path: string, init?: RequestInit): Promise<
     { ...init, headers, cache: 'no-store' });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
-    throw new Error(response.status === 401 ? 'Vui lòng đăng nhập để tiếp tục.'
+    throw new StayRequestError(response.status === 401 ? 'Vui lòng đăng nhập để tiếp tục.'
       : typeof error?.title === 'string' && response.status < 500 ? error.title
-        : 'Không thể tải dữ liệu lưu trú. Vui lòng thử lại.');
+        : 'Không thể tải dữ liệu lưu trú. Vui lòng thử lại.',
+    response.status, typeof error?.errorCode === 'string' ? error.errorCode : undefined);
   }
   return response.json() as Promise<T>;
 }
