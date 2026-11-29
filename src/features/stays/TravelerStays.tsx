@@ -13,6 +13,7 @@ import {
   retryKeyForStay,
   STAY_DIRECT_EXCHANGE_NOTICE,
   stayRequest,
+  stayRequestsHref,
   StayRequestError,
   stayStatus,
   todayInVietnam,
@@ -235,7 +236,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
               Tìm khách sạn, homestay và resort theo tên hoặc khu vực. Gửi yêu cầu lưu trú trực tiếp tới cơ sở hoặc chọn khách sạn làm Điểm xuất phát cho lịch trình.
             </p>
           </div>
-          <Link href="/stays/requests" className={BTN_SECONDARY}>
+          <Link href={stayRequestsHref(itineraryId)} className={BTN_SECONDARY}>
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               receipt_long
             </span>
@@ -731,7 +732,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
 
                         <div className="flex flex-col gap-2">
                           <Link
-                            href={`/stays/requests?requestId=${receipt.id}`}
+                            href={stayRequestsHref(itineraryId, receipt.id)}
                             className={`${BTN_PRIMARY} w-full`}
                           >
                             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -928,11 +929,11 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {requestId && (
-              <Link href="/stays/requests" className={BTN_SECONDARY}>
-                Xem tất cả yêu cầu
+              <Link href={stayRequestsHref(itineraryId)} className={BTN_SECONDARY}>
+                {itineraryId ? 'Xem yêu cầu của chuyến đi' : 'Xem tất cả yêu cầu'}
               </Link>
             )}
-            <Link href="/stays" className={BTN_PRIMARY}>
+            <Link href={itineraryId ? `/stays?itineraryId=${itineraryId}` : '/stays'} className={BTN_PRIMARY}>
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 hotel
               </span>
@@ -949,7 +950,7 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
             <Link
               className={BTN_PRIMARY}
               href={`/sign-in?returnUrl=${encodeURIComponent(
-                `/stays/requests${requestId ? `?requestId=${requestId}` : itineraryId ? `?itineraryId=${itineraryId}` : ''}`,
+                stayRequestsHref(itineraryId, requestId),
               )}`}
             >
               Đăng nhập Traveler
@@ -1190,14 +1191,14 @@ function ItineraryStaysContent({ itineraryId }: { itineraryId: number }) {
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">
               Yêu cầu đã gửi cho chuyến đi
             </h3>
-            <Link href={`/stays/requests?itineraryId=${itineraryId}`} className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}>
+            <Link href={stayRequestsHref(itineraryId)} className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}>
               Xem tất cả yêu cầu của chuyến đi
             </Link>
             {requests.map((item) => (
               <div key={item.id} className="space-y-2 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link
-                    href={`/stays/requests?requestId=${item.id}`}
+                    href={stayRequestsHref(itineraryId, item.id)}
                     className="text-sm font-bold text-[#1C2928] hover:text-[#174B4A] hover:underline"
                   >
                     {item.facilityName}
@@ -1214,7 +1215,7 @@ function ItineraryStaysContent({ itineraryId }: { itineraryId: number }) {
                 )}
                 <div className="flex flex-wrap gap-2 pt-0.5">
                   <Link
-                    href={`/stays/requests?requestId=${item.id}`}
+                    href={stayRequestsHref(itineraryId, item.id)}
                     className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}
                   >
                     Chi tiết yêu cầu

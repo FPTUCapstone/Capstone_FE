@@ -118,3 +118,10 @@ export function positiveId(value: unknown): number | null {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
+
+export function stayRequestsHref(itineraryId?: number, requestId?: number): string {
+  const query = new URLSearchParams();
+  if (requestId) query.set('requestId', String(requestId));
+  if (itineraryId) query.set('itineraryId', String(itineraryId));
+  return query.size ? `/stays/requests?${query}` : '/stays/requests';
+}

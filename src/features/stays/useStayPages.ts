@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { stayRequest, StayRequestError } from './stayApi';
 
 const PAGE_SIZE = 30;
+type StayPageItem = { id: number } | { poiId: number };
+function itemId(item: StayPageItem): number {
+  return 'id' in item ? item.id : item.poiId;
+}
 
 interface Page<T> {
   path: string;
@@ -11,7 +15,7 @@ interface Page<T> {
   error?: string;
 }
 
-export function useStayPages<T extends { id: number }>(path?: string, isDetail = false) {
+export function useStayPages<T extends StayPageItem>(path?: string, isDetail = false) {
   const [result, setResult] = useState<Page<T>>();
   const [loadingMore, setLoadingMore] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -27,7 +31,7 @@ export function useStayPages<T extends { id: number }>(path?: string, isDetail =
       .then((data) => {
         if (controller.signal.aborted) return;
         const items = Array.isArray(data) ? data : [data];
-        setResult({ path, items, cursor: !isDetail && items.length === PAGE_SIZE ? items.at(-1)?.id : undefined });
+        setResult({ path, items, cursor: !isDetail && items.length === PAGE_SIZE ? itemId(items[PAGE_SIZE - 1]) : undefined });
         setLoadingMore(false);
       })
       .catch((reason: Error) => {
@@ -54,8 +58,8 @@ export function useStayPages<T extends { id: number }>(path?: string, isDetail =
         if (current?.path !== path) return current;
         return {
           path,
-          items: [...new Map([...(current.items ?? []), ...items].map((item) => [item.id, item])).values()],
-          cursor: items.length === PAGE_SIZE ? items.at(-1)?.id : undefined,
+          items: [...new Map([...(current.items ?? []), ...items].map((item) => [itemId(item), item])).values()],
+          cursor: items.length === PAGE_SIZE ? itemId(items[PAGE_SIZE - 1]) : undefined,
         };
       });
     } catch (reason) {
@@ -75,9 +79,15 @@ export function useStayPages<T extends { id: number }>(path?: string, isDetail =
 
   function remove(id: number) {
     setResult((current) => current && current.path === path
-      ? { ...current, items: current.items?.filter((item) => item.id !== id) }
+      ? { ...current, items: current.items?.filter((item) => itemId(item) !== id) }
       : current);
   }
 
-  return { ...page, hasMore: page?.cursor !== undefined, loadingMore: !!page && loadingMore, loadMore, remove };
+  function replace(updated: T) {
+    setResult((current) => current && current.path === path
+      ? { ...current, items: current.items?.map((item) => itemId(item) === itemId(updated) ? updated : item) }
+      : current);
+  }
+
+  return { ...page, hasMore: page?.cursor !== undefined, loadingMore: !!page && loadingMore, loadMore, remove, replace };
 }
