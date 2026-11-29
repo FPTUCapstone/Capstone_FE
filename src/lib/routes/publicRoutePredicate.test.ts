@@ -34,6 +34,10 @@ describe('isPublicNavigationRoute (Strict Positive Whitelist)', () => {
     expect(isPublicNavigationRoute('/stays/')).toBe(true);
     expect(isPublicNavigationRoute('/stays/367')).toBe(true);
     expect(isPublicNavigationRoute('/stays/requests')).toBe(true);
+    expect(isPublicNavigationRoute('/services')).toBe(true);
+    expect(isPublicNavigationRoute('/services/367')).toBe(true);
+    expect(isPublicNavigationRoute('/services/requests')).toBe(true);
+    expect(isPublicNavigationRoute('/services-internal')).toBe(false);
     expect(isPublicNavigationRoute('/plan')).toBe(true);
     expect(isPublicNavigationRoute('/itineraries')).toBe(true);
     expect(isPublicNavigationRoute('/itinerary/303')).toBe(true);
