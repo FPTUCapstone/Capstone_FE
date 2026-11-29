@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ADMIN_POI_DETAIL_JSON, UPDATED_AT_VERBATIM } from '../fixtures/admin-poi-detail.fixture';
 import type { AdminPoiDetail } from '../types/update-poi';
-import { detailToForm, toUpdatePoiRequest, validateUpdateForm } from './update-poi-contract';
+import { detailToForm, mapUpdatePoiErrors, toUpdatePoiRequest, validateUpdateForm } from './update-poi-contract';
 
 const detail = JSON.parse(ADMIN_POI_DETAIL_JSON) as AdminPoiDetail;
 const none = { confirmDuplicate: false, referenceSnapshotToken: null };
@@ -62,5 +62,30 @@ describe('update-poi contract', () => {
 
   it('refuses to build a body from an invalid form', () => {
     expect(() => toUpdatePoiRequest({ ...detailToForm(detail), latitude: 91 }, detail.updatedAtUtc, none)).toThrow('Invalid POI form');
+  });
+
+  it('maps 400 validation error keys case-insensitively including nested OpeningHours and TagIds', () => {
+    const form = detailToForm(detail);
+    const mapped = mapUpdatePoiErrors(
+      {
+        '$.Name': ['Name is required.'],
+        CategoryId: ['Category invalid.'],
+        LATITUDE: ['Out of range.'],
+        'OpeningHours[0].DayOfWeek': ['Invalid day.'],
+        'OpeningHours[1]': ['Closed day cannot have hours.'],
+        'TagIds[0]': ['Invalid tag.'],
+        AverageVisitDurationMinutes: ['Must be positive.'],
+      },
+      form,
+    );
+    expect(mapped).toEqual({
+      name: 'Name is required.',
+      category_id: 'Category invalid.',
+      latitude: 'Out of range.',
+      'operating_schedule.0': 'Invalid day.',
+      'operating_schedule.1': 'Closed day cannot have hours.',
+      tags: 'Invalid tag.',
+      avg_visit_duration_minutes: 'Must be positive.',
+    });
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ROUTES } from '@/lib/routes';
@@ -14,9 +14,23 @@ import type { PoiCatalogue, PoiFormData, ValidationErrors } from '@/features/adm
 import { DeactivatePoiDialog } from '@/features/admin/catalogue/components/DeactivatePoiDialog';
 import type { PoiManagementItem } from '@/features/admin/catalogue/types/poi-management';
 import type { AdministrationRole } from '@/features/auth/session/authSession';
-import { detailToForm } from './services/update-poi-contract';
-import { loadPoiDetail, UpdatePoiApiError } from './services/update-poi-api';
-import type { AdminPoiDetail } from './types/update-poi';
+import {
+  DuplicatePoiConfirmDialog,
+  ReferenceImpactConfirmDialog,
+} from './components/UpdatePoiConfirmDialogs';
+import {
+  detailToForm,
+  mapUpdatePoiErrors,
+  toUpdatePoiRequest,
+  validateUpdateForm,
+} from './services/update-poi-contract';
+import {
+  loadPoiDetail,
+  submitPoiUpdate,
+  UpdatePoiApiError,
+  type ReferenceMismatchInfo,
+} from './services/update-poi-api';
+import type { AdminPoiDetail, UpdatePoiConfirmations } from './types/update-poi';
 
 export interface UpdatePoiPageProps {
   poiId: string;
@@ -26,6 +40,11 @@ export interface UpdatePoiPageProps {
 type LoadError =
   | { source: 'detail'; error: UpdatePoiApiError }
   | { source: 'catalogue'; error: UpdatePoiApiError | PoiApiError; message: string };
+
+const NO_CONFIRMATIONS: UpdatePoiConfirmations = {
+  confirmDuplicate: false,
+  referenceSnapshotToken: null,
+};
 
 function toManagementItem(detail: AdminPoiDetail): PoiManagementItem {
   return {
@@ -49,8 +68,20 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [reloadingCatalogue, setReloadingCatalogue] = useState(false);
+  const [submitFailure, setSubmitFailure] = useState<UpdatePoiApiError | null>(null);
+  const [saveBanner, setSaveBanner] = useState<string | null>(null);
+  const [confirmations, setConfirmations] = useState<UpdatePoiConfirmations>(NO_CONFIRMATIONS);
+  const [duplicatePrompt, setDuplicatePrompt] = useState<{ existingPoiId?: number } | null>(null);
+  const [referencePrompt, setReferencePrompt] = useState<ReferenceMismatchInfo | null>(null);
+
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [deactivateNotice, setDeactivateNotice] = useState<string | null>(null);
+
+  const inFlight = useRef(false);
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,6 +136,11 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
       setCatalogue(catalogueRes.value);
       setFormData(detailToForm(detailRes.value));
       setErrors({});
+      setSubmitFailure(null);
+      setSaveBanner(null);
+      setConfirmations(NO_CONFIRMATIONS);
+      setDuplicatePrompt(null);
+      setReferencePrompt(null);
       setLoadError(null);
       setLoading(false);
     });
@@ -121,13 +157,131 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
     setReloadTick((v) => v + 1);
   };
 
+  const handleReloadCatalogueOnly = async () => {
+    if (reloadingCatalogue || submitting) return;
+    setReloadingCatalogue(true);
+    try {
+      const freshCatalogue = await loadCatalogue();
+      setCatalogue(freshCatalogue);
+      setSubmitFailure(null);
+    } catch {
+      setSubmitFailure(new UpdatePoiApiError('unavailable', 503));
+    } finally {
+      setReloadingCatalogue(false);
+    }
+  };
+
   const handleFieldChange = (field: keyof PoiFormData, value: unknown) => {
+    if (inFlight.current) return;
     setFormData((prev) => (prev ? { ...prev, [field]: value } : prev));
     setErrors((prev) =>
       Object.fromEntries(
         Object.entries(prev).filter(([key]) => key !== field && !key.startsWith(`${field}.`)),
       ),
     );
+    setConfirmations(NO_CONFIRMATIONS);
+    setDuplicatePrompt(null);
+    setReferencePrompt(null);
+    setSaveBanner(null);
+  };
+
+  const handleReset = () => {
+    if (!detail || inFlight.current) return;
+    setFormData(detailToForm(detail));
+    setErrors({});
+    setSubmitFailure(null);
+    setSaveBanner(null);
+    setConfirmations(NO_CONFIRMATIONS);
+    setDuplicatePrompt(null);
+    setReferencePrompt(null);
+  };
+
+  const sendUpdate = async (nextConfirmations: UpdatePoiConfirmations) => {
+    if (!detail || !formData || inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setErrors({});
+    setSubmitFailure(null);
+    setSaveBanner(null);
+    setDuplicatePrompt(null);
+    setReferencePrompt(null);
+    setConfirmations(nextConfirmations);
+
+    try {
+      const request = toUpdatePoiRequest(formData, detail.updatedAtUtc, nextConfirmations);
+      const result = await submitPoiUpdate(poiId, request);
+      setDetail(result.poi);
+      setFormData(detailToForm(result.poi));
+      setConfirmations(NO_CONFIRMATIONS);
+      setSaveBanner(
+        result.changedFields.length === 0
+          ? 'No changes were detected. Point of interest remains up to date.'
+          : result.message || 'Point of interest updated successfully.',
+      );
+      feedbackRef.current?.focus();
+    } catch (error) {
+      const apiError =
+        error instanceof UpdatePoiApiError
+          ? error
+          : new UpdatePoiApiError('unconfirmed', 0);
+
+      if (apiError.kind === 'duplicate') {
+        setDuplicatePrompt({ existingPoiId: apiError.existingPoiId });
+      } else if (apiError.kind === 'referenceMismatch' && apiError.references) {
+        setReferencePrompt(apiError.references);
+      } else {
+        setSubmitFailure(apiError);
+        if (apiError.kind === 'validation') {
+          setErrors(mapUpdatePoiErrors(apiError.errors, formData));
+        } else if (apiError.kind === 'inactive') {
+          setDetail((prev) => (prev ? { ...prev, status: 'Inactive' } : prev));
+        } else if (apiError.kind === 'categoryBlocked') {
+          setFormData((prev) => (prev ? { ...prev, category_id: String(detail.categoryId) } : prev));
+          setDetail((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  commercialLinks: {
+                    hasProviderLink: apiError.hasProviderLink ?? true,
+                    commercialServiceCount:
+                      apiError.commercialServiceCount ?? prev.commercialLinks.commercialServiceCount,
+                  },
+                }
+              : prev,
+          );
+        }
+        feedbackRef.current?.focus();
+      }
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = (event?: React.FormEvent) => {
+    event?.preventDefault();
+    if (!detail || !catalogue || !formData || detail.status === 'Inactive' || inFlight.current) return;
+
+    const validation = validateUpdateForm(formData);
+    if (!validation.category_id && !catalogue.categories.some((c) => c.id === Number(formData.category_id))) {
+      validation.category_id = 'Select an available catalogue category.';
+    }
+    if (!validation.tags && formData.tags.some((id) => !catalogue.tags.some((tag) => tag.id === id))) {
+      validation.tags = 'Remove unavailable tags and select from the current catalogue.';
+    }
+
+    if (Object.keys(validation).length > 0) {
+      setErrors(validation);
+      setSubmitFailure(null);
+      feedbackRef.current?.focus();
+      return;
+    }
+
+    // Carry any duplicate confirmation already given for this unedited draft; token comes only from 409 dialog.
+    void sendUpdate({
+      confirmDuplicate: confirmations.confirmDuplicate,
+      referenceSnapshotToken: null,
+    });
   };
 
   const isInactive = detail?.status === 'Inactive';
@@ -135,6 +289,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
     detail && (detail.commercialLinks.hasProviderLink || detail.commercialLinks.commercialServiceCount > 0),
   );
   const canDeactivate = role === 'Administrator' && Boolean(detail) && !isInactive;
+  const formDisabled = isInactive || submitting;
 
   return (
     <div className="pb-16 text-[#1C2928]">
@@ -161,8 +316,9 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
               {canDeactivate ? (
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => setDeactivateOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">block</span>
                   <span>Deactivate</span>
@@ -222,6 +378,71 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
 
         {!loading && !loadError && detail && catalogue && formData ? (
           <>
+            <div ref={feedbackRef} tabIndex={-1} className="outline-none">
+              {saveBanner ? (
+                <div
+                  role="status"
+                  className="mb-4 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-semibold text-emerald-900"
+                >
+                  {saveBanner}
+                </div>
+              ) : null}
+
+              {submitFailure && submitFailure.kind !== 'validation' ? (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+                >
+                  <p className="font-semibold">{submitFailure.message}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    {submitFailure.kind === 'unauthenticated' ? (
+                      <Link
+                        href={ROUTES.admin.login}
+                        className="inline-flex items-center rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A]"
+                      >
+                        Sign in
+                      </Link>
+                    ) : null}
+                    {submitFailure.kind === 'stale' ? (
+                      <button
+                        type="button"
+                        onClick={handleRetryLoad}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A]"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+                        <span>Load latest version</span>
+                      </button>
+                    ) : null}
+                    {submitFailure.kind === 'referenceNotFound' ? (
+                      <button
+                        type="button"
+                        disabled={reloadingCatalogue}
+                        onClick={() => void handleReloadCatalogueOnly()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A] disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+                        <span>{reloadingCatalogue ? 'Reloading...' : 'Reload catalogue'}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {Object.keys(errors).length > 0 ? (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+                >
+                  <p className="font-semibold">Please review the following fields:</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {Object.entries(errors).map(([key, message]) => (
+                      <li key={key}>{message}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+
             {isInactive ? (
               <div
                 role="status"
@@ -244,7 +465,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
               </div>
             ) : null}
 
-            <form noValidate>
+            <form onSubmit={handleSubmit} noValidate aria-busy={submitting}>
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="space-y-6 lg:col-span-8">
                   <BasicInfoSection
@@ -252,39 +473,65 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                     categories={catalogue.categories}
                     errors={errors}
                     onChange={handleFieldChange}
-                    disabled={isInactive}
+                    disabled={formDisabled}
                     categoryDisabled={categoryLocked}
                   />
                   <LocationSection
                     formData={formData}
                     errors={errors}
                     onChange={handleFieldChange}
-                    disabled={isInactive}
+                    disabled={formDisabled}
                     showMap={false}
                   />
                   <VisitAttributesSection
                     formData={formData}
                     errors={errors}
                     onChange={handleFieldChange}
-                    disabled={isInactive}
+                    disabled={formDisabled}
                   />
                   <TagsSection
                     formData={formData}
                     tags={catalogue.tags}
                     errors={errors}
                     onChange={handleFieldChange}
-                    disabled={isInactive}
+                    disabled={formDisabled}
                   />
                   <OpeningHoursSection
                     formData={formData}
                     errors={errors}
                     onChange={handleFieldChange}
-                    disabled={isInactive}
+                    disabled={formDisabled}
                   />
                 </div>
 
                 <div className="space-y-6 lg:col-span-4">
                   <div className="space-y-6 lg:sticky lg:top-24">
+                    {!isInactive ? (
+                      <section className="rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xs">
+                        <div className="mb-3 text-[10px] font-bold uppercase tracking-wider text-[#5B6E69]">
+                          Operations
+                        </div>
+                        <div className="space-y-3">
+                          <button
+                            type="submit"
+                            disabled={submitting}
+                            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#103B39] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#174B4A] disabled:opacity-50"
+                          >
+                            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">save</span>
+                            <span>{submitting ? 'Saving Changes...' : 'Save Changes'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={handleReset}
+                            className="min-h-11 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-4 py-2.5 text-sm font-semibold text-[#1C2928] transition hover:bg-[#DCE2DD] disabled:opacity-50"
+                          >
+                            Reset Changes
+                          </button>
+                        </div>
+                      </section>
+                    ) : null}
+
                     <section
                       aria-label="Current references"
                       className="rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xs"
@@ -314,6 +561,34 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                 </div>
               </div>
             </form>
+
+            {duplicatePrompt ? (
+              <DuplicatePoiConfirmDialog
+                existingPoiId={duplicatePrompt.existingPoiId}
+                submitting={submitting}
+                onCancel={() => setDuplicatePrompt(null)}
+                onConfirm={() =>
+                  void sendUpdate({
+                    confirmDuplicate: true,
+                    referenceSnapshotToken: confirmations.referenceSnapshotToken,
+                  })
+                }
+              />
+            ) : null}
+
+            {referencePrompt ? (
+              <ReferenceImpactConfirmDialog
+                references={referencePrompt}
+                submitting={submitting}
+                onCancel={() => setReferencePrompt(null)}
+                onConfirm={() =>
+                  void sendUpdate({
+                    confirmDuplicate: confirmations.confirmDuplicate,
+                    referenceSnapshotToken: referencePrompt.referenceSnapshotToken,
+                  })
+                }
+              />
+            ) : null}
 
             {canDeactivate ? (
               <DeactivatePoiDialog
