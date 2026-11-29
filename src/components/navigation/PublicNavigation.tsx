@@ -194,8 +194,8 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
     ? null
     : pathname.startsWith('/pois')
     ? 'pois'
-    : pathname.startsWith('/stays')
-    ? 'stays'
+    : pathname.startsWith('/stays') || pathname.startsWith('/services')
+    ? 'services'
     : pathname.startsWith('/plan')
     ? 'plan'
     : pathname.startsWith('/weather')
@@ -320,7 +320,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
   // Primary navigation tabs (matching the approved header visual reference)
   const navItems: DesktopNavItem[] = [
     { key: 'pois', href: ROUTES.pois, label: strings.links.explore },
-    { key: 'stays', href: '/stays', label: locale === 'en' ? 'Stays' : 'Lưu trú' },
+    { key: 'services', href: ROUTES.services, label: locale === 'en' ? 'Services' : 'Dịch vụ' },
     {
       key: 'destinations',
       href: isLanding ? '#destinations' : `${ROUTES.home}#destinations`,

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   countStayNights,
   formatStayDate,
@@ -11,6 +11,7 @@ import {
   type StayFacility,
   type StayInquiry,
 } from './stayApi';
+import { useStayPages } from './useStayPages';
 
 const CARD_CLASS =
   'rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)] sm:p-6';
@@ -362,60 +363,18 @@ function InquiryReply({
 }
 
 export function ProviderStays({ requestId }: { requestId?: number }) {
+  return <ProviderStaysContent key={requestId ?? 'list'} requestId={requestId} />;
+}
+
+function ProviderStaysContent({ requestId }: { requestId?: number }) {
   const [activeTab, setActiveTab] = useState<'inquiries' | 'listings'>('inquiries');
   const [statusFilter, setStatusFilter] = useState<'all' | StayInquiry['status']>('all');
-  const [facilities, setFacilities] = useState<StayFacility[]>();
-  const [inquiries, setInquiries] = useState<StayInquiry[]>();
-  const [error, setError] = useState('');
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [beforeId, setBeforeId] = useState<number>();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const fail = (reason: Error) => {
-      if (!controller.signal.aborted) setError(reason.message);
-    };
-    if (!requestId) {
-      stayRequest<StayFacility[]>('/api/provider/stays/listings', { signal: controller.signal })
-        .then(setFacilities)
-        .catch(fail);
-    }
-    stayRequest<StayInquiry | StayInquiry[]>(
-      `/api/provider/stays/inquiries${requestId ? `/${requestId}` : ''}`,
-      { signal: controller.signal },
-    )
-      .then((result) => {
-        const items = Array.isArray(result) ? result : [result];
-        setInquiries(items);
-        setBeforeId(items.length === 30 ? items.at(-1)?.id : undefined);
-      })
-      .catch(fail);
-    return () => controller.abort();
-  }, [requestId]);
-
-  const pendingCount = useMemo(
-    () => (inquiries ?? []).filter((item) => item.status === 'Sent').length,
-    [inquiries],
+  const inquiryPath = '/api/provider/stays/inquiries' + (
+    requestId ? `/${requestId}` : statusFilter === 'all' ? '' : `?status=${statusFilter}`
   );
-
-  const visibleInquiries = useMemo(() => {
-    if (!inquiries) return undefined;
-    if (statusFilter === 'all') return inquiries;
-    return inquiries.filter((item) => item.status === statusFilter);
-  }, [inquiries, statusFilter]);
-
-  async function loadMore() {
-    setLoadingMore(true);
-    try {
-      const next = await stayRequest<StayInquiry[]>(`/api/provider/stays/inquiries?beforeId=${beforeId}`);
-      setInquiries((current) => [...(current ?? []), ...next]);
-      setBeforeId(next.length === 30 ? next.at(-1)?.id : undefined);
-    } catch (reason) {
-      if (reason instanceof Error) setError(reason.message);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  const listings = useStayPages<StayFacility>(requestId ? undefined : '/api/provider/stays/listings');
+  const inquiries = useStayPages<StayInquiry>(inquiryPath, requestId !== undefined);
+  const error = (activeTab === 'inquiries' ? inquiries : listings).error;
 
   return (
     <div className="space-y-6">
@@ -474,15 +433,6 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
               inbox
             </span>
             Yêu cầu lưu trú
-            {pendingCount > 0 && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
-                  activeTab === 'inquiries' ? 'bg-white/20 text-white' : 'bg-[#B96D4C] text-white'
-                }`}
-              >
-                {pendingCount}
-              </span>
-            )}
           </button>
           <button
             type="button"
@@ -499,11 +449,6 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
               hotel
             </span>
             Hồ sơ cơ sở lưu trú
-            {facilities && (
-              <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] font-bold">
-                {facilities.length}
-              </span>
-            )}
           </button>
         </div>
       )}
@@ -511,7 +456,7 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
       {/* TAB 1: INQUIRIES */}
       {(requestId || activeTab === 'inquiries') && (
         <section className="space-y-4">
-          {!requestId && inquiries && inquiries.length > 0 && (
+          {!requestId && (
             <div className="flex flex-wrap items-center gap-2">
               {(
                 [
@@ -524,6 +469,7 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
                 <button
                   key={key}
                   type="button"
+                  aria-pressed={statusFilter === key}
                   onClick={() => setStatusFilter(key)}
                   className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                     statusFilter === key
@@ -537,13 +483,13 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
             </div>
           )}
 
-          {!inquiries && !error && (
+          {!inquiries.items && !error && (
             <div role="status" className="py-8 text-center text-sm font-semibold text-[#5B6E69]">
               Đang tải danh sách yêu cầu lưu trú…
             </div>
           )}
 
-          {visibleInquiries?.length === 0 && (
+          {inquiries.items?.length === 0 && !inquiries.hasMore && (
             <div className={`${CARD_CLASS} py-10 text-center`}>
               <p className="text-base font-bold text-[#1C2928]">Chưa có yêu cầu lưu trú phù hợp.</p>
               <p className="mt-1 text-xs text-[#5B6E69]">
@@ -553,28 +499,30 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
           )}
 
           <div className="space-y-4">
-            {visibleInquiries?.map((inquiry) => (
+            {inquiries.items?.map((inquiry) => (
               <InquiryReply
                 key={inquiry.id}
                 initial={inquiry}
-                onUpdated={(updated) =>
-                  setInquiries((current) =>
-                    current?.map((item) => (item.id === updated.id ? updated : item)),
-                  )
-                }
+                onUpdated={(updated) => {
+                  if (statusFilter === 'all' || statusFilter === updated.status) {
+                    inquiries.replace(updated);
+                  } else {
+                    inquiries.remove(updated.id);
+                  }
+                }}
               />
             ))}
           </div>
 
-          {beforeId && (
+          {inquiries.hasMore && (
             <div className="flex justify-center pt-2">
               <button
                 type="button"
                 className={BTN_SECONDARY}
-                disabled={loadingMore}
-                onClick={() => void loadMore()}
+                disabled={inquiries.loadingMore}
+                onClick={inquiries.loadMore}
               >
-                {loadingMore ? 'Đang tải…' : 'Xem thêm yêu cầu'}
+                {inquiries.loadingMore ? 'Đang tải…' : 'Xem thêm yêu cầu'}
               </button>
             </div>
           )}
@@ -584,12 +532,12 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
       {/* TAB 2: VERIFIED STAY LISTINGS */}
       {!requestId && activeTab === 'listings' && (
         <section className="space-y-4">
-          {!facilities && !error && (
+          {!listings.items && !error && (
             <div role="status" className="py-8 text-center text-sm font-semibold text-[#5B6E69]">
               Đang tải hồ sơ cơ sở lưu trú…
             </div>
           )}
-          {facilities?.length === 0 && (
+          {listings.items?.length === 0 && (
             <div className={`${CARD_CLASS} py-10 text-center`}>
               <p className="text-base font-bold text-[#1C2928]">
                 Tài khoản chưa được Staff giao quản lý cơ sở lưu trú nào.
@@ -599,9 +547,16 @@ export function ProviderStays({ requestId }: { requestId?: number }) {
               </p>
             </div>
           )}
-          {facilities?.map((facility) => (
+          {listings.items?.map((facility) => (
             <ListingEditor key={facility.poiId} facility={facility} />
           ))}
+          {listings.hasMore && (
+            <div className="flex justify-center pt-2">
+              <button type="button" className={BTN_SECONDARY} disabled={listings.loadingMore} onClick={listings.loadMore}>
+                {listings.loadingMore ? 'Đang tải…' : 'Xem thêm cơ sở'}
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -18,8 +18,15 @@ async function forward(request: Request, { params }: RouteContext) {
     if (session?.role !== 'ServiceProvider' || session.mustChangePassword) return Response.json({}, { status: 401 });
     const body = method === 'GET' ? undefined : await request.text();
     if (body !== undefined && body.length > 8192) return Response.json({}, { status: 413 });
-    const beforeId = new URL(request.url).searchParams.get('beforeId');
-    const query = beforeId && /^\d+$/.test(beforeId) ? `?beforeId=${beforeId}` : '';
+    const input = new URL(request.url).searchParams;
+    const params = new URLSearchParams();
+    const beforeId = input.get('beforeId');
+    const status = input.get('status');
+    if (method === 'GET' && (path === 'inquiries' || path === 'listings')) {
+      if (beforeId && /^\d+$/.test(beforeId)) params.set('beforeId', beforeId);
+      if (path === 'inquiries' && status !== null) params.set('status', status);
+    }
+    const query = params.size ? `?${params}` : '';
     const response = await fetchBackend(`/api/v1/provider/stay-${path}${query}`, {
       method, body, headers: {
         Authorization: `Bearer ${session.token}`,
