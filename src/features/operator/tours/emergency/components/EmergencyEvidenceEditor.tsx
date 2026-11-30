@@ -150,21 +150,23 @@ export function EmergencyEvidenceEditor({
   if (noOperation) return null;
 
   return (
-    <div className={`rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4 ${className}`}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+    <div className={`rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs space-y-4 ${className}`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#ECEFE9] pb-3">
         <div>
-          <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[#174B4A] text-lg" aria-hidden="true">
-              description
+          <h4 className="text-sm font-extrabold text-[#1C2928] flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0EA] text-[#174B4A]">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                description
+              </span>
             </span>
             Hồ sơ bằng chứng vận hành khẩn cấp
           </h4>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#5B6E69] mt-1">
             Cung cấp công điện khẩn, chỉ thị cấm đường/cấm biển làm căn cứ pháp lý cho thao tác.
           </p>
         </div>
         {hasExistingEvidence && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 border border-slate-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F5EF] px-2.5 py-1 text-xs font-semibold text-[#174B4A] border border-[#DCE2DD]">
             <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
               badge
             </span>
@@ -273,13 +275,13 @@ export function EmergencyEvidenceEditor({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+        <div className="flex items-center justify-between pt-3 border-t border-[#ECEFE9]">
           {hasExistingEvidence ? (
             <button
               type="button"
               onClick={handleWithdraw}
               disabled={submitting || !current}
-              className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition disabled:opacity-50"
+              className="rounded-xl border border-[#F5B5C0] bg-[#FDECEF] px-3.5 py-2 text-xs font-bold text-[#C8233F] hover:opacity-95 transition disabled:opacity-50"
             >
               Rút lại bằng chứng
             </button>
@@ -290,7 +292,7 @@ export function EmergencyEvidenceEditor({
           <button
             type="submit"
             disabled={submitting || !current}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#103B39] disabled:opacity-50 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] disabled:opacity-50 transition"
           >
             {submitting ? (
               <>
