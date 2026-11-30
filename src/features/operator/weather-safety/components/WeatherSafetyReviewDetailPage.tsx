@@ -19,6 +19,8 @@ import { CancelBeforeDepartureForm } from '@/features/operator/tours/emergency/c
 import { EmergencyStopForm } from '@/features/operator/tours/emergency/components/EmergencyStopForm';
 import { EmergencyEvidenceEditor } from '@/features/operator/tours/emergency/components/EmergencyEvidenceEditor';
 import { refundResultMessage } from '@/features/operator/tours/emergency/refundMessages';
+import { departureStatusLabel } from '@/features/operator/tours/emergency/departureStatusLabel';
+import { formatVietnamDateTime } from '../weatherLabels';
 import type {
   EmergencyTourImpactResponse,
   EmergencyTourActionResponse,
@@ -118,8 +120,8 @@ export function WeatherSafetyReviewDetailPage({
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-16 flex flex-col items-center justify-center text-slate-500 gap-3">
-        <span className="material-symbols-outlined text-4xl animate-spin text-[#174B4A]" aria-hidden="true">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-center gap-3 px-4 py-16 text-[#5B6E69]">
+        <span className="material-symbols-outlined animate-spin text-4xl text-[#174B4A]" aria-hidden="true">
           progress_activity
         </span>
         <p className="text-sm font-medium">Đang tải chi tiết cảnh báo thời tiết...</p>
@@ -129,20 +131,20 @@ export function WeatherSafetyReviewDetailPage({
 
   if (isNotFound) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
-        <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+      <div className="mx-auto max-w-2xl space-y-4 px-4 py-16 text-center">
+        <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-white border border-[#DCE2DD] text-[#5B6E69] shadow-xs">
           <span className="material-symbols-outlined text-3xl" aria-hidden="true">
             search_off
           </span>
         </div>
-        <h2 className="text-xl font-bold text-slate-800">Không tìm thấy hồ sơ cảnh báo</h2>
-        <p className="text-xs text-slate-600 max-w-md mx-auto">
+        <h2 className="text-xl font-extrabold text-[#1C2928]">Không tìm thấy hồ sơ cảnh báo</h2>
+        <p className="mx-auto max-w-md text-xs text-[#5B6E69]">
           Hồ sơ này không tồn tại hoặc bạn không có quyền truy cập vào thông tin cảnh báo này.
         </p>
         <div>
           <Link
             href="/partner/weather-safety-reviews"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#103B39] transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]"
           >
             &larr; Trở về danh sách cảnh báo
           </Link>
@@ -153,15 +155,15 @@ export function WeatherSafetyReviewDetailPage({
 
   if (error || !review) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 space-y-3">
-          <p className="text-sm font-bold text-rose-800">
+      <div className="mx-auto max-w-2xl space-y-4 px-4 py-16 text-center">
+        <div className="space-y-3 rounded-2xl border border-[#F5B5C0] bg-[#FDECEF] p-6 shadow-xs">
+          <p className="text-sm font-bold text-[#9F1239]">
             {error || 'Không thể tải chi tiết cảnh báo thời tiết.'}
           </p>
           <button
             type="button"
             onClick={() => void loadReview()}
-            className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#C8233F] px-4 py-2 text-xs font-bold text-white transition hover:opacity-95"
           >
             Thử lại
           </button>
@@ -172,63 +174,94 @@ export function WeatherSafetyReviewDetailPage({
 
   const canDecide = review.status !== 'Closed';
   const refundResult = actionSuccessResult ? refundResultMessage(actionSuccessResult) : null;
+  const hasTerminalSchedule =
+    Boolean(actionSuccessResult) ||
+    review.scheduleStatus === 'Cancelled' ||
+    review.scheduleStatus === 'EmergencyStopped';
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-      {/* Navigation & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 pb-20">
+      {/* Top Coastal Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3">
           {onBack ? (
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#174B4A]"
+              className="mt-0.5 inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 text-xs font-bold text-[#1C2928] shadow-xs transition hover:border-[#174B4A] hover:text-[#174B4A]"
             >
               &larr; Danh sách
             </button>
           ) : (
             <Link
               href="/partner/weather-safety-reviews"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#174B4A]"
+              className="mt-0.5 inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 text-xs font-bold text-[#1C2928] shadow-xs transition hover:border-[#174B4A] hover:text-[#174B4A]"
             >
               &larr; Danh sách
             </Link>
           )}
-          <span className="text-slate-300">|</span>
-          <span className="text-xs font-bold text-slate-500">
-            Hồ sơ #{review.id} (Lịch #{review.tourScheduleId})
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <WeatherSafetyReviewStatusBadge status={review.status} />
+
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-lg font-extrabold tracking-tight text-[#1C2928] sm:text-xl">
+                <span>Hồ sơ #{review.id}</span>
+                <span className="text-[#5B6E69] font-normal"> (Lịch #{review.tourScheduleId}) &middot; </span>
+                <span>{review.tourTitle}</span>
+              </h1>
+              <WeatherSafetyReviewStatusBadge status={review.status} />
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6E69]">
+              <span>
+                Khởi hành {formatVietnamDateTime(review.scheduleStartAtUtc)} &mdash;{' '}
+                {formatVietnamDateTime(review.scheduleEndAtUtc)} (giờ Việt Nam)
+              </span>
+              <ReviewDeadline deadlineUtc={review.acknowledgementDeadlineUtc} status={review.status} />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Deadline Notice */}
-      <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 flex items-center justify-between flex-wrap gap-2">
-        <ReviewDeadline deadlineUtc={review.acknowledgementDeadlineUtc} status={review.status} />
+      {/* Operating Principle + Escalation Note */}
+      <div className="space-y-2.5">
         {review.escalatedAtUtc && (
-          <span className="text-xs text-rose-700 font-semibold">
-            Đã chuyển cấp xử lý lúc:{' '}
-            {new Date(review.escalatedAtUtc).toLocaleString('vi-VN', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-            })}
-          </span>
+          <div className="flex items-start gap-2.5 rounded-2xl border border-[#DCE2DD] border-l-4 border-l-[#C8233F] bg-white px-4 py-3 text-xs text-[#1C2928] shadow-xs">
+            <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-[#C8233F]" aria-hidden="true">
+              notification_important
+            </span>
+            <div>
+              <span className="font-bold">Đã chuyển cấp xử lý</span>
+              <span className="text-[#5B6E69]">
+                {' '}lúc {formatVietnamDateTime(review.escalatedAtUtc)}
+                {review.escalationContact ? ` · ${review.escalationContact}` : ''}.
+              </span>
+            </div>
+          </div>
         )}
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#E6D4BC] bg-[#FDF8F1] px-4 py-3 text-xs text-[#7D4B24]">
+          <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">
+            shield
+          </span>
+          <span>
+            <strong>Nguyên tắc vận hành:</strong> Thời tiết không tự động thay đổi trạng thái tour. Chỉ đơn vị điều hành mới có quyền quyết định hủy hoặc dừng tour sau khi xem xét tác động.
+          </span>
+        </div>
       </div>
 
       {/* Action Success Banner */}
       {actionSuccessResult && (
-        <div className="rounded-xl border border-[#DCE2DD] bg-[#E8F0EA] p-4 text-[#1C2928] space-y-1">
-          <div className="flex items-center gap-2 font-bold text-sm">
-            <span className="material-symbols-outlined text-[#174B4A]" aria-hidden="true">
+        <div className="space-y-1 rounded-2xl border border-[#B6E7D3] bg-[#E5F6EF] p-4 text-[#0E7A56] shadow-xs">
+          <div className="flex items-center gap-2 text-sm font-extrabold">
+            <span className="material-symbols-outlined text-[#0E7A56]" aria-hidden="true">
               check_circle
             </span>
             <span>
-              Thao tác thành công: {actionSuccessResult.action === 'CancelBeforeDeparture' ? 'Đã hủy trước khởi hành' : 'Đã dừng khẩn cấp tour'}
+              Thao tác thành công:{' '}
+              {actionSuccessResult.action === 'CancelBeforeDeparture'
+                ? 'Đã hủy trước khởi hành'
+                : 'Đã dừng khẩn cấp tour'}
             </span>
           </div>
-          <p className="text-xs text-[#5B6E69]">
+          <p className="text-xs text-[#1C2928]">
             Mã thao tác: <strong>{actionSuccessResult.operationId}</strong> &bull; Đơn hủy/gián đoạn:{' '}
             {actionSuccessResult.affectedBookingCount}
           </p>
@@ -236,82 +269,125 @@ export function WeatherSafetyReviewDetailPage({
         </div>
       )}
 
-      {/* Weather Event Summary */}
-      <WeatherEventSummary review={review} />
+      {/* Coastal 8 / 4 Balanced Detail Layout matching UpdateCouponView */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        {/* Left 8 Cols: Weather Risk, Progression, Acknowledgement, Emergency Decision Form & Evidence */}
+        <div className="space-y-4 lg:col-span-8">
+          <WeatherEventSummary review={review} hideTourHeader />
 
-      {/* Acknowledge Form */}
-      <AcknowledgeReviewForm review={review} onAcknowledge={handleAcknowledge} />
-
-      {/* Emergency Decision Surface */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span className="material-symbols-outlined text-rose-600" aria-hidden="true">
-                health_and_safety
-              </span>
-              Quyết định vận hành khẩn cấp
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Thời tiết không tự động thay đổi trạng thái tour. Chỉ bạn mới có quyền quyết định hủy
-              hoặc dừng tour sau khi xem xét báo cáo tác động.
-            </p>
-          </div>
-          {canDecide && !showEmergencyFlow && !selectedImpact && (
-            <button
-              type="button"
-              onClick={() => setShowEmergencyFlow(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 transition"
-            >
-              <span className="material-symbols-outlined text-[16px] text-[#174B4A]" aria-hidden="true">
-                preview
-              </span>
-              Mở tính toán tác động &amp; Quyết định
-            </button>
-          )}
-        </div>
-
-        {canDecide && showEmergencyFlow && !selectedImpact && (
-          <div className="pt-2">
-            <EmergencyImpactPanel
-              tourId={review.tourId}
-              scheduleId={review.tourScheduleId}
-              onProceed={(impact) => setSelectedImpact(impact)}
-            />
-          </div>
-        )}
-
-        {canDecide && selectedImpact && selectedImpact.action === 'CancelBeforeDeparture' && (
-          <div className="pt-2">
+          {canDecide && selectedImpact && selectedImpact.action === 'CancelBeforeDeparture' ? (
             <CancelBeforeDepartureForm
               impact={selectedImpact}
               onSuccess={handleActionSuccess}
               onCancel={() => setSelectedImpact(null)}
             />
-          </div>
-        )}
-
-        {canDecide && selectedImpact && selectedImpact.action === 'EmergencyStopActive' && (
-          <div className="pt-2">
+          ) : canDecide && selectedImpact && selectedImpact.action === 'EmergencyStopActive' ? (
             <EmergencyStopForm
               impact={selectedImpact}
               onSuccess={handleActionSuccess}
               onCancel={() => setSelectedImpact(null)}
             />
-          </div>
-        )}
+          ) : (
+            <AcknowledgeReviewForm review={review} onAcknowledge={handleAcknowledge} />
+          )}
 
-        {(actionSuccessResult ||
-          review.scheduleStatus === 'Cancelled' ||
-          review.scheduleStatus === 'EmergencyStopped') && (
-          <div className="pt-4 border-t border-slate-100">
+          {hasTerminalSchedule && (
             <EmergencyEvidenceEditor
               tourId={review.tourId}
               scheduleId={review.tourScheduleId}
               onSuccess={() => {}}
             />
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* Right 4 Cols: Dark Coastal Teal Impact Summary Card */}
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+          {canDecide && showEmergencyFlow ? (
+            <div className="space-y-3">
+              <EmergencyImpactPanel
+                tourId={review.tourId}
+                scheduleId={review.tourScheduleId}
+                onProceed={(impact) => setSelectedImpact(impact)}
+              />
+              {!selectedImpact && (
+                <button
+                  type="button"
+                  onClick={() => setShowEmergencyFlow(false)}
+                  className="w-full rounded-xl border border-[#DCE2DD] bg-white py-2.5 text-xs font-bold text-[#5B6E69] transition hover:text-[#1C2928]"
+                >
+                  Đóng bảng tính tác động
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4 rounded-2xl border border-[#DCE2DD] bg-white p-4 text-xs shadow-xs">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold uppercase tracking-wider text-[#5B6E69]">
+                  Tóm tắt vận hành
+                </span>
+                <span className="font-semibold text-[#174B4A]">Dữ liệu máy chủ</span>
+              </div>
+
+              <div className="space-y-3 rounded-2xl bg-[#103B39] p-4 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/65">
+                    LỊCH #{review.tourScheduleId}
+                  </span>
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold">
+                    {departureStatusLabel(review.scheduleStatus)}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="text-base font-extrabold leading-snug">
+                    {canDecide ? 'Quyết định vận hành khẩn cấp' : 'Hồ sơ cảnh báo đã đóng'}
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-white/75">
+                    {canDecide
+                      ? 'Kiểm tra số đơn hàng, hành khách và phiên đang chạy từ máy chủ trước khi chọn hủy hoặc dừng tour.'
+                      : 'Hồ sơ đã hoàn tất rà soát hoặc lịch khởi hành đã có quyết định cuối cùng.'}
+                  </p>
+                </div>
+
+                <div className="border-t border-white/15 pt-2 text-[11px] font-semibold text-[#A7E3CA]">
+                  {review.officialVietnamRiskLevel !== null
+                    ? `Rủi ro thiên tai: Cấp ${review.officialVietnamRiskLevel} / 5`
+                    : 'Chờ đánh giá thực tế'}
+                </div>
+              </div>
+
+              {canDecide && (
+                <button
+                  type="button"
+                  onClick={() => setShowEmergencyFlow(true)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    preview
+                  </span>
+                  <span>Mở tính toán tác động &amp; Quyết định</span>
+                </button>
+              )}
+
+              {onBack ? (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="w-full rounded-xl border border-[#DCE2DD] bg-white py-2.5 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A]"
+                >
+                  Quay lại danh sách
+                </button>
+              ) : (
+                <Link
+                  href="/partner/weather-safety-reviews"
+                  className="block w-full rounded-xl border border-[#DCE2DD] bg-white py-2.5 text-center text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A]"
+                >
+                  Quay lại danh sách
+                </Link>
+              )}
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );
