@@ -156,18 +156,20 @@ export function EmergencyStopForm({
     <>
       <form
         onSubmit={handleOpenConfirm}
-        className={`rounded-xl border border-rose-300 bg-rose-50/50 p-5 shadow-2xs space-y-4 ${className}`}
+        className={`rounded-2xl border border-[#F5B5C0] bg-white p-5 shadow-xs space-y-4 ${className}`}
       >
-        <div className="border-b border-rose-200 pb-3">
-          <h3 className="text-base font-bold text-rose-950 flex items-center gap-2">
-            <span className="material-symbols-outlined text-rose-700" aria-hidden="true">
-              dangerous
+        <div className="border-b border-[#ECEFE9] pb-3">
+          <h3 className="text-sm font-extrabold text-[#9F1239] flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FDECEF] text-[#C8233F]">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                dangerous
+              </span>
             </span>
             Dừng khẩn cấp tour đang chạy
           </h3>
-          <p className="mt-1 text-xs text-rose-900 leading-relaxed">
+          <p className="mt-1.5 text-xs text-[#5B6E69] leading-relaxed">
             Tour đang trong quá trình thực hiện. Thao tác này sẽ chuyển phiên tour và các đơn đặt chỗ
-            sang trạng thái <strong>Gián đoạn</strong>, đồng thời gửi thông báo chỉ dẫn
+            sang trạng thái <strong className="text-[#1C2928]">Gián đoạn</strong>, đồng thời gửi thông báo chỉ dẫn
             khẩn cấp tới du khách.
           </p>
         </div>
@@ -292,19 +294,19 @@ export function EmergencyStopForm({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-rose-200">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#ECEFE9]">
           <button
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-semibold text-[#5B6E69] hover:text-[#1C2928] transition"
           >
             Quay lại
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 focus:outline-hidden focus:ring-2 focus:ring-rose-500 disabled:opacity-50 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8233F] px-5 py-2 text-xs font-bold text-white shadow-xs hover:opacity-95 focus:outline-hidden focus:ring-2 focus:ring-[#C8233F] disabled:opacity-50 transition"
           >
             {submitting ? (
               <>

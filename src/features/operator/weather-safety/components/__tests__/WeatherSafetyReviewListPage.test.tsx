@@ -112,6 +112,8 @@ describe('WeatherSafetyReviewListPage', () => {
       expect(screen.getByText(/Không có cảnh báo thời tiết nào trong mục này/i)).toBeDefined();
     });
     expect(screen.queryByText(/Hiện không có cảnh báo thời tiết nào/i)).toBeNull();
+    // Global KPI summary stays anchored to ALL rather than dropping to filtered empty count
+    expect(screen.getByText('Tổng 1 cảnh báo')).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tất cả' }));
 

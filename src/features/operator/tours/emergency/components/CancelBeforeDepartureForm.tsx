@@ -138,16 +138,18 @@ export function CancelBeforeDepartureForm({
     <>
       <form
         onSubmit={handleOpenConfirm}
-        className={`rounded-xl border border-amber-200 bg-amber-50/40 p-5 shadow-2xs space-y-4 ${className}`}
+        className={`rounded-2xl border border-[#FDE68A] bg-white p-5 shadow-xs space-y-4 ${className}`}
       >
-        <div className="border-b border-amber-200/60 pb-3">
-          <h3 className="text-base font-bold text-amber-950 flex items-center gap-2">
-            <span className="material-symbols-outlined text-amber-700" aria-hidden="true">
-              cancel
+        <div className="border-b border-[#ECEFE9] pb-3">
+          <h3 className="text-sm font-extrabold text-[#92400E] flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                cancel
+              </span>
             </span>
             Xác nhận hủy trước khởi hành
           </h3>
-          <p className="mt-1 text-xs text-amber-900">
+          <p className="mt-1.5 text-xs text-[#5B6E69]">
             Lịch khởi hành chưa diễn ra. Việc hủy sẽ chuyển trạng thái lịch thành Đã hủy,
             và hủy các đơn đặt chỗ liên quan.
           </p>
@@ -328,19 +330,19 @@ export function CancelBeforeDepartureForm({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-amber-200/60">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#ECEFE9]">
           <button
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-semibold text-[#5B6E69] hover:text-[#1C2928] transition"
           >
             Quay lại
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-amber-700 focus:outline-hidden focus:ring-2 focus:ring-amber-500 disabled:opacity-50 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#B45309] px-5 py-2 text-xs font-bold text-white shadow-xs hover:opacity-95 focus:outline-hidden focus:ring-2 focus:ring-[#B45309] disabled:opacity-50 transition"
           >
             {submitting ? (
               <>
