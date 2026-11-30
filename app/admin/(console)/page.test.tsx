@@ -21,9 +21,6 @@ vi.mock('@/features/admin/dashboard/AdminDashboard', () => ({
 vi.mock('@/features/admin/staff/components/StaffDashboardView', () => ({
   StaffDashboardView: () => <div>StaffDashboardMock</div>,
 }));
-vi.mock('@/features/admin/algorithm-config/AlgorithmConfigForm', () => ({
-  AlgorithmConfigForm: () => <div>AlgorithmConfigMock</div>,
-}));
 vi.mock('@/features/admin/create-poi', () => ({
   CreatePoiPage: () => <div>CreatePoiMock</div>,
 }));
@@ -46,7 +43,6 @@ import {
 } from '@/lib/server/adminSession';
 import AdminConsoleLayout from './layout';
 import AdminConsolePage from './page';
-import AlgorithmParametersPage from './settings/algorithm-parameters/page';
 import StaffDashboardPage from './staff/page';
 import TourOperatorApplicationDetailPage from './tour-operator-applications/[userId]/page';
 import AdminTourReviewQueuePage from './tours/reviews/page';
@@ -134,25 +130,6 @@ describe('Administration Console Route Access Control (Fail-Closed BFF Session)'
       expect(screen.getByText('StaffDashboardMock')).toBeTruthy();
       unmount();
     }
-  });
-
-  it('AlgorithmParametersPage redirects unauthenticated requests to login, blocks Staff with AdminAccessDeniedView, and renders for Administrator', async () => {
-    mocks.getCookie.mockReturnValue(undefined);
-    await AlgorithmParametersPage();
-    expect(mocks.redirect).toHaveBeenCalledWith(
-      '/admin/login?returnUrl=%2Fadmin%2Fsettings%2Falgorithm-parameters',
-    );
-
-    mocks.redirect.mockClear();
-    mockSealedSession('Staff');
-    const denied = render(await AlgorithmParametersPage());
-    expect(mocks.redirect).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Administrator Access Required' })).toBeTruthy();
-    denied.unmount();
-
-    mockSealedSession('Administrator');
-    render(await AlgorithmParametersPage());
-    expect(screen.getByText('AlgorithmConfigMock')).toBeTruthy();
   });
 
   it('AdminTourReviewQueuePage and TourOperatorApplicationDetailPage block Administrator with AdminAccessDeniedView', async () => {

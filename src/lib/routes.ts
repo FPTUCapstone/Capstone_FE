@@ -89,7 +89,6 @@ export const ROUTES = {
     editPoi: (id: string | number) => `/admin/catalogue/points-of-interest/${encodeURIComponent(String(id))}/edit`,
     activeTrips: '/admin/trips/active',
     bookings: '/admin/bookings',
-    algorithmParameters: '/admin/settings/algorithm-parameters',
     activeTripDetails: (id: string) => `/admin/trips/active/${id}`,
     users: '/admin/users',
     createStaff: '/admin/users/create-staff',
