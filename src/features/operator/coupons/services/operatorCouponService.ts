@@ -13,6 +13,7 @@ import {
   type EligibleTourDto,
   type UpdateCouponPayload,
 } from '../types/couponLifecycle';
+import { couponVi } from '../resources/vi';
 import {
   getEligibleCouponTours,
   getOperatorCoupon,
@@ -53,11 +54,11 @@ function productionFailure(error: unknown): CouponActionResult {
     ? Number((error as { status: unknown }).status) : 0;
   if (status === 401 || status === 403) return {
     status: 'UNAUTHORIZED', message: status === 401
-      ? 'Your session has expired. Please sign in again.'
-      : 'Only approved tour operators can manage coupons.',
+      ? couponVi.errors.sessionExpired
+      : couponVi.list.authorizationRequired,
   };
   if (status === 404) return { status: 'NOT_FOUND', message: OPERATOR_COUPON_MESSAGES.NOT_FOUND };
-  if (status === 409) return { status: 'CONFLICT', message: 'Coupon usage changed. Reload the coupon before saving again.' };
+  if (status === 409) return { status: 'CONFLICT', message: couponVi.errors.usageConflict };
   if (status === 400 || status === 422) {
     const backendErrors = error && typeof error === 'object' && 'fieldErrors' in error
       ? (error as { fieldErrors?: Record<string, string> }).fieldErrors : undefined;
@@ -71,7 +72,7 @@ function productionFailure(error: unknown): CouponActionResult {
       ? Object.fromEntries(Object.entries(backendErrors).map(([key, value]) => [fieldMap[key] ?? key, value]))
       : undefined;
     return {
-      status: 'VALIDATION_ERROR', message: 'Review the coupon details and selected tours.', errors,
+      status: 'VALIDATION_ERROR', message: couponVi.errors.reviewDetails, errors,
     };
   }
   return { status: 'SYSTEM_ERROR', message: OPERATOR_COUPON_MESSAGES.SYSTEM_ERROR };
@@ -82,7 +83,7 @@ function matchesActor(record: OperatorCouponRecord, actorId?: number | string): 
 }
 
 function invalidCouponResponse(): CouponActionResult {
-  return { status: 'SYSTEM_ERROR', message: 'The coupon response was invalid. Refresh and try again.' };
+  return { status: 'SYSTEM_ERROR', message: couponVi.errors.invalidResponse };
 }
 
 /**
@@ -328,7 +329,7 @@ export function validateUpdateCoupon(
     const now = options?.now?.getTime() ?? Date.now();
     if (!payload.name.trim()) errors.name = OPERATOR_COUPON_MESSAGES.REQUIRED_FIELD;
     else if (payload.name.trim().length > 120) errors.name = OPERATOR_COUPON_MESSAGES.NAME_TOO_LONG;
-    if (payload.discountType !== currentCoupon.discountType) errors.discountType = 'Discount type cannot change.';
+    if (payload.discountType !== currentCoupon.discountType) errors.discountType = couponVi.update.couponCodeNote;
     if (!isPositiveFiniteNumber(payload.discountValue)
       || (currentCoupon.discountType === 'Percentage' && payload.discountValue > 100)) {
       errors.discountValue = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
@@ -352,11 +353,14 @@ export function validateUpdateCoupon(
     if (!Number.isFinite(from)) errors.validFrom = OPERATOR_COUPON_MESSAGES.INVALID_VALIDITY_PERIOD;
     if (!Number.isFinite(to) || to <= now || to <= from) errors.validTo = OPERATOR_COUPON_MESSAGES.INVALID_VALIDITY_PERIOD;
     if (Date.parse(currentCoupon.validFromUtc) <= now && from !== Date.parse(currentCoupon.validFromUtc)) {
-      errors.validFrom = 'The start time cannot change after the coupon has started.';
+      errors.validFrom = couponVi.errors.startLockedCannotChange;
     }
     const owned = options?.ownedTourIds ?? [];
-    if (!owned.length || (!payload.appliesToAllTours && (!payload.appliedTourIds.length
-      || payload.appliedTourIds.some((id) => !owned.includes(id))))) {
+    if (!owned.length) {
+      errors.appliedTourIds = OPERATOR_COUPON_MESSAGES.NO_ELIGIBLE_TOURS;
+    } else if (!payload.appliesToAllTours && !payload.appliedTourIds.length) {
+      errors.appliedTourIds = couponVi.errors.selectAtLeastOneTour;
+    } else if (!payload.appliesToAllTours && payload.appliedTourIds.some((id) => !owned.includes(id))) {
       errors.appliedTourIds = OPERATOR_COUPON_MESSAGES.UNAUTHORIZED_TOUR_SCOPE;
     }
     return errors;
@@ -375,7 +379,7 @@ export function validateUpdateCoupon(
   if (!isPositiveFiniteNumber(payload.discountValue)) {
     errors.discountValue = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
   } else if (discountType === 'Percentage' && payload.discountValue > 100) {
-    errors.discountValue = 'Percentage discount cannot exceed 100%.';
+    errors.discountValue = couponVi.errors.invalidPercentage;
   }
 
   if (payload.maxDiscountAmount !== undefined && payload.maxDiscountAmount !== null) {

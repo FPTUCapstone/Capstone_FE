@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { OperatorCouponListView } from './OperatorCouponListView';
-import { couponEn } from '../resources/en';
+import { couponVi } from '../resources/vi';
 import type { CouponDto } from '../types/couponLifecycle';
 
 const obsoleteModeParam = ['de', 'mo'].join('');
@@ -34,41 +34,45 @@ const coupons: CouponDto[] = [
 describe('OperatorCouponListView (UC-39)', () => {
   it('aligns discount values with their right-aligned column heading', () => {
     render(<OperatorCouponListView coupons={coupons} />);
-    expect(screen.getByRole('columnheader', { name: couponEn.list.table.discount }).classList.contains('text-right')).toBe(true);
+    expect(screen.getByRole('columnheader', { name: couponVi.list.table.discount }).classList.contains('text-right')).toBe(true);
     const discountCells = screen.getAllByRole('row').slice(1).map((row) => row.querySelectorAll('td')[1]).filter(Boolean);
     expect(discountCells.length).toBeGreaterThan(0);
     for (const cell of discountCells) expect(cell.classList.contains('text-right')).toBe(true);
   });
   it('renders coupon summaries without non-production notices', () => {
     render(<OperatorCouponListView coupons={coupons} />);
-    expect(screen.getByText(couponEn.list.title)).toBeDefined();
+    expect(screen.getByText(couponVi.list.title)).toBeDefined();
     expect(screen.getAllByText('BANA15').length).toBeGreaterThan(0);
   });
 
   it('ignores obsolete mode flags and emits clean create and edit URLs', () => {
     render(<OperatorCouponListView coupons={coupons} />);
-    const createLink = screen.getByRole('link', { name: new RegExp(couponEn.list.createButton, 'i') });
+    const createLink = screen.getByRole('link', { name: new RegExp(couponVi.list.createButton, 'i') });
     expect(createLink.getAttribute('href')).not.toContain(obsoleteModeParam);
-    const editLinks = screen.getAllByRole('link', { name: new RegExp(couponEn.list.table.editAction, 'i') });
+    const editLinks = screen.getAllByRole('link', { name: new RegExp(couponVi.list.table.editAction, 'i') });
     expect(editLinks[0].getAttribute('href')).not.toContain(obsoleteModeParam);
   });
 
-  it('filters coupons by status', () => {
+  it('filters coupons by status and search query', () => {
     render(<OperatorCouponListView coupons={coupons} />);
-    fireEvent.click(screen.getByRole('button', { name: couponEn.list.filterTabs.scheduled }));
+    fireEvent.click(screen.getByRole('button', { name: couponVi.list.filterTabs.scheduled }));
     expect(screen.getAllByText('FALLVIP20').length).toBeGreaterThan(0);
     expect(screen.queryByText('BANA15')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: couponVi.list.filterTabs.all }));
+    fireEvent.change(screen.getByLabelText(couponVi.list.searchAriaLabel), { target: { value: 'BANA' } });
+    expect(screen.getAllByText('BANA15').length).toBeGreaterThan(0);
+    expect(screen.queryByText('FALLVIP20')).toBeNull();
   });
 
   it('renders unlimited usage without dividing by zero', () => {
     render(<OperatorCouponListView coupons={[coupons[1]]} />);
-    expect(screen.getAllByText(couponEn.list.table.unlimited).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(couponVi.list.table.unlimited).length).toBeGreaterThan(0);
     expect(screen.queryByText('null max')).toBeNull();
   });
 
   it('shows the empty state', () => {
     render(<OperatorCouponListView coupons={[]} />);
-    expect(screen.getByText(couponEn.list.empty.title)).toBeDefined();
+    expect(screen.getByText(couponVi.list.empty.title)).toBeDefined();
   });
 
   it('paginates at twenty coupons', () => {
@@ -77,9 +81,17 @@ describe('OperatorCouponListView (UC-39)', () => {
       name: `Campaign ${index + 1}`, usageCount: 0,
     }));
     render(<OperatorCouponListView coupons={manyCoupons} />);
-    expect(screen.getByText('Showing 1 to 20 of 25 coupons')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponEn.list.pagination.next, 'i') }));
-    expect(screen.getByText('Showing 21 to 25 of 25 coupons')).toBeDefined();
+    expect(
+      screen.getByText(
+        couponVi.list.pagination.showing.replace('{start}', '1').replace('{end}', '20').replace('{total}', '25')
+      )
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.list.pagination.next, 'i') }));
+    expect(
+      screen.getByText(
+        couponVi.list.pagination.showing.replace('{start}', '21').replace('{end}', '25').replace('{total}', '25')
+      )
+    ).toBeDefined();
     expect(screen.getAllByText('CODE25').length).toBeGreaterThan(0);
   });
 });

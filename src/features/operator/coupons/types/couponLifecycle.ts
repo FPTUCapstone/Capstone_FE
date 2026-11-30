@@ -8,6 +8,8 @@
  * Messages: MSG01, MSG29, MSG112, MSG113, MSG114, MSG126, MSG127, MSG143.
  */
 
+import { couponVi } from '../resources/vi';
+
 export type CouponStatus = 'Active' | 'Scheduled' | 'Inactive' | 'Expired';
 
 export type DiscountType = 'Percentage' | 'Flat';
@@ -99,30 +101,22 @@ export interface CouponActionResult<T = CouponDto> {
 export const OPERATOR_COUPON_DEFAULT_PAGE_SIZE = 20;
 
 export const OPERATOR_COUPON_MESSAGES = {
-  REQUIRED_FIELD: 'This field is required.',
-  NAME_TOO_LONG: 'Coupon name cannot exceed 120 characters.',
-  REQUIRED_SUMMARY: 'Please fill in all required fields.',
-  DUPLICATE_CODE: 'Coupon code already exists in the system.',
-  INVALID_NUMERIC:
-    'Discount value, usage limit, or minimum spend must be valid positive numbers.',
-  USAGE_LIMIT_BELOW_USAGE_COUNT:
-    'Usage limit cannot be lower than the recorded redemptions count.',
-  INVALID_VALIDITY_PERIOD:
-    'Invalid validity period. Start date must not be later than end date, and end date cannot be in the past.',
-  EXPIRED_REACTIVATION_BLOCKED:
-    'Cannot reactivate an expired coupon. Please update the end date before activating.',
-  UNAUTHORIZED_TOUR_SCOPE:
-    'Selected tours include packages not owned by your tour operator account.',
-  NO_ELIGIBLE_TOURS:
-    'No eligible tours available. At least one owned eligible tour package is required to configure a coupon.',
-  UNAUTHORIZED_OWNER:
-    'Access denied. You can only view and manage coupons for your own tour operator account.',
-  CREATE_SUCCESS: 'Coupon created successfully.',
-  UPDATE_SUCCESS: 'Coupon updated successfully.',
-  DEACTIVATE_SUCCESS: 'Coupon deactivated successfully.',
-  ACTIVATE_SUCCESS: 'Coupon reactivated successfully.',
-  SYSTEM_ERROR: 'Unable to save changes due to a system error. Please try again later.',
-  PENDING_BE_INTEGRATION:
-    'Backend coupon endpoints are currently under development (PENDING_BE_INTEGRATION).',
-  NOT_FOUND: 'The requested coupon was not found.',
+  REQUIRED_FIELD: couponVi.errors.requiredField,
+  NAME_TOO_LONG: couponVi.errors.nameTooLong,
+  REQUIRED_SUMMARY: couponVi.errors.requiredSummary,
+  DUPLICATE_CODE: couponVi.errors.duplicateCode,
+  INVALID_NUMERIC: couponVi.errors.invalidNumeric,
+  USAGE_LIMIT_BELOW_USAGE_COUNT: couponVi.errors.usageLimitBelowCount,
+  INVALID_VALIDITY_PERIOD: couponVi.errors.invalidValidityPeriod,
+  EXPIRED_REACTIVATION_BLOCKED: couponVi.errors.expiredReactivationBlocked,
+  UNAUTHORIZED_TOUR_SCOPE: couponVi.errors.unauthorizedTourScope,
+  NO_ELIGIBLE_TOURS: couponVi.errors.noEligibleTours,
+  UNAUTHORIZED_OWNER: couponVi.errors.unauthorizedOwner,
+  CREATE_SUCCESS: couponVi.create.notices.success,
+  UPDATE_SUCCESS: couponVi.update.notices.success,
+  DEACTIVATE_SUCCESS: couponVi.update.notices.statusSuccess,
+  ACTIVATE_SUCCESS: couponVi.update.notices.statusSuccess,
+  SYSTEM_ERROR: couponVi.errors.systemError,
+  PENDING_BE_INTEGRATION: couponVi.errors.pendingBe,
+  NOT_FOUND: couponVi.errors.notFound,
 } as const;

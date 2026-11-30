@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type {
@@ -8,9 +8,7 @@ import type {
   EligibleTourDto,
   UpdateCouponPayload,
 } from '../types/couponLifecycle';
-import {
-  resolveCouponReturnUrl,
-} from '../routes';
+import { resolveCouponReturnUrl } from '../routes';
 import {
   activateCoupon,
   deactivateCoupon,
@@ -22,7 +20,7 @@ import {
 } from '../services/operatorCouponService';
 import { OperatorCouponStatusBadge } from './OperatorCouponStatusBadge';
 import { DeactivateCouponDialog } from './DeactivateCouponDialog';
-import { couponEn } from '../resources/en';
+import { couponVi } from '../resources/vi';
 import { toVietnamDateTimeInput, vietnamDateTimeToUtc } from '../services/couponDateTime';
 
 interface UpdateCouponViewProps {
@@ -32,12 +30,14 @@ interface UpdateCouponViewProps {
 }
 
 function formatCurrency(amount: number): string {
+  if (!Number.isFinite(amount)) return '0 ₫';
   return new Intl.NumberFormat('vi-VN').format(amount) + ' ₫';
 }
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '';
-  const parts = dateStr.split('-');
+  const dateOnly = dateStr.split('T')[0];
+  const parts = dateOnly.split('-');
   if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
   return dateStr;
 }
@@ -49,6 +49,7 @@ export function UpdateCouponView({
 }: UpdateCouponViewProps) {
   const searchParams = useSearchParams();
   const returnUrl = resolveCouponReturnUrl(searchParams?.get('returnUrl'));
+  const validToInputRef = useRef<HTMLInputElement>(null);
 
   const [coupon, setCoupon] = useState<CouponDto>(initialCoupon);
   const [now] = useState(() => Date.now());
@@ -73,9 +74,10 @@ export function UpdateCouponView({
   const [validFrom, setValidFrom] = useState(coupon.validFromUtc ? toVietnamDateTimeInput(coupon.validFromUtc) : coupon.validFrom);
   const [validTo, setValidTo] = useState(coupon.validToUtc ? toVietnamDateTimeInput(coupon.validToUtc) : coupon.validTo);
 
-  // Scope
+  // Scope + tour search
   const [appliesToAllTours, setAppliesToAllTours] = useState(coupon.appliesToAllTours);
   const [selectedTourIds, setSelectedTourIds] = useState<string[]>(coupon.appliedTourIds || []);
+  const [tourQuery, setTourQuery] = useState('');
 
   // Validation & feedback
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -97,6 +99,21 @@ export function UpdateCouponView({
     );
   };
 
+  const handleSelectAllTours = () => {
+    setAppliesToAllTours(false);
+    setSelectedTourIds(eligibleTours.map((t) => t.id));
+  };
+
+  const handleClearTours = () => {
+    setAppliesToAllTours(false);
+    setSelectedTourIds([]);
+  };
+
+  const focusValidTo = () => {
+    validToInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    validToInputRef.current?.focus();
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
@@ -104,14 +121,16 @@ export function UpdateCouponView({
 
     const fromUtc = coupon.validFromUtc
       ? validFrom === toVietnamDateTimeInput(coupon.validFromUtc)
-        ? coupon.validFromUtc : vietnamDateTimeToUtc(validFrom)
+        ? coupon.validFromUtc
+        : vietnamDateTimeToUtc(validFrom)
       : validFrom;
     const toUtc = coupon.validToUtc
       ? validTo === toVietnamDateTimeInput(coupon.validToUtc)
-        ? coupon.validToUtc : vietnamDateTimeToUtc(validTo)
+        ? coupon.validToUtc
+        : vietnamDateTimeToUtc(validTo)
       : validTo;
     if (!fromUtc || !toUtc) {
-      setErrors({ validTo: couponEn.errors.invalidVietnamDateTime });
+      setErrors({ validTo: couponVi.errors.invalidVietnamDateTime });
       return;
     }
 
@@ -162,21 +181,22 @@ export function UpdateCouponView({
         setSelectedTourIds(res.data.appliedTourIds);
         setServerNotice({
           tone: 'success',
-          message: coupon.status === 'Expired' && res.data.status === 'Inactive'
-            ? couponEn.update.notices.expiredExtension
-            : res.message || couponEn.update.notices.success,
+          message:
+            coupon.status === 'Expired' && res.data.status === 'Inactive'
+              ? couponVi.update.notices.expiredExtension
+              : res.message || couponVi.update.notices.success,
         });
       } else if (res.status === 'VALIDATION_ERROR' && res.errors) {
         setErrors(res.errors);
         setServerNotice({
           tone: 'error',
-          message: res.message || couponEn.update.notices.genericError,
+          message: res.message || couponVi.update.notices.genericError,
         });
       } else {
         setConflict(res.status === 'CONFLICT');
         setServerNotice({
           tone: 'error',
-          message: res.message || couponEn.update.notices.genericError,
+          message: res.message || couponVi.update.notices.genericError,
         });
       }
     } finally {
@@ -187,7 +207,7 @@ export function UpdateCouponView({
   const handleReloadAfterConflict = async () => {
     const result = await getOperatorCouponById(coupon.id, { currentUserId });
     if (result.status !== 'SUCCESS' || !result.data) {
-      setServerNotice({ tone: 'error', message: result.message || couponEn.update.notices.genericError });
+      setServerNotice({ tone: 'error', message: result.message || couponVi.update.notices.genericError });
       return;
     }
     const latest = result.data;
@@ -221,13 +241,13 @@ export function UpdateCouponView({
         setDialogOpen(false);
         setServerNotice({
           tone: 'success',
-          message: res.message || couponEn.update.notices.statusSuccess,
+          message: res.message || couponVi.update.notices.statusSuccess,
         });
       } else {
         setDialogOpen(false);
         setServerNotice({
           tone: 'error',
-          message: res.message || couponEn.update.notices.genericError,
+          message: res.message || couponVi.update.notices.genericError,
         });
       }
     } finally {
@@ -235,42 +255,77 @@ export function UpdateCouponView({
     }
   };
 
-  const remainingUsages = coupon.usageLimit === null ? null : Math.max(0, coupon.usageLimit - coupon.usageCount);
+  const parsedLimit = usageUnlimited || usageLimit.trim() === '' ? null : Number(usageLimit);
+  const remainingUsages =
+    parsedLimit === null || !Number.isFinite(parsedLimit)
+      ? null
+      : Math.max(0, parsedLimit - coupon.usageCount);
+  const usagePct =
+    parsedLimit && parsedLimit > 0
+      ? Math.min(100, Math.round((coupon.usageCount / parsedLimit) * 100))
+      : 0;
+
   const expired = coupon.validToUtc ? Date.parse(coupon.validToUtc) <= now : isCouponExpired(coupon.validTo);
   const effectiveStatus = coupon.validFromUtc ? coupon.status : deriveCouponTemporalStatus(coupon);
   const startPassed = Boolean(coupon.validFromUtc && Date.parse(coupon.validFromUtc) <= now);
 
+  const visibleTours = useMemo(() => {
+    const q = tourQuery.trim().toLowerCase();
+    if (!q) return eligibleTours;
+    return eligibleTours.filter((t) =>
+      `${t.title} ${t.destination ?? ''} ${t.tourCode}`.toLowerCase().includes(q)
+    );
+  }, [eligibleTours, tourQuery]);
+
+  const numericDiscount = discountValue.trim() !== '' ? Number(discountValue) : 0;
+  const numericCap = maxDiscountAmount.trim() !== '' ? Number(maxDiscountAmount) : null;
+  const numericMinSpend = minSpend.trim() !== '' ? Number(minSpend) : 0;
+  const discountHeadline =
+    coupon.discountType === 'Percentage'
+      ? `Giảm ${Number.isFinite(numericDiscount) ? numericDiscount : 0}%${
+          numericCap && Number.isFinite(numericCap) ? ` · Tối đa ${formatCurrency(numericCap)}` : ''
+        }`
+      : `Giảm ${formatCurrency(Number.isFinite(numericDiscount) ? numericDiscount : 0)}`;
+
+  const selectedScopeCount = appliesToAllTours ? eligibleTours.length : selectedTourIds.length;
+  const discountTypeShort =
+    coupon.discountType === 'Percentage'
+      ? couponVi.create.fields.discountTypePercentage
+      : couponVi.create.fields.discountTypeFlat;
+
   return (
-    <div className="space-y-6">
-      {/* Back / Navigation Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 pb-24">
+      {/* Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
             href={returnUrl}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition"
-            aria-label={couponEn.update.backAria}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DCE2DD] bg-white text-[#1C2928] hover:bg-[#E8F0EA] transition"
+            aria-label={couponVi.update.backAria}
           >
             <span className="material-symbols-outlined text-[20px]">arrow_back</span>
           </Link>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-extrabold text-[#1C2928] sm:text-2xl">
-                {couponEn.update.title.replace('{code}', coupon.couponCode)}
+                {couponVi.update.title.replace('{code}', coupon.couponCode)}
               </h1>
               <OperatorCouponStatusBadge status={effectiveStatus} />
             </div>
-            <p className="text-xs text-slate-500">{couponEn.update.subtitle}</p>
+            <p className="text-xs text-[#5B6E69]">{couponVi.update.subtitle}</p>
           </div>
         </div>
 
-        {/* Status Action Button */}
+        {/* Top-Right Status Action */}
         {expired ? (
-          <span
-            role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800"
+          <button
+            type="button"
+            onClick={focusValidTo}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-[#FEF7EC] px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
           >
-            {couponEn.update.statusAction.expiredBlocked}
-          </span>
+            <span className="material-symbols-outlined text-[16px]">schedule</span>
+            <span>{couponVi.update.statusAction.extendNow}</span>
+          </button>
         ) : coupon.status === 'Inactive' ? (
           <button
             type="button"
@@ -278,9 +333,10 @@ export function UpdateCouponView({
               setDialogAction('activate');
               setDialogOpen(true);
             }}
-            className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#B6E7D3] bg-[#E5F6EF] px-4 py-2 text-xs font-bold text-[#0E7A56] hover:bg-emerald-100 transition"
           >
-            {couponEn.update.statusAction.activate}
+            <span className="material-symbols-outlined text-[18px]">play_circle</span>
+            <span>{couponVi.update.statusAction.activate}</span>
           </button>
         ) : (
           <button
@@ -289,140 +345,143 @@ export function UpdateCouponView({
               setDialogAction('deactivate');
               setDialogOpen(true);
             }}
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-[#C8233F] hover:bg-rose-100 transition"
           >
-            {couponEn.update.statusAction.deactivate}
+            <span className="material-symbols-outlined text-[18px]">pause_circle</span>
+            <span>{couponVi.update.statusAction.deactivate}</span>
           </button>
         )}
       </div>
 
-      {/* Server Notice Feedback */}
-      {serverNotice && (
-        <div
-          role="alert"
-          className={`rounded-2xl border p-4 text-xs font-bold ${
-            serverNotice.tone === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : serverNotice.tone === 'pending'
-                ? 'border-blue-200 bg-blue-50 text-blue-800'
-                : 'border-rose-200 bg-rose-50 text-rose-800'
-          }`}
-        >
-          {serverNotice.message}
-        </div>
-      )}
-      {conflict && (
-        <button type="button" onClick={handleReloadAfterConflict}
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">
-          {couponEn.update.actions.reloadLatest}
-        </button>
-      )}
-
-      {/* Usage Information Metric Area */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {coupon.validFromUtc ? couponEn.update.metrics.occupied : couponEn.list.kpi.redemptions}
-          </p>
-          <p className="mt-1 text-xl font-black text-[#1C2928] sm:text-2xl">
-            {coupon.usageCount}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            {coupon.usageLimit === null
-              ? couponEn.update.metrics.unlimited
-              : couponEn.update.metrics.limitMaximum.replace('{limit}', String(coupon.usageLimit))}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {couponEn.update.metrics.remaining}
-          </p>
-          <p className="mt-1 text-xl font-black text-[#174B4A] sm:text-2xl">
-            {remainingUsages === null ? couponEn.update.metrics.unlimited : remainingUsages}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">{couponEn.update.metrics.available}</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {couponEn.list.table.status}
-          </p>
-          <div className="mt-2">
-            <OperatorCouponStatusBadge status={effectiveStatus} />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {couponEn.list.table.validityPeriod}
-          </p>
-          <p className="mt-1 text-sm font-bold text-slate-800 sm:text-base">
-            {formatDate(coupon.validTo)}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            {couponEn.update.metrics.from.replace('{date}', formatDate(coupon.validFrom))}
-          </p>
-        </div>
-      </div>
-
-      {/* Booking Preservation Notice */}
-      {coupon.usageCount > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-xs">
-          <div className="flex items-start gap-3">
-            <span className="material-symbols-outlined text-[20px] text-amber-600 shrink-0">
-              history
-            </span>
-            <div className="space-y-1">
-              <p className="font-extrabold">{couponEn.update.bookingPreservation.title}</p>
-              <p className="text-amber-800 leading-relaxed">
-                {coupon.validFromUtc
-                  ? couponEn.update.bookingPreservation.occupied
-                  : couponEn.update.bookingPreservation.redeemed.replace(
-                    '{count}', String(coupon.usageCount)
-                  )}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Form Area */}
+      {/* 2-Column Main Form: Left Form (8 cols) + Right Live Voucher Preview & Sticky Actions (4 cols) */}
       <form
         onSubmit={handleSave}
         noValidate
-        aria-label={couponEn.update.formAriaLabel}
+        aria-label={couponVi.update.formAriaLabel}
         aria-busy={saving}
-        className="grid grid-cols-1 gap-6 lg:grid-cols-3"
+        className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"
       >
-        {/* Left Column: Form Fields (Span 2) */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-4">
-            <h2 className="text-sm font-extrabold text-[#1C2928] border-b border-slate-100 pb-3">
-              1. {couponEn.create.sections.general}
-            </h2>
+        {/* Left Column */}
+        <div className="space-y-5 lg:col-span-8">
+          {/* Server Notice Feedback */}
+          {serverNotice && (
+            <div
+              role="alert"
+              className={`rounded-2xl border p-4 text-xs font-bold ${
+                serverNotice.tone === 'success'
+                  ? 'border-[#B6E7D3] bg-[#E5F6EF] text-[#0E7A56]'
+                  : serverNotice.tone === 'pending'
+                    ? 'border-blue-200 bg-blue-50 text-blue-800'
+                    : 'border-rose-200 bg-rose-50 text-[#C8233F]'
+              }`}
+            >
+              {serverNotice.message}
+            </div>
+          )}
+          {conflict && (
+            <button
+              type="button"
+              onClick={handleReloadAfterConflict}
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
+            >
+              {couponVi.update.actions.reloadLatest}
+            </button>
+          )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Read-Only Coupon Code */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {couponEn.create.fields.couponCode}
-                </label>
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                  <span className="material-symbols-outlined text-[18px] text-slate-400">lock</span>
-                  <span className="font-mono text-xs font-black tracking-wider text-slate-800">
-                    {coupon.couponCode}
+          {/* Expired Action Guidance Banner */}
+          {expired && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-[#FEF7EC] p-4 text-xs text-amber-950"
+            >
+              <div className="flex items-start gap-3">
+                <span className="material-symbols-outlined shrink-0 text-[20px] text-amber-700">
+                  warning
+                </span>
+                <div>
+                  <p className="font-extrabold">
+                    {couponVi.update.expiredBanner.title.replace('{date}', formatDate(coupon.validTo))}
+                  </p>
+                  <p className="mt-0.5 leading-relaxed text-amber-900/90">
+                    {couponVi.update.expiredBanner.body}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={focusValidTo}
+                className="shrink-0 rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-800 transition"
+              >
+                {couponVi.update.statusAction.extendNow}
+              </button>
+            </div>
+          )}
+
+          {/* Booking Preservation Notice */}
+          {coupon.usageCount > 0 && (
+            <div className="rounded-2xl border border-[#E5D3B3] bg-[#FDF8EE] px-4 py-3.5 text-xs text-[#6B4610] shadow-xs">
+              <div className="flex items-start gap-3">
+                <span className="material-symbols-outlined shrink-0 text-[20px] text-[#B45309]">
+                  verified_user
+                </span>
+                <div className="space-y-0.5">
+                  <p className="font-extrabold">
+                    {couponVi.update.bookingPreservation.title.replace('{count}', String(coupon.usageCount))}
+                  </p>
+                  <p className="leading-relaxed text-[#7A5318]">
+                    {coupon.validFromUtc
+                      ? couponVi.update.bookingPreservation.occupied
+                      : couponVi.update.bookingPreservation.redeemed.replace(
+                          '{count}',
+                          String(coupon.usageCount)
+                        )}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 1. Thông tin ưu đãi */}
+          <section className="space-y-4 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEFE9] pb-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0EA] text-[#174B4A]">
+                  <span className="material-symbols-outlined text-[18px]">local_offer</span>
+                </span>
+                <h2 className="text-sm font-extrabold text-[#1C2928]">
+                  1. {couponVi.create.sections.general}
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE2DD] bg-[#F4F5F2] px-2.5 py-1 text-[11px] font-semibold text-[#536560]">
+                <span className="material-symbols-outlined text-[14px]">lock</span>
+                {couponVi.update.immutableBadge}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              {/* Read-Only Coupon Code + Discount Type */}
+              <div className="sm:col-span-5">
+                <span className="mb-1 block text-xs font-bold text-[#536560]">
+                  {couponVi.create.fields.couponCode} · {couponVi.update.discountTypeLabel}
+                </span>
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="material-symbols-outlined text-[16px] text-[#5B6E69]">lock</span>
+                    <span className="truncate font-mono text-xs font-black tracking-wider text-[#174B4A]">
+                      {coupon.couponCode}
+                    </span>
+                  </div>
+                  <span className="shrink-0 rounded-md border border-[#DCE2DD] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#536560]">
+                    {discountTypeShort}
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">
-                  {couponEn.update.couponCodeNote}
-                </p>
+                <p className="mt-1 text-[11px] text-[#5B6E69]">{couponVi.update.couponCodeNote}</p>
               </div>
 
               {/* Coupon Name */}
-              <div>
-                <label htmlFor="couponName" className="block text-xs font-bold text-slate-700 mb-1">
-                  {couponEn.create.fields.name} <span className="text-rose-600">*</span>
+              <div className="sm:col-span-7">
+                <label htmlFor="couponName" className="mb-1 block text-xs font-bold text-[#1C2928]">
+                  {couponVi.create.fields.name} <span className="text-[#C8233F]">*</span>
                 </label>
                 <input
                   id="couponName"
@@ -430,46 +489,55 @@ export function UpdateCouponView({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   maxLength={120}
+                  placeholder={couponVi.create.fields.namePlaceholder}
                   aria-invalid={Boolean(errors.name)}
                   aria-describedby={errors.name ? 'couponName-error' : undefined}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
-                    errors.name ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-white'
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs font-semibold text-[#1C2928] transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                    errors.name ? 'border-[#C8233F] bg-rose-50/30' : 'border-[#DCE2DD] bg-white'
                   }`}
                 />
                 {errors.name && (
-                  <p id="couponName-error" role="alert" className="mt-1 text-xs font-bold text-rose-600">
+                  <p id="couponName-error" role="alert" className="mt-1 text-xs font-bold text-[#C8233F]">
                     {errors.name}
                   </p>
                 )}
               </div>
             </div>
 
-            <p className="text-xs font-bold text-slate-700">
-              {couponEn.update.discountTypeLabel}: <span className="font-mono text-slate-900">{coupon.discountType}</span>
-              <span className="ml-2 text-slate-500">({couponEn.update.readOnly})</span>
-            </p>
-
-            {/* Discount Values */}
+            {/* Discount Values with unit suffix + Vietnamese formatted helper */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label htmlFor="discountValue" className="block text-xs font-bold text-slate-700 mb-1">
-                  {couponEn.create.fields.discountValue} <span className="text-rose-600">*</span>
+                <label htmlFor="discountValue" className="mb-1 block text-xs font-bold text-[#1C2928]">
+                  {coupon.discountType === 'Percentage'
+                    ? couponVi.create.fields.discountValuePercentage
+                    : couponVi.create.fields.discountValueFlat}{' '}
+                  <span className="text-[#C8233F]">*</span>
                 </label>
-                <input
-                  id="discountValue"
-                  type="number"
-                  min="1"
-                  max={coupon.discountType === 'Percentage' ? 100 : undefined}
-                  value={discountValue}
-                  onChange={(e) => setDiscountValue(e.target.value)}
-                  aria-invalid={Boolean(errors.discountValue)}
-                  aria-describedby={errors.discountValue ? 'discountValue-error' : undefined}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs font-bold transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
-                    errors.discountValue ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-white'
-                  }`}
-                />
+                <div className="relative">
+                  <input
+                    id="discountValue"
+                    type="number"
+                    min="1"
+                    max={coupon.discountType === 'Percentage' ? 100 : undefined}
+                    value={discountValue}
+                    onChange={(e) => setDiscountValue(e.target.value)}
+                    aria-invalid={Boolean(errors.discountValue)}
+                    aria-describedby={errors.discountValue ? 'discountValue-error' : undefined}
+                    className={`w-full rounded-xl border py-2.5 pl-3.5 pr-9 text-xs font-extrabold text-[#1C2928] transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                      errors.discountValue ? 'border-[#C8233F] bg-rose-50/30' : 'border-[#DCE2DD] bg-white'
+                    }`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#5B6E69]">
+                    {coupon.discountType === 'Percentage' ? '%' : '₫'}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#5B6E69]">
+                  {coupon.discountType === 'Percentage'
+                    ? couponVi.create.fields.discountValuePercentageHelp
+                    : `= ${formatCurrency(numericDiscount)}`}
+                </p>
                 {errors.discountValue && (
-                  <p id="discountValue-error" role="alert" className="mt-1 text-xs font-bold text-rose-600">
+                  <p id="discountValue-error" role="alert" className="mt-1 text-xs font-bold text-[#C8233F]">
                     {errors.discountValue}
                   </p>
                 )}
@@ -477,24 +545,34 @@ export function UpdateCouponView({
 
               {coupon.discountType === 'Percentage' && (
                 <div>
-                  <label htmlFor="maxDiscountAmount" className="block text-xs font-bold text-slate-700 mb-1">
-                    {couponEn.create.fields.maxDiscountAmount} <span className="text-rose-600">*</span>
+                  <label htmlFor="maxDiscountAmount" className="mb-1 block text-xs font-bold text-[#1C2928]">
+                    {couponVi.create.fields.maxDiscountAmount} <span className="text-[#C8233F]">*</span>
                   </label>
-                  <input
-                    id="maxDiscountAmount"
-                    type="number"
-                    min="0"
-                    step="10000"
-                    value={maxDiscountAmount}
-                    onChange={(e) => setMaxDiscountAmount(e.target.value)}
-                    aria-invalid={Boolean(errors.maxDiscountAmount)}
-                    aria-describedby={errors.maxDiscountAmount ? 'maxDiscountAmount-error' : undefined}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 text-xs transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
-                      errors.maxDiscountAmount ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-white'
-                    }`}
-                  />
+                  <div className="relative">
+                    <input
+                      id="maxDiscountAmount"
+                      type="number"
+                      min="0"
+                      step="10000"
+                      value={maxDiscountAmount}
+                      onChange={(e) => setMaxDiscountAmount(e.target.value)}
+                      aria-invalid={Boolean(errors.maxDiscountAmount)}
+                      aria-describedby={errors.maxDiscountAmount ? 'maxDiscountAmount-error' : undefined}
+                      className={`w-full rounded-xl border py-2.5 pl-3.5 pr-8 text-xs font-bold text-[#1C2928] transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                        errors.maxDiscountAmount ? 'border-[#C8233F] bg-rose-50/30' : 'border-[#DCE2DD] bg-white'
+                      }`}
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#5B6E69]">
+                      ₫
+                    </span>
+                  </div>
+                  {numericCap !== null && Number.isFinite(numericCap) && (
+                    <p className="mt-1 text-[11px] font-semibold text-[#174B4A]">
+                      = {formatCurrency(numericCap)}
+                    </p>
+                  )}
                   {errors.maxDiscountAmount && (
-                    <p id="maxDiscountAmount-error" role="alert" className="mt-1 text-xs font-bold text-rose-600">
+                    <p id="maxDiscountAmount-error" role="alert" className="mt-1 text-xs font-bold text-[#C8233F]">
                       {errors.maxDiscountAmount}
                     </p>
                   )}
@@ -502,117 +580,55 @@ export function UpdateCouponView({
               )}
 
               <div>
-                <label htmlFor="minSpend" className="block text-xs font-bold text-slate-700 mb-1">
-                  {couponEn.create.fields.minSpend}
+                <label htmlFor="minSpend" className="mb-1 block text-xs font-bold text-[#1C2928]">
+                  {couponVi.create.fields.minSpend}
                 </label>
-                <input
-                  id="minSpend"
-                  type="number"
-                  min="0"
-                  step="50000"
-                  value={minSpend}
-                  onChange={(e) => setMinSpend(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]"
-                />
+                <div className="relative">
+                  <input
+                    id="minSpend"
+                    type="number"
+                    min="0"
+                    step="50000"
+                    value={minSpend}
+                    onChange={(e) => setMinSpend(e.target.value)}
+                    className="w-full rounded-xl border border-[#DCE2DD] bg-white py-2.5 pl-3.5 pr-8 text-xs font-bold text-[#1C2928] transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#5B6E69]">
+                    ₫
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#5B6E69]">= {formatCurrency(numericMinSpend)}</p>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Usage Limit & Validity */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-4">
-            <h2 className="text-sm font-extrabold text-[#1C2928] border-b border-slate-100 pb-3">
-              2. {couponEn.create.sections.validity}
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Usage Limit with floor check */}
-              <div>
-                <label htmlFor="usageLimit" className="block text-xs font-bold text-slate-700 mb-1">
-                  {couponEn.create.fields.usageLimit}
-                </label>
-                <label className="mb-2 flex items-center gap-2 text-xs text-slate-700">
-                  <input type="checkbox" checked={usageUnlimited} onChange={(e) => setUsageUnlimited(e.target.checked)} />
-                  {couponEn.update.usage.unlimited}
-                </label>
-                <input
-                  id="usageLimit"
-                  type="number"
-                  min={Math.max(1, coupon.usageCount)}
-                  step={1}
-                  value={usageLimit}
-                  disabled={usageUnlimited}
-                  onChange={(e) => setUsageLimit(e.target.value)}
-                  aria-invalid={Boolean(errors.usageLimit)}
-                  aria-describedby={errors.usageLimit ? 'usageLimit-error' : 'usageLimit-desc'}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs font-bold transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
-                    errors.usageLimit ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-white'
-                  }`}
-                />
-                <p id="usageLimit-desc" className="mt-1 text-[11px] text-slate-400">
-                  {coupon.validFromUtc
-                    ? couponEn.update.usage.occupiedMinimum.replace('{count}', String(coupon.usageCount))
-                    : couponEn.update.usage.redeemedMinimum.replace('{count}', String(coupon.usageCount))}
-                </p>
-                {!usageUnlimited
-                  && usageLimit.trim() !== ''
-                  && Number(usageLimit) === coupon.usageCount && (
-                  <p role="status" className="mt-1 text-[11px] font-semibold text-amber-700">
-                    {couponEn.update.usage.currentlyFull}
-                  </p>
-                )}
-                {errors.usageLimit && (
-                  <p id="usageLimit-error" role="alert" className="mt-1 text-xs font-bold text-rose-600">
-                    {errors.usageLimit}
-                  </p>
-                )}
+          {/* 2. Thời gian hiệu lực & Giới hạn lượt dùng */}
+          <section className="space-y-4 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEFE9] pb-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0EA] text-[#174B4A]">
+                  <span className="material-symbols-outlined text-[18px]">event</span>
+                </span>
+                <h2 className="text-sm font-extrabold text-[#1C2928]">
+                  2. {couponVi.create.sections.validity}
+                </h2>
               </div>
-
-              <div>
-                <label
-                  htmlFor="usageLimitPerTraveler"
-                  className="block text-xs font-bold text-slate-700 mb-1"
-                >
-                  {couponEn.create.fields.usageLimitPerTraveler}
-                </label>
-                <label className="mb-2 flex items-center gap-2 text-xs text-slate-700">
-                  <input type="checkbox" checked={perUserUnlimited} onChange={(e) => setPerUserUnlimited(e.target.checked)} />
-                  {couponEn.update.usage.unlimitedPerTraveler}
-                </label>
-                <input
-                  id="usageLimitPerTraveler"
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={usageLimitPerTraveler}
-                  disabled={perUserUnlimited}
-                  onChange={(e) => setUsageLimitPerTraveler(e.target.value)}
-                  aria-invalid={Boolean(errors.usageLimitPerTraveler)}
-                  aria-describedby={
-                    errors.usageLimitPerTraveler ? 'usageLimitPerTraveler-error' : undefined
-                  }
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
-                    errors.usageLimitPerTraveler
-                      ? 'border-rose-400 bg-rose-50/30'
-                      : 'border-slate-200 bg-white'
-                  }`}
-                />
-                {errors.usageLimitPerTraveler && (
-                  <p
-                    id="usageLimitPerTraveler-error"
-                    role="alert"
-                    className="mt-1 text-xs font-bold text-rose-600"
-                  >
-                    {errors.usageLimitPerTraveler}
-                  </p>
-                )}
-              </div>
+              <span className="text-[11px] font-semibold text-[#5B6E69]">{couponVi.update.timezone}</span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="validFrom" className="block text-xs font-bold text-slate-700 mb-1">
-                  {couponEn.create.fields.validFrom} {coupon.validFromUtc ? `(${couponEn.update.timezone})` : ''} <span className="text-rose-600">*</span>
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label htmlFor="validFrom" className="text-xs font-bold text-[#1C2928]">
+                    {couponVi.create.fields.validFrom} <span className="text-[#C8233F]">*</span>
+                  </label>
+                  {startPassed && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B6E69]">
+                      <span className="material-symbols-outlined text-[14px]">lock</span>
+                      {couponVi.update.startLockedBadge}
+                    </span>
+                  )}
+                </div>
                 <input
                   id="validFrom"
                   type={coupon.validFromUtc ? 'datetime-local' : 'date'}
@@ -621,64 +637,203 @@ export function UpdateCouponView({
                   onChange={(e) => setValidFrom(e.target.value)}
                   aria-invalid={Boolean(errors.validFrom)}
                   aria-describedby={errors.validFrom ? 'validFrom-error' : undefined}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]"
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                    startPassed
+                      ? 'border-[#DCE2DD] bg-[#F4F5F2] text-[#7A8B86] cursor-not-allowed'
+                      : 'border-[#DCE2DD] bg-white text-[#1C2928]'
+                  }`}
                 />
-                {errors.validFrom && <p id="validFrom-error" role="alert" className="mt-1 text-xs font-bold text-rose-600">{errors.validFrom}</p>}
+                {errors.validFrom && (
+                  <p id="validFrom-error" role="alert" className="mt-1 text-xs font-bold text-[#C8233F]">
+                    {errors.validFrom}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label htmlFor="validTo" className="block text-xs font-bold text-slate-700 mb-1">
-                  {couponEn.create.fields.validTo} {coupon.validToUtc ? `(${couponEn.update.timezone})` : ''} <span className="text-rose-600">*</span>
+                <label htmlFor="validTo" className="mb-1 block text-xs font-bold text-[#1C2928]">
+                  {couponVi.create.fields.validTo} <span className="text-[#C8233F]">*</span>
                 </label>
                 <input
+                  ref={validToInputRef}
                   id="validTo"
                   type={coupon.validToUtc ? 'datetime-local' : 'date'}
                   value={validTo}
                   onChange={(e) => setValidTo(e.target.value)}
                   aria-invalid={Boolean(errors.validTo)}
                   aria-describedby={errors.validTo ? 'validTo-error' : undefined}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
-                    errors.validTo ? 'border-rose-400 bg-rose-50/30' : 'border-slate-200 bg-white'
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs font-semibold text-[#1C2928] transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                    errors.validTo ? 'border-[#C8233F] bg-rose-50/30' : 'border-[#DCE2DD] bg-white'
                   }`}
                 />
                 {errors.validTo && (
-                  <p id="validTo-error" role="alert" className="mt-1 text-xs font-bold text-rose-600">
+                  <p id="validTo-error" role="alert" className="mt-1 text-xs font-bold text-[#C8233F]">
                     {errors.validTo}
                   </p>
                 )}
               </div>
             </div>
-          </div>
 
-          {/* Tour Scope */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-4">
-            <h2 className="text-sm font-extrabold text-[#1C2928] border-b border-slate-100 pb-3">
-              3. {couponEn.create.sections.scope}
-            </h2>
+            <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label htmlFor="usageLimit" className="text-xs font-bold text-[#1C2928]">
+                    {couponVi.create.fields.usageLimit}
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#536560]">
+                    <input
+                      type="checkbox"
+                      checked={usageUnlimited}
+                      onChange={(e) => setUsageUnlimited(e.target.checked)}
+                      className="accent-[#174B4A]"
+                    />
+                    {couponVi.update.usage.unlimited}
+                  </label>
+                </div>
+                <input
+                  id="usageLimit"
+                  type="number"
+                  min={Math.max(1, coupon.usageCount)}
+                  step={1}
+                  value={usageLimit}
+                  disabled={usageUnlimited}
+                  placeholder={usageUnlimited ? couponVi.update.usage.unlimited : undefined}
+                  onChange={(e) => setUsageLimit(e.target.value)}
+                  aria-invalid={Boolean(errors.usageLimit)}
+                  aria-describedby={errors.usageLimit ? 'usageLimit-error' : 'usageLimit-desc'}
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs font-bold transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                    errors.usageLimit
+                      ? 'border-[#C8233F] bg-rose-50/30 text-[#1C2928]'
+                      : usageUnlimited
+                        ? 'border-[#DCE2DD] bg-[#F4F5F2] text-[#7A8B86]'
+                        : 'border-[#DCE2DD] bg-white text-[#1C2928]'
+                  }`}
+                />
+                <p id="usageLimit-desc" className="mt-1 text-[11px] text-[#5B6E69]">
+                  {coupon.validFromUtc
+                    ? couponVi.update.usage.occupiedMinimum.replace('{count}', String(coupon.usageCount))
+                    : couponVi.update.usage.redeemedMinimum.replace('{count}', String(coupon.usageCount))}
+                </p>
+                {!usageUnlimited &&
+                  usageLimit.trim() !== '' &&
+                  Number(usageLimit) === coupon.usageCount && (
+                    <p role="status" className="mt-1 text-[11px] font-semibold text-amber-700">
+                      {couponVi.update.usage.currentlyFull}
+                    </p>
+                  )}
+                {errors.usageLimit && (
+                  <p id="usageLimit-error" role="alert" className="mt-1 text-xs font-bold text-[#C8233F]">
+                    {errors.usageLimit}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label htmlFor="usageLimitPerTraveler" className="text-xs font-bold text-[#1C2928]">
+                    {couponVi.create.fields.usageLimitPerTraveler}
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#536560]">
+                    <input
+                      type="checkbox"
+                      checked={perUserUnlimited}
+                      onChange={(e) => setPerUserUnlimited(e.target.checked)}
+                      className="accent-[#174B4A]"
+                    />
+                    {couponVi.update.usage.unlimitedPerTraveler}
+                  </label>
+                </div>
+                <input
+                  id="usageLimitPerTraveler"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={usageLimitPerTraveler}
+                  disabled={perUserUnlimited}
+                  placeholder={perUserUnlimited ? couponVi.update.usage.unlimitedPerTraveler : undefined}
+                  onChange={(e) => setUsageLimitPerTraveler(e.target.value)}
+                  aria-invalid={Boolean(errors.usageLimitPerTraveler)}
+                  aria-describedby={
+                    errors.usageLimitPerTraveler ? 'usageLimitPerTraveler-error' : undefined
+                  }
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-xs font-bold transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                    errors.usageLimitPerTraveler
+                      ? 'border-[#C8233F] bg-rose-50/30 text-[#1C2928]'
+                      : perUserUnlimited
+                        ? 'border-[#DCE2DD] bg-[#F4F5F2] text-[#7A8B86]'
+                        : 'border-[#DCE2DD] bg-white text-[#1C2928]'
+                  }`}
+                />
+                <p className="mt-1 text-[11px] text-[#5B6E69]">
+                  {couponVi.create.fields.usageLimitPerTravelerHelp}
+                </p>
+                {errors.usageLimitPerTraveler && (
+                  <p
+                    id="usageLimitPerTraveler-error"
+                    role="alert"
+                    className="mt-1 text-xs font-bold text-[#C8233F]"
+                  >
+                    {errors.usageLimitPerTraveler}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Phạm vi Tour áp dụng */}
+          <section className="space-y-4 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEFE9] pb-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F0EA] text-[#174B4A]">
+                  <span className="material-symbols-outlined text-[18px]">tour</span>
+                </span>
+                <h2 className="text-sm font-extrabold text-[#1C2928]">
+                  3. {couponVi.create.sections.scope} ({selectedScopeCount}/{eligibleTours.length})
+                </h2>
+              </div>
+
+              {eligibleTours.length > 0 && (
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={handleSelectAllTours}
+                    className="font-bold text-[#174B4A] hover:underline"
+                  >
+                    {couponVi.create.fields.selectAllTours}
+                  </button>
+                  <span className="text-[#DCE2DD]">&middot;</span>
+                  <button
+                    type="button"
+                    onClick={handleClearTours}
+                    className="font-semibold text-[#5B6E69] hover:underline"
+                  >
+                    {couponVi.create.fields.clearTours}
+                  </button>
+                </div>
+              )}
+            </div>
 
             {eligibleTours.length === 0 && (
               <div
                 role="status"
-                className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-900"
+                className="rounded-xl border border-amber-200 bg-[#FEF7EC] p-3.5 text-xs text-amber-900"
               >
-                <p className="font-extrabold">{couponEn.create.fields.noEligibleToursTitle}</p>
-                <p className="mt-1 text-amber-800 leading-relaxed">
-                  {couponEn.create.fields.noEligibleToursHelp}
+                <p className="font-extrabold">{couponVi.create.fields.noEligibleToursTitle}</p>
+                <p className="mt-1 leading-relaxed text-amber-800">
+                  {couponVi.create.fields.noEligibleToursHelp}
                 </p>
               </div>
             )}
 
-            <p className="text-xs text-slate-600">
-              {couponEn.update.scopeSelection.replace(
-                '{count}', String(appliesToAllTours ? eligibleTours.length : selectedTourIds.length)
-              )}
+            <p className="text-xs text-[#536560]">
+              {couponVi.update.scopeSelection.replace('{count}', String(selectedScopeCount))}
             </p>
 
             <label
               className={`flex items-center gap-2.5 text-xs font-bold ${
                 eligibleTours.length > 0
-                  ? 'text-slate-800 cursor-pointer'
-                  : 'text-slate-400 cursor-not-allowed'
+                  ? 'cursor-pointer text-[#1C2928]'
+                  : 'cursor-not-allowed text-[#9AA8A3]'
               }`}
             >
               <input
@@ -686,87 +841,182 @@ export function UpdateCouponView({
                 checked={appliesToAllTours}
                 disabled={eligibleTours.length === 0}
                 onChange={(e) => setAppliesToAllTours(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-[#174B4A] focus:ring-[#174B4A] disabled:opacity-50"
+                className="h-4 w-4 rounded border-[#DCE2DD] accent-[#174B4A] disabled:opacity-50"
               />
-              <span>{couponEn.create.fields.appliesToAllTours}</span>
+              <span>{couponVi.create.fields.appliesToAllTours}</span>
             </label>
 
-            {!appliesToAllTours && (
-              <div className="space-y-2 pt-2">
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  {couponEn.create.fields.selectedToursCount.replace(
-                    '{count}',
-                    String(selectedTourIds.length)
-                  )}
-                </p>
+            {!appliesToAllTours && eligibleTours.length > 0 && (
+              <div className="space-y-2.5 pt-1">
+                <div className="relative">
+                  <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#5B6E69]">
+                    search
+                  </span>
+                  <input
+                    type="search"
+                    value={tourQuery}
+                    onChange={(e) => setTourQuery(e.target.value)}
+                    placeholder={couponVi.create.fields.searchToursPlaceholder}
+                    className="w-full rounded-xl border border-[#DCE2DD] bg-[#FAF9F5] py-2 pl-9 pr-3 text-xs text-[#1C2928] placeholder:text-[#7A8B86] focus:border-[#174B4A] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
 
-                {eligibleTours.length > 0 && (
-                  <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 p-2">
-                    {eligibleTours.map((tour) => {
-                      const isSelected = selectedTourIds.includes(tour.id);
-                      return (
-                        <label
-                          key={tour.id}
-                          className="flex items-center justify-between p-2 text-xs hover:bg-slate-50 rounded-lg cursor-pointer transition"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => toggleTourSelection(tour.id)}
-                              className="h-4 w-4 rounded border-slate-300 text-[#174B4A] focus:ring-[#174B4A]"
-                            />
-                            <div className="truncate">
-                              <span className="font-bold text-slate-800">{tour.title}</span>
-                              <span className="ml-2 font-mono text-[10px] text-slate-400">
-                                ({tour.tourCode})
-                              </span>
-                            </div>
+                <div className="max-h-60 divide-y divide-[#ECEFE9] overflow-y-auto rounded-xl border border-[#DCE2DD]">
+                  {visibleTours.map((tour) => {
+                    const isSelected = selectedTourIds.includes(tour.id);
+                    return (
+                      <label
+                        key={tour.id}
+                        className={`flex cursor-pointer items-center justify-between gap-3 p-3 text-xs transition ${
+                          isSelected ? 'bg-[#E8F0EA]/45' : 'bg-white hover:bg-[#FAF9F5]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleTourSelection(tour.id)}
+                            className="h-4 w-4 shrink-0 rounded border-[#DCE2DD] accent-[#174B4A]"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-[#1C2928]">{tour.title}</p>
+                            <p className="truncate text-[11px] text-[#5B6E69]">
+                              {tour.destination ? `${tour.destination} · ` : ''}
+                              <span className="font-mono">{tour.tourCode}</span>
+                            </p>
                           </div>
-                          <span className="text-[11px] font-bold text-slate-600 shrink-0 ml-2">
-                            {formatCurrency(tour.basePrice)}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
+                        </div>
+                        <span className="shrink-0 font-extrabold text-[#174B4A]">
+                          {formatCurrency(tour.basePrice)}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
             {errors.appliedTourIds && (
-              <p role="alert" className="text-xs font-bold text-rose-600">
+              <p role="alert" className="text-xs font-bold text-[#C8233F]">
                 {errors.appliedTourIds}
               </p>
             )}
-          </div>
+          </section>
         </div>
 
-        {/* Right Column: Actions */}
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-              {couponEn.update.actions.sectionTitle}
-            </h2>
+        {/* Right Column: Live Coastal Voucher Ticket Preview + Usage Progress + Sticky Actions */}
+        <div className="space-y-4 lg:sticky lg:top-6 lg:col-span-4">
+          <div className="space-y-4 rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5B6E69]">
+                {couponVi.update.preview.sectionTitle}
+              </span>
+              <span className="text-[11px] font-bold text-[#174B4A]">
+                {couponVi.update.preview.liveLabel}
+              </span>
+            </div>
 
-            <button
-              type="submit"
-              disabled={saving || eligibleTours.length === 0}
-              className="w-full rounded-xl bg-[#174B4A] py-3 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {saving ? couponEn.update.actions.saving : couponEn.update.actions.save}
-            </button>
+            {/* Coastal Boarding-Pass Voucher Card */}
+            <div className="overflow-hidden rounded-2xl border border-[#174B4A]/20 shadow-xs">
+              <div className="bg-gradient-to-br from-[#103B39] via-[#174B4A] to-[#1F6361] p-4 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+                    {couponVi.update.preview.brandLabel}
+                  </span>
+                  <span className="rounded-full border border-white/20 bg-white/15 px-2 py-0.5 text-[11px] font-bold">
+                    {effectiveStatus === 'Active'
+                      ? couponVi.statuses.active
+                      : effectiveStatus === 'Inactive'
+                        ? couponVi.statuses.inactive
+                        : effectiveStatus === 'Scheduled'
+                          ? couponVi.statuses.scheduled
+                          : couponVi.statuses.expired}
+                  </span>
+                </div>
+                <p className="mt-2 font-mono text-xl font-black tracking-wider">{coupon.couponCode}</p>
+                <p className="mt-0.5 truncate text-xs font-semibold text-white/90">
+                  {name.trim() || couponVi.update.preview.untitled}
+                </p>
+                <div className="mt-3 border-t border-dashed border-white/25 pt-2.5 text-sm font-extrabold">
+                  {discountHeadline}
+                </div>
+              </div>
+              <div className="space-y-1.5 bg-[#FAF9F5] px-4 py-3 text-xs text-[#536560]">
+                <div className="flex justify-between gap-2">
+                  <span>{couponVi.update.preview.minSpend}</span>
+                  <span className="font-bold text-[#1C2928]">{formatCurrency(numericMinSpend)}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span>{couponVi.update.preview.validUntil}</span>
+                  <span className="font-bold text-[#1C2928]">{formatDate(validTo || coupon.validTo)}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span>{couponVi.update.preview.scope}</span>
+                  <span className="font-bold text-[#174B4A]">
+                    {couponVi.list.table.toursCount.replace('{count}', String(selectedScopeCount))}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-            <span role="status" aria-live="polite" className="sr-only">
-              {saving ? couponEn.update.actions.saving : ''}
-            </span>
+            {/* Compact Usage Progress Gauge */}
+            <div className="space-y-2 rounded-xl border border-[#ECEFE9] bg-[#FAF9F5] p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#1C2928]">{couponVi.update.preview.progressTitle}</span>
+                <span className="font-extrabold text-[#174B4A]">
+                  <span>{coupon.usageCount}</span>
+                  <span> / {parsedLimit === null ? '∞' : parsedLimit}</span>
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#E3E9E4]">
+                <div
+                  className="h-full rounded-full bg-[#174B4A] transition-all"
+                  style={{
+                    width: `${parsedLimit === null ? 0 : Math.max(usagePct, coupon.usageCount > 0 ? 6 : 0)}%`,
+                  }}
+                />
+              </div>
+              <div className="flex justify-between text-[11px] text-[#5B6E69]">
+                <span>
+                  {couponVi.update.preview.remaining}:{' '}
+                  <strong className="text-[#1C2928]">
+                    {remainingUsages === null
+                      ? couponVi.update.metrics.unlimited
+                      : couponVi.update.preview.remainingSlots.replace('{count}', String(remainingUsages))}
+                  </strong>
+                </span>
+                <span>
+                  {couponVi.update.preview.perTraveler}:{' '}
+                  <strong className="text-[#1C2928]">
+                    {perUserUnlimited || !usageLimitPerTraveler.trim()
+                      ? couponVi.update.metrics.unlimited
+                      : couponVi.update.preview.perTravelerTimes.replace('{count}', usageLimitPerTraveler.trim())}
+                  </strong>
+                </span>
+              </div>
+            </div>
 
-            <Link
-              href={returnUrl}
-              className="block w-full text-center rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-            >
-              {couponEn.update.actions.cancel}
-            </Link>
+            {/* Primary & Secondary Actions */}
+            <div className="space-y-2 pt-1">
+              <button
+                type="submit"
+                disabled={saving || eligibleTours.length === 0}
+                className="w-full rounded-xl bg-[#174B4A] py-3 text-xs font-extrabold text-white shadow-xs hover:bg-[#103B39] transition disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {saving ? couponVi.update.actions.saving : couponVi.update.actions.save}
+              </button>
+
+              <span role="status" aria-live="polite" className="sr-only">
+                {saving ? couponVi.update.actions.saving : ''}
+              </span>
+
+              <Link
+                href={returnUrl}
+                className="block w-full rounded-xl border border-[#DCE2DD] bg-white py-2.5 text-center text-xs font-bold text-[#1C2928] hover:bg-[#F7F5EF] transition"
+              >
+                {couponVi.update.actions.cancel}
+              </Link>
+            </div>
           </div>
         </div>
       </form>

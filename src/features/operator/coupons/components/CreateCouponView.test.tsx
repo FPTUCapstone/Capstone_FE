@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateCouponView } from './CreateCouponView';
 import { DEMO_ELIGIBLE_TOURS } from '../data/operatorCouponDemoFixtures';
 import { resetDemoCouponsStore } from '../services/operatorCouponService';
-import { couponEn } from '../resources/en';
+import { couponVi as couponEn } from '../resources/vi';
 
 const mockPush = vi.fn();
 let mockSearchParams = new URLSearchParams('demo=1');
@@ -32,8 +32,8 @@ describe('CreateCouponView (UC-38 Create Coupon)', () => {
     expect(screen.getByLabelText(new RegExp(couponEn.create.fields.name, 'i'))).toBeDefined();
     expect(screen.getByText(couponEn.create.fields.discountTypePercentage)).toBeDefined();
     expect(screen.getByLabelText(new RegExp(couponEn.create.fields.discountValue, 'i'))).toBeDefined();
-    expect(screen.getByLabelText(/Maximum Discount Amount/i)).toBeDefined();
-    expect(screen.getByLabelText(/Minimum Spend/i)).toBeDefined();
+    expect(screen.getByLabelText(couponEn.create.fields.maxDiscountAmount, { exact: false })).toBeDefined();
+    expect(screen.getByLabelText(couponEn.create.fields.minSpend, { exact: false })).toBeDefined();
     expect(screen.getByLabelText(new RegExp(couponEn.create.fields.usageLimit, 'i'))).toBeDefined();
     expect(screen.getByLabelText(new RegExp(couponEn.create.fields.validFrom, 'i'))).toBeDefined();
     expect(screen.getByLabelText(new RegExp(couponEn.create.fields.validTo, 'i'))).toBeDefined();
@@ -83,7 +83,7 @@ describe('CreateCouponView (UC-38 Create Coupon)', () => {
 
     await waitFor(() => {
       const alert = screen.getByRole('alert');
-      expect(alert.textContent).toContain('PENDING_BE_INTEGRATION');
+      expect(alert.textContent).toContain(couponEn.create.notices.productionPending);
     });
     expect(mockPush).not.toHaveBeenCalled();
   });
