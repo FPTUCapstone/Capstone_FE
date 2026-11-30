@@ -7,7 +7,7 @@ import { useWebSession } from '@/features/auth/session/useWebSession';
 import { PartnerWorkspaceLayout } from '@/features/operator/common/components/PartnerWorkspaceLayout';
 import { PageContentContainer } from '@/features/operator/common/components/PageContentContainer';
 import { UpdateCouponView } from '@/features/operator/coupons/components/UpdateCouponView';
-import { couponEn } from '@/features/operator/coupons/resources/en';
+import { couponVi } from '@/features/operator/coupons/resources/vi';
 import { OPERATOR_COUPON_ROUTES } from '@/features/operator/coupons/routes';
 import {
   getEligibleTours,
@@ -69,7 +69,7 @@ function EditCouponContent() {
             setCoupon(null);
             const failed = couponRes.status !== 'SUCCESS' ? couponRes : toursRes;
             setErrorStatus(failed.status);
-            setErrorMessage(failed.message || couponEn.errors.systemError);
+            setErrorMessage(failed.message || couponVi.errors.systemError);
           }
         }
       } catch {
@@ -95,15 +95,15 @@ function EditCouponContent() {
       <PageContentContainer>
         {!isAuthorizedOperator && status !== 'restoring' ? (
           <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-8 text-red-900">
-            <h2 className="text-lg font-bold">{couponEn.page.unauthorizedTitle}</h2>
+            <h2 className="text-lg font-bold">{couponVi.page.unauthorizedTitle}</h2>
             <p className="mt-2 text-sm">{OPERATOR_COUPON_MESSAGES.UNAUTHORIZED_OWNER}</p>
           </div>
         ) : isLoading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500 shadow-xs">
+          <div className="rounded-2xl border border-[#DCE2DD] bg-white p-12 text-center text-[#5B6E69] shadow-xs">
             <span className="material-symbols-outlined animate-spin text-[32px] text-[#174B4A]">
               progress_activity
             </span>
-            <p className="mt-2 text-xs font-bold">{couponEn.page.loadingDetails}</p>
+            <p className="mt-2 text-xs font-bold">{couponVi.page.loadingDetails}</p>
           </div>
         ) : coupon ? (
           <UpdateCouponView
@@ -115,12 +115,12 @@ function EditCouponContent() {
         ) : (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-red-900">
             <h2 className="text-lg font-bold">
-              {errorStatus === 'UNAUTHORIZED' ? couponEn.page.unauthorizedTitle
-                : errorStatus === 'SYSTEM_ERROR' ? couponEn.page.unableToLoadTitle
-                  : couponEn.page.notFoundTitle}
+              {errorStatus === 'UNAUTHORIZED' ? couponVi.page.unauthorizedTitle
+                : errorStatus === 'SYSTEM_ERROR' ? couponVi.page.unableToLoadTitle
+                  : couponVi.page.notFoundTitle}
             </h2>
             <p className="mt-2 text-sm text-red-800">
-              {errorMessage || couponEn.errors.notFound}
+              {errorMessage || couponVi.errors.notFound}
             </p>
             <div className="mt-6">
               <Link
@@ -128,7 +128,7 @@ function EditCouponContent() {
                 className="inline-flex items-center gap-2 rounded-xl bg-red-800 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-red-700"
               >
                 <span className="material-symbols-outlined text-sm">arrow_back</span>
-                {couponEn.page.backToList}
+                {couponVi.page.backToList}
               </Link>
             </div>
           </div>
@@ -142,8 +142,8 @@ export default function EditCouponPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F8FAFC] p-8 text-center text-xs text-slate-500">
-          {couponEn.page.loadingDefault}
+        <div className="min-h-screen bg-[#F7F5EF] p-8 text-center text-xs text-[#5B6E69]">
+          {couponVi.page.loadingDefault}
         </div>
       }
     >
