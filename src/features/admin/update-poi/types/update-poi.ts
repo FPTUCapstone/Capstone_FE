@@ -1,0 +1,61 @@
+import type { EnvironmentSetting, PoiOpeningHour } from '@/features/admin/create-poi/types/poi';
+
+export interface PoiReferences {
+  activeItinerariesCount: number;
+  activeRoutesCount: number;
+  openCommercialBookingsCount: number;
+  hasActiveReferences: boolean;
+  referenceSnapshotToken: string;
+}
+
+export interface AdminPoiDetail {
+  id: number;
+  name: string;
+  categoryId: number;
+  categoryName: string;
+  description: string | null;
+  address: string | null;
+  latitude: number;
+  longitude: number;
+  indoorOutdoor: EnvironmentSetting;
+  averageVisitDurationMinutes: number;
+  hasShelter: boolean;
+  status: 'Active' | 'Inactive';
+  openingHours: PoiOpeningHour[];
+  tagIds: number[];
+  createdAtUtc: string;
+  // Opaque concurrency token: keep the exact string from the server (7 fractional digits).
+  updatedAtUtc: string;
+  commercialLinks: { hasProviderLink: boolean; commercialServiceCount: number };
+  references: PoiReferences;
+}
+
+export interface UpdatePoiRequest {
+  name: string;
+  categoryId: number;
+  latitude: number;
+  longitude: number;
+  address: string | null;
+  description: string | null;
+  indoorOutdoor: EnvironmentSetting;
+  averageVisitDurationMinutes: number;
+  hasShelter: boolean;
+  openingHours: PoiOpeningHour[];
+  tagIds: number[];
+  expectedUpdatedAtUtc: string;
+  confirmDuplicate: boolean;
+  referenceSnapshotToken: string | null;
+}
+
+export interface UpdatePoiResult {
+  messageCode: string;
+  message: string;
+  changedFields: string[];
+  poi: AdminPoiDetail;
+}
+
+/** Confirmations the user already gave; they accumulate across resubmits. */
+export interface UpdatePoiConfirmations {
+  confirmDuplicate: boolean;
+  referenceSnapshotToken: string | null;
+}
