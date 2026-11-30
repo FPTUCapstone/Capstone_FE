@@ -22,8 +22,6 @@ vi.mock('@/lib/authApi', () => ({
 
 import LogoutButton from './LogoutButton';
 
-import { operatorCommonEn } from '@/features/operator/common/resources/en';
-
 describe('LogoutButton navbar layout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -136,7 +134,7 @@ describe('LogoutButton navbar layout', () => {
     expect(AuthStorage.getContext()).toBeNull();
   });
 
-  it('keeps the session and offers retry when the remote logout fails', async () => {
+  it('clears the local session and redirects to sign-in even when the remote logout fails (BR-13)', async () => {
     AuthStorage.accept({
       userId: 42,
       email: 'traveler@example.com',
@@ -155,10 +153,32 @@ describe('LogoutButton navbar layout', () => {
       name: 'Log out',
     }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      operatorCommonEn.logout.errorMessage,
-    );
-    expect(AuthStorage.getContext()?.userId).toBe(42);
-    expect(mocks.replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/sign-in'));
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(AuthStorage.getContext()).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('clears the local session and redirects to sign-in when server logout returns 500 (BR-13)', async () => {
+    AuthStorage.accept({
+      userId: 42,
+      email: 'traveler@example.com',
+      fullName: 'Traveler',
+      role: 'Traveler',
+      status: 'Active',
+      applicationStatus: null,
+      accessToken: 'test-access',
+      accessTokenExpiresAtUtc: '2099-01-01T00:00:00Z',
+    }, false);
+    mocks.webLogout.mockRejectedValue({ code: 'MSG127', status: 500 });
+
+    render(<LogoutButton />);
+    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Log out',
+    }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/sign-in'));
+    expect(AuthStorage.getContext()).toBeNull();
   });
 });

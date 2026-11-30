@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useRef, useState, type FormEvent } from 'react';
 import { stayRequest } from './stayApi';
+import { useStayPages } from './useStayPages';
 
 interface Claim {
   id: number;
@@ -9,7 +11,7 @@ interface Claim {
   applicant: string;
   email: string;
   evidence: string;
-  status: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
   reviewNote: string | null;
 }
 
@@ -20,6 +22,16 @@ const FIELD_CLASS =
 
 export function ClaimStay({ poiId }: { poiId: number }) {
   const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [submitted, setSubmitted] = useState<Claim>();
+  const { items, error, hasMore, loadingMore, loadMore } = useStayPages<Claim>(
+    opened ? `/stays/ownership-claims?poiId=${poiId}` : undefined,
+  );
+  const claims = submitted
+    ? [submitted, ...(items ?? []).filter((claim) => claim.id !== submitted.id)]
+    : items ?? [];
+  const currentClaim = claims[0];
+  const canSubmit = !currentClaim || currentClaim.status === 'Rejected';
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -32,6 +44,7 @@ export function ClaimStay({ poiId }: { poiId: number }) {
         method: 'POST',
         body: JSON.stringify({ poiId, evidence: data.get('evidence') }),
       });
+      setSubmitted(result);
       setFeedback({
         ok: true,
         text: `Đã gửi hồ sơ #${result.id}. Staff TripMate sẽ xác minh thông tin đại diện cơ sở.`,
@@ -44,7 +57,7 @@ export function ClaimStay({ poiId }: { poiId: number }) {
   }
 
   return (
-    <details className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-[0_4px_20px_-2px_rgba(0,21,42,0.04)]">
+    <details onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }} className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-[0_4px_20px_-2px_rgba(0,21,42,0.04)]">
       <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-[#174B4A]">
         <span className="inline-flex items-center gap-2">
           <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
@@ -52,8 +65,34 @@ export function ClaimStay({ poiId }: { poiId: number }) {
           </span>
           Bạn là đại diện cơ sở? Đề nghị quản lý khách sạn này
         </span>
-        <span className="text-xs font-semibold text-[#5B6E69]">Mở biểu mẫu</span>
+        <span className="text-xs font-semibold text-text-secondary">Hồ sơ của bạn</span>
       </summary>
+      {opened && !items && !error && <p role="status" className="mt-3 text-sm text-text-secondary">Đang tải hồ sơ…</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
+      {claims.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {claims.map((claim) => (
+            <li key={claim.id} className="rounded-xl border border-brand-border p-3 text-sm">
+              <p className="font-semibold">
+                Hồ sơ #{claim.id} · {claim.status === 'Approved' ? 'Đã cấp quyền quản lý' : claim.status === 'Rejected' ? 'Đã từ chối' : 'Chờ xác minh'}
+              </p>
+              {claim.reviewNote && <p className="mt-1 whitespace-pre-wrap break-words text-text-secondary">{claim.reviewNote}</p>}
+              {claim.status === 'Approved' && (
+                <Link href="/provider/stays" className="mt-2 inline-block font-semibold text-primary underline">
+                  Quản lý lưu trú
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {hasMore && (
+        <button type="button" className="mt-3 rounded-xl border border-brand-border px-3 py-2 text-sm font-semibold text-primary"
+          onClick={loadMore} disabled={loadingMore}>
+          {loadingMore ? 'Đang tải…' : 'Xem hồ sơ cũ hơn'}
+        </button>
+      )}
+      {canSubmit && (items || !!error) && (
       <form className="mt-4 space-y-3.5 border-t border-[#EEF1ED] pt-4" onSubmit={submit}>
         <p className="text-xs leading-relaxed text-[#5B6E69]">
           Dùng tài khoản riêng có email công việc đã xác minh. Sau khi Staff duyệt, tài khoản này sẽ chuyển sang vai trò Hotel Operator (ServiceProvider) để quản lý bài và phản hồi yêu cầu lưu trú.
@@ -71,6 +110,11 @@ export function ClaimStay({ poiId }: { poiId: number }) {
             placeholder="Nhập thông tin giấy phép kinh doanh, số điện thoại lễ tân hoặc tài liệu xác minh..."
           />
         </div>
+        <button type="submit" className={BTN_PRIMARY} disabled={busy}>
+          {busy ? 'Đang gửi…' : 'Gửi hồ sơ xác minh'}
+        </button>
+      </form>
+      )}
         {feedback && (
           <div
             role="status"
@@ -83,33 +127,24 @@ export function ClaimStay({ poiId }: { poiId: number }) {
             {feedback.text}
           </div>
         )}
-        <button type="submit" className={BTN_PRIMARY} disabled={busy}>
-          {busy ? 'Đang gửi…' : 'Gửi hồ sơ xác minh'}
-        </button>
-      </form>
     </details>
   );
 }
 
 export function StaffStayClaims() {
-  const [claims, setClaims] = useState<Claim[]>();
-  const [error, setError] = useState('');
+  const { items: claims, error: pageError, hasMore, loadingMore, loadMore, remove } =
+    useStayPages<Claim>('/api/admin/stay-ownership-claims');
+  const [reviewError, setReviewError] = useState('');
+  const error = reviewError || pageError;
   const [busy, setBusy] = useState<number>();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    stayRequest<Claim[]>('/api/admin/stay-ownership-claims', { signal: controller.signal })
-      .then(setClaims)
-      .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
-      });
-    return () => controller.abort();
-  }, []);
+  const reviewing = useRef(false);
 
   async function review(event: FormEvent<HTMLFormElement>, id: number) {
     event.preventDefault();
+    if (reviewing.current) return;
+    reviewing.current = true;
     const data = new FormData(event.currentTarget);
-    setError('');
+    setReviewError('');
     setBusy(id);
     try {
       await stayRequest<Claim>(`/api/admin/stay-ownership-claims/${id}/review`, {
@@ -119,10 +154,12 @@ export function StaffStayClaims() {
           note: data.get('note'),
         }),
       });
-      setClaims((current) => current?.filter((claim) => claim.id !== id));
+      remove(id);
+      if (hasMore) await loadMore();
     } catch (reason) {
-      if (reason instanceof Error) setError(reason.message);
+      if (reason instanceof Error) setReviewError(reason.message);
     } finally {
+      reviewing.current = false;
       setBusy(undefined);
     }
   }
@@ -156,7 +193,7 @@ export function StaffStayClaims() {
         </p>
       )}
 
-      {claims?.length === 0 && (
+      {claims?.length === 0 && !hasMore && (
         <div className="rounded-2xl border border-[#DCE2DD] bg-white p-10 text-center shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]">
           <p className="text-base font-bold text-[#1C2928]">Chưa có hồ sơ chờ duyệt.</p>
           <p className="mt-1 text-xs text-[#5B6E69]">
@@ -229,6 +266,11 @@ export function StaffStayClaims() {
           </form>
         ))}
       </div>
+      {hasMore && (
+        <button type="button" className={BTN_PRIMARY} onClick={loadMore} disabled={loadingMore || busy !== undefined}>
+          {loadingMore ? 'Đang tải…' : 'Xem thêm hồ sơ'}
+        </button>
+      )}
     </main>
   );
 }

@@ -112,13 +112,13 @@ describe('Pending Tour Posts list (Screen #13) in demo mode', () => {
   it('keeps queue headers and rows on identical columns with right-aligned prices', () => {
     setQuery('demo=1');
     const { container } = render(<TourReviewQueue />);
-    const header = container.querySelector('[aria-hidden="true"].lg\\:grid')!;
+    const header = container.querySelector('[aria-hidden="true"].xl\\:grid')!;
     const template = (element: Element) => Array.from(element.classList).find((value) => value.includes('grid-cols-['));
-    const headerTemplate = template(header)?.replace(/^lg:/, '');
+    const headerTemplate = template(header);
     for (const row of queueItems()) {
-      expect(template(row)?.replace(/^lg:/, '')).toBe(headerTemplate);
-      expect(row.querySelector('span')?.classList.contains('lg:sr-only')).toBe(true);
-      expect(row.children[4].classList.contains('text-right')).toBe(true);
+      expect(template(row)).toBe(headerTemplate);
+      expect(row.querySelector('span')?.classList.contains('xl:sr-only')).toBe(true);
+      expect(row.children[4].classList.contains('xl:text-right')).toBe(true);
     }
     expect(headerTemplate).not.toContain('auto');
     expect(header.children[4].classList.contains('text-right')).toBe(true);

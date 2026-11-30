@@ -33,6 +33,7 @@ const PUBLIC_WHITELIST_PATTERNS: RegExp[] = [
   /^\/tours(?:\/.*)?$/,                  // Explore Tours & Detail & Book
   /^\/pois(?:\/.*)?$/,                   // Explore POIs & Detail
   /^\/stays(?:\/.*)?$/,                  // Stays Catalog, Detail & Stay Inquiries
+  /^\/services(?:\/.*)?$/,               // Travel Services Catalog, Detail & Requests
   /^\/plan(?:\/.*)?$/,                   // Smart Scheduling Request
   /^\/itineraries(?:\/.*)?$/,            // My Itineraries List
   /^\/itinerary(?:\/.*)?$/,              // Suggested Itinerary Detail

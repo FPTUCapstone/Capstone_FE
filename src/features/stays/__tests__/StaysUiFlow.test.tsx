@@ -2,6 +2,8 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthStorage } from '@/features/auth/session/authSession';
+
 import { StayCatalog, StayDetail, StayRequestList } from '../TravelerStays';
 import { ProviderStays } from '../ProviderStays';
 import * as stayApi from '../stayApi';
@@ -60,10 +62,16 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
       email: 'mai.tran@tripmate.vn',
       accessToken: 'token-123',
     };
+    AuthStorage.accept({
+      ...sessionMock.context,
+      status: 'Active',
+      accessTokenExpiresAtUtc: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    }, false);
   });
 
   afterEach(() => {
     cleanup();
+    AuthStorage.clear();
   });
 
   it('renders catalog with open/closed status badges and separate start-point links', async () => {
@@ -88,12 +96,12 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
         poiId: 367,
         facilityName: OPEN_HOTEL.name,
         itineraryId: 1,
-        arrival: '2026-11-27',
-        departure: '2026-12-01',
+        arrival: '2030-01-06',
+        departure: '2030-01-08',
         guests: 4,
         contactName: 'Trần Ngọc Mai',
         contact: '0905678234',
-        note: 'Đến chiều 27/11',
+        note: null,
         status: 'Sent',
         reply: null,
       });
@@ -103,8 +111,8 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
     expect(await screen.findByRole('heading', { name: OPEN_HOTEL.name })).toBeDefined();
     expect(screen.getByText(stayApi.STAY_DIRECT_EXCHANGE_NOTICE)).toBeDefined();
 
-    fireEvent.change(screen.getByLabelText(/Ngày nhận dự kiến/i), { target: { value: '2026-11-27' } });
-    fireEvent.change(screen.getByLabelText(/Ngày trả dự kiến/i), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText(/Ngày nhận dự kiến/i), { target: { value: '2030-01-06' } });
+    fireEvent.change(screen.getByLabelText(/Ngày trả dự kiến/i), { target: { value: '2030-01-08' } });
     fireEvent.change(screen.getByLabelText(/Số khách/i), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: /Gửi yêu cầu lưu trú/i }));
 
@@ -131,6 +139,7 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
         note: null,
         status: 'Replied',
         reply: 'Cơ sở hiện còn phòng, vui lòng gọi lễ tân để chốt.',
+        canUseStartPoint: true,
       },
     ]);
 

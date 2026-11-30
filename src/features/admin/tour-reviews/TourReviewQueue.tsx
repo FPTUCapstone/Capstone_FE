@@ -21,9 +21,8 @@ import { formatDisplayDate, formatDisplayDateTime, formatVnd } from './utils/for
 import { buildDraftVersionDetailHref, buildTourDetailHref, buildTourQueueHref, parseTourQueueQuery } from './utils/queueQuery';
 
 const copy = tourModerationEn.queue;
-// A fixed action track prevents each independent row from sizing columns
-// differently according to its button/status content.
-const queueColumns = 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,0.85fr)_13.5rem]';
+// Keep the header and rows aligned while reserving space for the largest price and the actions.
+const queueColumns = 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(7rem,0.85fr)_13.5rem]';
 
 interface SearchFormProps {
   readonly appliedKeyword: string;
@@ -82,92 +81,53 @@ function QueueSearchForm({ appliedKeyword, onSubmit, onReset }: SearchFormProps)
   );
 }
 
-/** The fields a first-time-submission queue row needs; satisfied by demo fixtures only (TM-82's combined queue uses the reduced shape below for every row). */
-interface QueueRowTour {
-  readonly source: 'demo';
+interface QueueRowFields {
   readonly id: string;
   readonly tourName: string;
-  readonly operatorName: string;
-  readonly location: string;
+  readonly operatorName: string | null;
+  readonly location: string | null;
   readonly submittedAtUtc: string | null;
   readonly departureAtUtc: string | null;
-  readonly priceVnd: number;
+  readonly priceVnd: number | null;
 }
 
-/**
- * TM-82 §5.6: a row from the combined moderation queue (either kind). Deliberately reduced
- * columns — the backend's `ModerationQueueItem` carries no location/price/departure for either
- * kind (spec TM-82 §4: title, operator id, status, submission time only), and fetching each row's
- * full tour summary individually to fill richer columns would mean one extra request per row in a
- * list, an anti-pattern this codebase avoids elsewhere.
- */
-interface QueueRowCombinedItem {
+interface QueueRowCombinedItem extends QueueRowFields {
   readonly source: 'combined';
-  readonly kind: 'NewSubmission' | 'DraftVersion';
-  readonly id: string;
+  readonly kind: ModerationQueueItem['kind'];
   readonly tourId: number;
-  readonly title: string;
-  readonly submittedAtUtc: string | null;
 }
 
-type QueueRowItem = QueueRowTour | QueueRowCombinedItem;
+type QueueRowItem = (QueueRowFields & { readonly source: 'demo' }) | QueueRowCombinedItem;
 
-function CombinedQueueRow({ item, href }: { item: QueueRowCombinedItem; href: string }) {
+function QueueRow({ item: tour, href }: { item: QueueRowItem; href: string }) {
+  const unavailable = tourModerationEn.format.unavailable;
   return (
-    <li className={`grid gap-2.5 px-4 py-3.5 transition-colors hover:bg-[#F7F5EF]/60 lg:items-center lg:gap-3 ${queueColumns}`}>
-      <div className="min-w-0 lg:col-span-3">
-        <span className="text-xs font-semibold text-[#5B6E69] lg:sr-only">{copy.columns.tour}</span>
-        <h2 className="truncate text-sm font-bold text-[#1C2928]" title={item.title}>{item.title}</h2>
-        <p className="text-xs text-[#5B6E69]">{item.kind === 'DraftVersion' ? copy.draftVersionLabel : copy.newSubmissionLabel}</p>
-      </div>
-      <div>
-        <span className="text-xs font-semibold text-[#5B6E69] lg:sr-only">{copy.columns.submitted}</span>
-        <p className="font-mono text-xs text-[#1C2928] whitespace-nowrap">{item.submittedAtUtc ? formatDisplayDateTime(item.submittedAtUtc) : tourModerationEn.format.unavailable}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 lg:col-span-2 lg:justify-end">
-        <StatusBadge tone="coral">{copy.pendingStatus}</StatusBadge>
-        <Link
-          href={href}
-          aria-label={copy.viewDetailsFor(item.title)}
-          className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-lg border border-[#174B4A] px-3 text-xs font-bold text-[#174B4A] transition hover:bg-[#174B4A] hover:text-white ${focusRing}`}
-        >
-          {copy.viewDetails}
-        </Link>
-      </div>
-    </li>
-  );
-}
-
-function QueueRow({ item, href }: { item: QueueRowItem; href: string }) {
-  if (item.source === 'combined') {
-    return <CombinedQueueRow item={item} href={href} />;
-  }
-
-  const tour = item;
-  return (
-    <li className={`grid gap-2.5 px-4 py-3.5 transition-colors hover:bg-[#F7F5EF]/60 lg:items-center lg:gap-3 ${queueColumns}`}>
+    <li className={`grid gap-2.5 px-4 py-3.5 transition-colors hover:bg-[#F7F5EF]/60 xl:items-center xl:gap-3 ${queueColumns}`}>
       <div className="min-w-0">
-        <span className="text-xs font-semibold text-[#5B6E69] lg:sr-only">{copy.columns.tour}</span>
+        <span className="text-xs font-semibold text-[#5B6E69] xl:sr-only">{copy.columns.tour}</span>
         <h2 className="truncate text-sm font-bold text-[#1C2928]" title={tour.tourName}>{tour.tourName}</h2>
-        <p className="truncate text-xs text-[#5B6E69]" title={tour.location}>{tour.location}</p>
+        {tour.location && <p className="truncate text-xs text-[#5B6E69]" title={tour.location}>{tour.location}</p>}
+        {tour.source === 'combined' && (
+          <p className="text-xs text-[#5B6E69]">{tour.kind === 'DraftVersion' ? copy.draftVersionLabel : copy.newSubmissionLabel}</p>
+        )}
       </div>
       <div className="min-w-0">
-        <span className="text-xs font-semibold text-[#5B6E69] lg:sr-only">{copy.columns.operator}</span>
-        <p className="truncate text-xs font-semibold text-[#174B4A]" title={tour.operatorName}>{tour.operatorName}</p>
+        <span className="text-xs font-semibold text-[#5B6E69] xl:sr-only">{copy.columns.operator}</span>
+        <p className="truncate text-xs font-semibold text-[#174B4A]" title={tour.operatorName ?? undefined}>{tour.operatorName || unavailable}</p>
       </div>
       <div>
-        <span className="text-xs font-semibold text-[#5B6E69] lg:sr-only">{copy.columns.submitted}</span>
-        <p className="font-mono text-xs text-[#1C2928] whitespace-nowrap">{tour.submittedAtUtc ? formatDisplayDateTime(tour.submittedAtUtc) : tourModerationEn.format.unavailable}</p>
+        <span className="text-xs font-semibold text-[#5B6E69] xl:sr-only">{copy.columns.submitted}</span>
+        <p className="font-mono text-xs text-[#1C2928]">{tour.submittedAtUtc ? formatDisplayDateTime(tour.submittedAtUtc) : unavailable}</p>
       </div>
       <div>
-        <span className="text-xs font-semibold text-[#5B6E69] lg:sr-only">{copy.columns.departure}</span>
-        <p className="font-mono text-xs text-[#1C2928] whitespace-nowrap">{tour.departureAtUtc ? formatDisplayDate(tour.departureAtUtc) : tourModerationEn.live.noDeparture}</p>
+        <span className="text-xs font-semibold text-[#5B6E69] xl:sr-only">{copy.columns.departure}</span>
+        <p className="font-mono text-xs text-[#1C2928]">{tour.departureAtUtc ? formatDisplayDate(tour.departureAtUtc) : tourModerationEn.live.noDeparture}</p>
       </div>
-      <div className="text-right">
-        <span className="text-xs font-semibold text-[#5B6E69] lg:sr-only">{copy.columns.price}</span>
-        <p className="font-mono text-xs font-bold tabular-nums text-[#1C2928] whitespace-nowrap">{formatVnd(tour.priceVnd)}</p>
+      <div className="xl:text-right">
+        <span className="text-xs font-semibold text-[#5B6E69] xl:sr-only">{copy.columns.price}</span>
+        <p className="font-mono text-xs font-bold tabular-nums text-[#1C2928]">{tour.priceVnd === null ? unavailable : formatVnd(tour.priceVnd)}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+      <div className="flex flex-wrap items-center gap-2 xl:justify-end">
         <StatusBadge tone="coral">{copy.pendingStatus}</StatusBadge>
         <Link
           href={href}
@@ -239,16 +199,20 @@ function toQueueRowItem(item: ModerationQueueItem): QueueRowCombinedItem {
     kind: item.kind,
     id: String(item.id),
     tourId: item.tourId,
-    title: item.title,
+    tourName: item.title,
     submittedAtUtc: item.submittedAtUtc,
+    operatorName: item.operatorName,
+    location: item.location,
+    departureAtUtc: item.nextDepartureAtUtc,
+    priceVnd: item.priceVnd,
   };
 }
 
 /** Demo mode stays synchronous and local; otherwise the combined queue (TM-82 §5.6) is loaded from the backend. */
 function useQueueView(query: TourQueueQuery, demo: boolean): QueueView {
   const { resource, retry } = useModerationResource(
-    (signal) => fetchModerationQueue(query.page, signal),
-    [query.page],
+    (signal) => fetchModerationQueue(query, signal),
+    [query.page, query.keyword],
     !demo,
   );
 
@@ -372,6 +336,22 @@ export function TourReviewQueue() {
           </div>
         )}
 
+        {demo && view.kind === 'ready' ? <DemoModeBanner /> : null}
+        {view.kind !== 'failed' && (
+          <QueueSearchForm
+            key={query.keyword}
+            appliedKeyword={query.keyword}
+            onSubmit={(keyword) => {
+              setOutcome(null);
+              router.push(buildTourQueueHref({ page: 1, keyword }, demo));
+            }}
+            onReset={() => {
+              setOutcome(null);
+              router.push(buildTourQueueHref({ page: 1, keyword: '' }, demo));
+            }}
+          />
+        )}
+
         {view.kind === 'loading' ? (
           <section role="status" className="rounded-2xl border border-[#DCE2DD] bg-white p-8 text-center text-sm font-semibold text-[#5B6E69] shadow-xs">
             {tourModerationEn.live.loadingQueue}
@@ -380,24 +360,6 @@ export function TourReviewQueue() {
           <QueueFailure failure={view.failure} onRetry={view.retry} />
         ) : (
           <>
-            {demo ? <DemoModeBanner /> : null}
-            {/* TM-82 §5.6: the combined queue's backend endpoint has no keyword parameter, so the
-                search box — meaningful only for the legacy demo-mode queue — is not shown live. */}
-            {demo ? (
-              <QueueSearchForm
-                key={query.keyword}
-                appliedKeyword={query.keyword}
-                onSubmit={(keyword) => {
-                  setOutcome(null);
-                  router.push(buildTourQueueHref({ page: 1, keyword }, demo));
-                }}
-                onReset={() => {
-                  setOutcome(null);
-                  router.push(buildTourQueueHref({ page: 1, keyword: '' }, demo));
-                }}
-              />
-            ) : null}
-
             <p className="mb-3 text-sm font-semibold text-[#1C2928]" aria-live="polite">
               {copy.totalCount(view.totalCount)}
             </p>
@@ -411,7 +373,7 @@ export function TourReviewQueue() {
               <section className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-xs">
                 <div
                   aria-hidden="true"
-                  className={`hidden gap-3 border-b border-[#DCE2DD] bg-[#F7F5EF] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[#5B6E69] lg:grid ${queueColumns}`}
+                  className={`hidden gap-3 border-b border-[#DCE2DD] bg-[#F7F5EF] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[#5B6E69] xl:grid ${queueColumns}`}
                 >
                   <span>{copy.columns.tour}</span>
                   <span>{copy.columns.operator}</span>

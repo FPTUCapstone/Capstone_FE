@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ROUTES } from '@/lib/routes';
 import type { CreatePoiRequest, PoiCatalogue, PoiFormData, PoiResponse, ValidationErrors } from './types/poi';
-import { createEmptyPoiForm, mapPoiErrors, toCreatePoiRequest, validatePoiForm } from './services/poi-contract';
+import { acceptablePoiPhotos, createEmptyPoiForm, isCommercialPoiCategory, mapPoiErrors, toCreatePoiRequest, validateCommercialReference, validatePoiForm, validatePoiPhotos } from './services/poi-contract';
 import { createPoi, loadCatalogue, PoiApiError } from './services/poi-api';
 import { BasicInfoSection } from './components/BasicInfoSection';
 import { LocationSection } from './components/LocationSection';
@@ -28,6 +28,10 @@ export function CreatePoiPage() {
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<PoiApiError | null>(null);
   const [created, setCreated] = useState<PoiResponse | null>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [price, setPrice] = useState('');
+  const [source, setSource] = useState('');
+  const photoInput = useRef<HTMLInputElement>(null);
   const [duplicate, setDuplicate] = useState<{ id: number; request: CreatePoiRequest } | null>(null);
   const inFlight = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
@@ -79,6 +83,10 @@ export function CreatePoiPage() {
     setDuplicate(null);
     setFailure(null);
     setCreated(null);
+    if (field === 'category_id') {
+      setPrice('');
+      setSource('');
+    }
   };
 
   const handleReset = () => {
@@ -88,6 +96,10 @@ export function CreatePoiPage() {
     setFailure(null);
     setDuplicate(null);
     setCreated(null);
+    setPhotos([]);
+    setPrice('');
+    setSource('');
+    if (photoInput.current) photoInput.current.value = '';
   };
 
   const authError = [catalogueError, failure].find(
@@ -109,7 +121,7 @@ export function CreatePoiPage() {
     setFailure(null);
     setDuplicate(null);
     try {
-      setCreated(await createPoi(request));
+      setCreated(await (photos.length > 0 ? createPoi(request, photos) : createPoi(request)));
     } catch (error) {
       const apiError =
         error instanceof PoiApiError
@@ -143,14 +155,29 @@ export function CreatePoiPage() {
     if (formData.tags.some((id) => !catalogue?.tags.some((tag) => tag.id === id))) {
       validation.tags = 'Remove unavailable tags and select from the current catalogue.';
     }
+    const photoError = validatePoiPhotos(photos);
+    if (photoError) validation.photos = photoError;
+    const commercialError = isCommercial ? validateCommercialReference(price, source) : null;
+    if (commercialError) validation.commercial = commercialError;
     setErrors(validation);
     if (Object.keys(validation).length) {
       feedback.current?.focus();
       return;
     }
-    void sendRequest(toCreatePoiRequest(formData));
+    const dto = toCreatePoiRequest(formData);
+    if (isCommercial && price.trim()) {
+      dto.estimatedVisitCost = Number(price);
+      dto.commercialSourceUrl = source.trim();
+    }
+    void sendRequest(dto);
   };
 
+  const isCommercial = isCommercialPoiCategory(catalogue?.categories.find((category) => category.id === Number(formData.category_id))?.name);
+  const clearSupplementErrors = (field: 'photos' | 'commercial') => {
+    setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== field)));
+    setFailure(null);
+    setDuplicate(null);
+  };
   const preview = Object.keys(validatePoiForm(formData)).length === 0 ? toCreatePoiRequest(formData) : null;
 
   return (
@@ -318,6 +345,46 @@ export function CreatePoiPage() {
                 onChange={handleFieldChange}
                 disabled={busy || catalogueLoading}
               />
+              <section className="space-y-4 rounded-2xl border border-border bg-white p-5">
+                <div>
+                  <label htmlFor="poi-photos" className="block text-sm font-bold">POI photos</label>
+                  <p id="poi-photo-limit" className="text-sm text-text-secondary">Up to four JPG, PNG or WebP files, 4 MB combined.</p>
+                  <input id="poi-photos" ref={photoInput} type="file" multiple
+                    accept={acceptablePoiPhotos} aria-describedby="poi-photo-limit"
+                    disabled={busy || Boolean(created)} className="mt-2 block w-full text-sm"
+                    onChange={(event) => {
+                      setPhotos(Array.from(event.target.files ?? []));
+                      clearSupplementErrors('photos');
+                    }}
+                  />
+                  {photos.length > 0 && (
+                    <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-primary underline" disabled={busy || Boolean(created)} onClick={() => {
+                      setPhotos([]);
+                      if (photoInput.current) photoInput.current.value = '';
+                      clearSupplementErrors('photos');
+                    }}>Clear selected photos</button>
+                  )}
+                </div>
+                {isCommercial && (
+                  <fieldset className="grid gap-3 sm:grid-cols-2" disabled={busy || Boolean(created)}>
+                    <legend className="mb-2 text-sm font-bold">Commercial reference</legend>
+                    <div>
+                      <label htmlFor="poi-reference-price" className="block text-sm">Estimated visit cost (VND)</label>
+                      <input id="poi-reference-price" type="number" min={0} step={1} value={price}
+                        onChange={(event) => { setPrice(event.target.value); clearSupplementErrors('commercial'); }}
+                        className="mt-1 min-h-11 w-full rounded-xl border border-border px-3"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="poi-commercial-source" className="block text-sm">Cost source URL</label>
+                      <input id="poi-commercial-source" type="url" maxLength={500} value={source}
+                        onChange={(event) => { setSource(event.target.value); clearSupplementErrors('commercial'); }}
+                        className="mt-1 min-h-11 w-full rounded-xl border border-border px-3"
+                      />
+                    </div>
+                  </fieldset>
+                )}
+              </section>
               <LocationSection
                 formData={formData}
                 errors={errors}
