@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { CommissionStatementDetailScreen } from "@/features/commission/operator/CommissionStatementDetailScreen";
 import { PartnerRouteGuard } from "@/features/operator/access/PartnerRouteGuard";
@@ -16,7 +17,9 @@ export default async function PartnerCommissionStatementDetailPage({
   return (
     <PartnerRouteGuard route="dashboard">
       <div className="p-6">
-        <CommissionStatementDetailScreen statementId={id} />
+        <Suspense>
+          <CommissionStatementDetailScreen statementId={id} />
+        </Suspense>
       </div>
     </PartnerRouteGuard>
   );
