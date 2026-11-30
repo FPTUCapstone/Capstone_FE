@@ -17,7 +17,7 @@ import {
   getTodayDateString,
   validateCreateCoupon,
 } from '../services/operatorCouponService';
-import { couponEn } from '../resources/en';
+import { couponVi as couponEn } from '../resources/vi';
 
 interface CreateCouponViewProps {
   eligibleTours: EligibleTourDto[];

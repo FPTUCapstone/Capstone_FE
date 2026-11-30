@@ -4,7 +4,7 @@ import { AuthStorage, type WebAuthContext } from '@/features/auth/session/authSe
 import OperatorCouponsPage from '../../../../../app/partner/coupons/page';
 import EditCouponPage from '../../../../../app/partner/coupons/[id]/edit/page';
 import * as couponService from '../services/operatorCouponService';
-import { couponEn } from '../resources/en';
+import { couponVi } from '../resources/vi';
 import type { CouponDto, EligibleTourDto } from '../types/couponLifecycle';
 
 const mockWebRefresh = vi.fn();
@@ -56,7 +56,7 @@ describe('UC-39 operator coupon pages', () => {
   it('loads the authenticated operator list from the production service', async () => {
     const load = vi.spyOn(couponService, 'getOperatorCoupons').mockResolvedValue({ status: 'SUCCESS', data: [coupon] });
     render(<OperatorCouponsPage />);
-    await waitFor(() => expect(screen.getByText(couponEn.list.title)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(couponVi.list.title)).toBeDefined());
     expect(screen.getAllByText('BANA15').length).toBeGreaterThan(0);
     expect(load).toHaveBeenCalledWith({ currentUserId: 101 });
   });
@@ -65,7 +65,7 @@ describe('UC-39 operator coupon pages', () => {
     const detail = vi.spyOn(couponService, 'getOperatorCouponById').mockResolvedValue({ status: 'SUCCESS', data: coupon });
     const eligible = vi.spyOn(couponService, 'getEligibleTours').mockResolvedValue({ status: 'SUCCESS', data: tours });
     render(<EditCouponPage />);
-    await waitFor(() => expect(screen.getByText(couponEn.update.title.replace('{code}', 'BANA15'))).toBeDefined());
+    await waitFor(() => expect(screen.getByText(couponVi.update.title.replace('{code}', 'BANA15'))).toBeDefined());
     expect(detail).toHaveBeenCalledWith('31', { currentUserId: 101 });
     expect(eligible).toHaveBeenCalledWith({ currentUserId: 101 });
   });
@@ -92,7 +92,7 @@ describe('UC-39 operator coupon pages', () => {
     mockParams = { id: '32' };
     page.rerender(<EditCouponPage />);
 
-    await waitFor(() => expect(screen.getByText(couponEn.update.title.replace('{code}', 'CURRENT32'))).toBeDefined());
+    await waitFor(() => expect(screen.getByText(couponVi.update.title.replace('{code}', 'CURRENT32'))).toBeDefined());
 
     await act(async () => {
       resolveOldCoupon({ status: 'SUCCESS', data: coupon });
@@ -100,8 +100,8 @@ describe('UC-39 operator coupon pages', () => {
       await Promise.all([oldCouponRequest, oldToursRequest]);
     });
 
-    expect(screen.getByText(couponEn.update.title.replace('{code}', 'CURRENT32'))).toBeDefined();
-    expect(screen.queryByText(couponEn.update.title.replace('{code}', 'BANA15'))).toBeNull();
+    expect(screen.getByText(couponVi.update.title.replace('{code}', 'CURRENT32'))).toBeDefined();
+    expect(screen.queryByText(couponVi.update.title.replace('{code}', 'BANA15'))).toBeNull();
   });
 
   it('ignores obsolete query flags when loading UC-39', async () => {
@@ -121,7 +121,7 @@ describe('UC-39 operator coupon pages', () => {
     const eligible = vi.spyOn(couponService, 'getEligibleTours');
     render(<OperatorCouponsPage />);
     render(<EditCouponPage />);
-    await waitFor(() => expect(screen.getByText(couponEn.page.unauthorizedTitle)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(couponVi.page.unauthorizedTitle)).toBeDefined());
     expect(list).not.toHaveBeenCalled();
     expect(detail).not.toHaveBeenCalled();
     expect(eligible).not.toHaveBeenCalled();
@@ -130,19 +130,19 @@ describe('UC-39 operator coupon pages', () => {
   it('shows not found for a non-numeric coupon ID', async () => {
     mockParams = { id: 'invalid-id' };
     const detail = vi.spyOn(couponService, 'getOperatorCouponById').mockResolvedValue({
-      status: 'NOT_FOUND', message: 'Coupon not found.',
+      status: 'NOT_FOUND', message: couponVi.errors.notFound,
     });
     render(<EditCouponPage />);
-    await waitFor(() => expect(screen.getByText(couponEn.page.notFoundTitle)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(couponVi.page.notFoundTitle)).toBeDefined());
     expect(detail).toHaveBeenCalledWith('invalid-id', { currentUserId: 101 });
   });
 
   it('shows a retryable list error instead of a false empty state', async () => {
     vi.spyOn(couponService, 'getOperatorCoupons').mockResolvedValue({
-      status: 'SYSTEM_ERROR', message: couponEn.list.loadError, data: [],
+      status: 'SYSTEM_ERROR', message: couponVi.list.loadError, data: [],
     });
     render(<OperatorCouponsPage />);
-    await waitFor(() => expect(screen.getByText(couponEn.list.loadError)).toBeDefined());
-    expect(screen.queryByText(couponEn.list.empty.title)).toBeNull();
+    await waitFor(() => expect(screen.getByText(couponVi.list.loadError)).toBeDefined());
+    expect(screen.queryByText(couponVi.list.empty.title)).toBeNull();
   });
 });
