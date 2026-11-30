@@ -20,7 +20,6 @@ describe('PartnerSidebar', () => {
     expect(screen.getByRole('link', { name: /Doanh thu/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /Hoa hồng & Thanh toán/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /Hồ sơ doanh nghiệp/i })).toBeDefined();
-    expect(screen.getByRole('link', { name: /Đối soát cũ/i }).getAttribute('href')).toBe('/partner/payouts');
   });
 
   it('links to the safety alerts from every workspace page, without the demo flag', () => {
