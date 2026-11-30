@@ -79,12 +79,6 @@ const WORKSPACE_NAV_ITEMS: NavItem[] = [
     icon: 'monitoring',
     baseHref: ROUTES.partner.revenue,
   },
-  {
-    key: 'payouts',
-    label: 'Đối soát cũ',
-    icon: 'payments',
-    baseHref: ROUTES.partner.payouts,
-  },
   { key: 'commissions', label: 'Hoa hồng & Thanh toán', icon: 'payments', baseHref: ROUTES.partner.commissions },
   {
     key: 'refunds',

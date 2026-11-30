@@ -39,11 +39,12 @@ describe('fetchModerationQueue', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const result = await fetchModerationQueue(1);
+    const result = await fetchModerationQueue({ page: 1, keyword: '' });
 
     expect(result.items).toHaveLength(2);
     expect(result.items[0].kind).toBe('DraftVersion');
     expect(result.items[1].kind).toBe('NewSubmission');
+    expect(result.items[0]).toMatchObject({ operatorName: null, location: null, priceVnd: null, nextDepartureAtUtc: null });
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/tours/moderation-queue', expect.objectContaining({ method: 'GET' }));
   });
 
@@ -51,7 +52,7 @@ describe('fetchModerationQueue', () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ items: [], page: 2, pageSize: 20, totalCount: 0 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await fetchModerationQueue(2);
+    await fetchModerationQueue({ page: 2, keyword: '' });
 
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/tours/moderation-queue?page=2', expect.anything());
   });
@@ -62,12 +63,12 @@ describe('fetchModerationQueue', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(fetchModerationQueue(1)).rejects.toBeInstanceOf(ModerationApiError);
+    await expect(fetchModerationQueue({ page: 1, keyword: '' })).rejects.toBeInstanceOf(ModerationApiError);
   });
 
   it('surfaces a 403 as ModerationApiError', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ title: 'Staff access is required.' }, 403)));
-    await expect(fetchModerationQueue(1)).rejects.toMatchObject({ status: 403 });
+    await expect(fetchModerationQueue({ page: 1, keyword: '' })).rejects.toMatchObject({ status: 403 });
   });
 });
 

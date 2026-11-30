@@ -3,18 +3,26 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
+import { AuthStorage } from '@/features/auth/session/authSession';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 
 import {
+  canUseStayStartPoint,
   countStayNights,
   formatStayDate,
+  retryKeyForStay,
   STAY_DIRECT_EXCHANGE_NOTICE,
   stayRequest,
+  stayRequestsHref,
+  StayRequestError,
   stayStatus,
+  todayInVietnam,
+  validStayContact,
   type StayFacility,
   type StayInquiry,
 } from './stayApi';
 import { ClaimStay } from './StayOwnership';
+import { useStayPages } from './useStayPages';
 
 const SURFACE_CARD =
   'rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]';
@@ -228,7 +236,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
               Tìm khách sạn, homestay và resort theo tên hoặc khu vực. Gửi yêu cầu lưu trú trực tiếp tới cơ sở hoặc chọn khách sạn làm Điểm xuất phát cho lịch trình.
             </p>
           </div>
-          <Link href="/stays/requests" className={BTN_SECONDARY}>
+          <Link href={stayRequestsHref(itineraryId)} className={BTN_SECONDARY}>
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               receipt_long
             </span>
@@ -312,6 +320,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                   key={key}
                   type="button"
                   onClick={() => setStatusFilter(key)}
+                aria-pressed={statusFilter === key}
                   className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                     statusFilter === key
                       ? 'border-[#174B4A] bg-[#174B4A] text-white'
@@ -403,7 +412,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                       </span>
                       {facility.acceptingRequests ? 'Xem & Gửi yêu cầu lưu trú' : 'Xem thông tin cơ sở'}
                     </Link>
-                    <Link
+                    {canUseStayStartPoint(facility) && (<Link
                       href={`/plan?stayPoiId=${facility.poiId}`}
                       className={`${BTN_TEAL_SOFT} w-full`}
                     >
@@ -411,7 +420,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                         trip_origin
                       </span>
                       Dùng làm điểm xuất phát
-                    </Link>
+                    </Link>)}
                   </div>
                 </div>
               </li>
@@ -442,6 +451,17 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
 
 export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?: number }) {
   const session = useWebSession();
+  return <StayDetailContent
+    key={`${poiId}:${itineraryId ?? ''}:${session.context?.userId ?? ''}:${session.context?.role ?? ''}`}
+    poiId={poiId}
+    itineraryId={itineraryId}
+    session={session}
+  />;
+}
+
+function StayDetailContent({ poiId, itineraryId, session }: {
+  poiId: number; itineraryId?: number; session: ReturnType<typeof useWebSession>;
+}) {
   const [facility, setFacility] = useState<StayFacility>();
   const [receipt, setReceipt] = useState<StayInquiry>();
   const [arrival, setArrival] = useState('');
@@ -449,53 +469,84 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<{ body: string; key: string } | null>(null);
-  const submitLock = useRef(false);
+  const submitLock = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     stayRequest<StayFacility>(`/stays/${poiId}`, { signal: controller.signal })
-      .then(setFacility)
+      .then((value) => { if (!controller.signal.aborted) setFacility(value); })
       .catch((reason: Error) => {
         if (!controller.signal.aborted) setError(reason.message);
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      submitLock.current?.abort();
+    };
   }, [poiId]);
 
   const nights = countStayNights(arrival, departure);
+  const today = todayInVietnam();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitLock.current) return;
+    const userId = session.context?.role === 'Traveler' ? session.context.userId : undefined;
+    if (submitLock.current || !userId || !facility?.acceptingRequests || receipt) return;
     const values = new FormData(event.currentTarget);
-    const body = JSON.stringify({
-      poiId,
-      itineraryId,
-      arrival: values.get('arrival'),
-      departure: values.get('departure'),
-      guests: Number(values.get('guests')),
-      contactName: values.get('contactName'),
-      contact: values.get('contact'),
-      note: values.get('note'),
-    });
-    if (!pending.current || pending.current.body !== body) {
-      pending.current = { body, key: crypto.randomUUID() };
+    const arrival = String(values.get('arrival') ?? '');
+    const departure = String(values.get('departure') ?? '');
+    const guests = Number(values.get('guests'));
+    const contactName = String(values.get('contactName') ?? '').trim();
+    const contact = String(values.get('contact') ?? '').trim();
+    const note = String(values.get('note') ?? '').trim() || null;
+    if (!arrival || arrival < todayInVietnam()) {
+      setError('Ngày nhận phòng phải từ hôm nay theo giờ Việt Nam.');
+      return;
     }
-    submitLock.current = true;
+    if (!departure || countStayNights(arrival, departure) < 1) {
+      setError('Ngày trả phòng phải sau ngày nhận phòng.');
+      return;
+    }
+    if (!Number.isInteger(guests) || guests < 1 || guests > 2147483647 || !contactName || contactName.length > 150 || (note && note.length > 1000)) {
+      setError('Kiểm tra số khách, tên liên hệ và độ dài ghi chú.');
+      return;
+    }
+    if (contact.length > 254 || !validStayContact(contact)) {
+      setError('Vui lòng nhập email hoặc số điện thoại hợp lệ.');
+      return;
+    }
+    const body = JSON.stringify({ poiId, itineraryId, arrival, departure, guests, contactName, contact, note });
+    const controller = new AbortController();
+    submitLock.current = controller;
     setError('');
     setBusy(true);
+    let attempt: Awaited<ReturnType<typeof retryKeyForStay>> | undefined;
     try {
-      setReceipt(
-        await stayRequest<StayInquiry>('/traveler/stay-inquiries', {
-          method: 'POST',
-          body,
-          headers: { 'Idempotency-Key': pending.current.key },
-        }),
-      );
+      const previous = pending.current;
+      attempt = await retryKeyForStay(userId, body, previous?.body === body ? previous.key : crypto.randomUUID());
+      if (controller.signal.aborted || AuthStorage.getContext()?.userId !== userId) return;
+      pending.current = { body, key: attempt.key };
+      const created = await stayRequest<StayInquiry>('/traveler/stay-inquiries', {
+        method: 'POST',
+        body,
+        headers: { 'Idempotency-Key': attempt.key },
+        signal: controller.signal,
+      });
+      attempt.clear();
+      if (!controller.signal.aborted) setReceipt(created);
     } catch (reason) {
-      if (reason instanceof Error) setError(reason.message);
+      if (reason instanceof StayRequestError && [400, 404, 409].includes(reason.status)) {
+        attempt?.clear();
+        pending.current = null;
+      }
+      if (!controller.signal.aborted && reason instanceof Error) {
+        if (reason instanceof StayRequestError && reason.code === 'Stay.FacilityClosed') {
+          setFacility({ ...facility, acceptingRequests: false });
+        }
+        setError(reason.message);
+      }
     } finally {
-      setBusy(false);
-      submitLock.current = false;
+      if (!controller.signal.aborted) setBusy(false);
+      submitLock.current = null;
     }
   }
 
@@ -570,7 +621,7 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
                     </div>
 
                     {/* Separate Start-Point Action */}
-                    <Link
+                    {canUseStayStartPoint(facility) && (<Link
                       href={`/plan?stayPoiId=${facility.poiId}`}
                       className={BTN_COPPER_SOFT}
                     >
@@ -578,7 +629,7 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
                         trip_origin
                       </span>
                       Dùng làm điểm xuất phát
-                    </Link>
+                    </Link>)}
                   </div>
 
                   {facility.address && (
@@ -598,7 +649,7 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
                       <div>
                         <h2 className="text-sm font-bold text-[#1C2928]">Chưa mở nhận yêu cầu</h2>
                         <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
-                          Cơ sở hiện tạm đóng nhận yêu cầu lưu trú trực tuyến trên TripMate. Bạn vẫn có thể xem đầy đủ thông tin hoặc chọn cơ sở này làm <strong>Điểm xuất phát</strong> khi lập lịch trình.
+                          Cơ sở hiện tạm đóng nhận yêu cầu lưu trú trực tuyến trên TripMate. Bạn vẫn có thể xem đầy đủ thông tin{canUseStayStartPoint(facility) && <> hoặc chọn cơ sở này làm <strong>Điểm xuất phát</strong> khi lập lịch trình</>}.
                         </p>
                       </div>
                     </div>
@@ -637,12 +688,12 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
                     <Link href={`/stays${itineraryId ? `?itineraryId=${itineraryId}` : ''}`} className={`${BTN_PRIMARY} w-full`}>
                       Xem cơ sở đang nhận yêu cầu
                     </Link>
-                    <Link href={`/plan?stayPoiId=${facility.poiId}`} className={`${BTN_COPPER_SOFT} w-full py-2.5`}>
+                    {canUseStayStartPoint(facility) && (<Link href={`/plan?stayPoiId=${facility.poiId}`} className={`${BTN_COPPER_SOFT} w-full py-2.5`}>
                       <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                         trip_origin
                       </span>
                       Dùng làm điểm xuất phát
-                    </Link>
+                    </Link>)}
                   </div>
                 </section>
               ) : (
@@ -681,7 +732,7 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
 
                         <div className="flex flex-col gap-2">
                           <Link
-                            href={`/stays/requests?requestId=${receipt.id}`}
+                            href={stayRequestsHref(itineraryId, receipt.id)}
                             className={`${BTN_PRIMARY} w-full`}
                           >
                             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -701,7 +752,7 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
                         Đang tải phiên đăng nhập…
                       </p>
                     ) : session.context?.role === 'Traveler' ? (
-                      <form className="space-y-3.5" onSubmit={submit}>
+                      <form className="space-y-3.5" onSubmit={submit} noValidate>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
                             <label htmlFor="stay-arrival" className="block text-xs font-bold text-[#1C2928]">
@@ -713,6 +764,7 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
                               required
                               type="date"
                               name="arrival"
+                              min={today}
                               value={arrival}
                               onChange={(event) => setArrival(event.target.value)}
                             />
@@ -727,7 +779,7 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
                               required
                               type="date"
                               name="departure"
-                              min={arrival || undefined}
+                              min={arrival || today}
                               value={departure}
                               onChange={(event) => setDeparture(event.target.value)}
                             />
@@ -838,32 +890,27 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
   );
 }
 
-export function StayRequestList({ requestId }: { requestId?: number }) {
+export function StayRequestList({ requestId, itineraryId }: { requestId?: number; itineraryId?: number }) {
   const session = useWebSession();
-  const [items, setItems] = useState<StayInquiry[]>();
+  return <StayRequestListContent
+    key={`${session.context?.userId ?? ''}:${session.context?.role ?? ''}:${requestId ?? ''}:${itineraryId ?? ''}`}
+    requestId={requestId}
+    itineraryId={itineraryId}
+    session={session}
+  />;
+}
+
+function StayRequestListContent({ requestId, itineraryId, session }: {
+  requestId?: number; itineraryId?: number; session: ReturnType<typeof useWebSession>;
+}) {
   const [statusFilter, setStatusFilter] = useState<'all' | StayInquiry['status']>('all');
-  const [error, setError] = useState('');
   const authenticated = session.context?.role === 'Traveler';
-
-  useEffect(() => {
-    if (!authenticated) return;
-    const controller = new AbortController();
-    stayRequest<StayInquiry | StayInquiry[]>(
-      requestId ? `/traveler/stay-inquiries/${requestId}` : '/traveler/stay-inquiries',
-      { signal: controller.signal },
-    )
-      .then((result) => setItems(Array.isArray(result) ? result : [result]))
-      .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
-      });
-    return () => controller.abort();
-  }, [authenticated, requestId]);
-
-  const filteredItems = useMemo(() => {
-    if (!items) return undefined;
-    if (statusFilter === 'all') return items;
-    return items.filter((item) => item.status === statusFilter);
-  }, [items, statusFilter]);
+  const params = new URLSearchParams();
+  if (itineraryId) params.set('itineraryId', String(itineraryId));
+  if (statusFilter !== 'all') params.set('status', statusFilter);
+  const base = '/traveler/stay-inquiries';
+  const path = requestId ? `${base}/${requestId}` : `${base}${params.size ? `?${params}` : ''}`;
+  const { items, error, hasMore, loadingMore, loadMore } = useStayPages<StayInquiry>(authenticated ? path : undefined, !!requestId);
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
@@ -882,11 +929,11 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {requestId && (
-              <Link href="/stays/requests" className={BTN_SECONDARY}>
-                Xem tất cả yêu cầu
+              <Link href={stayRequestsHref(itineraryId)} className={BTN_SECONDARY}>
+                {itineraryId ? 'Xem yêu cầu của chuyến đi' : 'Xem tất cả yêu cầu'}
               </Link>
             )}
-            <Link href="/stays" className={BTN_PRIMARY}>
+            <Link href={itineraryId ? `/stays?itineraryId=${itineraryId}` : '/stays'} className={BTN_PRIMARY}>
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 hotel
               </span>
@@ -903,7 +950,7 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
             <Link
               className={BTN_PRIMARY}
               href={`/sign-in?returnUrl=${encodeURIComponent(
-                `/stays/requests${requestId ? `?requestId=${requestId}` : ''}`,
+                stayRequestsHref(itineraryId, requestId),
               )}`}
             >
               Đăng nhập Traveler
@@ -923,7 +970,7 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
           </div>
         )}
 
-        {authenticated && !requestId && items && items.length > 0 && (
+        {authenticated && !requestId && (
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
@@ -937,6 +984,7 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
                 key={key}
                 type="button"
                 onClick={() => setStatusFilter(key)}
+                aria-pressed={statusFilter === key}
                 className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                   statusFilter === key
                     ? 'border-[#174B4A] bg-[#174B4A] text-white'
@@ -949,7 +997,11 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
           </div>
         )}
 
-        {filteredItems?.length === 0 && (
+        {authenticated && !items && !error && (
+          <p role="status" className="px-4 py-6 text-center text-sm text-text-secondary">Đang tải yêu cầu lưu trú…</p>
+        )}
+
+        {items?.length === 0 && (
           <div className={`${SURFACE_CARD} p-10 text-center`}>
             <p className="text-base font-bold text-[#1C2928]">Bạn chưa có yêu cầu lưu trú nào.</p>
             <p className="mt-1 text-xs text-[#5B6E69]">
@@ -959,7 +1011,7 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
         )}
 
         <ul className="space-y-4">
-          {filteredItems?.map((item) => {
+          {items?.map((item) => {
             const nights = countStayNights(item.arrival, item.departure);
             return (
               <li key={item.id} className={`${SURFACE_CARD} space-y-4 p-5 sm:p-6`}>
@@ -1030,7 +1082,7 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
                 <DirectExchangeNotice />
 
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  {item.poiId && (
+                  {item.poiId && item.canUseStartPoint && (
                     <Link href={`/plan?stayPoiId=${item.poiId}`} className={BTN_COPPER_SOFT}>
                       <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                         trip_origin
@@ -1056,37 +1108,45 @@ export function StayRequestList({ requestId }: { requestId?: number }) {
             );
           })}
         </ul>
+        {hasMore && (
+          <button type="button" className={BTN_SECONDARY} onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Đang tải…' : 'Xem thêm yêu cầu'}
+          </button>
+        )}
       </main>
     </div>
   );
 }
 
 export function ItineraryStays({ itineraryId }: { itineraryId: number }) {
-  const session = useWebSession();
-  const traveler = session.context?.role === 'Traveler';
+  const { context } = useWebSession();
+  if (context?.role !== 'Traveler') return null;
+  return <ItineraryStaysContent key={`${context.userId}:${itineraryId}`} itineraryId={itineraryId} />;
+}
+
+function ItineraryStaysContent({ itineraryId }: { itineraryId: number }) {
   const [suggestions, setSuggestions] = useState<StayFacility[]>([]);
   const [requests, setRequests] = useState<StayInquiry[]>([]);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!traveler) return;
     const controller = new AbortController();
     stayRequest<StayFacility[]>(`/traveler/itineraries/${itineraryId}/stay-suggestions`, {
       signal: controller.signal,
     })
-      .then(setSuggestions)
+      .then((value) => { if (!controller.signal.aborted) setSuggestions(value); })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
     stayRequest<StayInquiry[]>(`/traveler/stay-inquiries?itineraryId=${itineraryId}`, {
       signal: controller.signal,
     })
-      .then(setRequests)
+      .then((value) => { if (!controller.signal.aborted) setRequests(value); })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [itineraryId, traveler]);
+  }, [itineraryId]);
 
   return (
     <section
@@ -1131,11 +1191,14 @@ export function ItineraryStays({ itineraryId }: { itineraryId: number }) {
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">
               Yêu cầu đã gửi cho chuyến đi
             </h3>
+            <Link href={stayRequestsHref(itineraryId)} className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}>
+              Xem tất cả yêu cầu của chuyến đi
+            </Link>
             {requests.map((item) => (
               <div key={item.id} className="space-y-2 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link
-                    href={`/stays/requests?requestId=${item.id}`}
+                    href={stayRequestsHref(itineraryId, item.id)}
                     className="text-sm font-bold text-[#1C2928] hover:text-[#174B4A] hover:underline"
                   >
                     {item.facilityName}
@@ -1152,12 +1215,12 @@ export function ItineraryStays({ itineraryId }: { itineraryId: number }) {
                 )}
                 <div className="flex flex-wrap gap-2 pt-0.5">
                   <Link
-                    href={`/stays/requests?requestId=${item.id}`}
+                    href={stayRequestsHref(itineraryId, item.id)}
                     className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}
                   >
                     Chi tiết yêu cầu
                   </Link>
-                  {item.poiId && (
+                  {item.poiId && item.canUseStartPoint && (
                     <Link
                       href={`/plan?stayPoiId=${item.poiId}`}
                       className={`${BTN_COPPER_SOFT} px-2.5 py-1.5 text-[11px]`}
@@ -1203,12 +1266,12 @@ export function ItineraryStays({ itineraryId }: { itineraryId: number }) {
                     >
                       {item.acceptingRequests ? 'Gửi yêu cầu' : 'Xem thông tin'}
                     </Link>
-                    <Link
+                    {canUseStayStartPoint(item) && (<Link
                       href={`/plan?stayPoiId=${item.poiId}`}
                       className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}
                     >
                       Dùng làm điểm xuất phát
-                    </Link>
+                    </Link>)}
                   </div>
                 </div>
               ))}

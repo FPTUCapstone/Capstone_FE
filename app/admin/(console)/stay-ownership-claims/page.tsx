@@ -9,5 +9,5 @@ export default async function ClaimsPage() {
   if (!session) redirect('/admin/login');
   if (session.role !== 'Staff') return <AdminAccessDeniedView />;
   if (session.mustChangePassword) redirect('/admin/first-password');
-  return <StaffStayClaims />;
+  return <StaffStayClaims key={session.userId ?? session.issuedAtMs} />;
 }

@@ -18,7 +18,10 @@ async function forward(request: Request, { params }: RouteContext) {
     if (session?.role !== 'Staff' || session.mustChangePassword || !token) return Response.json({}, { status: 401 });
     const body = method === 'POST' ? await request.text() : undefined;
     if (body !== undefined && body.length > 8192) return Response.json({}, { status: 413 });
-    const response = await fetchBackend(`/api/v1/admin/stay-ownership-claims${path ? `/${path}` : ''}`, {
+    const cursor = method === 'GET' ? new URL(request.url).searchParams.get('beforeId') : null;
+    if (cursor !== null && !/^[1-9]\d*$/.test(cursor)) return Response.json({}, { status: 400 });
+    const suffix = path ? `/${path}` : cursor ? `?beforeId=${cursor}` : '';
+    const response = await fetchBackend(`/api/v1/admin/stay-ownership-claims${suffix}`, {
       method, body, headers: {
         Authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
