@@ -144,12 +144,13 @@ function ProviderWorkspaceShellInner({
     setError('');
     try {
       await webLogout();
+    } catch {
+      // BR-13: always clear local session even if server-side sign-out fails.
+    } finally {
       AuthStorage.clear();
+      setBusy(false);
       router.replace(ROUTES.signIn);
       router.refresh();
-    } catch {
-      setError(copy.signOutError);
-      setBusy(false);
     }
   }
 

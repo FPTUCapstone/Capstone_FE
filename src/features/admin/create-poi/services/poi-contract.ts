@@ -5,6 +5,38 @@ const isPositiveInt32 = (value: number) => Number.isInteger(value) && value > 0 
 const validTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
 const timeOnly = (value: string) => value.length === 5 ? `${value}:00` : value;
 
+const commercialCategories = new Set([
+  'hotel', 'khách sạn', 'vehicle', 'vehicle rental', 'thuê xe', 'restaurant', 'nhà hàng',
+  'lưu trú', 'accommodation', 'resort', 'homestay',
+  'food & drink', 'food and drink', 'ẩm thực', 'ăn uống', 'quán ăn', 'café', 'cafe', 'coffee',
+]);
+
+export function isCommercialPoiCategory(name?: string): boolean {
+  return commercialCategories.has(name?.trim().toLowerCase() ?? '');
+}
+
+export const acceptablePoiPhotos = 'image/jpeg,image/png,image/webp';
+export const maxPoiPhotoBatchBytes = 4 * 1024 * 1024;
+
+export function validatePoiPhotos(photos: File[]): string | null {
+  return photos.length > 4 || photos.some((photo) =>
+    !acceptablePoiPhotos.split(',').includes(photo.type) || photo.size === 0) ||
+    photos.reduce((total, photo) => total + photo.size, 0) > maxPoiPhotoBatchBytes
+    ? 'Upload up to four JPG, PNG or WebP images, 4 MB combined.'
+    : null;
+}
+
+export function validateCommercialReference(price: string, source: string): string | null {
+  if (!price.trim() && !source.trim()) return null;
+  const amount = Number(price);
+  let url: URL | undefined;
+  try { url = new URL(source.trim()); } catch { /* invalid input */ }
+  return !price.trim() || !Number.isSafeInteger(amount) || amount < 0 || amount > 9_999_999_999 ||
+    source.trim().length > 500 || !url || !['https:', 'http:'].includes(url.protocol)
+    ? 'Enter a whole VND reference price and a valid HTTP(S) source URL.'
+    : null;
+}
+
 export function createEmptyPoiForm(): PoiFormData {
   return { name: '', category_id: '', description: '', address: '', latitude: '', longitude: '', environment_setting: 'Outdoor', avg_visit_duration_minutes: '', has_shelter: false, tags: [], operating_schedule: [] };
 }

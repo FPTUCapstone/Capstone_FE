@@ -778,6 +778,33 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               <ItinerarySummaryCards itinerary={itinerary} />
               {weatherTips !== null && <ItineraryWeatherTipsCard tips={weatherTips} />}
               <BookedServices services={itinerary.bookedServices} />
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DCE2DD] bg-[#FBF9F4] px-4 py-3 text-xs">
+                <span className="font-semibold text-[#5B6E69]">
+                  Bổ sung dịch vụ gắn với lịch trình #{itinerary.itineraryId}:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/services?category=Vehicle&itineraryId=${itinerary.itineraryId}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#C2D6CC] bg-white px-3 py-1.5 font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">two_wheeler</span>
+                    Thuê xe
+                  </Link>
+                  <Link
+                    href={`/services?category=Restaurant&itineraryId=${itinerary.itineraryId}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#C2D6CC] bg-white px-3 py-1.5 font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">restaurant</span>
+                    Đặt bàn nhà hàng
+                  </Link>
+                  <Link
+                    href={`/services/requests?itineraryId=${itinerary.itineraryId}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 font-semibold text-[#3B4E4A] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+                  >
+                    Yêu cầu của tôi
+                  </Link>
+                </div>
+              </div>
 
               {/* Day Navigation */}
               {uniqueDays.length > 0 && (

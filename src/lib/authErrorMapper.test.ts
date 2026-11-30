@@ -5,6 +5,7 @@ import {
   getApiErrorMessage,
   mapFirebaseAuthError,
   mapPasswordResetError,
+  mapPasswordSignInError,
   mapWebRecoveryError,
 } from './authErrorMapper';
 
@@ -157,5 +158,17 @@ describe('UC-06 password reset error mapping', () => {
     expect(mapWebRecoveryError({ code: 'MSG14', status: 400 })).toBe(
       'Your verification session is invalid or has expired. Please sign in and try again.',
     );
+  });
+
+  it('maps auth.login_temporarily_locked (HTTP 423) to the 15-minute temporary lockout copy', () => {
+    const expected =
+      'Too many failed sign-in attempts. Your account is temporarily locked for 15 minutes. Please try again later.';
+    const error = {
+      code: 'auth.login_temporarily_locked',
+      status: 423,
+      message: 'internal backend lockout detail',
+    };
+    expect(mapPasswordSignInError(error)).toBe(expected);
+    expect(mapWebRecoveryError(error)).toBe(expected);
   });
 });

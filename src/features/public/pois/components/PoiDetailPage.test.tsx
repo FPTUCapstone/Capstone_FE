@@ -5,6 +5,7 @@ import { PoiApiError } from '../types/poi';
 import { fetchPoiDetail } from '../services/poiApi';
 import { getPoiFavorite, PoiFavoriteError, setPoiFavorite } from '../services/poiFavoriteApi';
 import { PoiDetailPage } from './PoiDetailPage';
+import * as schedulingApi from '@/features/scheduling/services/schedulingApi';
 
 const back = vi.fn();
 const push = vi.fn();
@@ -168,6 +169,41 @@ describe('PoiDetailPage', () => {
     expect(screen.getByText('16.003890, 108.264170')).toBeTruthy();
     expect(screen.getByText('Lập lịch trình cùng địa điểm này')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Lập lịch trình/i }).getAttribute('href')).toBe('/plan');
+    expect(screen.queryByRole('button', { name: 'Thêm vào lịch trình' })).toBeNull();
+  });
+
+  it('adds the POI to the selected editable itinerary and opens the saved version', async () => {
+    session.role = 'Traveler';
+    const summary = {
+      itineraryId: 51, schedulingRequestId: 1, title: 'Chuyến Đà Nẵng', version: 1,
+      status: 'Draft', validFrom: null, validTo: null, canManage: true, stopCount: 1,
+      openNavigationSessionId: null,
+    };
+    const list = vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValue({
+      items: [summary, { ...summary, itineraryId: 52, title: 'Được chia sẻ', canManage: false }],
+      page: 1, pageSize: 20, totalCount: 2,
+    });
+    const detail = {
+      itineraryId: 51, schedulingRequestId: 1, canManage: true, isNavigationInProgress: false,
+      items: [{ kind: 'Visit', poiId: 11 }],
+    } as Awaited<ReturnType<typeof schedulingApi.getItineraryById>>;
+    const load = vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue(detail);
+    const save = vi.spyOn(schedulingApi, 'updateItineraryStops').mockResolvedValue({ ...detail, itineraryId: 53 });
+    try {
+      render(<PoiDetailPage id="42" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Thêm vào lịch trình' }));
+      expect(await screen.findByRole('option', { name: 'Chuyến Đà Nẵng' })).toBeTruthy();
+      expect(screen.queryByRole('option', { name: 'Được chia sẻ' })).toBeNull();
+      fireEvent.change(screen.getByRole('combobox', { name: 'Chọn lịch trình' }), { target: { value: '51' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Lưu địa điểm' }));
+      expect((await screen.findByRole('link', { name: 'Xem lịch trình đã cập nhật' })).getAttribute('href')).toBe('/itinerary/53');
+      expect(save).toHaveBeenCalledWith(51, [{ poiId: 11 }, { poiId: 42 }], { accessToken: undefined, requireCurrentVersion: true });
+    } finally {
+      session.role = null;
+      list.mockRestore();
+      load.mockRestore();
+      save.mockRestore();
+    }
   });
 
   it('copies coordinates to clipboard when copy button is clicked', async () => {

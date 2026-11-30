@@ -1,6 +1,6 @@
 'use client';
 
-import { stayRequest, type StayFacility } from '@/features/stays/stayApi';
+import { canUseStayStartPoint, stayRequest, type StayFacility } from '@/features/stays/stayApi';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -112,6 +112,11 @@ export function CreateSchedulingRequestForm({
     const controller = new AbortController();
     stayRequest<StayFacility>(`/stays/${stayPoiId}`, { signal: controller.signal })
       .then((stay) => {
+        if (controller.signal.aborted) return;
+        if (!canUseStayStartPoint(stay)) {
+          setUnavailableStayId(stayPoiId);
+          return;
+        }
         setHotelStartLabel(stay.name);
         setStartPoint((current) =>
           current ?? {
