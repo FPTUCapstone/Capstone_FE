@@ -40,7 +40,6 @@ const ROUTE_LABELS: Record<string, string> = {
   'landing-content': 'Landing Content',
   'contract-templates': 'Contract Templates',
   settings: 'Settings',
-  'algorithm-parameters': 'Algorithm Configuration',
   'audit-logs': 'Audit Logs',
   reports: 'Statistical Reports',
   account: 'Account',
