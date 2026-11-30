@@ -316,4 +316,22 @@ describe('PoiCatalogListView (Screen #16)', () => {
       expect(within(dialog).getByText(/Marble Mountains/)).toBeTruthy();
     });
   });
+
+  describe('UC-52 Edit POI affordance (Staff and Administrator)', () => {
+    it.each(['Staff', 'Administrator'] as const)(
+      'shows Edit links for %s preserving exact 64-bit string POI IDs on both Active and Inactive rows',
+      async (role) => {
+        loadPoiManagementMock.mockResolvedValueOnce(response());
+        render(<PoiCatalogListView role={role} />);
+        await screen.findByText('Marble Mountains');
+
+        expect(screen.getByRole('link', { name: /Edit Marble Mountains/i }).getAttribute('href')).toBe(
+          '/admin/catalogue/points-of-interest/9007199254740993/edit',
+        );
+        expect(screen.getByRole('link', { name: /Edit Historic Museum/i }).getAttribute('href')).toBe(
+          '/admin/catalogue/points-of-interest/9223372036854775807/edit',
+        );
+      },
+    );
+  });
 });

@@ -1,0 +1,89 @@
+import 'server-only';
+import { cookies } from 'next/headers';
+import { fetchBackend } from '@/lib/server/backend';
+import {
+  ADMIN_ACCESS_TOKEN_COOKIE,
+  clearAdminSession,
+  isSameOriginRequest,
+  jsonNoStore,
+  verifyAdminSessionFromCookies,
+} from '@/lib/server/adminSession';
+
+const accessRequired = (status: 401 | 403) => jsonNoStore({ errorCode: 'POI_MANAGEMENT_ACCESS_REQUIRED' }, status);
+const unavailable = () => jsonNoStore({ errorCode: 'POI.Unavailable' }, 503);
+const notFound = () => jsonNoStore({ errorCode: 'Poi.NotFound' }, 404);
+
+// ProblemDetails fields the FE needs. Everything else (traceId, detail, stack) is dropped.
+const KEPT_KEYS = [
+  'errorCode', 'messageCode', 'errors', 'existingPoiId',
+  'activeItinerariesCount', 'activeRoutesCount', 'openCommercialBookingsCount', 'referenceSnapshotToken',
+  'hasProviderLink', 'commercialServiceCount',
+] as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function pickMetadata(body: unknown): Record<string, unknown> {
+  if (!isRecord(body)) return {};
+  return Object.fromEntries(KEPT_KEYS.filter((key) => key in body).map((key) => [key, body[key]]));
+}
+
+type Authorized = { token: string } | { response: Response };
+
+async function authorize(): Promise<Authorized> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ADMIN_ACCESS_TOKEN_COOKIE)?.value;
+  if (!token) return { response: accessRequired(401) };
+  const session = verifyAdminSessionFromCookies(cookieStore);
+  if (!session) return { response: clearAdminSession(accessRequired(401)) };
+  if (session.role !== 'Administrator' && session.role !== 'Staff') return { response: accessRequired(403) };
+  return { token };
+}
+
+const validId = (id: string) => /^[1-9]\d{0,17}$/.test(id);
+
+/**
+ * `updatedAtUtc` is an opaque 7-digit string: bodies are only JSON-parsed and re-serialised,
+ * never converted to Date or number, so the string survives byte for byte.
+ */
+async function forward(path: string, token: string, method: 'GET' | 'PUT', request: Request, body?: string): Promise<Response> {
+  try {
+    const upstream = await fetchBackend(path, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body,
+      signal: request.signal,
+    });
+    if (upstream.status === 401) return clearAdminSession(accessRequired(401));
+    if (upstream.status === 403) return accessRequired(403);
+    const parsed: unknown = await upstream.json().catch(() => null);
+    if (upstream.status === 200) return isRecord(parsed) ? jsonNoStore(parsed) : unavailable();
+    if (upstream.status === 400 || upstream.status === 404 || upstream.status === 409) {
+      return jsonNoStore(pickMetadata(parsed), upstream.status);
+    }
+    return unavailable();
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function proxyPoiDetail(request: Request, id: string): Promise<Response> {
+  const auth = await authorize();
+  if ('response' in auth) return auth.response;
+  if (!validId(id)) return notFound();
+  return forward(`/api/v1/admin/pois/${id}`, auth.token, 'GET', request);
+}
+
+export async function proxyPoiUpdate(request: Request, id: string): Promise<Response> {
+  if (!isSameOriginRequest(request)) return jsonNoStore({ title: 'Request origin is not allowed.' }, 403);
+  const auth = await authorize();
+  if ('response' in auth) return auth.response;
+  if (!validId(id)) return notFound();
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
+    return jsonNoStore({ title: 'JSON content is required.' }, 415);
+  }
+  let parsed: unknown;
+  try { parsed = await request.json(); } catch { return jsonNoStore({ title: 'Invalid JSON.' }, 400); }
+  if (!isRecord(parsed)) return jsonNoStore({ title: 'Invalid JSON.' }, 400);
+  return forward(`/api/v1/admin/pois/${id}`, auth.token, 'PUT', request, JSON.stringify(parsed));
+}

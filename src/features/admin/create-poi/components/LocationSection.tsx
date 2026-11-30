@@ -6,9 +6,11 @@ interface LocationSectionProps {
   errors: ValidationErrors;
   onChange: (field: keyof PoiFormData, value: unknown) => void;
   disabled?: boolean;
+  /** Create keeps the illustrative map; the Update screen hides it so only the real inputs remain. */
+  showMap?: boolean;
 }
 
-export function LocationSection({ formData, errors, onChange, disabled }: LocationSectionProps) {
+export function LocationSection({ formData, errors, onChange, disabled, showMap = true }: LocationSectionProps) {
   const handleSelectCoords = (lat: number, lng: number, address?: string) => {
     onChange('latitude', lat);
     onChange('longitude', lng);
@@ -31,15 +33,19 @@ export function LocationSection({ formData, errors, onChange, disabled }: Locati
       </div>
 
       <div className="space-y-4">
-        {/* Map Picker Canvas */}
-        <MapPickerMock
-          latitude={formData.latitude}
-          longitude={formData.longitude}
-          onSelectCoordinates={handleSelectCoords}
-          disabled={disabled}
-        />
+        {showMap ? (
+          <>
+            {/* Map Picker Canvas */}
+            <MapPickerMock
+              latitude={formData.latitude}
+              longitude={formData.longitude}
+              onSelectCoordinates={handleSelectCoords}
+              disabled={disabled}
+            />
 
-        <p className="text-[11px] text-[#5B6E69]">Tap and drag pin to refine location. Coordinate inputs sync automatically.</p>
+            <p className="text-[11px] text-[#5B6E69]">Tap and drag pin to refine location. Coordinate inputs sync automatically.</p>
+          </>
+        ) : null}
 
         {/* Lat / Lng Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
