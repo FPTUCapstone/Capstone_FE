@@ -16,6 +16,7 @@ type DiscountType = 'Percentage' | 'Flat';
 
 type FormState = {
   code: string;
+  name: string;
   discountType: DiscountType;
   discountValue: string;
   maxDiscountAmount: string;
@@ -48,7 +49,7 @@ function defaultForm(): FormState {
   const ends = new Date(starts);
   ends.setDate(ends.getDate() + 7);
   return {
-    code: '', discountType: 'Percentage', discountValue: '', maxDiscountAmount: '', minOrderAmount: '0',
+    code: '', name: '', discountType: 'Percentage', discountValue: '', maxDiscountAmount: '', minOrderAmount: '0',
     usageLimit: '', usageLimitPerUser: '', validFrom: localDateTimeValue(starts), validTo: localDateTimeValue(ends), selectedTourIds: [],
   };
 }
@@ -142,7 +143,10 @@ export function CreateCouponForm() {
     const minOrder = Number(form.minOrderAmount || '0');
     const total = asOptionalPositiveInteger(form.usageLimit);
     const perUser = asOptionalPositiveInteger(form.usageLimitPerUser);
+    const trimmedName = form.name.trim();
     if (!/^[A-Za-z0-9-]{3,30}$/.test(form.code.trim())) next.code = 'Use 3–30 letters, digits, or hyphens.';
+    if (trimmedName.length === 0) next.name = 'Campaign name is required.';
+    else if (trimmedName.length > 120) next.name = 'Campaign name must not exceed 120 characters.';
     if (!isSupportedMoney(form.discountValue) || (form.discountType === 'Percentage' && discount > 100)) next.discountValue = form.discountType === 'Percentage' ? 'Enter a percentage from 1 to 100 with at most 2 decimal places.' : 'Enter a discount in the supported currency range with at most 2 decimal places.';
     if (form.discountType === 'Percentage' && !isSupportedMoney(form.maxDiscountAmount)) next.maxDiscountAmount = 'A maximum discount is required and must have at most 2 decimal places.';
     if (!isSupportedMoney(form.minOrderAmount || '0', true)) next.minOrderAmount = 'Minimum order must be a non-negative amount with at most 2 decimal places.';
@@ -155,7 +159,7 @@ export function CreateCouponForm() {
     setFieldErrors(next);
     if (Object.keys(next).length > 0) {
       const targets: Record<string, string> = {
-        code: '#coupon-code', discountValue: '[aria-label="Discount (%)"], [aria-label="Discount amount"]',
+        code: '#coupon-code', name: '#coupon-name', discountValue: '[aria-label="Discount (%)"], [aria-label="Discount amount"]',
         maxDiscountAmount: '[aria-label="Maximum discount (VND)"]',
         minOrderAmount: 'input[aria-invalid="true"]', validTo: 'input[type="datetime-local"][aria-invalid="true"]',
         usageLimit: 'input[placeholder="Unlimited"]',
@@ -175,7 +179,7 @@ export function CreateCouponForm() {
     setSubmitting(true);
     try {
       const result = await createCoupon({
-        code: form.code, discountType: form.discountType, discountValue: Number(form.discountValue),
+        code: form.code, name: form.name.trim(), discountType: form.discountType, discountValue: Number(form.discountValue),
         ...(form.discountType === 'Percentage' ? { maxDiscountAmount: Number(form.maxDiscountAmount) } : {}),
         minOrderAmount: Number(form.minOrderAmount || '0'), usageLimit: asOptionalPositiveInteger(form.usageLimit),
         usageLimitPerUser: asOptionalPositiveInteger(form.usageLimitPerUser), validFromUtc: new Date(form.validFrom).toISOString(),
@@ -183,6 +187,16 @@ export function CreateCouponForm() {
       });
       setCreatedCode(result.code);
     } catch (reason) {
+      if (reason instanceof CouponApiError && reason.fieldErrors) {
+        const fieldMap: Record<string, string> = {
+          Code: 'code', Name: 'name', DiscountValue: 'discountValue', MaxDiscountAmount: 'maxDiscountAmount',
+          MinOrderAmount: 'minOrderAmount', UsageLimit: 'usageLimit', UsageLimitPerUser: 'usageLimitPerUser',
+          ValidToUtc: 'validTo', ApplicableTourIds: 'selectedTourIds',
+        };
+        setFieldErrors(Object.fromEntries(
+          Object.entries(reason.fieldErrors).map(([key, value]) => [fieldMap[key] ?? key, value]),
+        ));
+      }
       setError(reason instanceof CouponApiError ? reason.message : 'Unable to create this coupon. Please try again.');
     } finally {
       setSubmitting(false);
@@ -225,6 +239,12 @@ export function CreateCouponForm() {
         <div className="flex items-center justify-between gap-3"><label className="text-sm font-bold text-[#1C2928]" htmlFor="coupon-code">Coupon code <span aria-hidden="true" className="text-[#ba1a1a]">*</span></label><button type="button" onClick={() => set('code', generatedCode())} className="inline-flex items-center gap-1 text-sm font-bold text-[#174B4A] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174B4A]"><span className="material-symbols-outlined text-[17px]" aria-hidden="true">casino</span>Generate code</button></div>
         <div className="relative"><input id="coupon-code" aria-label="Coupon code" value={form.code} onChange={(event) => set('code', event.target.value.toUpperCase())} className={`${inputClass} pr-11 font-mono font-bold uppercase tracking-widest`} placeholder="SUMMERTOUR2026" aria-invalid={!!fieldErrors.code} aria-describedby="coupon-code-help" /><span className="material-symbols-outlined pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#174B4A]" aria-hidden="true">verified</span></div>
         {fieldErrors.code && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.code}</p>}<p id="coupon-code-help" className="mt-1.5 text-xs leading-5 text-[#5f6368]">Use 3–30 letters, numbers, or hyphens. A short memorable code is easier to enter at checkout.</p>
+        <div className="mt-5">
+          <label className="text-sm font-bold text-[#1C2928]" htmlFor="coupon-name">Campaign name <span aria-hidden="true" className="text-[#ba1a1a]">*</span></label>
+          <input id="coupon-name" aria-label="Campaign name" maxLength={120} value={form.name} onChange={(event) => set('name', event.target.value)} className={inputClass} placeholder="e.g. Summer Festival 15% Off" aria-invalid={!!fieldErrors.name} aria-describedby="coupon-name-help" />
+          {fieldErrors.name && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.name}</p>}
+          <p id="coupon-name-help" className="mt-1.5 text-xs leading-5 text-[#5f6368]">Display name describing this promotion (up to 120 characters).</p>
+        </div>
       </section>
 
       <fieldset>
