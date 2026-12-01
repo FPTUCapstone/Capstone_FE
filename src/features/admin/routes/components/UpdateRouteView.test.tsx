@@ -148,4 +148,32 @@ describe('UC-55 update route screen', () => {
     expect(mocks.push).toHaveBeenCalledWith('/admin/routes');
     expect(mocks.update).not.toHaveBeenCalled();
   });
+  it('blocks Activate while the form holds unsaved edits so the screen never contradicts the request', async () => {
+    mocks.load.mockResolvedValue(flagged);
+    mocks.options.mockResolvedValue(optionsWithoutBeach);
+    await open();
+    fireEvent.change(screen.getByLabelText('Destination Point of Interest'), { target: { value: '3' } });
+    const activate = screen.getByRole('button', { name: 'Activate Route' });
+    expect(activate.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/Save or discard your changes/)).toBeTruthy();
+    fireEvent.click(activate);
+    expect(mocks.activate).not.toHaveBeenCalled();
+  });
+  it('blocks Deactivate while the form holds unsaved edits and re-enables it once the form matches the saved route again', async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '4' } });
+    expect(screen.getByRole('button', { name: 'Deactivate Route' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/Save or discard your changes/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '2.5' } });
+    expect(screen.getByRole('button', { name: 'Deactivate Route' }).hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText(/Save or discard your changes/)).toBeNull();
+  });
+  it('enables the status control again after the edits are saved', async () => {
+    mocks.update.mockResolvedValueOnce({ ...active, distanceKm: 4, concurrencyToken: 'T2', messageCode: 'MSG140' });
+    await open();
+    fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByText(routeMessages.MSG140)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deactivate Route' }).hasAttribute('disabled')).toBe(false);
+  });
 });

@@ -14,6 +14,8 @@ import { RouteMapPreview } from './RouteMapPreview';
 
 type LoadedRoute = RouteDto & { concurrencyToken: string };
 const draftOf = (route: RouteDto): CreateRouteInput => ({ fromPoiId: route.fromPoiId, toPoiId: route.toPoiId, distanceKm: route.distanceKm, estimatedDurationMinutes: route.estimatedDurationMinutes, transportMode: route.transportMode, routeNote: route.routeNote });
+const sameDraft = (a: CreateRouteInput, b: CreateRouteInput) => a.fromPoiId === b.fromPoiId && a.toPoiId === b.toPoiId && a.distanceKm === b.distanceKm
+  && a.estimatedDurationMinutes === b.estimatedDurationMinutes && a.transportMode === b.transportMode && (a.routeNote?.trim() || null) === (b.routeNote?.trim() || null);
 const asApiError = (error: unknown) => error instanceof RouteApiError ? error : new RouteApiError(0, routeMessages.MSG127);
 
 export function UpdateRouteView({ routeId }: { routeId: number }) {
@@ -129,6 +131,8 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
   if (loadError) return <main className="mx-auto max-w-6xl space-y-6 pb-12 text-text-primary">{header}<div className="space-y-3"><FeedbackAlert tone="error">{loadError}</FeedbackAlert><ActionButton variant="outline" onClick={startReload}>Retry loading</ActionButton></div></main>;
   if (!route || !options || !draft) return <main className="mx-auto max-w-6xl space-y-6 pb-12 text-text-primary">{header}<p role="status">Loading route…</p></main>;
 
+  // Status actions use the stored route, so they must not run while the form holds edits that were never saved.
+  const dirty = !sameDraft(draft, draftOf(route));
   const known = new Set(options.pois.map(poi => poi.id));
   const choices = [...options.pois.map(poi => ({ id: poi.id, name: poi.name })),
     ...[{ id: route.fromPoiId, name: route.fromPoiName }, { id: route.toPoiId, name: route.toPoiName }].filter(poi => !known.has(poi.id)).map(poi => ({ id: poi.id, name: `${poi.name} (inactive)` }))];
@@ -158,8 +162,9 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
       <section aria-label="Route status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
         <p className="text-sm">Status: <span className="font-semibold">{route.status}</span></p>
         {route.status === 'Active'
-          ? <ActionButton type="button" variant="coral" disabled={busy} onClick={() => setConfirming(true)}>Deactivate Route</ActionButton>
-          : <ActionButton type="button" variant="teal" disabled={busy} loading={busy && !confirming} onClick={() => void changeStatus('activate')}>Activate Route</ActionButton>}
+          ? <ActionButton type="button" variant="coral" disabled={busy || dirty} onClick={() => setConfirming(true)}>Deactivate Route</ActionButton>
+          : <ActionButton type="button" variant="teal" disabled={busy || dirty} loading={busy && !confirming} onClick={() => void changeStatus('activate')}>Activate Route</ActionButton>}
+        {dirty && <p className="w-full text-sm text-text-secondary">Save or discard your changes before changing the route status.</p>}
       </section>
       <form ref={form} aria-label="Update Route" noValidate onSubmit={submit}>
         <fieldset disabled={busy} className="grid min-w-0 gap-6 lg:grid-cols-[1.1fr_1fr]">
