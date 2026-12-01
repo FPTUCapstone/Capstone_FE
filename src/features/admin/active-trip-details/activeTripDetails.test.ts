@@ -79,3 +79,11 @@ describe('active trip detail contract', () => {
     expect(formatVietnamDateTime(null)).toBe('Not available');
   });
 });
+
+it.each(['Pending', 'Reached', 'Skipped'])('accepts trip-session stop status %s', (status) => {
+  const parsed = parseActiveTripDetail({
+    ...detail,
+    itineraryProgress: [{ ...detail.itineraryProgress[0], status }],
+  });
+  expect(parsed.itineraryProgress[0].status).toBe(status);
+});

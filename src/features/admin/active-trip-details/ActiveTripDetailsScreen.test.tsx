@@ -45,6 +45,20 @@ const detail = {
 };
 
 describe('ActiveTripDetailsScreen', () => {
+  it('shows the linked booking and its payment status', async () => {
+    vi.mocked(fetchActiveTripDetails).mockResolvedValue({
+      ...detail,
+      booking: { bookingCode: 'BK-58', status: 'Confirmed', paymentStatus: 'Paid' },
+    });
+
+    render(<ActiveTripDetailsScreen tripId="42" />);
+
+    const bookingPanel = await screen.findByRole('region', { name: 'Booking details' });
+    expect(bookingPanel.textContent).toContain('BK-58');
+    expect(bookingPanel.textContent).toContain('Confirmed');
+    expect(bookingPanel.textContent).toContain('Paid');
+  });
+
   beforeEach(() => {
     replace.mockClear();
     vi.mocked(fetchActiveTripDetails).mockReset().mockResolvedValue(detail);
