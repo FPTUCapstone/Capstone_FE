@@ -18,6 +18,15 @@ const schedule: TourDepartureSchedule = {
 };
 
 describe('TourReadinessPanel', () => {
+  it('offers retry when the server returns a transient provider warning in a successful response', () => {
+    const retry = vi.fn();
+    render(<TourReadinessPanel warnings={[{
+      code: 'travel_time_unverifiable', dayNo: 1, sequenceNo: 1,
+      reason: 'route_provider_unavailable',
+    }]} onRetryCheck={retry} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra lại' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
   it('lists review blockers and itinerary warnings in Vietnamese, with the stop they refer to', () => {
     render(
       <TourReadinessPanel
@@ -35,6 +44,55 @@ describe('TourReadinessPanel', () => {
     const { container } = render(<TourReadinessPanel blockers={[]} warnings={[]} />);
 
     expect(container.firstChild).toBeNull();
+  });
+
+  it('formats travel-time warnings cleanly without raw technical codes and triggers retry/jump callbacks', () => {
+    const onRetry = vi.fn();
+    const onJump = vi.fn();
+
+    render(
+      <TourReadinessPanel
+        warnings={[
+          {
+            code: 'insufficient_travel_time',
+            dayNo: 1,
+            sequenceNo: 1,
+            targetSequenceNo: 2,
+            fromPoiName: 'Chợ Hàn',
+            toPoiName: 'Ngũ Hành Sơn',
+            transportMode: 'Car',
+            requiredTravelMinutes: 120,
+            availableMinutes: 15,
+            shortfallMinutes: 105,
+          },
+          {
+            code: 'travel_time_unverifiable',
+            dayNo: 1,
+            sequenceNo: 2,
+            targetSequenceNo: 3,
+            fromPoiName: 'Ngũ Hành Sơn',
+            toPoiName: 'Hội An',
+            transportMode: 'PublicTransit',
+            reason: 'public_transit_route_unavailable',
+          },
+        ]}
+        warningCheckError="Máy chủ ước tính tuyến đường tạm gián đoạn."
+        onRetryCheck={onRetry}
+        onJumpToWarning={onJump}
+      />,
+    );
+
+    expect(screen.getByText(/Chợ Hàn → Ngũ Hành Sơn cần khoảng 120 phút di chuyển.*Thiếu 105 phút/)).toBeDefined();
+    expect(screen.getByText(/Chưa thể kiểm tra thời gian di chuyển của chặng Ngũ Hành Sơn → Hội An/)).toBeDefined();
+    expect(screen.queryByText(/public_transit_route_unavailable/)).toBeNull();
+    expect(screen.queryByText(/insufficient_travel_time/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Kiểm tra lại/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Xem chặng/i })[0]);
+    expect(onJump).toHaveBeenCalledTimes(1);
+    expect(onJump.mock.calls[0][0].sequenceNo).toBe(1);
   });
 });
 

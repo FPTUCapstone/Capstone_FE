@@ -10,7 +10,9 @@ import {
   type TourCompletenessResult,
   type TourDepartureSchedule,
   type TourPackageDto,
+  type TourTransportMode,
   type TourValidationErrors,
+  type TourWarning,
   type UpdateTourPackagePayload,
 } from '../types/tourLifecycle';
 import {
@@ -18,6 +20,7 @@ import {
   createOrResumePendingChange,
   createTour,
   discardPendingChange,
+  evaluateTourItineraryWarnings,
   getCurrentPendingChange,
   getTour,
   listTourMedia,
@@ -37,6 +40,7 @@ import {
   updateTour,
   type ApiAddDepartureRequest,
   type ApiCreateTour,
+  type ApiEvaluateItineraryWarningsRequest,
   type ApiItineraryItem,
   type ApiPendingChange,
   type ApiPendingChangeSaveBody,
@@ -44,6 +48,7 @@ import {
   type ApiTourDetail,
   type ApiTourListItem,
   type ApiTourMedia,
+  type ApiTourWarning,
 } from './operatorTourApi';
 
 export { OperatorTourApiError };
@@ -77,7 +82,85 @@ export const TOUR_WARNING_MESSAGES: Record<string, string> = {
   poi_closed_on_day: 'Điểm tham quan đóng cửa vào ngày này của chuyến đi.',
   outside_opening_hours: 'Thời gian tham quan nằm ngoài giờ mở cửa của điểm này.',
   opening_hours_unknown: 'Chưa có giờ mở cửa cho điểm này vào ngày diễn ra, hệ thống chưa thể kiểm tra.',
+  insufficient_travel_time: 'Thời gian di chuyển giữa hai điểm dừng liên tiếp không đủ.',
+  travel_time_unreachable: 'Không tìm thấy tuyến đường khả thi giữa hai điểm dừng liên tiếp.',
+  travel_time_unverifiable: 'Chưa thể kiểm tra thời gian di chuyển cho chặng này.',
 };
+
+export const TOUR_TRANSPORT_MODE_LABELS: Record<TourTransportMode, string> = {
+  Walking: 'Đi bộ',
+  Motorbike: 'Xe máy',
+  Car: 'Ô tô / Xe du lịch',
+  PublicTransit: 'Phương tiện công cộng',
+};
+
+const TOUR_WARNING_UNVERIFIABLE_REASON_MESSAGES: Record<string, string> = {
+  missing_planned_time: 'vì thiếu giờ tham quan ở một trong hai điểm dừng',
+  missing_transport_mode: 'vì chưa chọn phương tiện di chuyển cho tour hoặc chặng này',
+  missing_poi_coordinates: 'vì một trong hai điểm dừng chưa có tọa độ',
+  public_transit_route_unavailable: 'vì hệ thống chưa có dữ liệu tuyến phương tiện công cộng phù hợp',
+  route_provider_unavailable: 'vì dịch vụ ước tính đường đi tạm thời gián đoạn, bạn có thể thử kiểm tra lại',
+};
+
+export function formatTransportModeLabel(mode?: TourTransportMode | string | null): string | null {
+  if (!mode) return null;
+  return TOUR_TRANSPORT_MODE_LABELS[mode as TourTransportMode] ?? null;
+}
+
+export function isTravelTimeWarningCode(code: string): boolean {
+  return code === 'insufficient_travel_time' || code === 'travel_time_unreachable' || code === 'travel_time_unverifiable';
+}
+
+export function formatTourWarningMessage(warning: TourWarning): string {
+  const fromLabel = warning.fromPoiName?.trim() || (warning.sequenceNo ? `Điểm dừng #${warning.sequenceNo}` : 'Điểm xuất phát');
+  const toLabel = warning.toPoiName?.trim() || (warning.targetSequenceNo ? `Điểm dừng #${warning.targetSequenceNo}` : 'Điểm tiếp theo');
+  const modeLabel = formatTransportModeLabel(warning.transportMode);
+  const modeSuffix = modeLabel ? ` (${modeLabel})` : '';
+
+  if (warning.code === 'insufficient_travel_time') {
+    const required = warning.requiredTravelMinutes;
+    const available = warning.availableMinutes;
+    const shortfall = warning.shortfallMinutes;
+    if (typeof required === 'number' && typeof available === 'number' && typeof shortfall === 'number') {
+      if (available < 0) {
+        return `${fromLabel} → ${toLabel} cần khoảng ${required} phút di chuyển${modeSuffix}, nhưng giờ đến điểm tiếp theo sớm hơn thời điểm rời điểm trước ${Math.abs(available)} phút. Thiếu ${shortfall} phút.`;
+      }
+      return `${fromLabel} → ${toLabel} cần khoảng ${required} phút di chuyển${modeSuffix}, nhưng lịch trình chỉ chừa ${available} phút. Thiếu ${shortfall} phút.`;
+    }
+    return `Chặng ${fromLabel} → ${toLabel} chưa đủ thời gian di chuyển theo lịch trình.`;
+  }
+
+  if (warning.code === 'travel_time_unreachable') {
+    return `Không tìm thấy tuyến đường khả thi cho chặng ${fromLabel} → ${toLabel}${modeSuffix}.`;
+  }
+
+  if (warning.code === 'travel_time_unverifiable') {
+    const reasonText = warning.reason ? TOUR_WARNING_UNVERIFIABLE_REASON_MESSAGES[warning.reason] : undefined;
+    return reasonText
+      ? `Chưa thể kiểm tra thời gian di chuyển của chặng ${fromLabel} → ${toLabel} ${reasonText}.`
+      : `Chưa thể kiểm tra thời gian di chuyển của chặng ${fromLabel} → ${toLabel}.`;
+  }
+
+  return TOUR_WARNING_MESSAGES[warning.code] ?? 'Lịch trình có điểm cần rà soát lại trước khi gửi duyệt.';
+}
+
+function mapApiWarning(warning: ApiTourWarning): TourWarning {
+  const mapped: TourWarning = { code: warning.code };
+  if (warning.dayNo !== null && warning.dayNo !== undefined) mapped.dayNo = warning.dayNo;
+  if (warning.sequenceNo !== null && warning.sequenceNo !== undefined) mapped.sequenceNo = warning.sequenceNo;
+  if (warning.poiId !== null && warning.poiId !== undefined) mapped.poiId = warning.poiId;
+  if (warning.targetSequenceNo !== null && warning.targetSequenceNo !== undefined) mapped.targetSequenceNo = warning.targetSequenceNo;
+  if (warning.targetPoiId !== null && warning.targetPoiId !== undefined) mapped.targetPoiId = warning.targetPoiId;
+  if (warning.fromPoiName) mapped.fromPoiName = warning.fromPoiName;
+  if (warning.toPoiName) mapped.toPoiName = warning.toPoiName;
+  if (warning.transportMode) mapped.transportMode = warning.transportMode;
+  if (warning.requiredTravelMinutes !== null && warning.requiredTravelMinutes !== undefined) mapped.requiredTravelMinutes = warning.requiredTravelMinutes;
+  if (warning.availableMinutes !== null && warning.availableMinutes !== undefined) mapped.availableMinutes = warning.availableMinutes;
+  if (warning.shortfallMinutes !== null && warning.shortfallMinutes !== undefined) mapped.shortfallMinutes = warning.shortfallMinutes;
+  if (warning.durationSource) mapped.durationSource = warning.durationSource;
+  if (warning.reason) mapped.reason = warning.reason;
+  return mapped;
+}
 
 function asBackendId(value: string | number | undefined, field: string): number {
   const id = typeof value === 'number' ? value : Number(value);
@@ -102,16 +185,6 @@ function daysBetweenDates(startYmd: string, endYmd: string): number {
   const endMs = Date.parse(`${endYmd}T00:00:00Z`);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 0;
   return Math.round((endMs - startMs) / 86_400_000);
-}
-
-function minutesSinceMidnight(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number);
-  return (hours * 60) + minutes;
-}
-
-function timeFromMinutes(minutes: number): string {
-  const normalized = ((minutes % 1_440) + 1_440) % 1_440;
-  return `${Math.floor(normalized / 60).toString().padStart(2, '0')}:${(normalized % 60).toString().padStart(2, '0')}`;
 }
 
 function toBackendDestinationIds(payload: CreateTourPackagePayload): number[] {
@@ -156,6 +229,24 @@ function toBackendSchedule(
   };
 }
 
+function toBackendItineraryItems(itinerary: CreateTourPackagePayload['itinerary']): ApiItineraryItem[] {
+  return itinerary.flatMap((day) => day.activities.map((activity, index) => {
+    const usesStructuredMode = activity.transportModeToNext !== undefined;
+    const notesValue = usesStructuredMode
+      ? (activity.notes?.trim() || null)
+      : ([activity.transport, activity.notes].filter(Boolean).join(' | ') || null);
+    return {
+      dayNo: day.dayNo,
+      sequenceNo: index + 1,
+      poiId: asBackendId(activity.poiId, 'Mã điểm đến trong lịch trình'),
+      plannedTime: /^\d{2}:\d{2}$/.test(activity.time) ? `${activity.time}:00` : null,
+      stayDurationMinutes: activity.stayDurationMinutes,
+      transportModeToNext: activity.transportModeToNext ?? null,
+      notes: notesValue,
+    };
+  }));
+}
+
 function toBackendPayload(payload: CreateTourPackagePayload): ApiCreateTour {
   return {
     title: payload.title.trim(),
@@ -167,6 +258,7 @@ function toBackendPayload(payload: CreateTourPackagePayload): ApiCreateTour {
     highlights: payload.highlights?.trim() || undefined,
     travellerRequirements: payload.travellerRequirements?.trim() || undefined,
     timeZoneId: payload.timeZoneId?.trim() || undefined,
+    transportMode: payload.transportMode ?? null,
     allowDeposit: Boolean(payload.allowDeposit),
     depositPercent: payload.allowDeposit ? (payload.depositPercent ?? null) : null,
     balanceDueDaysBeforeDeparture: payload.allowDeposit ? (payload.balanceDueDaysBeforeDeparture ?? null) : null,
@@ -175,14 +267,7 @@ function toBackendPayload(payload: CreateTourPackagePayload): ApiCreateTour {
       : {}),
     basePrice: payload.basePrice,
     durationDays: payload.durationDays,
-    itineraryItems: payload.itinerary.flatMap((day) => day.activities.map((activity, index) => ({
-      dayNo: day.dayNo,
-      sequenceNo: index + 1,
-      poiId: asBackendId(activity.poiId, 'Mã điểm đến trong lịch trình'),
-      plannedTime: /^\d{2}:\d{2}$/.test(activity.time) ? `${activity.time}:00` : null,
-      stayDurationMinutes: activity.stayDurationMinutes,
-      notes: [activity.transport, activity.notes].filter(Boolean).join(' | ') || null,
-    }))),
+    itineraryItems: toBackendItineraryItems(payload.itinerary),
     schedules: payload.schedules.map((schedule) => toBackendSchedule(schedule, payload)),
   };
 }
@@ -240,8 +325,9 @@ function mapDetail(detail: ApiTourDetail, media: ApiTourMedia[] = []): TourPacka
       poiId: item.poiId,
       poiName: item.poiName?.trim() || `POI #${item.poiId}`,
       stayDurationMinutes: item.stayDurationMinutes,
-      transport,
-      notes: noteParts.join(' | ') || undefined,
+      transport: item.transportModeToNext !== undefined ? '' : transport,
+      transportModeToNext: item.transportModeToNext ?? null,
+      notes: item.transportModeToNext !== undefined ? (item.notes ?? undefined) : (noteParts.join(' | ') || undefined),
     });
     itinerary.set(item.dayNo, day);
   }
@@ -287,6 +373,7 @@ function mapDetail(detail: ApiTourDetail, media: ApiTourMedia[] = []): TourPacka
     highlights: detail.highlights ?? undefined,
     travellerRequirements: detail.travellerRequirements ?? undefined,
     timeZoneId: detail.timeZoneId,
+    transportMode: detail.transportMode ?? null,
     allowDeposit: Boolean(detail.allowDeposit),
     depositPercent: detail.depositPercent ?? null,
     balanceDueDaysBeforeDeparture: detail.balanceDueDaysBeforeDeparture ?? null,
@@ -302,12 +389,7 @@ function mapDetail(detail: ApiTourDetail, media: ApiTourMedia[] = []): TourPacka
       : undefined,
     reviewBlockers: detail.reviewBlockers,
     canSubmitForReview: detail.canSubmitForReview,
-    warnings: detail.warnings.map((warning) => ({
-      code: warning.code,
-      dayNo: warning.dayNo ?? undefined,
-      sequenceNo: warning.sequenceNo ?? undefined,
-      poiId: warning.poiId ?? undefined,
-    })),
+    warnings: detail.warnings.map(mapApiWarning),
     cancellationPolicy: detail.cancellationPolicyTemplateId ? String(detail.cancellationPolicyTemplateId) : '',
     status: statusFromApi(detail.status),
     rejectionReason: detail.rejectionReason ?? undefined,
@@ -580,24 +662,6 @@ export function validateCreateTourPackage(
           errors.itinerary = `Ngày ${day.dayNo} có thời gian không hợp lệ.`;
           break;
         }
-        if (new Set(times).size !== times.length) {
-          const duplicateTime = times.find((time, index) => times.indexOf(time) !== index)!;
-          errors.itinerary = `Ngày ${day.dayNo}: có nhiều điểm dừng cùng bắt đầu lúc ${duplicateTime}. Hãy chọn giờ khác cho từng điểm dừng.`;
-          break;
-        }
-        const chronological = day.activities.map((activity, index) => ({ activity, index })).sort(
-          (left, right) => minutesSinceMidnight(left.activity.time) - minutesSinceMidnight(right.activity.time),
-        );
-        for (let index = 1; index < chronological.length; index++) {
-          const previous = chronological[index - 1];
-          const current = chronological[index];
-          const availableFrom = minutesSinceMidnight(previous.activity.time) + previous.activity.stayDurationMinutes;
-          if (minutesSinceMidnight(current.activity.time) < availableFrom) {
-            errors.itinerary = `Ngày ${day.dayNo}: Điểm dừng ${current.index + 1} bắt đầu lúc ${current.activity.time}, nhưng Điểm dừng ${previous.index + 1} lưu đến ${timeFromMinutes(availableFrom)}. Hãy chọn giờ từ ${timeFromMinutes(availableFrom)} trở đi (hoặc giảm thời gian lưu lại).`;
-            break;
-          }
-        }
-        if (errors.itinerary) break;
         if (
           day.activities.some(
             (activity) => [activity.transport, activity.notes].filter(Boolean).join(' | ').length > 500,
@@ -1218,6 +1282,7 @@ function toPendingChangeSaveBody(payload: UpdateTourPackagePayload): ApiPendingC
     highlights: backend.highlights,
     travellerRequirements: backend.travellerRequirements,
     timeZoneId: backend.timeZoneId,
+    transportMode: backend.transportMode ?? null,
     itineraryItems: backend.itineraryItems,
     schedules: payload.schedules.map((schedule) => toPendingChangeSchedule(schedule, payload)),
   };
@@ -1229,10 +1294,11 @@ function mapPendingChangeItineraryItem(item: ApiItineraryItem, index: number): T
     id: `${item.dayNo}-${item.sequenceNo}-${index}`,
     time: item.plannedTime?.slice(0, 5) ?? '',
     poiId: item.poiId,
-    poiName: `POI #${item.poiId}`,
+    poiName: item.poiName?.trim() || `POI #${item.poiId}`,
     stayDurationMinutes: item.stayDurationMinutes,
-    transport,
-    notes: noteParts.join(' | ') || undefined,
+    transport: item.transportModeToNext !== undefined ? '' : transport,
+    transportModeToNext: item.transportModeToNext ?? null,
+    notes: item.transportModeToNext !== undefined ? (item.notes ?? undefined) : (noteParts.join(' | ') || undefined),
   };
 }
 
@@ -1297,6 +1363,8 @@ function mapPendingChangeToDto(pendingChange: ApiPendingChange, liveTour: TourPa
     highlights: pendingChange.highlights ?? undefined,
     travellerRequirements: pendingChange.travellerRequirements ?? undefined,
     timeZoneId: pendingChange.timeZoneId,
+    transportMode: pendingChange.transportMode ?? null,
+    warnings: pendingChange.warnings ? pendingChange.warnings.map(mapApiWarning) : undefined,
     cancellationPolicy: pendingChange.cancellationPolicyTemplateId
       ? String(pendingChange.cancellationPolicyTemplateId) : '',
     status: statusFromApi(pendingChange.status),
@@ -1587,4 +1655,64 @@ export async function removeTourImage(tourId: string, mediaId: string): Promise<
 
 export async function removeOperatorTour(tourId: string): Promise<void> {
   await deleteOperatorTour(asBackendId(tourId, 'Mã gói tour'));
+}
+
+export interface EvaluateItineraryWarningsInput {
+  itinerary: CreateTourPackagePayload['itinerary'];
+  transportMode?: TourTransportMode | null;
+  timeZoneId?: string;
+  firstDepartureStartAtUtc?: string | null;
+  durationDays: number;
+}
+
+/** Match the departure that persisted-tour warning evaluation uses, including its exact instant. */
+export function getFirstScheduledDepartureStartAtUtc(
+  schedules: TourDepartureSchedule[],
+  timeZoneId = 'Asia/Ho_Chi_Minh',
+): string | null {
+  const starts = schedules.filter((schedule) => schedule.status === 'Scheduled').map((schedule) => {
+    const terms = schedule.serverTerms;
+    const unchangedDates = terms !== undefined
+      && dateOnly(terms.startAtUtc, timeZoneId) === schedule.departureDate
+      && dateOnly(terms.endAtUtc, timeZoneId) === schedule.returnDate;
+    return unchangedDates ? terms.startAtUtc : toIsoDateTime(schedule.departureDate, 'start');
+  }).filter((start) => Number.isFinite(Date.parse(start)));
+  return starts.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+}
+
+/** Calls the lightweight preview endpoint to evaluate same-day travel-time and opening-hour warnings. */
+export async function evaluateItineraryWarningsPreview(
+  input: EvaluateItineraryWarningsInput,
+  options?: { signal?: AbortSignal },
+): Promise<TourWarning[]> {
+  const itineraryItems = input.itinerary.flatMap((day) =>
+    day.activities.flatMap((activity, index) => {
+      const poiId = Number(activity.poiId);
+      if (!Number.isSafeInteger(poiId) || poiId <= 0) return [];
+      const stayDurationMinutes = Number.isFinite(activity.stayDurationMinutes) && activity.stayDurationMinutes > 0
+        ? Math.round(activity.stayDurationMinutes)
+        : 1;
+      return [{
+        dayNo: day.dayNo,
+        sequenceNo: index + 1,
+        poiId,
+        plannedTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(activity.time) ? `${activity.time}:00` : null,
+        stayDurationMinutes,
+        transportModeToNext: activity.transportModeToNext ?? null,
+      }];
+    }),
+  );
+
+  if (itineraryItems.length === 0) return [];
+
+  const body: ApiEvaluateItineraryWarningsRequest = {
+    itineraryItems,
+    transportMode: input.transportMode ?? null,
+    timeZoneId: input.timeZoneId?.trim() || 'Asia/Ho_Chi_Minh',
+    firstDepartureStartAtUtc: input.firstDepartureStartAtUtc ?? null,
+    durationDays: Math.max(1, input.durationDays || 1),
+  };
+
+  const response = await evaluateTourItineraryWarnings(body, options?.signal);
+  return (response.warnings ?? []).map(mapApiWarning);
 }
