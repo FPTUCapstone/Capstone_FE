@@ -8,7 +8,9 @@ vi.mock('@/lib/apiBase', () => ({ getApiBase: () => 'http://api.test/api/v1' }))
 import {
   addOperatorTourDeparture,
   createTourPackage,
+  evaluateItineraryWarningsPreview,
   evaluateTourCompleteness,
+  formatTourWarningMessage,
   getOperatorTourById,
   getOperatorTours,
   OperatorTourValidationError,
@@ -592,5 +594,100 @@ describe('operatorTourService against the UC-35 backend contract', () => {
       meetingLatitude: 16.0544,
       meetingLongitude: 108.2022,
     });
+  });
+
+  it('sends transportMode & transportModeToNext, maps structured travel-time warnings, and formats Vietnamese messages', async () => {
+    const richWarning = {
+      code: 'insufficient_travel_time',
+      dayNo: 1,
+      sequenceNo: 1,
+      poiId: 11,
+      targetSequenceNo: 2,
+      targetPoiId: 12,
+      fromPoiName: 'Chợ Hàn',
+      toPoiName: 'Ngũ Hành Sơn',
+      transportMode: 'Car' as const,
+      requiredTravelMinutes: 120,
+      availableMinutes: 15,
+      shortfallMinutes: 105,
+      durationSource: 'Catalog',
+      reason: null,
+    };
+
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ tourId: 42, status: 'Draft', warnings: [richWarning] }, 201))
+      .mockResolvedValueOnce(jsonResponse({ ...detail, transportMode: 'Car', warnings: [richWarning] }))
+      .mockResolvedValueOnce(jsonResponse([]));
+
+    const result = await createTourPackage(
+      {
+        ...payload,
+        transportMode: 'Car',
+        itinerary: [
+          {
+            dayNo: 1,
+            activities: [
+              { id: 'a1', time: '08:00', poiId: 11, poiName: 'Chợ Hàn', stayDurationMinutes: 60, transport: '', transportModeToNext: 'Motorbike' },
+              { id: 'a2', time: '09:15', poiId: 12, poiName: 'Ngũ Hành Sơn', stayDurationMinutes: 60, transport: '', transportModeToNext: null },
+            ],
+          },
+        ],
+      },
+      { idempotencyKey: 'key-tt-1' },
+    );
+
+    const createBody = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
+    expect(createBody.transportMode).toBe('Car');
+    expect(createBody.itineraryItems[0].transportModeToNext).toBe('Motorbike');
+    expect(createBody.itineraryItems[1].transportModeToNext).toBeNull();
+    expect(result.data?.transportMode).toBe('Car');
+    expect(result.data?.warnings?.[0]).toMatchObject({
+      code: 'insufficient_travel_time',
+      requiredTravelMinutes: 120,
+      availableMinutes: 15,
+      shortfallMinutes: 105,
+      durationSource: 'Catalog',
+    });
+    expect(formatTourWarningMessage(result.data!.warnings![0])).toBe(
+      'Chợ Hàn → Ngũ Hành Sơn cần khoảng 120 phút di chuyển (Ô tô / Xe du lịch), nhưng lịch trình chỉ chừa 15 phút. Thiếu 105 phút.',
+    );
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        warnings: [
+          {
+            code: 'travel_time_unverifiable',
+            dayNo: 1,
+            sequenceNo: 1,
+            poiId: 11,
+            targetSequenceNo: 2,
+            targetPoiId: 12,
+            fromPoiName: 'Chợ Hàn',
+            toPoiName: 'Ngũ Hành Sơn',
+            transportMode: 'PublicTransit',
+            reason: 'public_transit_route_unavailable',
+          },
+        ],
+      }),
+    );
+
+    const previewWarnings = await evaluateItineraryWarningsPreview({
+      itinerary: [
+        {
+          dayNo: 1,
+          activities: [
+            { id: 'a1', time: '08:00', poiId: 11, poiName: 'Chợ Hàn', stayDurationMinutes: 60, transport: '', transportModeToNext: 'PublicTransit' },
+            { id: 'a2', time: '09:15', poiId: 12, poiName: 'Ngũ Hành Sơn', stayDurationMinutes: 60, transport: '', transportModeToNext: null },
+          ],
+        },
+      ],
+      transportMode: 'Car',
+      durationDays: 1,
+      firstDepartureStartAtUtc: '2026-11-19T17:00:00.000Z',
+    });
+
+    expect(previewWarnings).toHaveLength(1);
+    expect(formatTourWarningMessage(previewWarnings[0])).toContain('Chưa thể kiểm tra thời gian di chuyển của chặng Chợ Hàn → Ngũ Hành Sơn');
+    expect(formatTourWarningMessage(previewWarnings[0])).not.toContain('public_transit_route_unavailable');
   });
 });

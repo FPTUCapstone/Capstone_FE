@@ -3,6 +3,7 @@ import {
   addOperatorTourDeparture,
   evaluateTourCompleteness,
   getOperatorTourById,
+  getFirstScheduledDepartureStartAtUtc,
   resetDemoToursStore,
   submitTourForApproval,
   validateCreateTourPackage,
@@ -12,6 +13,24 @@ import { OPERATOR_TOUR_MESSAGES } from '../types/tourLifecycle';
 import type { CreateTourPackagePayload, TourPackageDto } from '../types/tourLifecycle';
 
 describe('operatorTourService', () => {
+  it('uses the earliest Scheduled departure and preserves its exact saved instant for warning preview', () => {
+    const schedule = {
+      id: '1', departureDate: '2026-12-05', returnDate: '2026-12-05',
+      totalCapacity: 10, reservedCapacity: 0, status: 'Scheduled' as const,
+    };
+    expect(getFirstScheduledDepartureStartAtUtc([
+      { ...schedule, id: 'cancelled', departureDate: '2026-12-01', status: 'Cancelled' },
+      { ...schedule, id: 'later', departureDate: '2026-12-06', returnDate: '2026-12-06' },
+      { ...schedule, serverTerms: {
+        startAtUtc: '2026-12-04T18:30:00Z', endAtUtc: '2026-12-05T10:00:00Z',
+        minimumCapacity: 1, registrationDeadlineAtUtc: null,
+        adultPrice: null, childPrice: null, infantPrice: null,
+      } },
+    ], 'Asia/Ho_Chi_Minh')).toBe('2026-12-04T18:30:00Z');
+    expect(getFirstScheduledDepartureStartAtUtc([
+      { ...schedule, status: 'Cancelled' },
+    ], 'Asia/Ho_Chi_Minh')).toBeNull();
+  });
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-15T00:00:00Z'));
@@ -147,7 +166,7 @@ describe('operatorTourService', () => {
       expect(Object.keys(errors)).toHaveLength(0);
     });
 
-    it('rejects an itinerary stop that starts before the previous stop has ended', () => {
+    it('allows same-day overlapping or tight stop times so Drafts save and server travel-time warnings evaluate', () => {
       const payload: CreateTourPackagePayload = {
         ...validPayload,
         itinerary: [{
@@ -159,7 +178,27 @@ describe('operatorTourService', () => {
         }],
       };
 
-      expect(validateCreateTourPackage(payload).itinerary).toContain('Hãy chọn giờ từ 08:30 trở đi');
+      expect(validateCreateTourPackage(payload).itinerary).toBeUndefined();
+    });
+
+    it('rejects invalid HH:mm time format and non-positive stayDurationMinutes', () => {
+      const badTime: CreateTourPackagePayload = {
+        ...validPayload,
+        itinerary: [{
+          ...validPayload.itinerary[0],
+          activities: [{ ...validPayload.itinerary[0].activities[0], time: '25:99' }],
+        }],
+      };
+      expect(validateCreateTourPackage(badTime).itinerary).toContain('thời gian không hợp lệ');
+
+      const badStay: CreateTourPackagePayload = {
+        ...validPayload,
+        itinerary: [{
+          ...validPayload.itinerary[0],
+          activities: [{ ...validPayload.itinerary[0].activities[0], stayDurationMinutes: 0 }],
+        }],
+      };
+      expect(validateCreateTourPackage(badStay).itinerary).toContain('lớn hơn 0 phút');
     });
   });
 

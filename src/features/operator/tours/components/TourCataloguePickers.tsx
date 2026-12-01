@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import type { ApiCategory, ApiDestination, ApiPoi, ApiPolicy } from '../services/operatorTourApi';
+import type { TourTransportMode } from '../types/tourLifecycle';
 
 const MAX_DESTINATIONS = 10;
 
@@ -66,6 +67,50 @@ export function DestinationCheckboxes({
         </label>
       ))}
     </fieldset>
+  );
+}
+
+export const TOUR_TRANSPORT_OPTIONS: readonly { value: TourTransportMode; label: string }[] = [
+  { value: 'Walking', label: 'Đi bộ' },
+  { value: 'Motorbike', label: 'Xe máy' },
+  { value: 'Car', label: 'Ô tô / Xe du lịch' },
+  { value: 'PublicTransit', label: 'Phương tiện công cộng' },
+];
+
+export function TourTransportModeSelect({
+  id,
+  value,
+  onChange,
+  placeholderLabel = 'Chưa chọn phương tiện',
+  ariaLabel = 'Phương tiện di chuyển',
+  disabled = false,
+}: {
+  id?: string;
+  value: TourTransportMode | null | undefined;
+  onChange: (value: TourTransportMode | null) => void;
+  placeholderLabel?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <select
+      id={id}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      value={value ?? ''}
+      onChange={(event) => {
+        const next = event.target.value as TourTransportMode | '';
+        onChange(next === '' ? null : next);
+      }}
+      className="h-10 min-w-36 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 disabled:bg-slate-50"
+    >
+      <option value="">{placeholderLabel}</option>
+      {TOUR_TRANSPORT_OPTIONS.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
