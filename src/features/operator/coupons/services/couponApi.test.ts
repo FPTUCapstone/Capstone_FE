@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthStorage } from '@/features/auth/session/authSession';
+import { webRefresh } from '@/lib/authApi';
 import { createCoupon, getEligibleCouponTours, listOperatorCoupons, getOperatorCoupon, updateOperatorCoupon, setOperatorCouponActivation } from './couponApi';
 
 const backendCoupon = {
@@ -13,7 +14,11 @@ const backendCoupon = {
 };
 
 vi.mock('@/features/auth/session/authSession', () => ({
-  AuthStorage: { getAccessToken: vi.fn() },
+  AuthStorage: { getAccessToken: vi.fn(), getSessionOwner: vi.fn(() => null) },
+}));
+
+vi.mock('@/lib/authApi', () => ({
+  webRefresh: vi.fn(),
 }));
 
 describe('couponApi', () => {
@@ -38,19 +43,19 @@ describe('couponApi', () => {
     );
   });
 
-  it('omits cap for a flat coupon', async () => {
+  it('omits cap for a flat coupon and sends trimmed campaign name', async () => {
     vi.mocked(AuthStorage.getAccessToken).mockReturnValue('access-token');
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ couponId: 3, code: 'FLAT100' }), { status: 201 }));
     vi.stubGlobal('fetch', fetchMock);
 
     await createCoupon({
-      code: 'flat100', discountType: 'Flat', discountValue: 100000,
+      code: 'flat100', name: '  Flat 100k promo  ', discountType: 'Flat', discountValue: 100000,
       minOrderAmount: 200000, usageLimit: null, usageLimitPerUser: null,
       validFromUtc: '2026-10-05T00:00:00Z', validToUtc: '2026-10-06T00:00:00Z', applicableTourIds: [1],
     });
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body) as Record<string, unknown>;
-    expect(body).toEqual(expect.objectContaining({ code: 'FLAT100', discountType: 'Flat' }));
+    expect(body).toEqual(expect.objectContaining({ code: 'FLAT100', name: 'Flat 100k promo', discountType: 'Flat' }));
     expect(body).not.toHaveProperty('maxDiscountAmount');
   });
 
@@ -62,7 +67,7 @@ describe('couponApi', () => {
     }), { status: 409 })));
 
     await expect(createCoupon({
-      code: 'TRIP10', discountType: 'Flat', discountValue: 100000,
+      code: 'TRIP10', name: 'Trip 10', discountType: 'Flat', discountValue: 100000,
       minOrderAmount: 0, usageLimit: null, usageLimitPerUser: null,
       validFromUtc: '2026-10-05T00:00:00Z', validToUtc: '2026-10-06T00:00:00Z', applicableTourIds: [1],
     })).rejects.toMatchObject({ status: 409, code: 'coupon.code_conflict' });
@@ -133,5 +138,90 @@ describe('couponApi', () => {
       status: 400,
       fieldErrors: { Name: 'Name must not exceed 120 characters.' },
     });
+  });
+
+  it('refreshes and retries createCoupon once when the backend returns 401', async () => {
+    vi.mocked(AuthStorage.getAccessToken).mockReturnValue('stale-token');
+    vi.mocked(AuthStorage.getSessionOwner).mockReturnValue({
+      userId: 101, role: 'TourOperator', expiresAtUtc: '2026-12-01T00:00:00Z',
+    });
+    vi.mocked(webRefresh).mockResolvedValueOnce({
+      userId: 101, email: 'op@test.dev', fullName: 'Operator', role: 'TourOperator',
+      status: 'Active', applicationStatus: 'Approved', applicationUnresolved: false,
+      accessToken: 'fresh-token', accessTokenExpiresAtUtc: '2026-12-01T01:00:00Z',
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ couponId: 8, code: 'TRIP10' }), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createCoupon({
+      code: 'TRIP10', name: 'Summer Promo', discountType: 'Flat', discountValue: 50000,
+      minOrderAmount: 100000, usageLimit: null, usageLimitPerUser: null,
+      validFromUtc: '2026-12-01T00:00:00Z', validToUtc: '2026-12-10T00:00:00Z', applicableTourIds: [1],
+    })).resolves.toEqual({ couponId: 8, code: 'TRIP10' });
+
+    expect(webRefresh).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1].headers).toEqual(
+      expect.objectContaining({ Authorization: 'Bearer fresh-token' }),
+    );
+  });
+
+  it('refreshes proactively before sending createCoupon when token expired but session owner exists', async () => {
+    vi.mocked(AuthStorage.getAccessToken).mockReturnValue(null);
+    vi.mocked(AuthStorage.getSessionOwner).mockReturnValue({
+      userId: 101, role: 'TourOperator', expiresAtUtc: '2026-12-01T00:00:00Z',
+    });
+    vi.mocked(webRefresh).mockResolvedValueOnce({
+      userId: 101, email: 'op@test.dev', fullName: 'Operator', role: 'TourOperator',
+      status: 'Active', applicationStatus: 'Approved', applicationUnresolved: false,
+      accessToken: 'renewed-token', accessTokenExpiresAtUtc: '2026-12-01T01:00:00Z',
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ couponId: 9, code: 'TRIP20' }), { status: 201 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createCoupon({
+      code: 'TRIP20', name: 'Autumn Promo', discountType: 'Flat', discountValue: 50000,
+      minOrderAmount: 100000, usageLimit: null, usageLimitPerUser: null,
+      validFromUtc: '2026-12-01T00:00:00Z', validToUtc: '2026-12-10T00:00:00Z', applicableTourIds: [1],
+    })).resolves.toEqual({ couponId: 9, code: 'TRIP20' });
+
+    expect(webRefresh).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].headers).toEqual(
+      expect.objectContaining({ Authorization: 'Bearer renewed-token' }),
+    );
+  });
+
+  it('surfaces transient refresh failure (503) without reporting session expired', async () => {
+    vi.mocked(AuthStorage.getAccessToken).mockReturnValue('stale-token');
+    vi.mocked(AuthStorage.getSessionOwner).mockReturnValue({
+      userId: 101, role: 'TourOperator', expiresAtUtc: '2026-12-01T00:00:00Z',
+    });
+    vi.mocked(webRefresh).mockRejectedValueOnce({ status: 503, code: 'SERVER_ERROR', message: 'Unavailable' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 })));
+
+    await expect(createCoupon({
+      code: 'TRIP10', name: 'Summer Promo', discountType: 'Flat', discountValue: 50000,
+      minOrderAmount: 100000, usageLimit: null, usageLimitPerUser: null,
+      validFromUtc: '2026-12-01T00:00:00Z', validToUtc: '2026-12-10T00:00:00Z', applicableTourIds: [1],
+    })).rejects.toMatchObject({ status: 503, code: 'NETWORK' });
+  });
+
+  it('surfaces 401 when refresh definitively rejects the session', async () => {
+    vi.mocked(AuthStorage.getAccessToken).mockReturnValue('stale-token');
+    vi.mocked(AuthStorage.getSessionOwner).mockReturnValue({
+      userId: 101, role: 'TourOperator', expiresAtUtc: '2026-12-01T00:00:00Z',
+    });
+    vi.mocked(webRefresh).mockRejectedValueOnce({ status: 401, code: 'AUTH_TOKEN_INVALID', message: 'Expired' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 })));
+
+    await expect(createCoupon({
+      code: 'TRIP10', name: 'Summer Promo', discountType: 'Flat', discountValue: 50000,
+      minOrderAmount: 100000, usageLimit: null, usageLimitPerUser: null,
+      validFromUtc: '2026-12-01T00:00:00Z', validToUtc: '2026-12-10T00:00:00Z', applicableTourIds: [1],
+    })).rejects.toMatchObject({ status: 401, code: 'AUTH_REQUIRED' });
   });
 });
