@@ -12,7 +12,7 @@ export const DETAIL_MESSAGES = {
 export const INCIDENT_TYPES = ['SevereWeather', 'ScheduleDelay', 'RouteDeviation', 'POIClosure'] as const;
 export const WEATHER_SEVERITIES = ['Low', 'Moderate', 'Severe', 'Extreme'] as const;
 export const REROUTING_STATUSES = ['Proposed', 'Accepted', 'Rejected', 'Expired'] as const;
-export const ITINERARY_ITEM_STATUSES = ['Planned', 'Visited', 'Skipped'] as const;
+export const ITINERARY_ITEM_STATUSES = ['Pending', 'Reached', 'Skipped', 'Planned', 'Visited'] as const;
 export const STATE_HISTORY_ACTORS = ['System', 'Traveler', 'Administrator'] as const;
 
 // Signed 64-bit maximum; trip IDs are compared as digit strings, never as Numbers.
@@ -51,7 +51,10 @@ export type TripReroutingEvent = {
 export type TripLocationPoint = {
   latitude: number; longitude: number; recordedAtUtc: string; isOfflineCaptured: boolean;
 };
+type ActiveTripBooking = { bookingCode: string; status: string; paymentStatus: string };
+
 export type ActiveTripDetail = {
+  booking?: ActiveTripBooking | null;
   tripId: string; tripCode: string; tripType: string; currentState: string;
   groupOrTraveler: string; destination: string | null;
   startedAtUtc: string | null; lastSyncedAtUtc: string | null;
@@ -122,6 +125,11 @@ export function parseActiveTripDetail(value: unknown): ActiveTripDetail {
       !isNullableUtcTimestamp(value.startedAtUtc) || !isNullableUtcTimestamp(value.lastSyncedAtUtc) ||
       !(value.currentDay === null || isNonNegativeInteger(value.currentDay)) ||
       !isNonNegativeInteger(value.members) || !isNonNegativeInteger(value.openAlerts)) {
+    throw new Error('The active-trip detail response is invalid.');
+  }
+  const booking = value.booking;
+  if (booking != null && (!isRecord(booking) || !isString(booking.bookingCode) ||
+      !isString(booking.status) || !isString(booking.paymentStatus))) {
     throw new Error('The active-trip detail response is invalid.');
   }
   let groupPanel: GroupPanel[] | null = null;
