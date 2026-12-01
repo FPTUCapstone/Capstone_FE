@@ -3,7 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
-import { REVIEW_BLOCKER_MESSAGES, TOUR_WARNING_MESSAGES } from '../services/operatorTourService';
+import {
+  formatTourWarningMessage,
+  isTravelTimeWarningCode,
+  REVIEW_BLOCKER_MESSAGES,
+} from '../services/operatorTourService';
 import type { TourDepartureSchedule, TourWarning } from '../types/tourLifecycle';
 
 const inputClass =
@@ -481,16 +485,102 @@ export function DepartureTermsFields({
   );
 }
 
+export function getTourWarningAnchorId(warning: TourWarning): string | undefined {
+  if (!warning.dayNo || !warning.sequenceNo) return undefined;
+  return isTravelTimeWarningCode(warning.code)
+    ? `leg-day-${warning.dayNo}-seq-${warning.sequenceNo}`
+    : `stop-day-${warning.dayNo}-seq-${warning.sequenceNo}`;
+}
+
+export function getStopWarnings(warnings: TourWarning[], dayNo: number, sequenceNo: number): TourWarning[] {
+  return warnings.filter(
+    (w) => !isTravelTimeWarningCode(w.code) && w.dayNo === dayNo && w.sequenceNo === sequenceNo,
+  );
+}
+
+export function getLegWarnings(warnings: TourWarning[], dayNo: number, sequenceNo: number): TourWarning[] {
+  return warnings.filter(
+    (w) => isTravelTimeWarningCode(w.code) && w.dayNo === dayNo && w.sequenceNo === sequenceNo,
+  );
+}
+
+export function TourLegWarningBanner({
+  warnings,
+  anchorId,
+}: {
+  warnings: TourWarning[];
+  anchorId?: string;
+}) {
+  if (warnings.length === 0) return null;
+  const hasCriticalTravelWarning = warnings.some(
+    (w) => w.code === 'insufficient_travel_time' || w.code === 'travel_time_unreachable',
+  );
+  return (
+    <div
+      id={anchorId}
+      role="status"
+      tabIndex={-1}
+      className={`rounded-xl border px-3 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+        hasCriticalTravelWarning
+          ? 'border-amber-300 bg-amber-50 text-amber-950'
+          : 'border-sky-200 bg-sky-50 text-sky-950'
+      }`}
+    >
+      <ul className="space-y-1">
+        {warnings.map((warning, index) => (
+          <li key={`${warning.code}-${warning.dayNo}-${warning.sequenceNo}-${warning.targetSequenceNo}-${index}`} className="flex items-start gap-2">
+            <span className="material-symbols-outlined mt-0.5 text-[15px]" aria-hidden="true">
+              {hasCriticalTravelWarning ? 'warning' : 'info'}
+            </span>
+            <span>{formatTourWarningMessage(warning)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 interface TourReadinessPanelProps {
   blockers?: string[];
   warnings?: TourWarning[];
+  checkingWarnings?: boolean;
+  warningCheckError?: string | null;
+  onRetryCheck?: () => void;
+  onJumpToWarning?: (warning: TourWarning) => void;
 }
 
 /** Server-reported review blockers and non-blocking itinerary warnings. */
-export function TourReadinessPanel({ blockers, warnings }: TourReadinessPanelProps) {
+export function TourReadinessPanel({
+  blockers,
+  warnings,
+  checkingWarnings = false,
+  warningCheckError = null,
+  onRetryCheck,
+  onJumpToWarning,
+}: TourReadinessPanelProps) {
   const hasBlockers = (blockers?.length ?? 0) > 0;
   const hasWarnings = (warnings?.length ?? 0) > 0;
-  if (!hasBlockers && !hasWarnings) return null;
+  if (!hasBlockers && !hasWarnings && !checkingWarnings && !warningCheckError) return null;
+
+  const hasCriticalTravelWarning = (warnings ?? []).some(
+    (w) => w.code === 'insufficient_travel_time' || w.code === 'travel_time_unreachable',
+  );
+  const hasTransientProviderWarning = (warnings ?? []).some(
+    (warning) => warning.code === 'travel_time_unverifiable' && warning.reason === 'route_provider_unavailable',
+  );
+
+  const handleJump = (warning: TourWarning) => {
+    if (onJumpToWarning) {
+      onJumpToWarning(warning);
+      return;
+    }
+    const anchorId = getTourWarningAnchorId(warning);
+    if (!anchorId || typeof document === 'undefined') return;
+    const element = document.getElementById(anchorId);
+    element?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    element?.focus?.();
+  };
+
   return (
     <div className="space-y-3">
       {hasBlockers && (
@@ -503,17 +593,69 @@ export function TourReadinessPanel({ blockers, warnings }: TourReadinessPanelPro
           </ul>
         </div>
       )}
+      {checkingWarnings && (
+        <div role="status" className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
+          Đang kiểm tra thời gian di chuyển giữa các điểm dừng...
+        </div>
+      )}
+      {warningCheckError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+          <div>
+            <p className="font-bold">Chưa thể kiểm tra thời gian di chuyển của lịch trình</p>
+            <p className="mt-0.5">{warningCheckError} Bản nháp vẫn có thể lưu, nhưng lịch trình chưa được xác nhận đủ thời gian di chuyển.</p>
+          </div>
+          {onRetryCheck && (
+            <button
+              type="button"
+              onClick={onRetryCheck}
+              className="min-h-11 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Kiểm tra lại
+            </button>
+          )}
+        </div>
+      )}
       {hasWarnings && (
-        <div role="status" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-950">
+        <div
+          role="status"
+          className={`rounded-2xl border p-4 text-xs ${
+            hasCriticalTravelWarning
+              ? 'border-amber-300 bg-amber-50 text-amber-950'
+              : 'border-sky-200 bg-sky-50 text-sky-950'
+          }`}
+        >
           <p className="font-bold">Cảnh báo lịch trình (không chặn việc lưu bản nháp):</p>
-          <ul className="mt-1 list-disc pl-5">
-            {warnings!.map((warning, index) => (
-              <li key={`${warning.code}-${warning.dayNo}-${warning.sequenceNo}-${index}`}>
-                {warning.dayNo ? `Ngày ${warning.dayNo}` : ''}
-                {warning.sequenceNo ? `, điểm dừng ${warning.sequenceNo}: ` : warning.dayNo ? ': ' : ''}
-                {TOUR_WARNING_MESSAGES[warning.code] ?? warning.code}
-              </li>
-            ))}
+          {hasTransientProviderWarning && onRetryCheck && !warningCheckError && !checkingWarnings && (
+            <button type="button" onClick={onRetryCheck} className="mt-2 min-h-11 rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-bold hover:bg-sky-100 focus-visible:ring-2 focus-visible:ring-primary">
+              Kiểm tra lại
+            </button>
+          )}
+          <ul className="mt-1.5 space-y-1.5 list-disc pl-5">
+            {warnings!.map((warning, index) => {
+              const anchorId = getTourWarningAnchorId(warning);
+              return (
+                <li key={`${warning.code}-${warning.dayNo}-${warning.sequenceNo}-${warning.targetSequenceNo}-${index}`}>
+                  <span>
+                    {warning.dayNo ? `Ngày ${warning.dayNo}` : ''}
+                    {warning.sequenceNo
+                      ? isTravelTimeWarningCode(warning.code) && warning.targetSequenceNo
+                        ? `, chặng ${warning.sequenceNo} → ${warning.targetSequenceNo}: `
+                        : `, điểm dừng ${warning.sequenceNo}: `
+                      : warning.dayNo ? ': ' : ''}
+                    {formatTourWarningMessage(warning)}
+                  </span>
+                  {anchorId && (
+                    <button
+                      type="button"
+                      onClick={() => handleJump(warning)}
+                      className="ml-2 inline-flex min-h-11 items-center font-bold underline hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      Xem chặng
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

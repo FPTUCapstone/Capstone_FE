@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   saveDraftVersion: vi.fn(),
   submitDraftVersion: vi.fn(),
   discardDraftVersion: vi.fn(),
+  evaluateItineraryWarningsPreview: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -27,6 +28,7 @@ vi.mock('../services/operatorTourService', async () => {
     saveDraftVersion: mocks.saveDraftVersion,
     submitDraftVersion: mocks.submitDraftVersion,
     discardDraftVersion: mocks.discardDraftVersion,
+    evaluateItineraryWarningsPreview: mocks.evaluateItineraryWarningsPreview,
   };
 });
 
@@ -426,5 +428,54 @@ describe('UpdateTourPackageView (UC-36 Screen #42)', () => {
     expect(reviewLink.getAttribute('href')).toBe('/partner/tours/tour-v1/edit');
     expect((screen.getByLabelText(/Tỉ lệ đặt cọc/i) as HTMLInputElement).value).toBe('30');
     expect((screen.getByLabelText(/Hạn tất toán trước khởi hành/i) as HTMLInputElement).value).toBe('7');
+  });
+
+  it('shows travel-time warnings inline on the affected leg and clears stale warnings when itinerary time is fixed', async () => {
+    mocks.evaluateItineraryWarningsPreview.mockResolvedValue([]);
+
+    const tourWithTravelWarning: TourPackageDto = {
+      ...mockTourDraft,
+      transportMode: 'Car',
+      itinerary: [
+        {
+          dayNo: 1,
+          activities: [
+            { id: '1-1', time: '08:00', poiId: 11, poiName: 'Bà Nà Hills', stayDurationMinutes: 60, transport: '', transportModeToNext: null },
+            { id: '1-2', time: '09:15', poiId: 12, poiName: 'Chợ Hàn', stayDurationMinutes: 60, transport: '', transportModeToNext: null },
+          ],
+        },
+      ],
+      warnings: [
+        {
+          code: 'insufficient_travel_time',
+          dayNo: 1,
+          sequenceNo: 1,
+          targetSequenceNo: 2,
+          fromPoiName: 'Bà Nà Hills',
+          toPoiName: 'Chợ Hàn',
+          transportMode: 'Car',
+          requiredTravelMinutes: 120,
+          availableMinutes: 15,
+          shortfallMinutes: 105,
+        },
+      ],
+    };
+
+    render(<UpdateTourPackageView initialTour={tourWithTravelWarning} isDemo={false} />);
+
+    // Both readiness summary and inline leg banner show the Vietnamese shortfall message.
+    const matches = screen.getAllByText(/Bà Nà Hills → Chợ Hàn cần khoảng 120 phút di chuyển.*Thiếu 105 phút/);
+    expect(matches.length).toBeGreaterThanOrEqual(2);
+
+    // Fix stop 2 start time to 11:30 -> live preview clears the warning.
+    fireEvent.change(screen.getByLabelText(/Giờ bắt đầu điểm dừng 2/i), { target: { value: '11:30' } });
+
+    await waitFor(
+      () => {
+        expect(mocks.evaluateItineraryWarningsPreview).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText(/Thiếu 105 phút/)).toBeNull();
+      },
+      { timeout: 2500 },
+    );
   });
 });

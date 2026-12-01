@@ -53,9 +53,11 @@ async function fail(response: Response): Promise<never> {
         ? 'Không tìm thấy gói tour hoặc tính năng chưa khả dụng trên máy chủ.'
         : response.status === 409
           ? 'Trạng thái hoặc dữ liệu gói tour đã thay đổi. Vui lòng tải lại trang và thử lại.'
-          : response.status >= 500
-            ? 'Máy chủ gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại sau hoặc kiểm tra log backend local.'
-            : 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
+          : response.status === 429
+            ? 'Bạn thao tác quá nhanh. Vui lòng chờ vài giây rồi thử lại.'
+            : response.status >= 500
+              ? 'Máy chủ gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại sau hoặc kiểm tra log backend local.'
+              : 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
   try {
     const body: unknown = await response.json();
     if (body && typeof body === 'object') {
@@ -83,15 +85,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     response = await fetch(`${getApiBase()}${path}`, { ...init, headers: headers(init?.headers) });
   } catch (error) {
     if (error instanceof OperatorTourApiError) throw error;
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new OperatorTourApiError(0, 'NETWORK', 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.');
   }
   if (!response.ok) return fail(response);
   return await response.json() as T;
 }
 
+import type { TourTransportMode } from '../types/tourLifecycle';
+
 export interface ApiTourListItem { id: number; title: string; status: string; basePrice: number; durationDays: number; versionNo?: number; updatedAtUtc: string; publishedAtUtc?: string | null; nextDepartureAtUtc: string | null; destination: string; upcomingDepartureCount?: number; completedDepartureCount?: number; totalDepartureCount?: number; }
 export interface ApiTourListPage { items: ApiTourListItem[]; page: number; pageSize: number; totalCount: number; }
-export interface ApiItineraryItem { dayNo: number; sequenceNo: number; poiId: number; poiName?: string | null; plannedTime: string | null; stayDurationMinutes: number; notes: string | null; }
+export interface ApiItineraryItem { dayNo: number; sequenceNo: number; poiId: number; poiName?: string | null; plannedTime: string | null; stayDurationMinutes: number; transportModeToNext?: TourTransportMode | null; notes: string | null; }
 export interface ApiDeparture { id: number; startAtUtc: string; endAtUtc: string; meetingPoint: string | null; minimumCapacity: number; totalCapacity: number; reservedCapacity: number; registrationDeadlineAtUtc: string | null; adultPrice: number | null; childPrice: number | null; infantPrice: number | null; status: string; meetingLatitude?: number | null; meetingLongitude?: number | null; isCompleted?: boolean; }
 export interface ApiDestination { destinationId: number; name: string; }
 export interface ApiTourVersion {
@@ -108,6 +113,7 @@ export interface ApiTourDetail {
   basePrice: number; durationDays: number; versionNo?: number; status: string; rejectionReason: string | null;
   inclusions: string | null; exclusions: string | null; destinations: ApiDestination[];
   cancellationPolicyTemplateId: number | null;
+  transportMode?: TourTransportMode | null;
   itineraryItems: ApiItineraryItem[]; departures: ApiDeparture[];
   timeZoneId: string; highlights: string | null; travellerRequirements: string | null;
   allowDeposit?: boolean; depositPercent?: number | null; balanceDueDaysBeforeDeparture?: number | null;
@@ -115,13 +121,29 @@ export interface ApiTourDetail {
   mediaCount: number; hasPrimaryImage: boolean; canSubmitForReview: boolean;
   reviewBlockers: string[]; warnings: ApiTourWarning[];
 }
-export interface ApiTourWarning { code: string; dayNo: number | null; sequenceNo: number | null; poiId: number | null; }
+export interface ApiTourWarning {
+  code: string;
+  dayNo: number | null;
+  sequenceNo: number | null;
+  poiId: number | null;
+  targetSequenceNo?: number | null;
+  targetPoiId?: number | null;
+  fromPoiName?: string | null;
+  toPoiName?: string | null;
+  transportMode?: TourTransportMode | null;
+  requiredTravelMinutes?: number | null;
+  availableMinutes?: number | null;
+  shortfallMinutes?: number | null;
+  durationSource?: string | null;
+  reason?: string | null;
+}
 export interface ApiTourMedia { tourMediaId: number; tourId: number; deliveryUrl: string; caption: string | null; altText: string; sortOrder: number; isPrimary: boolean; }
 /** Create/update body. The backend requires destinationIds and cancellationPolicyTemplateId (BR-101). */
 export interface ApiCreateTour {
   title: string; description: string; categoryId?: number; basePrice: number; durationDays: number;
   destinationIds: number[]; cancellationPolicyTemplateId: number; inclusions?: string; exclusions?: string;
   highlights?: string; travellerRequirements?: string; timeZoneId?: string;
+  transportMode?: TourTransportMode | null;
   allowDeposit?: boolean; depositPercent?: number | null; balanceDueDaysBeforeDeparture?: number | null;
   itineraryItems: ApiItineraryItem[]; schedules: Omit<ApiDeparture, 'id' | 'reservedCapacity' | 'status' | 'isCompleted'>[]; sourceTourId?: number;
 }
@@ -199,6 +221,7 @@ export interface ApiPendingChange {
   destinationIds: number[];
   destinationSummary: string;
   cancellationPolicyTemplateId: number;
+  transportMode?: TourTransportMode | null;
   itineraryItems: ApiItineraryItem[];
   schedules: ApiPendingChangeScheduleItem[];
   createdAtUtc: string;
@@ -206,10 +229,11 @@ export interface ApiPendingChange {
   submittedAtUtc: string | null;
   reviewedAtUtc: string | null;
   rejectionReason: string | null;
+  warnings?: ApiTourWarning[];
 }
 
 export interface ApiPendingChangeCreateResult { id: number; tourId: number; status: string; isNew: boolean; }
-export interface ApiPendingChangeSaveResult { id: number; tourId: number; status: string; }
+export interface ApiPendingChangeSaveResult { id: number; tourId: number; status: string; warnings?: ApiTourWarning[]; }
 
 /** Body for `PUT .../pending-changes/{id}` (`SavePendingChangeCommand`'s own fields). */
 export interface ApiPendingChangeSaveBody {
@@ -222,6 +246,7 @@ export interface ApiPendingChangeSaveBody {
   cancellationPolicyTemplateId: number;
   inclusions?: string;
   exclusions?: string;
+  transportMode?: TourTransportMode | null;
   itineraryItems: ApiItineraryItem[];
   schedules: ApiPendingChangeScheduleItem[];
   timeZoneId?: string;
@@ -281,9 +306,39 @@ export async function listTours(): Promise<ApiTourListItem[]> {
     if (result.items.length === 0 || items.length >= result.totalCount) return items;
   }
 }
+export interface ApiEvaluateItineraryWarningsRequest {
+  itineraryItems: Pick<ApiItineraryItem, 'dayNo' | 'sequenceNo' | 'poiId' | 'plannedTime' | 'stayDurationMinutes' | 'transportModeToNext'>[];
+  transportMode?: TourTransportMode | null;
+  timeZoneId?: string;
+  firstDepartureStartAtUtc?: string | null;
+  durationDays: number;
+}
+
+export interface ApiEvaluateItineraryWarningsResponse {
+  warnings: ApiTourWarning[];
+}
+
 export const getTour = (id: number) => request<ApiTourDetail>(`/operator/tours/${id}`);
-export const createTour = (body: ApiCreateTour, idempotencyKey: string) => request<{ tourId: number; status: string }>('/operator/tours', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(body) });
-export const updateTour = (id: number, body: ApiCreateTour) => request<{ tourId: number; status: string }>(`/operator/tours/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+export const createTour = (body: ApiCreateTour, idempotencyKey: string) =>
+  request<{ tourId: number; status: string; warnings?: ApiTourWarning[] }>('/operator/tours', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(body),
+  });
+export const updateTour = (id: number, body: ApiCreateTour) =>
+  request<{ tourId: number; status: string; warnings?: ApiTourWarning[] }>(`/operator/tours/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+export const evaluateTourItineraryWarnings = (
+  body: ApiEvaluateItineraryWarningsRequest,
+  signal?: AbortSignal,
+) =>
+  request<ApiEvaluateItineraryWarningsResponse>('/operator/tours/itinerary-warnings', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    signal,
+  });
 export const addTourDeparture = (tourId: number, body: ApiAddDepartureRequest, idempotencyKey: string) =>
   request<ApiAddDepartureResponse>(`/operator/tours/${tourId}/departures`, {
     method: 'POST',
