@@ -119,6 +119,17 @@ function TripDetailSections({ detail }: { detail: ActiveTripDetail }) {
 
       <GroupPanelSection panels={detail.groupPanel} />
 
+      <section aria-label="Booking details" className="rounded-2xl border border-brand-border bg-white p-5 shadow-sm">
+        <SectionTitle>Booking Details</SectionTitle>
+        {detail.booking ? (
+          <dl className="mt-3 grid gap-3 text-sm text-brand-textSecondary sm:grid-cols-3">
+            <div><dt>Booking code</dt><dd className="font-semibold">{detail.booking.bookingCode || 'Not available'}</dd></div>
+            <div><dt>Booking status</dt><dd className="font-semibold">{detail.booking.status}</dd></div>
+            <div><dt>Payment status</dt><dd className="font-semibold">{detail.booking.paymentStatus}</dd></div>
+          </dl>
+        ) : <p className="mt-2 text-sm text-brand-textSecondary">No linked booking.</p>}
+      </section>
+
       <section aria-label="Itinerary progress" className="rounded-2xl border border-[#d7e2ef] bg-white p-5 shadow-sm">
         <SectionTitle>Itinerary Progress</SectionTitle>
         {detail.itineraryProgress.length === 0 ? <p className="mt-2 text-sm text-[#5B6E69]">{DETAIL_MESSAGES.empty}</p> :
