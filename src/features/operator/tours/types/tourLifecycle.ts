@@ -13,13 +13,16 @@ export type TourLifecycleStatus =
    * this status. */
   | 'PendingReview';
 
+export type TourTransportMode = 'Walking' | 'Motorbike' | 'Car' | 'PublicTransit';
+
 export interface TourItineraryActivity {
   id: string;
   time: string; // e.g. "08:30"
   poiId?: string | number;
   poiName: string;
   stayDurationMinutes: number; // e.g. 60
-  transport: string; // e.g. "Coach", "Walk", "Boat"
+  transport: string; // legacy free-text field (demo / compatibility)
+  transportModeToNext?: TourTransportMode | null;
   notes?: string;
 }
 
@@ -69,11 +72,29 @@ export interface TourMediaItem {
   isPrimary?: boolean;
 }
 
+export type TourWarningDurationSource = 'Catalog' | 'Mapbox' | 'SameLocation';
+export type TourWarningReason =
+  | 'missing_planned_time'
+  | 'missing_transport_mode'
+  | 'missing_poi_coordinates'
+  | 'public_transit_route_unavailable'
+  | 'route_provider_unavailable';
+
 export interface TourWarning {
   code: string;
   dayNo?: number;
   sequenceNo?: number;
   poiId?: number;
+  targetSequenceNo?: number;
+  targetPoiId?: number;
+  fromPoiName?: string;
+  toPoiName?: string;
+  transportMode?: TourTransportMode;
+  requiredTravelMinutes?: number;
+  availableMinutes?: number;
+  shortfallMinutes?: number;
+  durationSource?: TourWarningDurationSource | string;
+  reason?: TourWarningReason | string;
 }
 
 export interface TourVersionHistoryItem {
@@ -104,6 +125,7 @@ export interface TourPackageDto {
   highlights?: string;
   travellerRequirements?: string;
   timeZoneId?: string;
+  transportMode?: TourTransportMode | null;
   allowDeposit?: boolean;
   depositPercent?: number | null;
   balanceDueDaysBeforeDeparture?: number | null;
@@ -147,6 +169,7 @@ export interface CreateTourPackagePayload {
   highlights?: string;
   travellerRequirements?: string;
   timeZoneId?: string;
+  transportMode?: TourTransportMode | null;
   allowDeposit?: boolean;
   depositPercent?: number | null;
   balanceDueDaysBeforeDeparture?: number | null;
