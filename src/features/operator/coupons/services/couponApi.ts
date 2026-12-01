@@ -1,5 +1,6 @@
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
+import { webRefresh } from '@/lib/authApi';
 
 export interface EligibleCouponTour {
   id: number;
@@ -10,6 +11,7 @@ export interface EligibleCouponTour {
 
 export interface CreateCouponInput {
   code: string;
+  name: string;
   discountType: 'Percentage' | 'Flat';
   discountValue: number;
   maxDiscountAmount?: number;
@@ -71,16 +73,85 @@ export class CouponApiError extends Error {
   }
 }
 
-function authenticatedHeaders(): HeadersInit {
-  const accessToken = AuthStorage.getAccessToken();
-  if (!accessToken) {
-    throw new CouponApiError(401, 'AUTH_REQUIRED', 'Please sign in again to manage coupons.');
-  }
-
+function authenticatedHeaders(accessToken: string): HeadersInit {
   return {
     Authorization: `Bearer ${accessToken}`,
     'Content-Type': 'application/json',
   };
+}
+
+function isAuthRejectionError(error: unknown): boolean {
+  if (error instanceof Error && error.name === 'InvalidAuthContextError') return true;
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = Number((error as { status: unknown }).status);
+    return status === 401 || status === 403;
+  }
+  return false;
+}
+
+async function fetchWithCouponAuth(
+  url: string,
+  init: RequestInit,
+  networkMessage: string,
+): Promise<Response> {
+  const owner = AuthStorage.getSessionOwner?.() ?? null;
+  let accessToken = AuthStorage.getAccessToken();
+
+  if (!accessToken) {
+    if (!owner) {
+      throw new CouponApiError(401, 'AUTH_REQUIRED', 'Please sign in again to manage coupons.');
+    }
+    try {
+      const refreshed = await webRefresh();
+      init.signal?.throwIfAborted();
+      if (refreshed.userId !== owner.userId || refreshed.role !== owner.role) {
+        throw new CouponApiError(401, 'AUTH_REQUIRED', errorMessageFor(401));
+      }
+      accessToken = refreshed.accessToken;
+    } catch (error) {
+      if (init.signal?.aborted) throw error;
+      if (error instanceof CouponApiError) throw error;
+      if (isAuthRejectionError(error)) {
+        throw new CouponApiError(401, 'AUTH_REQUIRED', errorMessageFor(401));
+      }
+      throw new CouponApiError(503, 'NETWORK', networkMessage);
+    }
+  }
+
+  const send = async (token: string): Promise<Response> => {
+    try {
+      return await fetch(url, {
+        ...init,
+        headers: authenticatedHeaders(token),
+        cache: init.cache ?? 'no-store',
+        signal: init.signal ?? AbortSignal.timeout(15000),
+      });
+    } catch (error) {
+      if (error instanceof CouponApiError) throw error;
+      throw new CouponApiError(0, 'NETWORK', networkMessage);
+    }
+  };
+
+  let response = await send(accessToken);
+  if (response.status !== 401) return response;
+
+  try {
+    const refreshed = await webRefresh();
+    init.signal?.throwIfAborted();
+    if (owner && (refreshed.userId !== owner.userId || refreshed.role !== owner.role)) {
+      throw new CouponApiError(401, 'AUTH_REQUIRED', errorMessageFor(401));
+    }
+    response = await send(refreshed.accessToken);
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    if (error instanceof CouponApiError) throw error;
+    if (isAuthRejectionError(error)) {
+      throw new CouponApiError(401, 'AUTH_REQUIRED', errorMessageFor(401));
+    }
+    throw new CouponApiError(503, 'NETWORK', networkMessage);
+  }
+
+  return response;
 }
 
 function errorMessageFor(status: number): string {
@@ -132,18 +203,11 @@ function isOperatorCouponRecord(value: unknown): value is OperatorCouponRecord {
 }
 
 async function couponRequest(path: string, init: RequestInit = {}): Promise<unknown> {
-  let response: Response;
-  try {
-    response = await fetch(`${getApiBase()}/operator/coupons${path}`, {
-      ...init,
-      headers: authenticatedHeaders(),
-      cache: 'no-store',
-      signal: init.signal ?? AbortSignal.timeout(15000),
-    });
-  } catch (error) {
-    if (error instanceof CouponApiError) throw error;
-    throw new CouponApiError(0, 'NETWORK', 'Unable to reach coupons. Check your connection and try again.');
-  }
+  const response = await fetchWithCouponAuth(
+    `${getApiBase()}/operator/coupons${path}`,
+    init,
+    'Unable to reach coupons. Check your connection and try again.',
+  );
   if (!response.ok) return parseError(response);
   try {
     return await response.json() as unknown;
@@ -223,17 +287,11 @@ function isEligibleTour(value: unknown): value is { tourId: number; title: strin
 }
 
 export async function getEligibleCouponTours(signal?: AbortSignal): Promise<EligibleCouponTour[]> {
-  let response: Response;
-  try {
-    response = await fetch(`${getApiBase()}/operator/coupons/eligible-tours`, {
-      headers: authenticatedHeaders(),
-      cache: 'no-store',
-      signal: signal ?? AbortSignal.timeout(15000),
-    });
-  } catch (error) {
-    if (error instanceof CouponApiError) throw error;
-    throw new CouponApiError(0, 'NETWORK', 'Unable to load your approved tours. Check your connection and try again.');
-  }
+  const response = await fetchWithCouponAuth(
+    `${getApiBase()}/operator/coupons/eligible-tours`,
+    { signal },
+    'Unable to load your approved tours. Check your connection and try again.',
+  );
   if (!response.ok) return parseError(response);
 
   const body: unknown = await response.json();
@@ -252,6 +310,7 @@ export async function getEligibleCouponTours(signal?: AbortSignal): Promise<Elig
 export async function createCoupon(input: CreateCouponInput): Promise<CreateCouponResult> {
   const body = {
     code: input.code.trim().toUpperCase(),
+    name: input.name.trim(),
     discountType: input.discountType,
     discountValue: input.discountValue,
     ...(input.discountType === 'Percentage' ? { maxDiscountAmount: input.maxDiscountAmount } : {}),
@@ -263,17 +322,11 @@ export async function createCoupon(input: CreateCouponInput): Promise<CreateCoup
     applicableTourIds: input.applicableTourIds,
   };
 
-  let response: Response;
-  try {
-    response = await fetch(`${getApiBase()}/operator/coupons`, {
-      method: 'POST',
-      headers: authenticatedHeaders(),
-      body: JSON.stringify(body),
-    });
-  } catch (error) {
-    if (error instanceof CouponApiError) throw error;
-    throw new CouponApiError(0, 'NETWORK', 'Unable to create the coupon. Check your connection and try again.');
-  }
+  const response = await fetchWithCouponAuth(
+    `${getApiBase()}/operator/coupons`,
+    { method: 'POST', body: JSON.stringify(body) },
+    'Unable to create the coupon. Check your connection and try again.',
+  );
   if (!response.ok) return parseError(response);
 
   const result: unknown = await response.json();
