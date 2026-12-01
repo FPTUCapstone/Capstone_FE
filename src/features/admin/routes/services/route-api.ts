@@ -3,6 +3,7 @@ export const routeMessages = {
   MSG126: 'You do not have permission to access this function.',
   MSG127: 'TripMate is temporarily unable to process your request. Please check your connection and try again.',
   MSG139: 'Route created successfully.',
+  MSG140: 'Route updated successfully.',
   MSG141: 'Select two different Active points of interest.',
   MSG143: 'Distance and estimated travel time must be positive values.',
 } as const;
@@ -13,12 +14,13 @@ export const transportLabels: Record<RouteTransportMode, string> = { Walking: 'W
 export interface RoutePoi { id: number; name: string; latitude: number; longitude: number }
 export interface RouteOptions { pois: RoutePoi[]; transportModes: RouteTransportMode[] }
 export interface CreateRouteInput { fromPoiId: number | null; toPoiId: number | null; distanceKm: number | null; estimatedDurationMinutes: number | null; transportMode: RouteTransportMode | ''; routeNote: string | null }
-export interface RouteDto { id: number; fromPoiId: number; toPoiId: number; fromPoiName: string; toPoiName: string; distanceKm: number; estimatedDurationMinutes: number; transportMode: RouteTransportMode; routeNote: string | null; status: 'Active' | 'Inactive'; createdAtUtc: string; messageCode?: string; message?: string; requiresReview?: boolean; reviewFlaggedAtUtc?: string | null; reviewFlagReason?: string | null }
+export interface RouteDto { id: number; fromPoiId: number; toPoiId: number; fromPoiName: string; toPoiName: string; distanceKm: number; estimatedDurationMinutes: number; transportMode: RouteTransportMode; routeNote: string | null; status: 'Active' | 'Inactive'; createdAtUtc: string; messageCode?: string; message?: string; requiresReview?: boolean; reviewFlaggedAtUtc?: string | null; reviewFlagReason?: string | null; concurrencyToken?: string; changedFields?: string[] }
+export type UpdateRouteInput = CreateRouteInput & { concurrencyToken: string };
 export interface RouteList { items: RouteDto[]; page: number; pageSize: number; totalCount: number }
 export type RouteFieldErrors = Partial<Record<keyof CreateRouteInput, string>>;
 
 export class RouteApiError extends Error {
-  constructor(public status: number, message: string, public errors: Record<string, string[]> = {}, public errorCode?: string) { super(message); this.name = 'RouteApiError'; }
+  constructor(public status: number, message: string, public errors: Record<string, string[]> = {}, public errorCode?: string, public canDeactivate = false) { super(message); this.name = 'RouteApiError'; }
 }
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const positiveId = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
@@ -26,7 +28,11 @@ const mode = (value: unknown): value is RouteTransportMode => transportModes.inc
 const conflictMessages: Record<string, string> = {
   'Routes.DuplicateSubmission': 'This route creation has already been submitted. Check Routes List before retrying.',
   'Routes.DuplicateRoute': 'A route with these endpoints and transport mode already exists.',
+  'Routes.StaleVersion': 'This route was changed by someone else. Reload it and try again.',
+  'Routes.AlreadyActive': 'This route is already Active. Reload it to see the current state.',
+  'Routes.AlreadyInactive': 'This route is already Inactive. Reload it to see the current state.',
 };
+const routeNotFound = 'The route was not found.';
 
 export function validateRoute(input: CreateRouteInput): RouteFieldErrors {
   const errors: RouteFieldErrors = {};
@@ -60,7 +66,8 @@ async function request(path: string, init?: RequestInit): Promise<{ response: Re
     const known = messageCode && messageCode in routeMessages ? routeMessages[messageCode as keyof typeof routeMessages] : null;
     const validationMessage = Object.values(errors).flat().find(message => Object.values(routeMessages).includes(message as (typeof routeMessages)[keyof typeof routeMessages]));
     const conflict = response.status === 409 && errorCode && Object.hasOwn(conflictMessages, errorCode) ? conflictMessages[errorCode] : null;
-    throw new RouteApiError(response.status, response.status === 403 ? routeMessages.MSG126 : known ?? conflict ?? validationMessage ?? routeMessages.MSG127, errors, errorCode);
+    const notFound = response.status === 404 && errorCode === 'Routes.NotFound' ? routeNotFound : null;
+    throw new RouteApiError(response.status, response.status === 403 ? routeMessages.MSG126 : known ?? conflict ?? notFound ?? validationMessage ?? routeMessages.MSG127, errors, errorCode, record(body) && body.canDeactivate === true);
   }
   return { response, body };
 }
@@ -79,6 +86,30 @@ export async function createRoute(input: CreateRouteInput, operationId: string):
   if (response.status !== 201 || !isRoute(body) || body.status !== 'Active' || body.messageCode !== 'MSG139') throw new RouteApiError(502, routeMessages.MSG127);
   return body;
 }
+
+function isSavedRoute(value: unknown): value is RouteDto & { concurrencyToken: string } {
+  return isRoute(value) && typeof value.concurrencyToken === 'string' && value.concurrencyToken.length > 0;
+}
+
+export async function loadRoute(id: number, signal?: AbortSignal): Promise<RouteDto & { concurrencyToken: string }> {
+  const { body } = await request(`/api/admin/routes/${id}`, { signal });
+  if (!isSavedRoute(body)) throw new RouteApiError(502, routeMessages.MSG127);
+  return body;
+}
+
+export async function updateRoute(id: number, input: UpdateRouteInput): Promise<RouteDto & { concurrencyToken: string }> {
+  const { body } = await request(`/api/admin/routes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+  if (!isSavedRoute(body) || body.messageCode !== 'MSG140') throw new RouteApiError(502, routeMessages.MSG127);
+  return body;
+}
+
+async function changeStatus(id: number, action: 'deactivate' | 'activate', concurrencyToken: string, expected: 'Active' | 'Inactive') {
+  const { body } = await request(`/api/admin/routes/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ concurrencyToken }) });
+  if (!isSavedRoute(body) || body.messageCode !== 'MSG140' || body.status !== expected) throw new RouteApiError(502, routeMessages.MSG127);
+  return body;
+}
+export const deactivateRoute = (id: number, concurrencyToken: string) => changeStatus(id, 'deactivate', concurrencyToken, 'Inactive');
+export const activateRoute = (id: number, concurrencyToken: string) => changeStatus(id, 'activate', concurrencyToken, 'Active');
 
 export async function loadRouteOptions(signal?: AbortSignal): Promise<RouteOptions> {
   const { body } = await request('/api/admin/routes/options', { signal });
