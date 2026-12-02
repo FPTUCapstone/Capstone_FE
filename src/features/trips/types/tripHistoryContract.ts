@@ -37,6 +37,7 @@ export interface TripActions {
   /** The id for the UC-29 e-ticket link; never substitute the booking id. */
   ticketId: string | null;
   canViewRefund: boolean;
+  canPayBalance?: boolean;
 }
 
 export interface TripReviewState {
@@ -66,6 +67,13 @@ export interface BookingTripItem extends TripItemBase {
   bookingCode: string;
   participantCount: number;
   totalAmount: number;
+  paymentPlan?: 'Full' | 'Deposit';
+  paymentStatus?: string;
+  depositAmount?: number;
+  balanceAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  balanceDueAtUtc?: string;
   reviewableRecord: TripReviewableRecord;
   review: TripReviewState;
 }

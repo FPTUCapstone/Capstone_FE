@@ -11,7 +11,13 @@ import type { TourDetailDto, TourScheduleDto } from '@/features/public/tours/typ
 import { ROUTES } from '@/lib/routes';
 import { createBooking, quoteBooking } from '../services/bookingApi';
 import { BookingApiError } from '../types/booking';
-import type { BookingDto, BookingParticipantRequestDto, BookingQuoteDto, ParticipantType } from '../types/booking';
+import type {
+  BookingDto,
+  BookingParticipantRequestDto,
+  BookingPaymentPlan,
+  BookingQuoteDto,
+  ParticipantType,
+} from '../types/booking';
 
 interface TourBookingViewProps {
   tour: TourDetailDto;
@@ -118,6 +124,11 @@ export function TourBookingView({
   const [appliedVoucherCode, setAppliedVoucherCode] = useState<string | null>(isDemo ? 'HOIAN15' : null);
   const [couponError, setCouponError] = useState<string | null>(null);
 
+  // Payment plan choice (ISSUE-251): defaults to Deposit when the tour allows it, falls back to Full if ineligible.
+  const [paymentPlan, setPaymentPlan] = useState<BookingPaymentPlan>(
+    tour.allowDeposit ? 'Deposit' : 'Full',
+  );
+
   // Server-computed quote (BE spec §3.1). The client never computes price itself.
   const [quoteState, setQuoteState] = useState<{ signature: string; quote: BookingQuoteDto } | null>(null);
   const [quoteLoading, setQuoteLoading] = useState<boolean>(false);
@@ -138,7 +149,7 @@ export function TourBookingView({
   const totalTravelers = adultCount + childCount + infantCount;
   const isOverCapacity = totalTravelers > remainingSlots;
   const quoteSignature = selectedSchedule
-    ? `${selectedSchedule.scheduleId}|${adultCount}|${childCount}|${infantCount}|${appliedVoucherCode ?? ''}`
+    ? `${selectedSchedule.scheduleId}|${adultCount}|${childCount}|${infantCount}|${appliedVoucherCode ?? ''}|${paymentPlan}`
     : '';
 
   // A quote fetched for a now-invalid or stale input must never be trusted for display or submission.
@@ -159,6 +170,14 @@ export function TourBookingView({
   const discountAmount = effectiveQuote?.discountAmount;
   const totalAmount = effectiveQuote?.totalAmount;
   const appliedVoucherLabel = effectiveQuote?.appliedVoucher?.code ?? null;
+  const effectivePaymentPlan: BookingPaymentPlan =
+    effectiveQuote?.selectedPaymentPlan === 'Deposit' && effectiveQuote.depositEligible
+      ? 'Deposit'
+      : 'Full';
+  const amountDueNow =
+    effectiveQuote?.amountDueNow !== undefined
+      ? effectiveQuote.amountDueNow
+      : totalAmount;
 
   // UC-27 BR-63: re-quote from the server whenever the inputs that affect price change. Debounced
   // and cancelled on change so a fast typist / counter-clicker never races an earlier request.
@@ -176,6 +195,7 @@ export function TourBookingView({
           tourScheduleId: selectedSchedule.scheduleId,
           participantCounts: { adult: adultCount, child: childCount, infant: infantCount },
           voucherCode: appliedVoucherCode ?? undefined,
+          paymentPlan,
         },
         tour.tourId,
         { allowDemo: isDemo, signal: controller.signal },
@@ -208,6 +228,7 @@ export function TourBookingView({
     childCount,
     infantCount,
     appliedVoucherCode,
+    paymentPlan,
     isDemo,
     totalTravelers,
     isOverCapacity,
@@ -344,6 +365,7 @@ export function TourBookingView({
         tourScheduleId: selectedSchedule.scheduleId,
         participants,
         voucherCode: effectiveQuote.appliedVoucher?.code ?? null,
+        paymentPlan: effectivePaymentPlan,
       });
       if (bookingAttemptRef.current?.signature !== submitSignature) {
         bookingAttemptRef.current = { signature: submitSignature, key: crypto.randomUUID() };
@@ -353,6 +375,7 @@ export function TourBookingView({
           tourScheduleId: selectedSchedule.scheduleId,
           participants,
           voucherCode: effectiveQuote.appliedVoucher?.code,
+          paymentPlan: effectivePaymentPlan,
         },
         { idempotencyKey: bookingAttemptRef.current.key },
       );
@@ -893,14 +916,88 @@ export function TourBookingView({
                   </div>
                 )}
 
-                <div className="border-t border-dashed border-slate-200 pt-3 flex items-baseline justify-between">
-                  <span className="text-sm font-bold text-slate-900">Tổng thanh toán:</span>
-                  <span className="text-2xl font-black text-[#103B39] inline-flex items-center gap-2">
-                    {quoteLoading && (
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#103B39] border-t-transparent" />
+                {effectiveQuote?.allowDeposit && (
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2">
+                    <p className="text-xs font-bold text-[#103B39]">Hình thức thanh toán</p>
+                    {effectiveQuote.depositEligible ? (
+                      <div className="grid grid-cols-1 gap-2">
+                        <label className="flex items-start gap-2 rounded-lg border border-teal-200 bg-white p-2.5 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="booking-payment-plan"
+                            value="Deposit"
+                            checked={effectivePaymentPlan === 'Deposit'}
+                            onChange={() => setPaymentPlan('Deposit')}
+                            className="mt-0.5 text-[#103B39] focus:ring-[#103B39]"
+                          />
+                          <div className="flex-1 text-xs">
+                            <div className="flex justify-between font-bold text-[#103B39]">
+                              <span>Đặt cọc giữ chỗ ({effectiveQuote.depositPercent}%)</span>
+                              <span>{effectiveQuote.depositAmount !== undefined && effectiveQuote.depositAmount !== null ? formatCurrency(effectiveQuote.depositAmount) : '—'}</span>
+                            </div>
+                            <p className="text-[11px] text-slate-600 mt-0.5">
+                              Số dư còn lại {formatCurrency(effectiveQuote.balanceAmount ?? 0)}
+                              {effectiveQuote.balanceDueAtUtc ? ` · Tất toán trước ${formatDatetime(effectiveQuote.balanceDueAtUtc)}` : ''}
+                            </p>
+                          </div>
+                        </label>
+                        <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-2.5 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="booking-payment-plan"
+                            value="Full"
+                            checked={effectivePaymentPlan === 'Full'}
+                            onChange={() => setPaymentPlan('Full')}
+                            className="mt-0.5 text-[#103B39] focus:ring-[#103B39]"
+                          />
+                          <div className="flex-1 text-xs">
+                            <div className="flex justify-between font-bold text-slate-900">
+                              <span>Thanh toán toàn bộ (100%)</span>
+                              <span>{totalAmount === undefined ? '—' : formatCurrency(totalAmount)}</span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Nhận vé điện tử QR ngay sau khi thanh toán thành công.
+                            </p>
+                          </div>
+                        </label>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-amber-800 font-medium">
+                        Đã qua hạn đặt cọc cho chuyến khởi hành này. Đơn cần thanh toán toàn bộ 100%.
+                      </p>
                     )}
-                    {totalAmount === undefined ? '—' : formatCurrency(totalAmount)}
-                  </span>
+                  </div>
+                )}
+
+                <div className="border-t border-dashed border-slate-200 pt-3 space-y-1.5">
+                  {effectivePaymentPlan === 'Deposit' && (
+                    <div className="flex justify-between text-xs text-slate-500">
+                      <span>Tổng giá trị đơn:</span>
+                      <span className="font-semibold text-slate-800">
+                        {totalAmount === undefined ? '—' : formatCurrency(totalAmount)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-bold text-slate-900">
+                      {effectivePaymentPlan === 'Deposit' ? 'Thanh toán cọc hôm nay:' : 'Tổng thanh toán:'}
+                    </span>
+                    <span className="text-2xl font-black text-[#103B39] inline-flex items-center gap-2">
+                      {quoteLoading && (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#103B39] border-t-transparent" />
+                      )}
+                      {amountDueNow === undefined ? '—' : formatCurrency(amountDueNow)}
+                    </span>
+                  </div>
+                  {effectivePaymentPlan === 'Deposit' && effectiveQuote?.balanceAmount ? (
+                    <div className="flex justify-between text-xs text-amber-800 font-semibold">
+                      <span>Số dư còn lại:</span>
+                      <span>
+                        {formatCurrency(effectiveQuote.balanceAmount)}
+                        {effectiveQuote.balanceDueAtUtc ? ` (trước ${formatDatetime(effectiveQuote.balanceDueAtUtc)})` : ''}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
                 {quoteError && (
                   <p className="text-[11px] text-red-600 font-semibold">{quoteError}</p>
@@ -1012,11 +1109,22 @@ export function TourBookingView({
               </div>
               <div className="text-right">
                 <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-                  Chờ thanh toán
+                  {createdBooking?.paymentPlan === 'Deposit' ? 'Chờ thanh toán cọc' : 'Chờ thanh toán'}
                 </span>
                 <p className="text-2xl font-black text-[#103B39] mt-1">
-                  {createdBooking ? formatCurrency(createdBooking.totalAmount, createdBooking.currency) : '—'}
+                  {createdBooking
+                    ? formatCurrency(
+                        createdBooking.amountDueNow ?? createdBooking.totalAmount,
+                        createdBooking.currency,
+                      )
+                    : '—'}
                 </p>
+                {createdBooking?.paymentPlan === 'Deposit' && (
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Tổng đơn: {formatCurrency(createdBooking.totalAmount, createdBooking.currency)} · Số dư:{' '}
+                    {formatCurrency(createdBooking.balanceAmount ?? 0, createdBooking.currency)}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1024,6 +1132,11 @@ export function TourBookingView({
               {createdBooking?.paymentExpiresAt && (
                 <p className="font-semibold text-amber-800">
                   Hạn giữ chỗ thanh toán: {formatDatetime(createdBooking.paymentExpiresAt)}
+                </p>
+              )}
+              {createdBooking?.paymentPlan === 'Deposit' && createdBooking.balanceDueAtUtc && (
+                <p className="font-semibold text-[#103B39]">
+                  Hạn tất toán số dư: {formatDatetime(createdBooking.balanceDueAtUtc)}
                 </p>
               )}
               <p>

@@ -109,7 +109,7 @@ export function MockCheckoutView() {
   // their URL cannot contain paymentId. Resolve it from the canonical status
   // response after loading instead.
   const resolvedPaymentId = paymentId || statusDto?.paymentId || 0;
-  const displayAmount = active?.amount ?? 0;
+  const displayAmount = active?.amount ?? statusDto?.amount ?? 0;
   const displayOrderCode = active?.orderCode ?? '—';
   const displayBookingCode = statusDto?.bookingCode ?? bookingId;
 
@@ -156,7 +156,13 @@ export function MockCheckoutView() {
             <div className="flex justify-between items-center text-xs">
               <span className="text-slate-500 font-medium">Hạn thanh toán:</span>
               <span className="text-slate-700 font-medium">
-                {formatDatetime(statusDto?.paymentExpiresAt ?? undefined)}
+                {formatDatetime(
+                  statusDto?.paymentExpiresAt ??
+                    statusDto?.paymentLinkExpiresAtUtc ??
+                    statusDto?.bookingPaymentExpiresAtUtc ??
+                    statusDto?.balanceDueAtUtc ??
+                    undefined,
+                )}
               </span>
             </div>
             <div className="pt-3 border-t border-slate-200/60 flex justify-between items-baseline">
