@@ -333,6 +333,15 @@ export function getCommercialServiceOptionsByPoi(
   );
 }
 
+export function isAvailabilityUnavailableError(error: unknown): boolean {
+  return (
+    error instanceof CommercialServiceApiError &&
+    (error.errorCode === 'MSG75' ||
+      error.errorCode === 'ServiceProviderRequest.NotFound' ||
+      error.status === 404)
+  );
+}
+
 export function getCommercialServiceAvailability(
   serviceId: number,
   signal?: AbortSignal

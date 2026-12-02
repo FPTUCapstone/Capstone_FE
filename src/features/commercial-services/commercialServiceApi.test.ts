@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateVehicleBillingDays,
   clearBookingIdempotencyKey,
+  CommercialServiceApiError,
   getOrCreateBookingIdempotencyKey,
+  isAvailabilityUnavailableError,
   isValidContactEmail,
   isValidContactPhone,
 } from './commercialServiceApi';
@@ -45,5 +47,20 @@ describe('commercialServiceApi helpers', () => {
 
     clearBookingIdempotencyKey(first.storageKey);
     clearBookingIdempotencyKey(changed.storageKey);
+  });
+
+  it('classifies MSG75 and 404 provider-unavailable availability errors as unavailable', () => {
+    expect(
+      isAvailabilityUnavailableError(
+        new CommercialServiceApiError('Not found', 404, 'ServiceProviderRequest.NotFound')
+      )
+    ).toBe(true);
+    expect(
+      isAvailabilityUnavailableError(new CommercialServiceApiError('Closed', 409, 'MSG75'))
+    ).toBe(true);
+    expect(
+      isAvailabilityUnavailableError(new CommercialServiceApiError('Server error', 500, null))
+    ).toBe(false);
+    expect(isAvailabilityUnavailableError(new Error('network'))).toBe(false);
   });
 });
