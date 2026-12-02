@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import BrandLogo from '@/components/brand/BrandIcon';
 import { AdminSignInForm } from '@/features/admin/auth/AdminSignInForm';
-import { adminStaffEn } from '@/features/admin/staff/resources/en';
+import { adminStaffVi } from '@/features/admin/staff/resources/vi';
 import { ROUTES } from '@/lib/routes';
 
 interface AdminLoginPageProps {
@@ -12,21 +12,21 @@ interface AdminLoginPageProps {
 const featureCards = [
   {
     icon: 'admin_panel_settings',
-    title: 'Control Center',
+    title: 'Trung tâm điều khiển',
     desc: 'Quản trị hệ thống toàn diện',
     iconBg: 'bg-[#174B4A]/60',
     position: 'top-0 left-0 animate-float-1',
   },
   {
     icon: 'verified',
-    title: 'Tour Moderation',
+    title: 'Kiểm duyệt tour',
     desc: 'Kiểm duyệt & phê duyệt tour',
     iconBg: 'bg-[#5B6E69]/40',
     position: 'top-16 right-0 animate-float-2',
   },
   {
     icon: 'history_edu',
-    title: 'Audit Logs',
+    title: 'Nhật ký hệ thống',
     desc: 'Theo dõi mọi hoạt động hệ thống',
     iconBg: 'bg-[#5B6E69]/30',
     position: 'bottom-0 left-12 animate-float-3',
@@ -34,9 +34,9 @@ const featureCards = [
 ];
 
 const stats = [
-  { value: '24/7', label: 'Giám sát hệ thống', color: 'text-[#5B6E69]' },
-  { value: '100%', label: 'Kiểm soát truy cập', color: 'text-[#5B6E69]' },
-  { value: '15ph', label: 'Phiên bảo mật', color: 'text-[#5B6E69]' },
+  { value: '24/7', label: 'Giám sát hệ thống', color: 'text-[#9EB7B0]' },
+  { value: '100%', label: 'Kiểm soát truy cập', color: 'text-[#9EB7B0]' },
+  { value: '15ph', label: 'Phiên bảo mật', color: 'text-[#9EB7B0]' },
 ];
 
 export function AdminLoginPage({ returnUrl }: AdminLoginPageProps) {
@@ -64,17 +64,17 @@ export function AdminLoginPage({ returnUrl }: AdminLoginPageProps) {
           <div className="space-y-10 max-w-xl">
             <div className="space-y-5">
               <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide backdrop-blur-sm">
-                <span className="material-symbols-outlined text-[16px] text-[#5B6E69]">
+                <span className="material-symbols-outlined text-[16px] text-[#9EB7B0]">
                   shield
                 </span>
-                ADMINISTRATION WORKSPACE
+                KHU VỰC QUẢN TRỊ
               </span>
               <h1 className="text-5xl xl:text-6xl font-extrabold leading-[1.1] tracking-tight">
                 Quản trị{' '}
-                <span className="text-[#5B6E69]">TripMate</span>
+                <span className="text-[#9EB7B0]">TripMate</span>
               </h1>
               <p className="text-lg text-white/70 leading-relaxed max-w-md">
-                {adminStaffEn.login.description}
+                {adminStaffVi.login.description}
               </p>
             </div>
 
@@ -132,7 +132,7 @@ export function AdminLoginPage({ returnUrl }: AdminLoginPageProps) {
             href={ROUTES.signIn}
             className="text-sm font-semibold text-[#5B6E69] hover:text-[#174B4A] transition-colors"
           >
-            {adminStaffEn.login.backLabel}
+            {adminStaffVi.login.backLabel}
           </Link>
         </div>
 
@@ -140,13 +140,13 @@ export function AdminLoginPage({ returnUrl }: AdminLoginPageProps) {
           <div className="bg-brand-card rounded-3xl shadow-card-lg p-8 sm:p-10 border border-slate-100">
             <div className="mb-8">
               <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#174B4A]">
-                {adminStaffEn.login.eyebrow}
+                {adminStaffVi.login.eyebrow}
               </p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-brand-navy">
-                {adminStaffEn.login.title}
+                {adminStaffVi.login.title}
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-brand-textSecondary">
-                {adminStaffEn.login.description}
+                {adminStaffVi.login.description}
               </p>
             </div>
             <AdminSignInForm returnUrl={returnUrl} />
@@ -154,7 +154,7 @@ export function AdminLoginPage({ returnUrl }: AdminLoginPageProps) {
 
           <p className="mt-6 text-center text-[11px] text-slate-400 leading-relaxed">
             Phiên đăng nhập quản trị có thời hạn 15 phút vì lý do bảo mật.
-            <br />© 2026 TripMate — Administration Workspace
+            <br />© 2026 TripMate — Khu vực quản trị
           </p>
         </div>
       </main>

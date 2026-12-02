@@ -8,7 +8,7 @@ import type { FormEvent } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { PasswordField, TextField } from '@/components/ui/FormControls';
-import { adminStaffEn } from '@/features/admin/staff/resources/en';
+import { adminStaffVi } from '@/features/admin/staff/resources/vi';
 import type { AdministrationRole } from '@/features/auth/session/authSession';
 import { ROUTES } from '@/lib/routes';
 
@@ -80,8 +80,8 @@ export function AdminSignInForm({ returnUrl }: AdminSignInFormProps) {
     event.preventDefault();
     if (submitting.current) return;
     const nextErrors: typeof errors = {};
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) nextErrors.email = adminStaffEn.login.invalidEmailError;
-    if (!password.trim()) nextErrors.password = adminStaffEn.login.requiredFieldError;
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) nextErrors.email = adminStaffVi.login.invalidEmailError;
+    if (!password.trim()) nextErrors.password = adminStaffVi.login.requiredFieldError;
     setErrors(nextErrors);
     setMessage(null);
     if (Object.keys(nextErrors).length) return;
@@ -101,7 +101,7 @@ export function AdminSignInForm({ returnUrl }: AdminSignInFormProps) {
         setMessage(
           result && typeof result === 'object' && 'message' in result && typeof result.message === 'string'
             ? result.message
-            : adminStaffEn.login.unavailableError,
+            : adminStaffVi.login.unavailableError,
         );
         return;
       }
@@ -114,7 +114,7 @@ export function AdminSignInForm({ returnUrl }: AdminSignInFormProps) {
         ? '/admin/first-password' : getSafeAdminReturnUrl(returnUrl, authenticatedRole));
       router.refresh();
     } catch {
-      setMessage(adminStaffEn.login.connectionError);
+      setMessage(adminStaffVi.login.connectionError);
     } finally {
       submitting.current = false;
       setLoading(false);
@@ -125,21 +125,21 @@ export function AdminSignInForm({ returnUrl }: AdminSignInFormProps) {
     <div>
       <form className="space-y-5" noValidate onSubmit={handleSubmit}>
         <TextField
-          label={adminStaffEn.login.emailLabel}
+          label={adminStaffVi.login.emailLabel}
           name="email"
           type="email"
           autoComplete="email"
-          placeholder={adminStaffEn.login.emailPlaceholder}
+          placeholder={adminStaffVi.login.emailPlaceholder}
           value={email}
           disabled={loading}
           error={errors.email}
           onChange={(event) => setEmail(event.target.value)}
         />
         <PasswordField
-          label={adminStaffEn.login.passwordLabel}
+          label={adminStaffVi.login.passwordLabel}
           name="password"
           autoComplete="current-password"
-          placeholder={adminStaffEn.login.passwordPlaceholder}
+          placeholder={adminStaffVi.login.passwordPlaceholder}
           value={password}
           disabled={loading}
           error={errors.password}
@@ -147,16 +147,16 @@ export function AdminSignInForm({ returnUrl }: AdminSignInFormProps) {
         />
         <div className="flex justify-end">
           <Link href={ROUTES.admin.forgotPassword} className="text-sm font-bold text-[#174B4A] hover:text-[#103B39] hover:underline">
-            {adminStaffEn.login.forgotPassword}
+            {adminStaffVi.login.forgotPassword}
           </Link>
         </div>
         <ActionButton type="submit" variant="forest" loading={loading} className="w-full">
-          {adminStaffEn.login.submitButton}
+          {adminStaffVi.login.submitButton}
         </ActionButton>
       </form>
       {message ? <div className="mt-6"><FeedbackAlert tone="error">{message}</FeedbackAlert></div> : null}
       <p className="mt-6 rounded-lg border border-[#E1E8E4] bg-[#F1F4F2] px-3 py-2 text-center text-[11px] leading-relaxed text-[#103B39]">
-        {adminStaffEn.login.footerNote}
+        {adminStaffVi.login.footerNote}
       </p>
     </div>
   );

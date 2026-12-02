@@ -46,7 +46,7 @@ function validateForm(fields: {
   // 1. Full Name
   const trimmedName = fullName.trim();
   if (!trimmedName) {
-    e.fullName = 'Please enter your full name.';
+    e.fullName = 'Vui lòng nhập họ tên.';
   } else if (/\d/.test(trimmedName)) {
     e.fullName = 'Full name cannot contain digits.';
   } else if (/[^\p{L}\p{Zs}]/u.test(trimmedName)) {
@@ -63,16 +63,16 @@ function validateForm(fields: {
   // 2. Email Address
   const trimmedEmail = email.trim();
   if (!trimmedEmail) {
-    e.email = 'Please enter your email.';
+    e.email = 'Vui lòng nhập email.';
   } else if (trimmedEmail.length > 254 || !EMAIL_RE.test(trimmedEmail)) {
-    e.email = 'Invalid email format. Please enter a valid email address.';
+    e.email = 'Email không đúng định dạng. Vui lòng nhập email hợp lệ.';
   }
 
   // 3. Phone Number (Optional)
   if (phone && phone.trim()) {
     const normalizedPhone = phone.replace(/\s+/g, '');
     if (!/^0\d{9}$/.test(normalizedPhone)) {
-      e.phone = 'Invalid phone number. Phone number must be 10 digits starting with 0.';
+      e.phone = 'Số điện thoại không hợp lệ. Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.';
     }
   }
 
@@ -84,14 +84,14 @@ function validateForm(fields: {
 
   // 5. Confirm Password
   if (!confirmPassword) {
-    e.confirmPassword = 'Please confirm your password.';
+    e.confirmPassword = 'Vui lòng xác nhận mật khẩu.';
   } else if (confirmPassword !== password) {
-    e.confirmPassword = 'Passwords do not match. Please re-enter.';
+    e.confirmPassword = 'Mật khẩu không khớp. Vui lòng nhập lại.';
   }
 
   // 6. Terms
   if (!terms) {
-    e.terms = 'You must accept the Terms of Service and Privacy Policy to continue.';
+    e.terms = 'Bạn cần đồng ý Điều khoản dịch vụ và Chính sách bảo mật để tiếp tục.';
   }
 
   return e;
@@ -121,7 +121,7 @@ export function TravelerRegistrationForm() {
     if (confirmPassword) {
       setErrors((prev) => ({
         ...prev,
-        confirmPassword: val !== confirmPassword ? 'Passwords do not match. Please re-enter.' : undefined,
+        confirmPassword: val !== confirmPassword ? 'Mật khẩu không khớp. Vui lòng nhập lại.' : undefined,
       }));
     }
   }

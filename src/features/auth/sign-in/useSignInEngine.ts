@@ -58,9 +58,9 @@ export type SignInEngineOptions = {
   passwordRequiredMessage?: string;
 };
 
-const defaultEmailRequiredMessage = 'Please enter your email.';
-const defaultPasswordRequiredMessage = 'Please enter your password.';
-const defaultInvalidEmailMessage = 'Invalid email format. Please enter a valid email address.';
+const defaultEmailRequiredMessage = 'Vui lòng nhập email.';
+const defaultPasswordRequiredMessage = 'Vui lòng nhập mật khẩu.';
+const defaultInvalidEmailMessage = 'Email không đúng định dạng. Vui lòng nhập email hợp lệ.';
 
 export function useSignInEngine({
   emailRequiredMessage = defaultEmailRequiredMessage,
@@ -122,7 +122,7 @@ export function useSignInEngine({
       const destination = resolveSignInDestination(res, readReturnTarget());
       setFeedback({
         tone: 'success',
-        message: destination ? 'Signed in successfully! Redirecting...' : partnerUnresolvedMessage,
+        message: destination ? 'Đăng nhập thành công! Đang chuyển hướng...' : partnerUnresolvedMessage,
       });
 
       if (destination) router.replace(destination);
@@ -163,7 +163,7 @@ export function useSignInEngine({
 
       const res = await webGoogleAuth(idToken, remember);
       const destination = resolveSignInDestination(res, readReturnTarget());
-      setFeedback({ tone: 'success', message: destination ? 'Signed in with Google successfully! Redirecting...' : partnerUnresolvedMessage });
+      setFeedback({ tone: 'success', message: destination ? 'Đăng nhập bằng Google thành công! Đang chuyển hướng...' : partnerUnresolvedMessage });
       if (destination) router.replace(destination);
 
     } catch (err: unknown) {

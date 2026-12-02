@@ -66,6 +66,20 @@ describe('UpdateCouponView (UC-39)', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('explains why a negative minimum spend blocks the save (audit 2026-12-02 bug #4)', async () => {
+    const save = vi.spyOn(couponService, 'updateCoupon');
+    render(<UpdateCouponView initialCoupon={initialCoupon} eligibleTours={eligibleTours} currentUserId={101} />);
+
+    const minSpend = screen.getByLabelText(couponVi.create.fields.minSpend, { exact: false });
+    fireEvent.change(minSpend, { target: { value: '-1000' } });
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.update.actions.save, 'i') }));
+
+    await waitFor(() => expect(minSpend.getAttribute('aria-invalid')).toBe('true'));
+    expect(minSpend.getAttribute('aria-describedby')).toBe('minSpend-error');
+    expect(screen.getByText(OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC)).toBeDefined();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('calls the production update service and preserves unlimited limits', async () => {
     const coupon = { ...initialCoupon, usageLimit: null, usageLimitPerTraveler: null };
     const save = vi.spyOn(couponService, 'updateCoupon').mockResolvedValue({ status: 'SUCCESS', data: coupon });

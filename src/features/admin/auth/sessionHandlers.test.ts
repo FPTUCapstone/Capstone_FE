@@ -146,7 +146,7 @@ describe('Admin BFF sign-in contract (POST /api/v1/auth/web/admin/login)', () =>
     const result = await signInAdmin(adminRequest()) as unknown as HandlerResult;
 
     expect(result.status).toBe(503);
-    expect(result.body.message).toBe('Sign in is temporarily unavailable. Please try again.');
+    expect(result.body.message).toBe('Tạm thời không thể đăng nhập. Vui lòng thử lại.');
     expect(adminSessionMocks.clearAdminSession).toHaveBeenCalled();
   });
 
@@ -158,7 +158,7 @@ describe('Admin BFF sign-in contract (POST /api/v1/auth/web/admin/login)', () =>
     const result = await signInAdmin(adminRequest()) as unknown as HandlerResult;
 
     expect(result.status).toBe(403);
-    expect(result.body.message).toBe('An active Administrator or Staff account is required.');
+    expect(result.body.message).toBe('Cần tài khoản Quản trị viên hoặc Nhân viên đang hoạt động.');
   });
 
   it.each(['Inactive', 'Locked', 'PendingEmailVerification'])('rejects an administration account with %s status with 403', async (status) => {
@@ -169,7 +169,7 @@ describe('Admin BFF sign-in contract (POST /api/v1/auth/web/admin/login)', () =>
     const result = await signInAdmin(adminRequest()) as unknown as HandlerResult;
 
     expect(result.status).toBe(403);
-    expect(result.body.message).toBe('An active Administrator or Staff account is required.');
+    expect(result.body.message).toBe('Cần tài khoản Quản trị viên hoặc Nhân viên đang hoạt động.');
   });
 
   it.each([
@@ -183,7 +183,7 @@ describe('Admin BFF sign-in contract (POST /api/v1/auth/web/admin/login)', () =>
     const result = await signInAdmin(adminRequest()) as unknown as HandlerResult;
 
     expect(result.status).toBe(502);
-    expect(result.body.message).toBe('Sign in is temporarily unavailable. Please try again.');
+    expect(result.body.message).toBe('Tạm thời không thể đăng nhập. Vui lòng thử lại.');
     expect(adminSessionMocks.setAdminSession).not.toHaveBeenCalled();
   });
 
@@ -203,7 +203,7 @@ describe('Admin BFF sign-in contract (POST /api/v1/auth/web/admin/login)', () =>
     const result = await signInAdmin(adminRequest()) as unknown as HandlerResult;
 
     expect(result.status).toBe(503);
-    expect(result.body.message).toBe('Sign in is temporarily unavailable. Please try again.');
+    expect(result.body.message).toBe('Tạm thời không thể đăng nhập. Vui lòng thử lại.');
   });
 
   it('returns the safe 503 message when the Backend answers with a server error', async () => {
@@ -212,13 +212,13 @@ describe('Admin BFF sign-in contract (POST /api/v1/auth/web/admin/login)', () =>
     const result = await signInAdmin(adminRequest()) as unknown as HandlerResult;
 
     expect(result.status).toBe(503);
-    expect(result.body.message).toBe('Sign in is temporarily unavailable. Please try again.');
+    expect(result.body.message).toBe('Tạm thời không thể đăng nhập. Vui lòng thử lại.');
   });
 
   it.each([
-    [401, 'Incorrect email or password. Please try again.'],
-    [403, 'This account cannot access the administration workspace.'],
-    [400, 'Enter a valid email address and password.'],
+    [401, 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.'],
+    [403, 'Tài khoản này không có quyền vào khu vực quản trị.'],
+    [400, 'Vui lòng nhập email hợp lệ và mật khẩu.'],
   ])('maps a Backend %i to its safe message', async (status, message) => {
     fetchBackendMock.fetchBackend.mockImplementationOnce(async () => backendLoginResponse({ message: 'internal detail' }, status));
 

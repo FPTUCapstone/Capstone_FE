@@ -98,7 +98,7 @@ describe('VerifyEmailHandler', () => {
 
     expect(
       await screen.findByText(
-        'The verification link is invalid, expired, or has already been used.',
+        'Liên kết xác minh không hợp lệ, đã hết hạn hoặc đã được sử dụng.',
       ),
     ).toBeDefined();
     await waitFor(() => {

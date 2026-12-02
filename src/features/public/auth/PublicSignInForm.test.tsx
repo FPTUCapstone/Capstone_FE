@@ -59,8 +59,8 @@ describe('PublicSignInForm production sign-in route', () => {
 
     const email = screen.getByLabelText(/^Email/);
     const password = screen.getByLabelText(/^Mật khẩu/);
-    const emailError = await screen.findByText('Please enter your email.');
-    const passwordError = await screen.findByText('Please enter your password.');
+    const emailError = await screen.findByText('Vui lòng nhập email.');
+    const passwordError = await screen.findByText('Vui lòng nhập mật khẩu.');
 
     expect(email.getAttribute('aria-invalid')).toBe('true');
     expect(email.getAttribute('aria-describedby')).toBe(emailError.id);

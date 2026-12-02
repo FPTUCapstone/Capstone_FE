@@ -31,7 +31,7 @@ describe('LogoutButton navbar layout', () => {
   it('keeps the logout action at the compact navbar control height', () => {
     render(<LogoutButton />);
 
-    const button = screen.getByRole('button', { name: /Log out/i });
+    const button = screen.getByRole('button', { name: /Đăng xuất/i });
 
     expect(button.className).toContain('min-h-9');
     expect(button.className).toContain('text-xs');
@@ -41,7 +41,7 @@ describe('LogoutButton navbar layout', () => {
   it('portals the fixed dialog outside the filtered sticky header', () => {
     render(<LogoutButton />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
 
     const dialog = screen.getByRole('dialog');
     const overlay = dialog.parentElement;
@@ -53,7 +53,7 @@ describe('LogoutButton navbar layout', () => {
   it('contains keyboard focus and restores it to the trigger after closing', () => {
     render(<LogoutButton />);
 
-    const trigger = screen.getByRole('button', { name: /Log out/i });
+    const trigger = screen.getByRole('button', { name: /Đăng xuất/i });
     trigger.focus();
     fireEvent.click(trigger);
 
@@ -76,13 +76,13 @@ describe('LogoutButton navbar layout', () => {
   it('offers a single current-session logout action', async () => {
     render(<LogoutButton />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
 
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
     expect(within(dialog).getAllByRole('button')).toHaveLength(2);
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log out' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đăng xuất' }));
 
     await waitFor(() => expect(mocks.webLogout).toHaveBeenCalledTimes(1));
   });
@@ -95,10 +95,10 @@ describe('LogoutButton navbar layout', () => {
     mocks.webLogout.mockImplementation(() => pendingLogout);
 
     render(<LogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
 
     const confirm = within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Log out',
+      name: 'Đăng xuất',
     });
     act(() => {
       confirm.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -125,9 +125,9 @@ describe('LogoutButton navbar layout', () => {
     mocks.webLogout.mockResolvedValue(undefined);
 
     render(<LogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Log out',
+      name: 'Đăng xuất',
     }));
 
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/sign-in'));
@@ -148,9 +148,9 @@ describe('LogoutButton navbar layout', () => {
     mocks.webLogout.mockRejectedValue({ code: 'NETWORK', status: 0 });
 
     render(<LogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Log out',
+      name: 'Đăng xuất',
     }));
 
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/sign-in'));
@@ -173,9 +173,9 @@ describe('LogoutButton navbar layout', () => {
     mocks.webLogout.mockRejectedValue({ code: 'MSG127', status: 500 });
 
     render(<LogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Log out',
+      name: 'Đăng xuất',
     }));
 
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/sign-in'));

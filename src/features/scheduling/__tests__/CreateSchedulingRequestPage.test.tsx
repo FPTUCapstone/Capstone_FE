@@ -130,4 +130,26 @@ describe('CreateSchedulingRequestPage (/plan - UC-10)', () => {
     expect(container.firstChild).toBeNull();
     expect(mocks.replace).toHaveBeenCalledWith('/admin');
   });
+
+  // Audit 2026-12-02 bug #9: these roles cannot plan and were left on a blank page.
+  it.each([
+    ['Staff', '/admin/staff'],
+    ['ServiceProvider', '/provider/bookings'],
+  ])('redirects %s to its own workspace instead of a blank page', (role, destination) => {
+    mockUseWebSession.mockReturnValue({
+      status: 'authenticated',
+      context: {
+        userId: 4,
+        email: 'other@tripmate.vn',
+        fullName: 'Other Role',
+        role,
+        status: 'Active',
+        accessToken: 'other-token',
+      },
+    });
+
+    render(<CreateSchedulingRequestPage />);
+
+    expect(mocks.replace).toHaveBeenCalledWith(destination);
+  });
 });

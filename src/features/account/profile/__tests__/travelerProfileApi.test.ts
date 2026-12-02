@@ -40,6 +40,6 @@ describe('travelerProfileApi', () => {
       Response.json({ errorCode: 'MSG_PHONE_DUP' }, { status: 409 })));
     await expect(updateTravelerProfile({ fullName: 'An', phoneNumber: '0912345678' }))
       .rejects.toMatchObject({ status: 409, code: 'MSG_PHONE_DUP',
-        message: 'This phone number is already registered to another account.' });
+        message: 'Số điện thoại này đã được đăng ký cho tài khoản khác.' });
   });
 });

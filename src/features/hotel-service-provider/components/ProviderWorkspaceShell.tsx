@@ -4,6 +4,7 @@ import Link from 'next/link';
 import * as nextNav from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import LogoutDialog from '@/components/LogoutDialog';
 import { webLogout } from '@/lib/authApi';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { WebSessionNotificationBell } from '@/features/notifications/WorkspaceNotificationBell';
@@ -49,6 +50,7 @@ function ProviderWorkspaceShellInner({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   const isVi = locale === 'vi';
 
@@ -71,6 +73,9 @@ function ProviderWorkspaceShellInner({
         signOut: 'Đăng xuất',
         signingOut: 'Đang đăng xuất…',
         signOutError: 'Không thể đăng xuất lúc này. Vui lòng thử lại.',
+        signOutConfirmTitle: 'Xác nhận đăng xuất',
+        signOutConfirmMessage: 'Bạn có chắc chắn muốn đăng xuất khỏi TripMate?',
+        signOutCancel: 'Hủy',
         navAria: 'Điều hướng cổng đối tác dịch vụ',
         langAria: 'Chuyển đổi ngôn ngữ hiển thị',
       }
@@ -92,6 +97,9 @@ function ProviderWorkspaceShellInner({
         signOut: 'Sign out',
         signingOut: 'Signing out…',
         signOutError: 'Unable to sign out. Please try again.',
+        signOutConfirmTitle: 'Confirm sign out',
+        signOutConfirmMessage: 'Are you sure you want to sign out of TripMate?',
+        signOutCancel: 'Cancel',
         navAria: 'Service Provider workspace',
         langAria: 'Switch display language',
       };
@@ -455,7 +463,7 @@ function ProviderWorkspaceShellInner({
             {/* Sign Out */}
             <button
               type="button"
-              onClick={logout}
+              onClick={() => setConfirmingLogout(true)}
               disabled={busy}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3 text-xs font-semibold text-[#3D524E] transition hover:border-[#B8C4BE] hover:bg-[#F7F5EF] hover:text-[#1C2928] disabled:opacity-50 cursor-pointer"
             >
@@ -468,6 +476,22 @@ function ProviderWorkspaceShellInner({
             </button>
           </div>
         </header>
+
+        <LogoutDialog
+          open={confirmingLogout}
+          onClose={() => setConfirmingLogout(false)}
+          onConfirm={async () => {
+            setConfirmingLogout(false);
+            await logout();
+          }}
+          labels={{
+            title: copy.signOutConfirmTitle,
+            description: copy.signOutConfirmMessage,
+            cancelButton: copy.signOutCancel,
+            confirmButton: copy.signOut,
+            loadingText: copy.signingOut,
+          }}
+        />
 
         {error && (
           <div

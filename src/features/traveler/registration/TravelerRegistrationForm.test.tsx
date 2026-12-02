@@ -181,7 +181,7 @@ describe('TravelerRegistrationForm', () => {
 
     completeForm('Traveler Name', { password: `Aa1!${'a'.repeat(69)}` });
 
-    expect(await screen.findByText('Password must not exceed 72 characters.')).toBeDefined();
+    expect(await screen.findByText('Mật khẩu không được vượt quá 72 ký tự.')).toBeDefined();
     expect(authMocks.createUserWithEmailAndPassword).not.toHaveBeenCalled();
   });
 
@@ -190,7 +190,7 @@ describe('TravelerRegistrationForm', () => {
 
     completeForm('Traveler Name', { confirmPassword: 'Different1!' });
 
-    expect(await screen.findByText('Passwords do not match. Please re-enter.')).toBeDefined();
+    expect(await screen.findByText('Mật khẩu không khớp. Vui lòng nhập lại.')).toBeDefined();
     expect(authMocks.createUserWithEmailAndPassword).not.toHaveBeenCalled();
   });
 
@@ -267,7 +267,7 @@ describe('TravelerRegistrationForm', () => {
     });
     expect(
       screen.getByText(
-        'An account with this email already exists. Please sign in or use another email.',
+        'Email này đã có tài khoản. Vui lòng đăng nhập hoặc dùng email khác.',
       ),
     ).toBeDefined();
   });
@@ -307,7 +307,7 @@ describe('TravelerRegistrationForm', () => {
 
     completeForm('Traveler Name');
 
-    expect(await screen.findByText('Something went wrong. Please try again later.')).toBeDefined();
+    expect(await screen.findByText('Đã xảy ra lỗi. Vui lòng thử lại sau.')).toBeDefined();
     expect(firebaseUserMocks.delete).not.toHaveBeenCalled();
     expect(screen.queryByText('database connection closed after commit')).toBeNull();
   });
@@ -331,7 +331,7 @@ describe('TravelerRegistrationForm', () => {
 
     expect(
       await screen.findByText(
-        'An account with this email already exists. Please sign in or use another email.',
+        'Email này đã có tài khoản. Vui lòng đăng nhập hoặc dùng email khác.',
       ),
     ).toBeDefined();
     expect(screen.queryByText('internal duplicate detail')).toBeNull();

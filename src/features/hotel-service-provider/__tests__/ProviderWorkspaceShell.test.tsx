@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ProviderWorkspaceShell } from '../components/ProviderWorkspaceShell';
 import { ServiceBookingRequestsView } from '../components/w103/ServiceBookingRequestsView';
 import { ProviderBookingService } from '../services/providerBookingService';
@@ -81,6 +81,26 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
       expect(screen.getAllByText('Pending Confirmation').length).toBeGreaterThan(0);
       expect(screen.queryByText('Chờ xác nhận')).toBeNull();
     });
+  });
+
+  it('asks for confirmation before signing out (audit 2026-12-02 bug #3)', async () => {
+    const { webLogout } = await import('@/lib/authApi');
+    render(
+      <ProviderWorkspaceShell userName="Nguyen Van Minh" userEmail="minh@hoianhotel.vn">
+        <div />
+      </ProviderWorkspaceShell>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Xác nhận đăng xuất' });
+    expect(webLogout).not.toHaveBeenCalled();
+    expect(navMock.replace).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đăng xuất' }));
+
+    await waitFor(() => expect(navMock.replace).toHaveBeenCalledWith('/sign-in'));
+    expect(webLogout).toHaveBeenCalledTimes(1);
   });
 
   it('filters immediately when clicking a quick status tab', async () => {
