@@ -17,6 +17,7 @@ export const DIRECT_REFUND_SOURCE_TYPES = [
   'ToCancellation',
   'EmergencyEvent',
   'PostTripComplaint',
+  'LatePayment',
 ] as const;
 
 export type DirectRefundSourceType = (typeof DIRECT_REFUND_SOURCE_TYPES)[number];
@@ -198,6 +199,7 @@ export function sourceLabel(source: DirectRefundSourceType): string {
     case 'ToCancellation': return 'Tour operator cancellation';
     case 'EmergencyEvent': return 'Emergency event';
     case 'PostTripComplaint': return 'Post-trip complaint';
+    case 'LatePayment': return 'Payment received after booking expiry';
   }
 }
 
