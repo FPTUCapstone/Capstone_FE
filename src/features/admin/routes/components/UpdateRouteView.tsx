@@ -16,6 +16,7 @@ type LoadedRoute = RouteDto & { concurrencyToken: string };
 const draftOf = (route: RouteDto): CreateRouteInput => ({ fromPoiId: route.fromPoiId, toPoiId: route.toPoiId, distanceKm: route.distanceKm, estimatedDurationMinutes: route.estimatedDurationMinutes, transportMode: route.transportMode, routeNote: route.routeNote });
 const sameDraft = (a: CreateRouteInput, b: CreateRouteInput) => a.fromPoiId === b.fromPoiId && a.toPoiId === b.toPoiId && a.distanceKm === b.distanceKm
   && a.estimatedDurationMinutes === b.estimatedDurationMinutes && a.transportMode === b.transportMode && (a.routeNote?.trim() || null) === (b.routeNote?.trim() || null);
+const reloadCodes = new Set(['Routes.StaleVersion', 'Routes.AlreadyActive', 'Routes.AlreadyInactive']);
 const asApiError = (error: unknown) => error instanceof RouteApiError ? error : new RouteApiError(0, routeMessages.MSG127);
 
 export function UpdateRouteView({ routeId }: { routeId: number }) {
@@ -32,7 +33,8 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
   const [stale, setStale] = useState(false);
   const [offerDeactivation, setOfferDeactivation] = useState(false);
   const [forbidden, setForbidden] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<'save' | 'activate' | 'deactivate' | null>(null);
+  const [unauthorized, setUnauthorized] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const working = useRef(false);
   const mounted = useRef(false);
@@ -51,7 +53,9 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
     }, error => {
       if (controller.signal.aborted) return;
       const apiError = asApiError(error);
-      if (apiError.status === 404) setNotFound(true); else setLoadError(apiError.message);
+      if (apiError.status === 404) setNotFound(true);
+      else if (apiError.status === 401) setUnauthorized(true);
+      else setLoadError(apiError.message);
     });
     return () => controller.abort();
   }, [routeId, reload]);
@@ -70,7 +74,7 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
   function fail(error: unknown) {
     const apiError = asApiError(error);
     setSaveError(apiError.message);
-    if (apiError.errorCode === 'Routes.StaleVersion') setStale(true);
+    if (apiError.errorCode && reloadCodes.has(apiError.errorCode)) setStale(true);
     if (apiError.status === 404) setNotFound(true);
     if (apiError.status === 401 || apiError.status === 403) setForbidden(true);
     setOfferDeactivation(apiError.errorCode === 'MSG141' && apiError.canDeactivate);
@@ -95,7 +99,7 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
     }
     setErrors(fieldErrors); setNotice(null); setSaveError(null); setOfferDeactivation(deactivationOffered);
     if (Object.keys(fieldErrors).length) { requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return; }
-    working.current = true; setBusy(true);
+    working.current = true; setBusyAction('save');
     try {
       const saved = await updateRoute(routeId, { ...input, concurrencyToken: route.concurrencyToken });
       if (!mounted.current) return;
@@ -111,26 +115,29 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
       if (apiError.errorCode === 'MSG141' && !Object.keys(serverErrors).length) serverErrors.toPoiId = routeMessages.MSG141;
       if (apiError.errorCode === 'MSG143' && !Object.keys(serverErrors).length) { serverErrors.distanceKm = routeMessages.MSG143; serverErrors.estimatedDurationMinutes = routeMessages.MSG143; }
       setErrors(serverErrors);
-    } finally { working.current = false; if (mounted.current) setBusy(false); }
+    } finally { working.current = false; if (mounted.current) setBusyAction(null); }
   }
 
   async function changeStatus(action: 'deactivate' | 'activate') {
     if (working.current || !route || forbidden) return;
-    working.current = true; setBusy(true); setNotice(null); setSaveError(null); setOfferDeactivation(false);
+    working.current = true; setBusyAction(action); setNotice(null); setSaveError(null); setOfferDeactivation(false);
     try {
       const saved = await (action === 'deactivate' ? deactivateRoute : activateRoute)(routeId, route.concurrencyToken);
       if (!mounted.current) return;
-      setRoute(saved); setNotice(routeMessages.MSG140);
+      setRoute(saved); setErrors({}); setNotice(routeMessages.MSG140);
     } catch (error) {
       if (mounted.current) fail(error);
-    } finally { working.current = false; if (mounted.current) { setBusy(false); setConfirming(false); } }
+    } finally { working.current = false; if (mounted.current) { setBusyAction(null); setConfirming(false); } }
   }
 
+  const signIn = <Link href={`/admin/login?returnUrl=${encodeURIComponent(`/admin/routes/${routeId}/edit`)}`} className="underline">Sign in again</Link>;
   const header = <PageHeader backLink={{ href: '/admin/routes', label: 'Back to Routes List' }} title="Update Route" description="Correct a route or change whether itinerary planning and navigation use it." />;
   if (notFound) return <main className="mx-auto max-w-6xl space-y-6 pb-12 text-text-primary">{header}<FeedbackAlert tone="error">The route was not found.</FeedbackAlert></main>;
+  if (unauthorized) return <main className="mx-auto max-w-6xl space-y-6 pb-12 text-text-primary">{header}<FeedbackAlert tone="error">{routeMessages.MSG126}</FeedbackAlert>{signIn}</main>;
   if (loadError) return <main className="mx-auto max-w-6xl space-y-6 pb-12 text-text-primary">{header}<div className="space-y-3"><FeedbackAlert tone="error">{loadError}</FeedbackAlert><ActionButton variant="outline" onClick={startReload}>Retry loading</ActionButton></div></main>;
   if (!route || !options || !draft) return <main className="mx-auto max-w-6xl space-y-6 pb-12 text-text-primary">{header}<p role="status">Loading route…</p></main>;
 
+  const busy = busyAction !== null;
   // Status actions use the stored route, so they must not run while the form holds edits that were never saved.
   const dirty = !sameDraft(draft, draftOf(route));
   const known = new Set(options.pois.map(poi => poi.id));
@@ -153,17 +160,15 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
     {header}
     {route.requiresReview && <FeedbackAlert tone="warning" title="Requires review"><p>{route.reviewFlagReason ?? 'One of the endpoints of this route was deactivated.'}</p></FeedbackAlert>}
     {notice && <FeedbackAlert tone="success">{notice}</FeedbackAlert>}
-    {saveError && <div className="space-y-3">
-      <FeedbackAlert tone="error">{saveError}</FeedbackAlert>
-      {stale && <ActionButton variant="outline" onClick={startReload}>Reload route</ActionButton>}
-    </div>}
+    {saveError && <FeedbackAlert tone="error">{saveError}</FeedbackAlert>}
+    {stale && <div><ActionButton variant="outline" onClick={startReload}>Reload route</ActionButton></div>}
     {offerDeactivation && <p className="text-sm">You can deactivate this route instead; an Active route cannot keep an inactive endpoint.</p>}
-    {forbidden ? <Link href="/admin/login" className="underline">Sign in again</Link> : <>
+    {forbidden ? signIn : <>
       <section aria-label="Route status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
         <p className="text-sm">Status: <span className="font-semibold">{route.status}</span></p>
         {route.status === 'Active'
           ? <ActionButton type="button" variant="coral" disabled={busy || dirty} onClick={() => setConfirming(true)}>Deactivate Route</ActionButton>
-          : <ActionButton type="button" variant="teal" disabled={busy || dirty} loading={busy && !confirming} onClick={() => void changeStatus('activate')}>Activate Route</ActionButton>}
+          : <ActionButton type="button" variant="teal" disabled={busy || dirty} loading={busyAction === 'activate'} onClick={() => void changeStatus('activate')}>Activate Route</ActionButton>}
         {dirty && <p className="w-full text-sm text-text-secondary">Save or discard your changes before changing the route status.</p>}
       </section>
       <form ref={form} aria-label="Update Route" noValidate onSubmit={submit}>
@@ -187,10 +192,10 @@ export function UpdateRouteView({ routeId }: { routeId: number }) {
           </div>
           <section className="min-w-0 rounded-2xl border border-border bg-surface p-6" aria-label="Route Map Preview"><h2 className="text-lg font-semibold">Route Map Preview</h2><RouteMapPreview from={from} to={to} mode={draft.transportMode} /></section>
         </fieldset>
-        <div className="mt-6 flex flex-wrap justify-end gap-3"><ActionButton type="button" variant="outline" disabled={busy} onClick={() => router.push('/admin/routes')}>Cancel</ActionButton><ActionButton type="submit" variant="admin" loading={busy && !confirming} disabled={busy}>{busy && !confirming ? 'Saving…' : 'Save Changes'}</ActionButton></div>
+        <div className="mt-6 flex flex-wrap justify-end gap-3"><ActionButton type="button" variant="outline" disabled={busy} onClick={() => router.push('/admin/routes')}>Cancel</ActionButton><ActionButton type="submit" variant="admin" loading={busyAction === 'save'} disabled={busy}>{busyAction === 'save' ? 'Saving…' : 'Save Changes'}</ActionButton></div>
       </form>
     </>}
-    {confirming && <ConfirmationDialog title="Deactivate this route?" pending={busy} onCancel={() => setConfirming(false)} onConfirm={() => void changeStatus('deactivate')} confirmLabel="Deactivate Route" cancelLabel="Cancel" pendingLabel="Deactivating…" variant="danger">
+    {confirming && <ConfirmationDialog title="Deactivate this route?" pending={busyAction === 'deactivate'} onCancel={() => setConfirming(false)} onConfirm={() => void changeStatus('deactivate')} confirmLabel="Deactivate Route" cancelLabel="Cancel" pendingLabel="Deactivating…" variant="danger">
       Itinerary planning and navigation will stop using this route. Existing itineraries stay unchanged.
     </ConfirmationDialog>}
   </main>;

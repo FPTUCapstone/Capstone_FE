@@ -85,7 +85,7 @@ describe('UpdateRoutePage (/admin/routes/[id]/edit)', () => {
     expect(view?.type).toBe(AdminAccessDeniedView);
   });
 
-  it.each(['abc', '0', '-3', '1.5', '9x', ''])('responds not-found for the invalid route id %j', async id => {
+  it.each(['abc', '0', '-3', '1.5', '9x', '', '9007199254740993'])('responds not-found for the invalid route id %j', async id => {
     mockSealedSession('Staff');
 
     await expect(UpdateRoutePage(params(id))).rejects.toThrow('NEXT_NOT_FOUND');
