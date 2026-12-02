@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { webLogout } from "@/lib/authApi";
 import { AuthStorage } from "@/features/auth/session/authSession";
-import { operatorCommonEn } from "@/features/operator/common/resources/en";
+import { operatorVi } from "@/features/operator/common/resources/vi";
 import LogoutDialog from "./LogoutDialog";
 
 export default function LogoutButton() {
@@ -38,13 +38,13 @@ export default function LogoutButton() {
           setErrorMessage(null);
           setOpen(true);
         }}
-        aria-label={operatorCommonEn.logout.button}
+        aria-label={operatorVi.logout.button}
         className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98]"
       >
         <span className="material-symbols-outlined text-base" aria-hidden="true">
           logout
         </span>
-        {operatorCommonEn.logout.button}
+        {operatorVi.logout.button}
       </button>
 
       <LogoutDialog

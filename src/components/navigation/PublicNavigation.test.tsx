@@ -64,7 +64,7 @@ describe('PublicNavigation S01 restore-aware runtime', () => {
     render(<PublicNavigation locale="en" />);
     // Empty in-memory context is NOT treated as Guest during restore.
     expect(screen.queryByRole('link', { name: publicNavigationEn.account.signIn })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Log out/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Đăng xuất/i })).toBeNull();
     expect(screen.getByRole('status')).toBeDefined();
     expect(mocks.webRefresh).toHaveBeenCalledTimes(1);
     settleRefresh();
@@ -76,7 +76,7 @@ describe('PublicNavigation S01 restore-aware runtime', () => {
     render(<PublicNavigation locale="en" />);
     await waitFor(() => expect(screen.getByText('Restored Traveler')).toBeDefined());
     expect(screen.queryByRole('link', { name: publicNavigationEn.account.signIn })).toBeNull();
-    expect(screen.getByRole('button', { name: /Log out/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Đăng xuất/i })).toBeDefined();
   });
 
   it('restores an authenticated Administrator with no Partner entry in primary nav', async () => {
@@ -191,8 +191,8 @@ describe('PublicNavigation S01 restore-aware runtime', () => {
     });
     render(<PublicNavigation locale="en" />);
     expect(screen.getByText('Warm Context')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Log out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Đăng xuất/i }));
     await waitFor(() => expect(screen.getByRole('link', { name: publicNavigationEn.account.signIn })).toBeDefined());
     expect(screen.queryByRole('status')).toBeNull();
     expect(mocks.webRefresh).not.toHaveBeenCalled();

@@ -74,7 +74,7 @@ describe('useChangePassword', () => {
 
   it.each([
     ['weak', 'Mật khẩu phải có ít nhất 8 ký tự.'],
-    ['New Password1!', 'Mật khẩu không được chứa khoảng trắng.'],
+    ['Mật khẩu mới1!', 'Mật khẩu không được chứa khoảng trắng.'],
     [`${'Aa1!'.repeat(18)}A`, 'Mật khẩu không được vượt quá 72 ký tự.'],
     ['password1!', 'Mật khẩu phải bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt.'],
   ])('presents the canonical password-policy violation in Vietnamese for %s', async (password, message) => {
@@ -192,7 +192,7 @@ describe('useChangePassword', () => {
     expect(result.current.success).toBe(false);
   });
 
-  it('targets New Password when the adapter reports a newPassword-field error (MSG05)', async () => {
+  it('targets Mật khẩu mới when the adapter reports a newPassword-field error (MSG05)', async () => {
     const execute = vi.fn<AvailableChangePasswordCapability['execute']>().mockRejectedValue(
       new ChangePasswordApiError('Mật khẩu mới không hợp lệ.', 'newPassword'),
     );

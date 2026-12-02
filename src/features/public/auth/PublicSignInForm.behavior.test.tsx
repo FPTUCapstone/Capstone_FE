@@ -34,10 +34,10 @@ describe('PublicSignInForm Google access', () => {
     });
     render(<PublicSignInForm />);
     fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
-    fireEvent.click(screen.getByRole('button', { name: /agree and continue/i }));
+    fireEvent.click(screen.getByRole('button', { name: /đồng ý và tiếp tục/i }));
 
     await waitFor(() => expect(screen.getByText(
-      'Administrator accounts must sign in with email and password.',
+      'Tài khoản quản trị phải đăng nhập bằng email và mật khẩu.',
     )).toBeDefined());
     expect(screen.queryByText('internal detail')).toBeNull();
     expect(mocks.saveTokens).not.toHaveBeenCalled();
@@ -63,13 +63,13 @@ describe('Web password sign-in', () => {
   });
   it('requires both fields without calling the API', async () => {
     render(<PublicSignInForm />); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
-    expect(screen.getByText('Please enter your email.')).toBeDefined(); expect(screen.getByText('Please enter your password.')).toBeDefined();
+    expect(screen.getByText('Vui lòng nhập email.')).toBeDefined(); expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeDefined();
     expect(mocks.webLogin).not.toHaveBeenCalled();
   });
   it('shows safe credential errors and keeps values for retry', async () => {
     mocks.webLogin.mockRejectedValue({ status: 401, code: 'auth.invalid_credentials', message: 'internal database detail' });
     render(<PublicSignInForm />); enterPassword(); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
-    await waitFor(() => expect(screen.getByText('Invalid email or password. Please try again.')).toBeDefined());
+    await waitFor(() => expect(screen.getByText('Email hoặc mật khẩu không đúng. Vui lòng thử lại.')).toBeDefined());
     expect(screen.queryByText('internal database detail')).toBeNull(); expect(mocks.push).not.toHaveBeenCalled(); expect(mocks.saveTokens).not.toHaveBeenCalled();
     expect((screen.getByLabelText(/^Mật khẩu/) as HTMLInputElement).value).toBe(' unchanged ');
   });
@@ -84,8 +84,8 @@ describe('Web password sign-in', () => {
 describe('Web password failures', () => {
   beforeEach(() => vi.clearAllMocks());
   it.each([
-    ['auth.account_locked', 'Your account is locked. Please contact support.'],
-    ['auth.account_inactive', 'Your account is inactive. Please contact support.'],
+    ['auth.account_locked', 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.'],
+    ['auth.account_inactive', 'Tài khoản của bạn không còn hoạt động. Vui lòng liên hệ hỗ trợ.'],
   ])('keeps account restriction %s ahead of public success', async (code, message) => {
     mocks.webLogin.mockRejectedValue({ code, status: 403, message: 'internal detail' });
     render(<PublicSignInForm />); enterPassword(); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
@@ -95,8 +95,8 @@ describe('Web password failures', () => {
   it('renders server field codes without displaying internals', async () => {
     mocks.webLogin.mockRejectedValue({ status: 400, code: 'auth.request_invalid', errors: { email: 'MSG02', password: 'MSG01' }, message: 'internal validation' });
     render(<PublicSignInForm />); enterPassword(); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
-    await waitFor(() => expect(screen.getByText('Please enter your password.')).toBeDefined());
-    expect(screen.getByText('Invalid email format. Please enter a valid email address.')).toBeDefined(); expect(screen.queryByText('internal validation')).toBeNull();
+    await waitFor(() => expect(screen.getByText('Vui lòng nhập mật khẩu.')).toBeDefined());
+    expect(screen.getByText('Email không đúng định dạng. Vui lòng nhập email hợp lệ.')).toBeDefined(); expect(screen.queryByText('internal validation')).toBeNull();
   });
   it('preserves A through an actual rejected Web request from the form', async () => {
     const api = await vi.importActual<typeof import('@/lib/authApi')>('@/lib/authApi');
@@ -106,7 +106,7 @@ describe('Web password failures', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ errorCode: 'auth.account_locked' }), { status: 403 })));
     try {
       render(<PublicSignInForm />); enterPassword(); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
-      await screen.findByText('Your account is locked. Please contact support.');
+      await screen.findByText('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.');
       await waitFor(() => expect(screen.getByRole('button', { name: /^Đăng nhập/ }).hasAttribute('disabled')).toBe(false));
       expect(AuthStorage.getContext()?.userId).toBe(42); expect(AuthStorage.getAccessToken()).toBe('test-access');
       expect(mocks.push).not.toHaveBeenCalled(); expect(mocks.saveTokens).not.toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe('Password verification guidance without Firebase sign-in', () => {
     mocks.webLogin.mockRejectedValue({ code: 'MSG_UNVERIFIED', status: 403 });
     render(<PublicSignInForm />); enterPassword(); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
     await waitFor(() => expect((screen.getByLabelText(/^Email/) as HTMLInputElement).disabled).toBe(false));
-    expect(screen.getByText('Please verify your email before signing in.')).toBeDefined();
+    expect(screen.getByText('Vui lòng xác minh email trước khi đăng nhập.')).toBeDefined();
     // The resend action remains reachable, but it no longer depends on a
     // Firebase session or a Firebase sendEmailVerification call.
     expect(screen.getByRole('button', { name: 'Gửi lại email xác minh' })).toBeDefined();
@@ -168,15 +168,15 @@ describe('Web Google consent', () => {
   });
   it('requires affirmative consent before opening a popup and can cancel without API calls', () => {
     render(<PublicSignInForm />); fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
-    expect(screen.getByRole('dialog')).toBeDefined(); expect(screen.getByText(/creates a Traveler account, not a TourOperator account/i)).toBeDefined();
+    expect(screen.getByRole('dialog')).toBeDefined(); expect(screen.getByText(/tạo tài khoản Du khách, không phải tài khoản Đơn vị điều hành tour/i)).toBeDefined();
     expect(mocks.popup).not.toHaveBeenCalled(); expect(mocks.webGoogleAuth).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); expect(screen.queryByRole('dialog')).toBeNull(); expect(mocks.popup).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' })); expect(screen.queryByRole('dialog')).toBeNull(); expect(mocks.popup).not.toHaveBeenCalled();
   });
   it('offers legal content and Partner registration without starting Google', () => {
     render(<PublicSignInForm />); fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
-    expect(screen.getByRole('link', { name: 'Register as TourOperator' }).getAttribute('href')).toBe('/partner/register');
-    fireEvent.click(screen.getByRole('link', { name: 'Terms of Service' })); expect(screen.getByText('1. Acceptance of Terms')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to consent' })); fireEvent.click(screen.getByRole('link', { name: 'Privacy Policy' }));
+    expect(screen.getByRole('link', { name: 'Đăng ký làm Đơn vị điều hành tour' }).getAttribute('href')).toBe('/partner/register');
+    fireEvent.click(screen.getByRole('link', { name: 'Điều khoản dịch vụ' })); expect(screen.getByText('1. Acceptance of Terms')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' })); fireEvent.click(screen.getByRole('link', { name: 'Chính sách bảo mật' }));
     expect(screen.getByRole('dialog')).toBeDefined(); expect(mocks.popup).not.toHaveBeenCalled();
   });
   it('uses Web Google with Keep choice and server identity, never persists Firebase/Mobile tokens', async () => {
@@ -184,16 +184,16 @@ describe('Web Google consent', () => {
     mocks.popup.mockResolvedValue({ user: { email: 'different@example.com', getIdToken } });
     mocks.webGoogleAuth.mockResolvedValue({ role: 'TourOperator', status: 'Active', applicationStatus: 'PendingApproval', isNewAccount: false });
     render(<PublicSignInForm />); fireEvent.click(screen.getByLabelText('Ghi nhớ đăng nhập')); fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
-    fireEvent.click(screen.getByRole('button', { name: /agree and continue/i }));
+    fireEvent.click(screen.getByRole('button', { name: /đồng ý và tiếp tục/i }));
     await waitFor(() => expect(mocks.webGoogleAuth).toHaveBeenCalledWith('test-firebase', true));
-    await screen.findByText('Signed in with Google successfully! Redirecting...');
+    await screen.findByText('Đăng nhập bằng Google thành công! Đang chuyển hướng...');
     expect(mocks.googleAuth).not.toHaveBeenCalled(); expect(mocks.saveTokens).not.toHaveBeenCalled(); expect(mocks.verifyEmail).not.toHaveBeenCalled(); expect(mocks.replace).toHaveBeenCalledWith('/partner/application');
   });
 });
 
 function agreeGoogle() {
   fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
-  fireEvent.click(screen.getByRole('button', { name: /agree and continue/i }));
+  fireEvent.click(screen.getByRole('button', { name: /đồng ý và tiếp tục/i }));
 }
 describe('Web Google failure boundaries', () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.webGoogleAuth.mockReset(); mocks.popup.mockReset(); });
@@ -204,16 +204,16 @@ describe('Web Google failure boundaries', () => {
   });
   it('requires explicit retry when popup is blocked', async () => {
     mocks.popup.mockRejectedValue({ code: 'auth/popup-blocked', message: 'raw SDK detail' }); render(<PublicSignInForm />); agreeGoogle();
-    await screen.findByText('Please allow popups for TripMate and try again.'); expect(mocks.popup).toHaveBeenCalledTimes(1); expect(mocks.webGoogleAuth).not.toHaveBeenCalled();
+    await screen.findByText('Vui lòng cho phép cửa sổ bật lên cho TripMate rồi thử lại.'); expect(mocks.popup).toHaveBeenCalledTimes(1); expect(mocks.webGoogleAuth).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull(); expect(mocks.push).not.toHaveBeenCalled();
   });
   it.each([
-    ['MSG_EMAIL_NOT_VERIFIED', 'Your Google account email could not be confirmed as verified. Please verify it with Google and try again.'],
-    ['MSG_UNVERIFIED', 'Please verify your TripMate email before signing in.'],
-    ['auth.account_locked', 'Your account is locked. Please contact support.'],
-    ['auth.account_inactive', 'Your account is inactive. Please contact support.'],
-    ['AUTH_TOKEN_INVALID', 'Your Google authentication could not be verified. Please try again.'],
-    ['auth.firebase_unavailable', 'Google authentication service is temporarily unavailable. Please try again later.'],
+    ['MSG_EMAIL_NOT_VERIFIED', 'Không xác nhận được email Google của bạn đã được xác minh. Vui lòng xác minh với Google rồi thử lại.'],
+    ['MSG_UNVERIFIED', 'Vui lòng xác minh email TripMate trước khi đăng nhập.'],
+    ['auth.account_locked', 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.'],
+    ['auth.account_inactive', 'Tài khoản của bạn không còn hoạt động. Vui lòng liên hệ hỗ trợ.'],
+    ['AUTH_TOKEN_INVALID', 'Không thể xác minh tài khoản Google. Vui lòng thử lại.'],
+    ['auth.firebase_unavailable', 'Dịch vụ xác thực Google tạm thời gián đoạn. Vui lòng thử lại sau.'],
   ])('handles BE failure %s without recovery or token persistence', async (code, message) => {
     mocks.popup.mockResolvedValue({ user: { getIdToken: vi.fn().mockResolvedValue('test-firebase') } });
     mocks.webGoogleAuth.mockRejectedValue({ code, status: code === 'auth.firebase_unavailable' ? 503 : 403, message: 'raw backend detail' });
@@ -245,7 +245,7 @@ describe('Web Google failure boundaries', () => {
     mocks.webGoogleAuth.mockImplementation(api.webGoogleAuth); mocks.popup.mockResolvedValue({ user: { getIdToken: vi.fn().mockResolvedValue('test-firebase') } });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ errorCode: 'auth.admin_google_sign_in_disabled' }), { status: 403 })));
     try {
-      render(<PublicSignInForm />); agreeGoogle(); await screen.findByText('Administrator accounts must sign in with email and password.');
+      render(<PublicSignInForm />); agreeGoogle(); await screen.findByText('Tài khoản quản trị phải đăng nhập bằng email và mật khẩu.');
       expect(AuthStorage.getContext()?.userId).toBe(42); expect(AuthStorage.getAccessToken()).toBe('test-access'); expect(mocks.push).not.toHaveBeenCalled(); expect(mocks.verifyEmail).not.toHaveBeenCalled();
       expect((screen.getByLabelText(/^Email/) as HTMLInputElement).value).toBe('');
     } finally { vi.unstubAllGlobals(); AuthStorage.clear(); mocks.webGoogleAuth.mockReset(); }
@@ -257,7 +257,7 @@ describe('Web recovery form integration', () => {
   it('never calls Firebase sign-in or verify-email and surfaces the BE guidance', async () => {
     mocks.webLogin.mockRejectedValue({ code: 'MSG_UNVERIFIED', status: 403 });
     render(<PublicSignInForm />); enterPassword(); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
-    await screen.findByText('Please verify your email before signing in.');
+    await screen.findByText('Vui lòng xác minh email trước khi đăng nhập.');
     expect(mocks.webLogin).toHaveBeenCalledTimes(1);
     expect(mocks.firebaseSignIn).not.toHaveBeenCalled();
     expect(mocks.webVerifyEmail).not.toHaveBeenCalled();
@@ -289,7 +289,7 @@ describe('Resend Verification Email cooldown', () => {
 
     fireEvent.click(resend);
 
-    await screen.findByText('Please wait before requesting another verification email.');
+    await screen.findByText('Vui lòng chờ trước khi yêu cầu email xác minh khác.');
     expect(screen.getByRole('button', { name: /Gửi lại \(\d+s\)/ })).toBeDefined();
   });
 });

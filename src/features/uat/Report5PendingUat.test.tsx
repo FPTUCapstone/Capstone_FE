@@ -157,8 +157,8 @@ describe('Report 5 Pending UAT — Web FE Verification', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
     render(<LogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: /Log out/i }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log out' }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Đăng xuất' }));
 
     await waitFor(() => expect(routerMocks.replace).toHaveBeenCalledWith('/sign-in'));
     expect(routerMocks.refresh).toHaveBeenCalledTimes(1);

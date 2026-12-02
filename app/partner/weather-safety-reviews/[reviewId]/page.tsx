@@ -1,7 +1,9 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PartnerWorkspaceLayout } from '@/features/operator/common/components/PartnerWorkspaceLayout';
 import { WeatherSafetyReviewDetailPage } from '@/features/operator/weather-safety/components/WeatherSafetyReviewDetailPage';
+import { positiveId } from '@/features/stays/stayApi';
 
 export const metadata: Metadata = {
   title: 'Chi tiết cảnh báo an toàn thời tiết | TripMate Partner',
@@ -16,7 +18,8 @@ export default async function PartnerWeatherSafetyReviewPage({
   params,
 }: PartnerWeatherSafetyReviewPageProps) {
   const { reviewId } = await params;
-  const parsedId = parseInt(reviewId, 10);
+  const parsedId = positiveId(reviewId);
+  if (parsedId === null) notFound();
 
   return (
     <PartnerWorkspaceLayout activeTab="weatherSafety">

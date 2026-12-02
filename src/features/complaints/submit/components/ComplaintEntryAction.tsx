@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ROUTES } from '@/lib/routes';
 import { getPostTripComplaintContext } from '../services/postTripComplaintApi';
 import type { PostTripComplaintContext } from '../types/postTripComplaint';
-import { postTripComplaintEn as copy } from '../resources/en';
+import { postTripComplaintVi as copy } from '../resources/vi';
 
 type State = { phase: 'loading' } | { phase: 'error' } | { phase: 'ready'; context: PostTripComplaintContext };
 

@@ -10,8 +10,8 @@ describe('PartyStaffReviewPanel', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...detail, status: 'Approved', isClosed: true, allowedActions: ['SubmitEvidence', 'RequestReconsideration'] })));
     render(<PartyStaffReviewPanel complaintId={1} party="Traveler" />);
     expect(await screen.findByText('Đã hoàn tiền · Khiếu nại đã đóng')).toBeDefined();
-    expect(screen.queryByLabelText('New evidence')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Request reconsideration' })).toBeNull();
+    expect(screen.queryByLabelText('Bằng chứng mới')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Yêu cầu xem xét lại' })).toBeNull();
     expect(screen.getByText('Please provide the bank receipt.')).toBeDefined();
     expect(screen.queryByText(/Hạn bổ sung:/)).toBeNull();
   });
@@ -20,27 +20,27 @@ describe('PartyStaffReviewPanel', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<PartyStaffReviewPanel complaintId={1} party="Traveler" />);
     expect(await screen.findByText('Please provide the bank receipt.')).toBeDefined();
-    fireEvent.change(screen.getByLabelText('Explanation'), { target: { value: 'Additional receipt' } });
-    fireEvent.change(screen.getByLabelText('New evidence'), { target: { files: [new File(['receipt'], 'receipt.png', { type: 'image/png' })] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit evidence' }));
+    fireEvent.change(screen.getByLabelText('Giải thích'), { target: { value: 'Additional receipt' } });
+    fireEvent.change(screen.getByLabelText('Bằng chứng mới'), { target: { files: [new File(['receipt'], 'receipt.png', { type: 'image/png' })] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi bằng chứng' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe('/api/v1/traveler/complaints/1/staff-evidence');
     expect(init.body.get('requestEventId')).toBe('7');
     expect(init.body.get('amount')).toBeNull();
-    expect(await screen.findByText('Your evidence has been recorded.')).toBeDefined();
+    expect(await screen.findByText('Đã ghi nhận bằng chứng của bạn.')).toBeDefined();
   });
   it('keeps a final decision visible when requesting reconsideration and explains its financial effect', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...detail, status: 'Approved', allowedActions: ['RequestReconsideration'], reviewHistory: [{ ...detail.reviewHistory[0], action: 'RefundPartial', amount: 30000 }] })));
     render(<PartyStaffReviewPanel complaintId={1} party="Operator" />);
     expect(await screen.findByText('Quyết định hoàn một phần')).toBeDefined();
-    expect(screen.getByText(/does not change the current decision or refund obligation/)).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Request reconsideration' })).toBeDefined();
+    expect(screen.getByText(/không thay đổi quyết định hay nghĩa vụ hoàn tiền hiện tại/)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Yêu cầu xem xét lại' })).toBeDefined();
   });
   it('does not offer a submission to the party that was not asked', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...detail, allowedActions: [] })));
     render(<PartyStaffReviewPanel complaintId={1} party="Operator" />);
     expect(await screen.findByText('Please provide the bank receipt.')).toBeDefined();
-    expect(screen.queryByLabelText('New evidence')).toBeNull();
+    expect(screen.queryByLabelText('Bằng chứng mới')).toBeNull();
   });
 });

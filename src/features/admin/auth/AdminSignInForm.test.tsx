@@ -81,13 +81,13 @@ describe('Administration return URL and role-aware routing', () => {
     );
 
     render(<AdminSignInForm returnUrl="/admin/catalogue/points-of-interest" />);
-    fireEvent.change(screen.getByLabelText('Email Address'), {
+    fireEvent.change(screen.getByLabelText('Địa chỉ email'), {
       target: { value: 'staff@tripmate.local' },
     });
-    fireEvent.change(screen.getByLabelText('Password'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
       target: { value: 'ValidPassword!123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     await waitFor(() =>
       expect(router.replace).toHaveBeenCalledWith('/admin/catalogue/points-of-interest'),
@@ -102,13 +102,13 @@ describe('Administration return URL and role-aware routing', () => {
     );
 
     render(<AdminSignInForm returnUrl="/admin/audit-logs" />);
-    fireEvent.change(screen.getByLabelText('Email Address'), {
+    fireEvent.change(screen.getByLabelText('Địa chỉ email'), {
       target: { value: 'admin@tripmate.local' },
     });
-    fireEvent.change(screen.getByLabelText('Password'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
       target: { value: 'ValidPassword!123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/admin/audit-logs'));
     expect(router.refresh).toHaveBeenCalledTimes(1);
@@ -121,13 +121,13 @@ describe('Administration return URL and role-aware routing', () => {
     );
 
     render(<AdminSignInForm returnUrl="/admin/audit-logs" />);
-    fireEvent.change(screen.getByLabelText('Email Address'), {
+    fireEvent.change(screen.getByLabelText('Địa chỉ email'), {
       target: { value: 'staff@tripmate.local' },
     });
-    fireEvent.change(screen.getByLabelText('Password'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
       target: { value: 'ValidPassword!123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/admin/staff'));
     expect(router.refresh).toHaveBeenCalledTimes(1);

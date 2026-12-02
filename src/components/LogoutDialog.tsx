@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { operatorCommonEn } from "@/features/operator/common/resources/en";
+import { operatorVi } from "@/features/operator/common/resources/vi";
 
 export type LogoutDialogLabels = {
   title?: string;
@@ -30,11 +30,11 @@ export default function LogoutDialog({
   const [loading, setLoading] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const titleText = labels?.title ?? operatorCommonEn.logout.confirmTitle;
-  const descText = labels?.description ?? operatorCommonEn.logout.confirmMessage;
-  const cancelText = labels?.cancelButton ?? operatorCommonEn.logout.cancelButton;
-  const confirmText = labels?.confirmButton ?? operatorCommonEn.logout.confirmButton;
-  const loadingText = labels?.loadingText ?? operatorCommonEn.logout.loading;
+  const titleText = labels?.title ?? operatorVi.logout.confirmTitle;
+  const descText = labels?.description ?? operatorVi.logout.confirmMessage;
+  const cancelText = labels?.cancelButton ?? operatorVi.logout.cancelButton;
+  const confirmText = labels?.confirmButton ?? operatorVi.logout.confirmButton;
+  const loadingText = labels?.loadingText ?? operatorVi.logout.loading;
 
   const handleClose = useCallback(() => {
     setLoading(false);
