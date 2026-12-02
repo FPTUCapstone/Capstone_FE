@@ -52,4 +52,10 @@ describe('Routes List', () => {
     fireEvent(window, new PageTransitionEvent('pageshow', { persisted: true }));
     expect(screen.queryByText(message)).toBeNull();
   });
+  it('links every row to the Update Route screen with an accessible name', async () => {
+    render(<RouteDirectoryView />);
+    expect(await screen.findByText('Museum')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Edit route from Museum to Beach' });
+    expect(link.getAttribute('href')).toBe('/admin/routes/9/edit');
+  });
 });
