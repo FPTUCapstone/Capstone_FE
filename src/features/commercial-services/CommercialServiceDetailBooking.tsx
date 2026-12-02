@@ -15,6 +15,7 @@ import {
   formatVnd,
   getCommercialServiceAvailability,
   getCommercialServiceDetail,
+  isAvailabilityUnavailableError,
   isValidContactEmail,
   isValidContactPhone,
   PRICE_UNIT_LABELS,
@@ -113,7 +114,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
       );
       setSelectedSlot(null);
     } catch (err) {
-      if (err instanceof CommercialServiceApiError && err.errorCode === 'MSG75') {
+      if (isAvailabilityUnavailableError(err)) {
         setServiceUnavailable(true);
       }
       setSlots([]);
