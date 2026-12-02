@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { ActionButton } from '@/components/ui/ActionButton';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
@@ -53,13 +53,13 @@ export function TravelerProfileForm({
   });
 
   // Calculate the max date for 16 years old in Vietnam business time (UTC+7, BR-18)
-  const maxDobDate = useMemo(() => {
+  const [maxDobDate] = useState(() => {
     const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
     const year = vnNow.getUTCFullYear() - 16;
     const month = String(vnNow.getUTCMonth() + 1).padStart(2, '0');
     const day = String(vnNow.getUTCDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
-  }, []);
+  });
 
   function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
