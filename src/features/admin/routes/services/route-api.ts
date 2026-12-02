@@ -38,7 +38,7 @@ export function validateRoute(input: CreateRouteInput): RouteFieldErrors {
   else if (input.distanceKm > 9999.99 || Math.abs(input.distanceKm * 100 - Math.round(input.distanceKm * 100)) > 1e-8) errors.distanceKm = 'Enter up to 9,999.99 km with at most two decimal places.';
   if (input.estimatedDurationMinutes === null) errors.estimatedDurationMinutes = routeMessages.MSG01;
   else if (!Number.isFinite(input.estimatedDurationMinutes) || input.estimatedDurationMinutes <= 0) errors.estimatedDurationMinutes = routeMessages.MSG143;
-  else if (!Number.isInteger(input.estimatedDurationMinutes) || input.estimatedDurationMinutes > 2147483647) errors.estimatedDurationMinutes = 'Enter a whole number of minutes up to 2,147,483,647.';
+  else if (!Number.isInteger(input.estimatedDurationMinutes) || input.estimatedDurationMinutes > 14400) errors.estimatedDurationMinutes = 'Enter a whole number of minutes up to 14,400.';
   if (!input.transportMode) errors.transportMode = routeMessages.MSG01;
   else if (!mode(input.transportMode)) errors.transportMode = 'Select a supported transport mode.';
   if ((input.routeNote?.length ?? 0) > 2000) errors.routeNote = 'Route Note cannot exceed 2,000 characters.';

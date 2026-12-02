@@ -69,7 +69,6 @@ export function TourBookingView({
 }: TourBookingViewProps) {
   const router = useRouter();
   const phoneInputId = useId();
-  const notesInputId = useId();
   const couponInputId = useId();
   const leadNameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
@@ -112,9 +111,6 @@ export function TourBookingView({
   const [requiredFieldErrors, setRequiredFieldErrors] = useState<RequiredFieldErrors>({});
   const [leadEmail, setLeadEmail] = useState<string>(
     userContext?.email || (isDemo ? 'traveler@tripmate.vn' : ''),
-  );
-  const [specialRequests, setSpecialRequests] = useState<string>(
-    isDemo ? 'Gia đình có trẻ nhỏ, ưu tiên ghế gần cửa sổ nếu thuận tiện.' : '',
   );
 
   // Discount code — applying only stages the code; the server quote (BR-63) decides eligibility and discount.
@@ -257,8 +253,13 @@ export function TourBookingView({
 
   const validateRequiredFields = (): boolean => {
     const errors: RequiredFieldErrors = {};
+    const normalizedLeadName = leadName.trim();
     const normalizedLeadPhone = resolvedLeadPhone.trim();
-    if (!leadName.trim()) errors.leadName = 'Vui lòng nhập họ và tên trưởng đoàn.';
+    if (!normalizedLeadName) {
+      errors.leadName = 'Vui lòng nhập họ và tên trưởng đoàn.';
+    } else if (normalizedLeadName.length > 150) {
+      errors.leadName = 'Họ và tên trưởng đoàn không được vượt quá 150 ký tự.';
+    }
     if (!normalizedLeadPhone) {
       errors.leadPhone = 'Vui lòng nhập số điện thoại liên hệ để tiếp tục đặt tour.';
     } else if (!/^\d+$/.test(normalizedLeadPhone)) {
@@ -317,7 +318,7 @@ export function TourBookingView({
     setSubmissionError(null);
 
     const participants: BookingParticipantRequestDto[] = [
-      { fullName: leadName, participantType: 'Adult', phoneNumber: resolvedLeadPhone.trim(), email: leadEmail.trim() },
+      { fullName: leadName.trim(), participantType: 'Adult', phoneNumber: resolvedLeadPhone.trim(), email: leadEmail.trim() },
       ...(adultCount > 1
         ? Array.from({ length: adultCount - 1 }, (_, i) => ({
             fullName: `Người lớn ${i + 2}`,
@@ -794,20 +795,6 @@ export function TourBookingView({
                       {requiredFieldErrors.leadEmail}
                     </p>
                   )}
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label htmlFor={notesInputId} className="block font-semibold text-slate-700 mb-1">
-                    Ghi chú / Yêu cầu đặc biệt (tùy chọn)
-                  </label>
-                  <textarea
-                    id={notesInputId}
-                    rows={2}
-                    value={specialRequests}
-                    onChange={(e) => setSpecialRequests(e.target.value)}
-                    placeholder="Ví dụ: Ăn chay, người già đi cùng, hỗ trợ xe lăn..."
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs text-slate-900 focus:border-[#103B39] focus:outline-hidden focus:ring-1 focus:ring-[#103B39]"
-                  />
                 </div>
               </div>
             </div>

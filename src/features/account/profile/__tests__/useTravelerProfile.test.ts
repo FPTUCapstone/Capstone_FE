@@ -67,4 +67,13 @@ describe('useTravelerProfile', () => {
     expect(result.current.errors.phoneNumber).toBe(AUTH_ERROR_MESSAGES.MSG_PHONE_DUP);
     expect(result.current.errors.form).toBeUndefined();
   });
+
+  it('rejects date of birth before year 1900 client-side', async () => {
+    const { result } = renderHook(() => useTravelerProfile());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.setField('dateOfBirth', '1899-12-31'));
+    await act(async () => { expect(await result.current.handleSubmit()).toBe(false); });
+    expect(result.current.errors.dateOfBirth).toBe('Ngày sinh không hợp lệ.');
+    expect(api.updateTravelerProfile).not.toHaveBeenCalled();
+  });
 });
