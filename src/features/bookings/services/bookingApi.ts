@@ -77,6 +77,10 @@ const BOOKING_ERROR_MESSAGES: Record<string, string> = {
     'Bạn có quá nhiều đơn đặt tour đang chờ thanh toán. Vui lòng hoàn tất hoặc hủy một đơn trước khi tiếp tục.',
   'tour_booking.itinerary_not_bookable':
     'Lịch trình tour chưa được sắp xếp hợp lệ nên chưa thể đặt tour.',
+  'tour_booking.booking_cutoff_reached':
+    'Chuyến khởi hành đã đóng nhận đặt chỗ. Hệ thống đóng đặt trước 72 giờ khởi hành.',
+  'tour_booking.deposit_not_eligible':
+    'Đã qua hạn đặt cọc cho chuyến khởi hành này; vui lòng chọn thanh toán toàn bộ 100%.',
   'tour_booking.invalid_request': 'Thông tin đặt tour không hợp lệ.',
   UNAUTHENTICATED: 'Vui lòng đăng nhập lại để tiếp tục.',
   FORBIDDEN: 'Tính năng này chỉ dành cho tài khoản Du khách (Traveler).',

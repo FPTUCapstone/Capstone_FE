@@ -99,6 +99,8 @@ export const tripReviewEn = {
     statusLabels: {
       Completed: 'Đã hoàn thành',
       Confirmed: 'Đã xác nhận',
+      DepositPaid: 'Đã đặt cọc · Chờ tất toán',
+      DepositForfeited: 'Đã hủy · Quá hạn tất toán',
       PendingPayment: 'Chờ thanh toán',
       Cancelled: 'Đã hủy',
       RefundPending: 'Đang hoàn tiền',

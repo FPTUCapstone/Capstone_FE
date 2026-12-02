@@ -1,3 +1,5 @@
+import type { BookingPaymentPlan, PaymentInstallmentType } from './booking';
+
 export type PaymentProvider = 'PayOS' | 'Mock';
 
 export type PaymentTransactionStatus =
@@ -23,14 +25,31 @@ export interface CreatePaymentResponseDto {
   currency: string;
   checkoutUrl: string;
   status: PaymentTransactionStatus;
+  installmentType?: PaymentInstallmentType;
+  balanceDueAtUtc?: string | null;
 }
 
 export interface BookingPaymentStatusDto {
   bookingId: number | string;
   /** Display fallback until a booking-detail read is introduced. */
   bookingCode?: string;
-  bookingStatus: 'PendingPayment' | 'Confirmed' | 'Cancelled' | 'Completed' | 'Expired' | 'Interrupted';
-  paymentStatus: 'Unpaid' | 'Pending' | 'Paid' | 'Failed' | 'Refunded' | 'PartiallyRefunded';
+  bookingStatus:
+    | 'PendingPayment'
+    | 'DepositPaid'
+    | 'Confirmed'
+    | 'Cancelled'
+    | 'Completed'
+    | 'Expired'
+    | 'Interrupted';
+  paymentStatus:
+    | 'Unpaid'
+    | 'Pending'
+    | 'DepositPaid'
+    | 'Paid'
+    | 'DepositForfeited'
+    | 'Failed'
+    | 'Refunded'
+    | 'PartiallyRefunded';
   paymentId?: number | null;
   gateway?: PaymentProvider | null;
   transactionStatus?: PaymentTransactionStatus | null;
@@ -41,6 +60,14 @@ export interface BookingPaymentStatusDto {
   bookingPaymentExpiresAtUtc?: string | null;
   /** @deprecated use bookingPaymentExpiresAtUtc. Retained for existing result UI. */
   paymentExpiresAt?: string | null;
+  paymentPlan?: BookingPaymentPlan;
+  installmentType?: PaymentInstallmentType | null;
+  depositAmount?: number | null;
+  balanceAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  balanceDueAtUtc?: string | null;
+  canPayBalance?: boolean;
   /** Compatibility view derived by the browser client from the canonical response. */
   activePayment?: ActivePaymentDto | null;
 }

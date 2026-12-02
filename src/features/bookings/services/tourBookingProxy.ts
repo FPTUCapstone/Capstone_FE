@@ -16,6 +16,8 @@ const MAX_REQUEST_BYTES = 64 * 1024;
 const SAFE_CODES = new Set([
   'tour_booking.schedule_not_found',
   'tour_booking.schedule_not_open',
+  'tour_booking.booking_cutoff_reached',
+  'tour_booking.deposit_not_eligible',
   'tour_booking.insufficient_capacity',
   'tour_booking.voucher_not_found',
   'tour_booking.voucher_not_eligible',
