@@ -28,6 +28,6 @@ export default async function UpdateRoutePage({ params }: { params: Promise<{ id
     return <AdminAccessDeniedView requiredRole="Staff" description="You do not have permission to access this function." />;
   }
 
-  if (!/^[1-9]\d{0,15}$/.test(id)) notFound();
+  if (!/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
   return <UpdateRouteView routeId={Number(id)} />;
 }

@@ -101,6 +101,59 @@ describe('UC-55 update route screen', () => {
     await waitFor(() => expect(value('Distance (km)')).toBe('3.1'));
     expect(mocks.load).toHaveBeenCalledTimes(2);
   });
+  it('keeps the Reload button after a stale-version conflict even when the form is edited again', async () => {
+    mocks.update.mockRejectedValue(new RouteApiError(409, 'This route was changed by someone else. Reload it and try again.', {}, 'Routes.StaleVersion'));
+    await open();
+    fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('button', { name: 'Reload route' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '8' } });
+    expect(screen.getByRole('button', { name: 'Reload route' })).toBeTruthy();
+  });
+  it.each([['activate', 'Routes.AlreadyActive', flagged], ['deactivate', 'Routes.AlreadyInactive', active]] as const)(
+    'offers Reload when %s reports %s',
+    async (action, errorCode, loaded) => {
+      mocks.load.mockResolvedValue(loaded);
+      const conflict = new RouteApiError(409, 'The route changed. Reload it to see its current status.', {}, errorCode);
+      (action === 'activate' ? mocks.activate : mocks.deactivate).mockRejectedValue(conflict);
+      await open();
+      if (action === 'activate') fireEvent.click(screen.getByRole('button', { name: 'Activate Route' }));
+      else {
+        fireEvent.click(screen.getByRole('button', { name: 'Deactivate Route' }));
+        await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate Route' })); });
+      }
+      expect(await screen.findByRole('button', { name: 'Reload route' })).toBeTruthy();
+    },
+  );
+  it('does not show Saving on the Save button while a status change is in flight', async () => {
+    mocks.load.mockResolvedValue(flagged);
+    let finish: (route: RouteDto) => void = () => undefined;
+    mocks.activate.mockReturnValue(new Promise<RouteDto>(resolve => { finish = resolve; }));
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Activate Route' }));
+    await waitFor(() => expect(mocks.activate).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeTruthy();
+    expect(screen.queryByText('Saving…')).toBeNull();
+    await act(async () => { finish({ ...active, concurrencyToken: 'T2', messageCode: 'MSG140' } as RouteDto); });
+  });
+  it('replaces the retry loop with a Sign in link that returns to this route when loading is unauthorized', async () => {
+    mocks.load.mockRejectedValue(new RouteApiError(401, routeMessages.MSG126));
+    render(<UpdateRouteView routeId={9} />);
+    const link = await screen.findByRole('link', { name: 'Sign in again' });
+    expect(link.getAttribute('href')).toBe('/admin/login?returnUrl=%2Fadmin%2Froutes%2F9%2Fedit');
+    expect(screen.queryByRole('button', { name: 'Retry loading' })).toBeNull();
+  });
+  it('clears stale field errors once a status change succeeds', async () => {
+    mocks.options.mockResolvedValue(optionsWithoutBeach);
+    mocks.deactivate.mockResolvedValue({ ...active, status: 'Inactive', concurrencyToken: 'T2', messageCode: 'MSG140' });
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(screen.getAllByText(routeMessages.MSG141).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate Route' }));
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate Route' })); });
+    expect(await screen.findByText(routeMessages.MSG140)).toBeTruthy();
+    expect(screen.queryAllByText(routeMessages.MSG141)).toHaveLength(0);
+  });
   it('asks for confirmation before deactivating and sends nothing when cancelled', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Deactivate Route' }));
