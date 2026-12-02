@@ -27,10 +27,10 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
     const controller = new AbortController();
     void fetch(`${prefix}/staff-review`, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
       if (response.status === 404) return null;
-      if (!response.ok) throw new Error('Unable to load Staff review.');
+      if (!response.ok) throw new Error('Không thể tải kết quả Staff xem xét.');
       return await response.json() as Review;
     }).then((value) => { if (!controller.signal.aborted) { setReview(value); setError(null); } }).catch(() => {
-      if (!controller.signal.aborted) setError('Unable to load Staff review. Please try again.');
+      if (!controller.signal.aborted) setError('Không thể tải kết quả Staff xem xét. Vui lòng thử lại.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [prefix, reload]);
@@ -44,11 +44,11 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
 
   async function submit() {
     if (!review || review.isClosed || saving || (!canSubmitEvidence && !canReconsider)) return;
-    if (!reason.trim() || reason.trim().length > 1000) { setError('Enter an explanation of up to 1,000 characters.'); return; }
+    if (!reason.trim() || reason.trim().length > 1000) { setError('Vui lòng nhập giải thích tối đa 1.000 ký tự.'); return; }
     if (files.length < 1 || files.length > 3 || files.some((file) => file.size <= 0 || file.size > 5 * 1024 * 1024 || !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type))) {
-      setError('Attach 1–3 new PDF, JPG or PNG files, up to 5 MB per file.'); return;
+      setError('Đính kèm 1–3 tệp PDF, JPG hoặc PNG mới, tối đa 5 MB mỗi tệp.'); return;
     }
-    if (canSubmitEvidence && !request) { setError('Reload the current evidence request before submitting.'); return; }
+    if (canSubmitEvidence && !request) { setError('Vui lòng tải lại yêu cầu bổ sung bằng chứng hiện tại trước khi gửi.'); return; }
     const key = operationId ?? crypto.randomUUID();
     setOperationId(key); setSaving(true); setError(null); setNotice(null);
     const form = new FormData();
@@ -57,14 +57,14 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
     for (const file of files) form.append('files', file);
     try {
       const response = await fetch(`${prefix}/${canSubmitEvidence ? 'staff-evidence' : 'reconsideration'}`, { method: 'POST', body: form });
-      if (!response.ok) throw new Error(response.status === 409 ? 'This request has changed. Reload the review before submitting again.' : 'Unable to submit your evidence. Please try again.');
+      if (!response.ok) throw new Error(response.status === 409 ? 'Yêu cầu này đã thay đổi. Vui lòng tải lại trước khi gửi lại.' : 'Không thể gửi bằng chứng. Vui lòng thử lại.');
       setReview(await response.json() as Review); setFiles([]); setReason(''); setOperationId(null);
-      setNotice(canSubmitEvidence ? 'Your evidence has been recorded.' : 'Your reconsideration request has been recorded. The current decision and refund remain unchanged.');
-    } catch (value) { setError(value instanceof Error ? value.message : 'Unable to submit your evidence.'); }
+      setNotice(canSubmitEvidence ? 'Đã ghi nhận bằng chứng của bạn.' : 'Đã ghi nhận yêu cầu xem xét lại. Quyết định và khoản hoàn tiền hiện tại không thay đổi.');
+    } catch (value) { setError(value instanceof Error ? value.message : 'Không thể gửi bằng chứng.'); }
     finally { setSaving(false); }
   }
 
-  if (loading) return <p role="status" className="mt-5 text-sm text-brand-textSecondary">Loading Staff review…</p>;
+  if (loading) return <p role="status" className="mt-5 text-sm text-brand-textSecondary">Đang tải kết quả Staff xem xét…</p>;
   if (!review && !error) return null;
   return <section className="mt-5 space-y-4 rounded-2xl border border-brand-border bg-white p-5" aria-label="Staff complaint review">
     <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold text-brand-textPrimary">Kết quả xử lý khiếu nại</h2><ActionButton type="button" variant="outline" disabled={saving} onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Tải lại</ActionButton></div>
@@ -73,7 +73,7 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
     {review ? <div className={`rounded-xl border p-4 ${review.isClosed ? 'border-emerald-200 bg-emerald-50' : 'border-brand-border bg-brand-lightTeal'}`} role="status">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="font-bold text-brand-textPrimary">{review.isClosed ? 'Đã hoàn tiền · Khiếu nại đã đóng' : refundDecided ? 'Đã duyệt hoàn tiền' : decision?.action === 'Reject' ? 'Khiếu nại đã được từ chối' : review.status === 'AwaitingStaffEvidence' ? 'Đang chờ bổ sung bằng chứng' : 'Staff đang xem xét khiếu nại'}</p>
-          <p className="mt-1 text-sm text-brand-textSecondary">{review.isClosed ? 'Bạn đã hoàn tất quá trình hoàn tiền. Hồ sơ được giữ lại để tra cứu.' : refundDecided ? 'Mức hoàn đã được quyết định. Theo dõi tiến trình chuyển tiền tại Refund Details.' : 'Xem tiến trình xử lý và các yêu cầu liên quan bên dưới.'}</p></div>
+          <p className="mt-1 text-sm text-brand-textSecondary">{review.isClosed ? 'Bạn đã hoàn tất quá trình hoàn tiền. Hồ sơ được giữ lại để tra cứu.' : refundDecided ? 'Mức hoàn đã được quyết định. Theo dõi tiến trình chuyển tiền tại Chi tiết hoàn tiền.' : 'Xem tiến trình xử lý và các yêu cầu liên quan bên dưới.'}</p></div>
         {refundDecided && decision?.amount != null ? <p className="ml-auto text-right text-xl font-extrabold tabular-nums text-brand-teal">{decision.amount.toLocaleString('vi-VN')} ₫<span className="mt-1 block text-xs font-normal text-brand-textSecondary">{review.isClosed ? 'Số tiền đã hoàn' : 'Số tiền được duyệt'}</span></p> : null}
       </div>
     </div> : null}
@@ -94,12 +94,12 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
     </details> : null}
     {review?.evidence?.length ? <details className="rounded-xl border border-brand-border"><summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-bold text-brand-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal">Bằng chứng đã gửi <span className="font-normal text-brand-textSecondary">({review.evidence.length} tệp)</span></summary><ul className="space-y-1 border-t border-brand-border px-4 py-2">{review.evidence.map((file) => <li key={file.id}><a className="inline-flex min-h-11 items-center break-all text-sm font-semibold text-brand-teal underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal" href={`${prefix}/staff-review/evidence/${file.id}`} target="_blank" rel="noopener noreferrer">{file.fileName}<span className="sr-only"> (mở trong thẻ mới)</span></a></li>)}</ul></details> : null}
     {canSubmitEvidence || canReconsider ? <form className="space-y-3 border-t border-brand-border pt-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <h3 className="font-bold">{canSubmitEvidence ? 'Respond to the evidence request' : 'Request reconsideration'}</h3>
-      {canReconsider ? <p className="text-sm text-brand-textSecondary">Attach new evidence. This request does not change the current decision or refund obligation, and does not create another refund.</p> : null}
-      <label className="block text-sm font-semibold" htmlFor={`${formId}-reason`}>Explanation</label><textarea id={`${formId}-reason`} required maxLength={1000} disabled={saving} value={reason} onChange={(event) => { setReason(event.target.value); setOperationId(null); }} className="min-h-24 w-full rounded-xl border border-brand-border p-3" />
-      <label className="block text-sm font-semibold" htmlFor={`${formId}-files`}>New evidence</label><input id={`${formId}-files`} type="file" multiple accept="application/pdf,image/jpeg,image/png" disabled={saving} onChange={(event) => { setFiles(Array.from(event.target.files ?? [])); setOperationId(null); }} className="block w-full text-sm" />
-      <p className="text-xs text-brand-textSecondary">1–3 PDF/JPG/PNG files, maximum 5 MB each.</p>
-      <ActionButton type="submit" disabled={saving}>{saving ? 'Submitting…' : canSubmitEvidence ? 'Submit evidence' : 'Request reconsideration'}</ActionButton>
+      <h3 className="font-bold">{canSubmitEvidence ? 'Phản hồi yêu cầu bổ sung bằng chứng' : 'Yêu cầu xem xét lại'}</h3>
+      {canReconsider ? <p className="text-sm text-brand-textSecondary">Đính kèm bằng chứng mới. Yêu cầu này không thay đổi quyết định hay nghĩa vụ hoàn tiền hiện tại và không tạo thêm khoản hoàn tiền.</p> : null}
+      <label className="block text-sm font-semibold" htmlFor={`${formId}-reason`}>Giải thích</label><textarea id={`${formId}-reason`} required maxLength={1000} disabled={saving} value={reason} onChange={(event) => { setReason(event.target.value); setOperationId(null); }} className="min-h-24 w-full rounded-xl border border-brand-border p-3" />
+      <label className="block text-sm font-semibold" htmlFor={`${formId}-files`}>Bằng chứng mới</label><input id={`${formId}-files`} type="file" multiple accept="application/pdf,image/jpeg,image/png" disabled={saving} onChange={(event) => { setFiles(Array.from(event.target.files ?? [])); setOperationId(null); }} className="block w-full text-sm" />
+      <p className="text-xs text-brand-textSecondary">1–3 tệp PDF/JPG/PNG, tối đa 5 MB mỗi tệp.</p>
+      <ActionButton type="submit" disabled={saving}>{saving ? 'Đang gửi…' : canSubmitEvidence ? 'Gửi bằng chứng' : 'Yêu cầu xem xét lại'}</ActionButton>
     </form> : null}
   </section>;
 }

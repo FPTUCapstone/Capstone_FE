@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import LogoutButton from '@/components/LogoutButton';
 import { ROUTES } from '@/lib/routes';
 
 export type PartnerWorkspaceTabKey =
@@ -292,6 +293,12 @@ export function PartnerSidebar({
             <p className="truncate text-[10px] text-[#9EB7B0]">Tour Operator</p>
           </div>
         </div>
+        {/* The header hides its sign-out below `sm`; the drawer copy of the sidebar is the phone menu. */}
+        {onCloseMobile && (
+          <div className="mt-3">
+            <LogoutButton />
+          </div>
+        )}
       </div>
     </aside>
   );

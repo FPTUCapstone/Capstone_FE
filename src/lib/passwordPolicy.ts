@@ -20,18 +20,18 @@ export type PasswordPolicyIssue =
   | 'missingCharacterClasses';
 
 const PASSWORD_POLICY_MESSAGES: Record<PasswordPolicyIssue, string> = {
-  required: 'Please enter your password.',
-  whitespace: 'Password cannot contain whitespace.',
-  tooShort: 'Password must be at least 8 characters.',
-  tooLong: 'Password must not exceed 72 characters.',
+  required: 'Vui lòng nhập mật khẩu.',
+  whitespace: 'Mật khẩu không được chứa khoảng trắng.',
+  tooShort: 'Mật khẩu phải có ít nhất 8 ký tự.',
+  tooLong: 'Mật khẩu không được vượt quá 72 ký tự.',
   missingAllCharacterClasses:
-    'Password must contain uppercase, lowercase, number, and special character.',
+    'Mật khẩu phải có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.',
   missingUpperNumberAndSpecial:
-    'Password must contain uppercase, number, and special character.',
-  missingUpperAndSpecial: 'Password must contain uppercase and special character.',
-  missingSpecial: 'Password must contain at least one special character.',
+    'Mật khẩu phải có chữ hoa, chữ số và ký tự đặc biệt.',
+  missingUpperAndSpecial: 'Mật khẩu phải có chữ hoa và ký tự đặc biệt.',
+  missingSpecial: 'Mật khẩu phải có ít nhất một ký tự đặc biệt.',
   missingCharacterClasses:
-    'Password must contain uppercase, lowercase, number, and special character.',
+    'Mật khẩu phải có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.',
 };
 
 /**

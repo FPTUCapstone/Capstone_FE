@@ -10,10 +10,10 @@ describe('AdminPasswordRecoveryPage auth layout', () => {
 
     expect(page?.className).toContain('min-h-screen');
     expect(page?.className).toContain('grid');
-    expect(screen.getByText('Admin account recovery')).toBeDefined();
-    expect(screen.getByLabelText('Email Address')).toBeDefined();
+    expect(screen.getByText('Khôi phục tài khoản quản trị')).toBeDefined();
+    expect(screen.getByLabelText('Địa chỉ email')).toBeDefined();
 
-    const backLink = screen.getByRole('link', { name: /return to admin login/i });
+    const backLink = screen.getByRole('link', { name: /quay lại đăng nhập quản trị/i });
     expect(backLink.getAttribute('href')).toBe('/admin/login');
   });
 });

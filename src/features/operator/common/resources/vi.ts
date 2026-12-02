@@ -92,4 +92,12 @@ export const operatorVi = {
     bankAccount: 'Tài khoản ngân hàng thụ hưởng',
     exportReport: 'Xuất báo cáo',
   },
+  logout: {
+    button: 'Đăng xuất',
+    confirmTitle: 'Xác nhận đăng xuất',
+    confirmMessage: 'Bạn có chắc chắn muốn đăng xuất khỏi TripMate?',
+    cancelButton: 'Hủy',
+    confirmButton: 'Đăng xuất',
+    loading: 'Đang đăng xuất...',
+  },
 };

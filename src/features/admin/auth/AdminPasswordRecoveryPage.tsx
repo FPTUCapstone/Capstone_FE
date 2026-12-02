@@ -25,27 +25,27 @@ export function AdminPasswordRecoveryPage() {
         <div className="space-y-6">
           <div className="space-y-2.5">
             <h1 className="text-3xl font-bold leading-tight tracking-tight text-white">
-              Admin account recovery
+              Khôi phục tài khoản quản trị
             </h1>
             <p className="text-sm leading-relaxed text-white/70">
-              Reset your administrator password using the email address assigned to your account.
+              Đặt lại mật khẩu quản trị bằng địa chỉ email được cấp cho tài khoản của bạn.
             </p>
           </div>
 
           <ul className="space-y-2.5 border-t border-white/10 pt-5 text-xs leading-relaxed text-white/65">
             <li className="flex items-start gap-2">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-white/50" aria-hidden="true" />
-              <span>Verification codes are single-use and expire after 3 minutes.</span>
+              <span>Mã xác minh chỉ dùng một lần và hết hạn sau 3 phút.</span>
             </li>
             <li className="flex items-start gap-2">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-white/50" aria-hidden="true" />
-              <span>Wait 60 seconds before requesting a new code for the same email.</span>
+              <span>Chờ 60 giây trước khi yêu cầu mã mới cho cùng một email.</span>
             </li>
           </ul>
         </div>
 
         <p className="text-xs text-white/45">
-          TripMate Administration
+          Quản trị TripMate
         </p>
       </aside>
 
@@ -68,7 +68,7 @@ export function AdminPasswordRecoveryPage() {
           </div>
 
           <p className="mt-5 text-center text-xs text-[#5B6E69]">
-            © 2026 TripMate — Administration
+            © 2026 TripMate — Quản trị
           </p>
         </div>
       </main>

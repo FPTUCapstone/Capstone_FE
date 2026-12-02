@@ -5,24 +5,24 @@ import { NextResponse } from 'next/server';
 import { clearAdminSession, isSameOriginRequest, jsonNoStore, setAdminSession } from '@/lib/server/adminSession';
 import { fetchBackend } from '@/lib/server/backend';
 
-const unavailableMessage = 'Sign in is temporarily unavailable. Please try again.';
+const unavailableMessage = 'Tạm thời không thể đăng nhập. Vui lòng thử lại.';
 
 function failure(status: number, message: string) {
   return clearAdminSession(jsonNoStore({ message }, status));
 }
 
 export async function signInAdmin(request: Request): Promise<NextResponse> {
-  if (!isSameOriginRequest(request)) return jsonNoStore({ message: 'The request origin is not allowed.' }, 403);
+  if (!isSameOriginRequest(request)) return jsonNoStore({ message: 'Nguồn gửi yêu cầu không được phép.' }, 403);
   let credentials: unknown;
   try {
     credentials = await request.json();
   } catch {
-    return jsonNoStore({ message: 'Enter a valid email address and password.' }, 400);
+    return jsonNoStore({ message: 'Vui lòng nhập email hợp lệ và mật khẩu.' }, 400);
   }
   if (!credentials || typeof credentials !== 'object' || !('email' in credentials) || !('password' in credentials) ||
     typeof credentials.email !== 'string' || typeof credentials.password !== 'string' ||
     !/^\S+@\S+\.\S+$/.test(credentials.email.trim()) || !credentials.password.trim()) {
-    return jsonNoStore({ message: 'Enter a valid email address and password.' }, 400);
+    return jsonNoStore({ message: 'Vui lòng nhập email hợp lệ và mật khẩu.' }, 400);
   }
 
   try {
@@ -31,9 +31,9 @@ export async function signInAdmin(request: Request): Promise<NextResponse> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: credentials.email.trim(), password: credentials.password, keepMeSignedIn: false }),
     });
-    if (response.status === 401) return failure(401, 'Incorrect email or password. Please try again.');
-    if (response.status === 403) return failure(403, 'This account cannot access the administration workspace.');
-    if (response.status === 400) return failure(400, 'Enter a valid email address and password.');
+    if (response.status === 401) return failure(401, 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.');
+    if (response.status === 403) return failure(403, 'Tài khoản này không có quyền vào khu vực quản trị.');
+    if (response.status === 400) return failure(400, 'Vui lòng nhập email hợp lệ và mật khẩu.');
     if (!response.ok) return failure(503, unavailableMessage);
 
     const envelope: unknown = await response.json();
@@ -47,7 +47,7 @@ export async function signInAdmin(request: Request): Promise<NextResponse> {
       return failure(502, unavailableMessage);
     }
     if ((data.role !== 'Administrator' && data.role !== 'Staff') || data.status !== 'Active') {
-      return failure(403, 'An active Administrator or Staff account is required.');
+      return failure(403, 'Cần tài khoản Quản trị viên hoặc Nhân viên đang hoạt động.');
     }
     const expiresAt = new Date(data.accessTokenExpiresAtUtc);
     if (!Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) return failure(502, unavailableMessage);
@@ -73,6 +73,6 @@ export async function signInAdmin(request: Request): Promise<NextResponse> {
 }
 
 export async function signOutAdmin(request: Request): Promise<NextResponse> {
-  if (!isSameOriginRequest(request)) return jsonNoStore({ message: 'The request origin is not allowed.' }, 403);
+  if (!isSameOriginRequest(request)) return jsonNoStore({ message: 'Nguồn gửi yêu cầu không được phép.' }, 403);
   return clearAdminSession(new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
 }

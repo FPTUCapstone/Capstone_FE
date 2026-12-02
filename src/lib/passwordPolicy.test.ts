@@ -5,49 +5,49 @@ import { validatePassword } from './passwordPolicy';
 // Expectations pin the shared registration/reset policy required by UC-06.
 describe('validatePassword (shared canonical FE password policy)', () => {
   it('requires a password', () => {
-    expect(validatePassword('')).toBe('Please enter your password.');
+    expect(validatePassword('')).toBe('Vui lòng nhập mật khẩu.');
   });
 
   it.each([
     ' NewPassword1!',
     'NewPassword1! ',
-    'New Password1!',
+    'Mật khẩu mới1!',
     'New\tPassword1!',
     'NewPassword1!\u00a0',
   ])(
     'rejects whitespace anywhere in the password: %s',
     (password) => {
       expect(validatePassword(password)).toBe(
-        'Password cannot contain whitespace.',
+        'Mật khẩu không được chứa khoảng trắng.',
       );
     },
   );
 
   it('rejects passwords shorter than 8 characters', () => {
-    expect(validatePassword('New1!a')).toBe('Password must be at least 8 characters.');
+    expect(validatePassword('New1!a')).toBe('Mật khẩu phải có ít nhất 8 ký tự.');
   });
 
   it('rejects passwords longer than 72 characters', () => {
     expect(validatePassword(`${'Aa1!'.repeat(18)}A`)).toBe(
-      'Password must not exceed 72 characters.',
+      'Mật khẩu không được vượt quá 72 ký tự.',
     );
   });
 
   it.each([
-    ['Password1', 'Password must contain at least one special character.'],
-    ['password1!', 'Password must contain uppercase, lowercase, number, and special character.'],
-    ['PASSWORD1!', 'Password must contain uppercase, lowercase, number, and special character.'],
-    ['Password!!', 'Password must contain uppercase, lowercase, number, and special character.'],
-    ['         ', 'Password cannot contain whitespace.'],
+    ['Password1', 'Mật khẩu phải có ít nhất một ký tự đặc biệt.'],
+    ['password1!', 'Mật khẩu phải có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.'],
+    ['PASSWORD1!', 'Mật khẩu phải có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.'],
+    ['Password!!', 'Mật khẩu phải có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.'],
+    ['         ', 'Mật khẩu không được chứa khoảng trắng.'],
   ])('rejects "%s" with the exact legacy granular message', (password, expected) => {
     expect(validatePassword(password)).toBe(expected);
   });
 
   it.each([
-    ['aaaa!!!!', 'Password must contain uppercase, lowercase, number, and special character.'],
-    ['aaaa1111', 'Password must contain uppercase and special character.'],
-    ['AAAA1111', 'Password must contain at least one special character.'],
-    ['a!', 'Password must be at least 8 characters.'],
+    ['aaaa!!!!', 'Mật khẩu phải có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.'],
+    ['aaaa1111', 'Mật khẩu phải có chữ hoa và ký tự đặc biệt.'],
+    ['AAAA1111', 'Mật khẩu phải có ít nhất một ký tự đặc biệt.'],
+    ['a!', 'Mật khẩu phải có ít nhất 8 ký tự.'],
   ])('rejects "%s" with the legacy fallback message', (password, expected) => {
     expect(validatePassword(password)).toBe(expected);
   });

@@ -78,7 +78,7 @@ describe('AdminLogoutButton', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Log out|Đăng xuất/i }));
 
     expect((await within(dialog).findByRole('alert')).textContent).toBe(
-      'Unable to sign out of the administration workspace. Please try again.',
+      'Không thể đăng xuất khỏi khu vực quản trị. Vui lòng thử lại.',
     );
     expect(mocks.replace).not.toHaveBeenCalled();
     expect(mocks.refresh).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ describe('AdminLogoutButton', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Log out|Đăng xuất/i }));
 
     expect((await within(dialog).findByRole('alert')).textContent).toBe(
-      'Unable to sign out of the administration workspace. Please try again.',
+      'Không thể đăng xuất khỏi khu vực quản trị. Vui lòng thử lại.',
     );
     expect(mocks.replace).not.toHaveBeenCalled();
     expect(mocks.refresh).not.toHaveBeenCalled();

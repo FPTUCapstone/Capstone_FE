@@ -22,6 +22,20 @@ describe('PartnerSidebar', () => {
     expect(screen.getByRole('link', { name: /Hồ sơ doanh nghiệp/i })).toBeDefined();
   });
 
+  it('offers sign-out from the sidebar, which is the only menu on phones (audit 2026-12-02 bug #3)', () => {
+    render(<PartnerSidebar activeTab="dashboard" onCloseMobile={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(screen.getByRole('dialog', { name: 'Xác nhận đăng xuất' })).toBeDefined();
+  });
+
+  it('leaves sign-out to the header on the desktop sidebar', () => {
+    render(<PartnerSidebar activeTab="dashboard" />);
+
+    expect(screen.queryByRole('button', { name: 'Đăng xuất' })).toBeNull();
+  });
+
   it('links to the safety alerts from every workspace page, without the demo flag', () => {
     const { rerender } = render(<PartnerSidebar activeTab="tours" />);
     const link = () => screen.getByRole('link', { name: /Cảnh báo an toàn/i });
