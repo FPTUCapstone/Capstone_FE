@@ -399,6 +399,27 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
       expect(createBookingSpy).not.toHaveBeenCalled();
     });
 
+    it('rejects a lead name longer than 150 characters inline', async () => {
+      const createBookingSpy = vi.spyOn(bookingApi, 'createBooking');
+      render(
+        <TourBookingView
+          tour={DEMO_TOUR_DETAIL_HOI_AN}
+          initialScheduleId="9007199254740997"
+          isDemo={false}
+          userContext={TRAVELER_CONTEXT}
+          profilePhone="0905123456"
+        />,
+      );
+
+      await waitFor(() => expect(screen.getByText(/2\.000\.000/)).toBeTruthy());
+      fireEvent.change(screen.getByLabelText('Họ và tên trưởng đoàn *'), { target: { value: 'A'.repeat(151) } });
+      fireEvent.click(screen.getByRole('checkbox', { name: /Điều khoản đặt tour & Chính sách hoàn hủy/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+      expect(await screen.findByText(/không được vượt quá 150 ký tự/)).toBeTruthy();
+      expect(createBookingSpy).not.toHaveBeenCalled();
+    });
+
     it('shows every missing required field inline and focuses the first one', async () => {
       render(
         <TourBookingView

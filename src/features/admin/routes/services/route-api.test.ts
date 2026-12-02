@@ -36,7 +36,7 @@ describe('UC-54 route contract', () => {
     expect(validateRoute({ ...input, fromPoiId: null, toPoiId: null })).toMatchObject({ fromPoiId: 'This field is required.', toPoiId: 'This field is required.' });
     expect(validateRoute({ ...input, toPoiId: 1 })).toHaveProperty('toPoiId');
     for (const value of [0, -1, NaN, Infinity]) expect(validateRoute({ ...input, distanceKm: value })).toHaveProperty('distanceKm');
-    for (const value of [0, -1, 1.2]) expect(validateRoute({ ...input, estimatedDurationMinutes: value })).toHaveProperty('estimatedDurationMinutes');
+    for (const value of [0, -1, 1.2, 14401]) expect(validateRoute({ ...input, estimatedDurationMinutes: value })).toHaveProperty('estimatedDurationMinutes');
     expect(validateRoute({ ...input, distanceKm: 1.234 })).toHaveProperty('distanceKm');
     expect(validateRoute({ ...input, routeNote: 'a'.repeat(2001) })).toHaveProperty('routeNote');
   });

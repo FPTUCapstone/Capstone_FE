@@ -221,6 +221,8 @@ export function validateCreateCoupon(
   }
   if (!payload.name || payload.name.trim().length === 0) {
     errors.name = OPERATOR_COUPON_MESSAGES.REQUIRED_FIELD;
+  } else if (payload.name.trim().length > 120) {
+    errors.name = OPERATOR_COUPON_MESSAGES.NAME_TOO_LONG;
   }
   if (!payload.discountType) {
     errors.discountType = OPERATOR_COUPON_MESSAGES.REQUIRED_FIELD;
@@ -231,6 +233,14 @@ export function validateCreateCoupon(
     errors.discountValue = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
   } else if (payload.discountType === 'Percentage' && payload.discountValue > 100) {
     errors.discountValue = 'Percentage discount cannot exceed 100%.';
+  } else if (payload.discountType === 'Percentage' && payload.discountValue < 1) {
+    errors.discountValue = 'Percentage discount must be between 1% and 100%.';
+  } else if (
+    payload.discountType === 'Flat'
+    && isPositiveFiniteNumber(payload.minSpend)
+    && payload.discountValue > payload.minSpend
+  ) {
+    errors.discountValue = 'Flat discount cannot exceed the minimum spend.';
   }
 
   if (payload.maxDiscountAmount !== undefined && payload.maxDiscountAmount !== null) {
@@ -252,6 +262,8 @@ export function validateCreateCoupon(
   if (payload.usageLimitPerTraveler !== undefined && payload.usageLimitPerTraveler !== null) {
     if (!isPositiveInteger(payload.usageLimitPerTraveler)) {
       errors.usageLimitPerTraveler = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
+    } else if (isPositiveInteger(payload.usageLimit) && payload.usageLimitPerTraveler > payload.usageLimit) {
+      errors.usageLimitPerTraveler = 'Per-traveler usage limit cannot exceed the total usage limit.';
     }
   }
 
@@ -331,7 +343,8 @@ export function validateUpdateCoupon(
     else if (payload.name.trim().length > 120) errors.name = OPERATOR_COUPON_MESSAGES.NAME_TOO_LONG;
     if (payload.discountType !== currentCoupon.discountType) errors.discountType = couponVi.update.couponCodeNote;
     if (!isPositiveFiniteNumber(payload.discountValue)
-      || (currentCoupon.discountType === 'Percentage' && payload.discountValue > 100)) {
+      || (currentCoupon.discountType === 'Percentage' && (payload.discountValue < 1 || payload.discountValue > 100))
+      || (currentCoupon.discountType === 'Flat' && isPositiveFiniteNumber(payload.minSpend) && payload.discountValue > payload.minSpend)) {
       errors.discountValue = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
     }
     if (currentCoupon.discountType === 'Percentage' && !isPositiveFiniteNumber(payload.maxDiscountAmount)) {
@@ -344,9 +357,12 @@ export function validateUpdateCoupon(
       || payload.usageLimit < currentCoupon.usageCount)) {
       errors.usageLimit = OPERATOR_COUPON_MESSAGES.USAGE_LIMIT_BELOW_USAGE_COUNT;
     }
-    if (payload.usageLimitPerTraveler !== null && payload.usageLimitPerTraveler !== undefined
-      && !isPositiveInteger(payload.usageLimitPerTraveler)) {
-      errors.usageLimitPerTraveler = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
+    if (payload.usageLimitPerTraveler !== null && payload.usageLimitPerTraveler !== undefined) {
+      if (!isPositiveInteger(payload.usageLimitPerTraveler)) {
+        errors.usageLimitPerTraveler = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
+      } else if (payload.usageLimit !== null && isPositiveInteger(payload.usageLimit) && payload.usageLimitPerTraveler > payload.usageLimit) {
+        errors.usageLimitPerTraveler = 'Per-traveler usage limit cannot exceed the total usage limit.';
+      }
     }
     const from = Date.parse(payload.validFrom);
     const to = Date.parse(payload.validTo);
@@ -380,6 +396,14 @@ export function validateUpdateCoupon(
     errors.discountValue = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
   } else if (discountType === 'Percentage' && payload.discountValue > 100) {
     errors.discountValue = couponVi.errors.invalidPercentage;
+  } else if (discountType === 'Percentage' && payload.discountValue < 1) {
+    errors.discountValue = 'Percentage discount must be between 1% and 100%.';
+  } else if (
+    discountType === 'Flat'
+    && isPositiveFiniteNumber(payload.minSpend)
+    && payload.discountValue > payload.minSpend
+  ) {
+    errors.discountValue = 'Flat discount cannot exceed the minimum spend.';
   }
 
   if (payload.maxDiscountAmount !== undefined && payload.maxDiscountAmount !== null) {
@@ -404,6 +428,8 @@ export function validateUpdateCoupon(
   if (payload.usageLimitPerTraveler !== undefined && payload.usageLimitPerTraveler !== null) {
     if (!isPositiveInteger(payload.usageLimitPerTraveler)) {
       errors.usageLimitPerTraveler = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
+    } else if (payload.usageLimit !== null && isPositiveInteger(payload.usageLimit) && payload.usageLimitPerTraveler > payload.usageLimit) {
+      errors.usageLimitPerTraveler = 'Per-traveler usage limit cannot exceed the total usage limit.';
     }
   }
 

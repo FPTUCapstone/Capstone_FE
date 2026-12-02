@@ -45,11 +45,12 @@ export function validateDateOfBirth(value: string): string | undefined {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
+  if (year < 1900) return 'Ngày sinh không hợp lệ.';
   const date = new Date(year, month - 1, day);
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day)
     return 'Ngày sinh không hợp lệ.';
-  const today = new Date();
-  const limit = new Date(today.getFullYear() - 16, today.getMonth(), today.getDate());
+  const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const limit = new Date(vnNow.getUTCFullYear() - 16, vnNow.getUTCMonth(), vnNow.getUTCDate());
   if (date > limit) return 'Người dùng phải từ 16 tuổi trở lên.';
   return undefined;
 }
