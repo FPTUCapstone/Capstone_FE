@@ -8,7 +8,7 @@ import { ROUTES } from '@/lib/routes';
 import { PartyStaffReviewPanel } from '../../staff-review/PartyStaffReviewPanel';
 import { amendPostTripComplaintEvidence, getPostTripComplaintContext, submitPostTripComplaint } from '../services/postTripComplaintApi';
 import { MAX_REASON_DETAIL_LENGTH, normalizeComplaintInput, validateComplaintInput, validateEvidenceAddition, type ComplaintValidationErrors } from '../schemas/postTripComplaintValidation';
-import { postTripComplaintEn as copy } from '../resources/en';
+import { postTripComplaintVi as copy } from '../resources/vi';
 import type { ComplaintCategory, PostTripComplaintContext } from '../types/postTripComplaint';
 import { PostTripComplaintApiError } from '../types/postTripComplaint';
 

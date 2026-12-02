@@ -13,7 +13,7 @@ describe('auth error mapping', () => {
   it('directs administrators rejected by Google to email/password', () => {
     expect(getApiErrorMessage({
       code: 'auth.admin_google_sign_in_disabled', status: 403, message: 'internal detail',
-    })).toBe('Administrator accounts must sign in with email and password.');
+    })).toBe('Tài khoản quản trị phải đăng nhập bằng email và mật khẩu.');
   });
 
   it('maps a structured Backend duplicate-account error by code', () => {
@@ -23,7 +23,7 @@ describe('auth error mapping', () => {
         message: 'internal backend detail',
         status: 409,
       }),
-    ).toBe('An account with this email already exists. Please sign in or use another email.');
+    ).toBe('Email này đã có tài khoản. Vui lòng đăng nhập hoặc dùng email khác.');
   });
 
   it('maps MSG_PHONE_DUP to its specific message', () => {
@@ -33,7 +33,7 @@ describe('auth error mapping', () => {
         message: 'internal backend detail',
         status: 400,
       }),
-    ).toBe('This phone number is already registered to another account.');
+    ).toBe('Số điện thoại này đã được đăng ký cho tài khoản khác.');
   });
 
   it('maps AUTH_TOKEN_INVALID to a specific message instead of the MSG127 fallback', () => {
@@ -44,9 +44,9 @@ describe('auth error mapping', () => {
     });
 
     expect(message).toBe(
-      'Your authentication token is invalid or has expired. Please try again.',
+      'Mã xác thực không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
     );
-    expect(message).not.toBe('Something went wrong. Please try again later.');
+    expect(message).not.toBe('Đã xảy ra lỗi. Vui lòng thử lại sau.');
   });
 
   it('maps AUTH_EMAIL_MISMATCH to a specific message instead of the MSG127 fallback', () => {
@@ -59,7 +59,7 @@ describe('auth error mapping', () => {
     expect(message).toBe(
       'The email address does not match the account used for registration. Please try again with the same email address.',
     );
-    expect(message).not.toBe('Something went wrong. Please try again later.');
+    expect(message).not.toBe('Đã xảy ra lỗi. Vui lòng thử lại sau.');
   });
 
   it('still falls back to the generic message for unknown codes', () => {
@@ -69,7 +69,7 @@ describe('auth error mapping', () => {
         message: 'internal backend detail',
         status: 400,
       }),
-    ).toBe('Something went wrong. Please try again later.');
+    ).toBe('Đã xảy ra lỗi. Vui lòng thử lại sau.');
   });
 
   it('does not expose an unknown Backend response message', () => {
@@ -79,20 +79,20 @@ describe('auth error mapping', () => {
         message: 'database host db-prod-01 rejected the request',
         status: 500,
       }),
-    ).toBe('Something went wrong. Please try again later.');
+    ).toBe('Đã xảy ra lỗi. Vui lòng thử lại sau.');
   });
 
   it('does not expose an unknown Backend field-error message', () => {
     expect(extractFieldErrors({ Email: 'database host db-prod-01 rejected the request' })).toEqual({
-      Email: 'Something went wrong. Please try again later.',
+      Email: 'Đã xảy ra lỗi. Vui lòng thử lại sau.',
     });
   });
 
   it.each([
-    ['auth/email-already-in-use', 'An account with this email already exists. Please sign in or use another email.'],
-    ['auth/invalid-email', 'Invalid email format. Please enter a valid email address.'],
-    ['auth/network-request-failed', 'No internet connection. Please check your connection and try again.'],
-    ['auth/invalid-action-code', 'The verification link is invalid, expired, or has already been used.'],
+    ['auth/email-already-in-use', 'Email này đã có tài khoản. Vui lòng đăng nhập hoặc dùng email khác.'],
+    ['auth/invalid-email', 'Email không đúng định dạng. Vui lòng nhập email hợp lệ.'],
+    ['auth/network-request-failed', 'Không có kết nối internet. Vui lòng kiểm tra kết nối và thử lại.'],
+    ['auth/invalid-action-code', 'Liên kết xác minh không hợp lệ, đã hết hạn hoặc đã được sử dụng.'],
   ])('maps Firebase code %s without exposing its raw message', (code, expected) => {
     expect(mapFirebaseAuthError({ code, message: `Firebase: Error (${code}).` })).toBe(expected);
   });
@@ -108,7 +108,7 @@ describe('auth error mapping', () => {
 });
 
 describe('UC-06 password reset error mapping', () => {
-  const MSG14_RESET_COPY = 'The verification code is invalid or has expired. Please try again or request a new code.';
+  const MSG14_RESET_COPY = 'Mã xác minh không đúng hoặc đã hết hạn. Vui lòng thử lại hoặc yêu cầu mã mới.';
 
   it('maps MSG14 to reset-specific safe feedback, not the email-verification wording', () => {
     const message = mapPasswordResetError({ code: 'MSG14', status: 400 });
@@ -128,19 +128,19 @@ describe('UC-06 password reset error mapping', () => {
 
   it('maps MSG127 to the generic system-failure copy', () => {
     expect(mapPasswordResetError({ code: 'MSG127', status: 500 })).toBe(
-      'Something went wrong. Please try again later.',
+      'Đã xảy ra lỗi. Vui lòng thử lại sau.',
     );
   });
 
   it('maps HTTP 429 to safe rate-limit feedback', () => {
     expect(mapPasswordResetError({ status: 429 })).toBe(
-      'Too many attempts. Please wait before trying again.',
+      'Bạn đã thử quá nhiều lần. Vui lòng chờ rồi thử lại.',
     );
   });
 
   it('maps a network failure to the existing connection feedback', () => {
     expect(mapPasswordResetError(new TypeError('Failed to fetch'))).toBe(
-      'Unable to connect to TripMate. Please check your connection and try again.',
+      'Không thể kết nối tới TripMate. Vui lòng kiểm tra kết nối và thử lại.',
     );
   });
 
@@ -150,7 +150,7 @@ describe('UC-06 password reset error mapping', () => {
       message: 'SQL timeout on Users_PasswordHash at 10.0.0.4',
       status: 500,
     });
-    expect(message).toBe('Something went wrong. Please try again later.');
+    expect(message).toBe('Đã xảy ra lỗi. Vui lòng thử lại sau.');
     expect(message).not.toContain('SQL');
   });
 
@@ -162,7 +162,7 @@ describe('UC-06 password reset error mapping', () => {
 
   it('maps auth.login_temporarily_locked (HTTP 423) to the 15-minute temporary lockout copy', () => {
     const expected =
-      'Too many failed sign-in attempts. Your account is temporarily locked for 15 minutes. Please try again later.';
+      'Bạn đã đăng nhập sai quá nhiều lần. Tài khoản tạm khóa 15 phút. Vui lòng thử lại sau.';
     const error = {
       code: 'auth.login_temporarily_locked',
       status: 423,

@@ -7,15 +7,15 @@ describe('PasswordField end control', () => {
   it('positions the visibility button inside the input wrapper even when help text exists', () => {
     render(
       <PasswordField
-        label="New Password"
+        label="Mật khẩu mới"
         name="newPassword"
         help="Password requirements"
         leading={<span>lock</span>}
       />,
     );
 
-    const input = screen.getByLabelText('New Password');
-    const visibilityButton = screen.getByRole('button', { name: 'Show New Password' });
+    const input = screen.getByLabelText('Mật khẩu mới');
+    const visibilityButton = screen.getByRole('button', { name: 'Show Mật khẩu mới' });
 
     expect(visibilityButton.parentElement).toBe(input.parentElement);
   });

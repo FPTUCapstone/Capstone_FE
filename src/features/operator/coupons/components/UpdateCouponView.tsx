@@ -591,13 +591,22 @@ export function UpdateCouponView({
                     step="50000"
                     value={minSpend}
                     onChange={(e) => setMinSpend(e.target.value)}
-                    className="w-full rounded-xl border border-[#DCE2DD] bg-white py-2.5 pl-3.5 pr-8 text-xs font-bold text-[#1C2928] transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]"
+                    aria-invalid={Boolean(errors.minSpend)}
+                    aria-describedby={errors.minSpend ? 'minSpend-error' : undefined}
+                    className={`w-full rounded-xl border py-2.5 pl-3.5 pr-8 text-xs font-bold text-[#1C2928] transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+                      errors.minSpend ? 'border-[#C8233F] bg-rose-50/30' : 'border-[#DCE2DD] bg-white'
+                    }`}
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#5B6E69]">
                     ₫
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-[#5B6E69]">= {formatCurrency(numericMinSpend)}</p>
+                {errors.minSpend && (
+                  <p id="minSpend-error" role="alert" className="mt-1 text-xs font-bold text-[#C8233F]">
+                    {errors.minSpend}
+                  </p>
+                )}
               </div>
             </div>
           </section>

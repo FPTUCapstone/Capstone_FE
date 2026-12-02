@@ -29,13 +29,13 @@ type Feedback = {
 type FieldErrors = Partial<Record<'email' | 'code' | 'password' | 'confirmPassword', string>>;
 
 // The Backend owns the OTP TTL; this copy is informational only.
-const OTP_TTL_NOTICE = 'The code is single-use and expires in 3 minutes.';
-const emailRequiredMessage = 'Please enter your email.';
-const invalidEmailMessage = 'Invalid email format. Please enter a valid email address.';
-const codeRequiredMessage = 'Please enter the 6-digit code.';
-const codeFormatMessage = 'The reset code must be exactly 6 digits.';
-const confirmRequiredMessage = 'Please confirm your password.';
-const confirmMismatchMessage = 'Passwords do not match. Please re-enter.';
+const OTP_TTL_NOTICE = 'Mã chỉ dùng một lần và hết hạn sau 3 phút.';
+const emailRequiredMessage = 'Vui lòng nhập email.';
+const invalidEmailMessage = 'Email không đúng định dạng. Vui lòng nhập email hợp lệ.';
+const codeRequiredMessage = 'Vui lòng nhập mã gồm 6 chữ số.';
+const codeFormatMessage = 'Mã đặt lại phải gồm đúng 6 chữ số.';
+const confirmRequiredMessage = 'Vui lòng xác nhận mật khẩu.';
+const confirmMismatchMessage = 'Mật khẩu không khớp. Vui lòng nhập lại.';
 
 // The OTP is a 6-ASCII-digit string; the leading zero must survive to the
 // Backend, so the value is never coerced through Number()/parseInt().
@@ -112,10 +112,10 @@ function clearStoredCooldown(scope: CooldownScope, normalizedEmail: string): voi
 
 function evaluatePasswordChecks(password: string) {
   const checks = [
-    { id: 'length', label: '8+ characters', met: password.length >= 8 && password.length <= 72 },
-    { id: 'case', label: 'Upper & lowercase', met: /[A-Z]/.test(password) && /[a-z]/.test(password) },
-    { id: 'digit', label: '1 number', met: /\d/.test(password) },
-    { id: 'special', label: '1 special symbol', met: /[^A-Za-z0-9]/.test(password) },
+    { id: 'length', label: 'Từ 8 ký tự', met: password.length >= 8 && password.length <= 72 },
+    { id: 'case', label: 'Chữ hoa & chữ thường', met: /[A-Z]/.test(password) && /[a-z]/.test(password) },
+    { id: 'digit', label: '1 chữ số', met: /\d/.test(password) },
+    { id: 'special', label: '1 ký tự đặc biệt', met: /[^A-Za-z0-9]/.test(password) },
   ] as const;
   const hasWhitespace = /\s/u.test(password);
   const score = checks.filter((item) => item.met).length;
@@ -163,9 +163,9 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
   } = useVerificationEmailCooldown(RESEND_COOLDOWN_SECONDS);
 
   const steps: { id: RecoveryStep; label: string }[] = [
-    { id: 'request', label: 'Request' },
-    { id: 'reset', label: 'New Password' },
-    { id: 'success', label: 'Done' },
+    { id: 'request', label: 'Yêu cầu' },
+    { id: 'reset', label: 'Mật khẩu mới' },
+    { id: 'success', label: 'Hoàn tất' },
   ];
 
   const cooldownScope: CooldownScope = admin ? 'admin' : 'public';
@@ -177,11 +177,11 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
   const stepHeading =
     step === 'request'
       ? admin
-        ? 'Recover administrator access'
-        : 'Reset your password'
+        ? 'Khôi phục quyền truy cập quản trị'
+        : 'Đặt lại mật khẩu'
       : step === 'reset'
-        ? 'Set a new password'
-        : 'Password updated';
+        ? 'Đặt mật khẩu mới'
+        : 'Đã cập nhật mật khẩu';
 
   const normalizedEmail = email.trim().toLowerCase();
   const sameEmailOnCooldown = Boolean(
@@ -229,7 +229,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
       // The Backend answers enumeration-safely; this UX is deliberately
       // identical whether or not the account exists.
       await requestWebPasswordReset(targetEmail);
-      // Track the last successfully requested email across both "Change email"
+      // Track the last successfully requested email across both "Đổi email"
       // and "Back to Sign In" so an active cooldown cannot be bypassed.
       setLastRequestedEmail(targetEmail);
       setStoredCooldown(cooldownScope, targetEmail);
@@ -237,7 +237,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
       setStep('reset');
       setFeedback({
         tone: 'info',
-        message: `If an account exists for this email, a 6-digit reset code has been sent. ${OTP_TTL_NOTICE}`,
+        message: `Nếu email này có tài khoản, mã đặt lại gồm 6 chữ số đã được gửi. ${OTP_TTL_NOTICE}`,
       });
     } catch (error: unknown) {
       if ((error as { status?: number } | null)?.status === 429) {
@@ -281,7 +281,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
       setConfirmPassword('');
       setFeedback({
         tone: 'success',
-        message: 'Your password has been reset successfully. Please sign in with your new password.',
+        message: 'Mật khẩu đã được đặt lại thành công. Vui lòng đăng nhập bằng mật khẩu mới.',
       });
       setStep('success');
     } catch (error: unknown) {
@@ -307,7 +307,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
       startResendCooldown();
       setFeedback({
         tone: 'info',
-        message: `If an account exists for this email, check your inbox. Any previous code may no longer be valid. ${OTP_TTL_NOTICE}`,
+        message: `Nếu email này có tài khoản, vui lòng kiểm tra hộp thư. Mã trước đó có thể không còn hiệu lực. ${OTP_TTL_NOTICE}`,
       });
     } catch (error: unknown) {
       // A Backend rate limit keeps the local cooldown running so the user
@@ -359,8 +359,8 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
         {step === 'request' ? (
           <p className="mt-1.5 text-sm leading-relaxed text-brand-textSecondary">
             {admin
-              ? 'Enter your administrator email. The next step is identical whether or not an account exists.'
-              : 'Enter your email address. We will send a 6-digit code if an account exists.'}
+              ? 'Nhập email quản trị. Bước tiếp theo giống nhau dù tài khoản có tồn tại hay không.'
+              : 'Nhập địa chỉ email. Chúng tôi sẽ gửi mã gồm 6 chữ số nếu tài khoản tồn tại.'}
           </p>
         ) : null}
       </div>
@@ -412,7 +412,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
       {step === 'request' ? (
         <form className="space-y-4" noValidate onSubmit={submitRequest}>
           <TextField
-            label="Email Address"
+            label="Địa chỉ email"
             name="email"
             type="email"
             autoComplete="email"
@@ -432,20 +432,20 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
           >
             <span className="tabular-nums">
               {sameEmailOnCooldown
-                ? `Send Reset Code (${resendSecondsLeft}s)`
-                : 'Send Reset Code'}
+                ? `Gửi mã đặt lại (${resendSecondsLeft}s)`
+                : 'Gửi mã đặt lại'}
             </span>
           </ActionButton>
 
           {sameEmailOnCooldown ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-border bg-brand-surface px-3.5 py-2.5 text-xs text-brand-textSecondary">
-              <span>A code was recently requested for this email.</span>
+              <span>Mã vừa được yêu cầu cho email này.</span>
               <button
                 type="button"
                 onClick={handleResumeResetStep}
                 className="font-semibold text-brand-teal underline underline-offset-2 hover:text-brand-navy"
               >
-                Enter existing code
+                Nhập mã đã nhận
               </button>
             </div>
           ) : null}
@@ -457,7 +457,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 arrow_back
               </span>
-              <span>{admin ? 'Return to Admin Login' : 'Back to Sign In'}</span>
+              <span>{admin ? 'Quay lại đăng nhập quản trị' : 'Quay lại đăng nhập'}</span>
             </Link>
           </div>
         </form>
@@ -468,7 +468,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
           {/* Compact Email Context Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-3 text-xs">
             <span className="min-w-0 text-brand-textSecondary">
-              Code sent to{' '}
+              Mã đã gửi tới{' '}
               <span className="break-all font-semibold text-brand-textPrimary">{normalizedEmail}</span>
             </span>
             <button
@@ -477,7 +477,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               onClick={handleChangeEmail}
               className="shrink-0 font-semibold text-brand-teal hover:underline disabled:opacity-50"
             >
-              Change email
+              Đổi email
             </button>
           </div>
 
@@ -487,7 +487,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               htmlFor={otpId}
               className="block text-xs font-semibold uppercase tracking-wider text-slate-700"
             >
-              Reset Code
+              Mã đặt lại
             </label>
 
             <div className="relative mt-2" onClick={() => otpInputRef.current?.focus()}>
@@ -499,7 +499,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
                 inputMode="numeric"
                 maxLength={OTP_LENGTH}
                 autoComplete="one-time-code"
-                aria-label="Reset Code"
+                aria-label="Mã đặt lại"
                 aria-describedby={errors.code ? otpErrorId : undefined}
                 aria-invalid={Boolean(errors.code)}
                 value={code}
@@ -564,7 +564,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
           {/* New Password + Clean 4-Rule Checklist (no decorative icons) */}
           <div>
             <PasswordField
-              label="New Password"
+              label="Mật khẩu mới"
               name="newPassword"
               autoComplete="new-password"
               value={password}
@@ -607,7 +607,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               </ul>
 
               {passwordEval.hasWhitespace ? (
-                <p className="text-[11px] font-medium text-[#D97706]">No spaces allowed</p>
+                <p className="text-[11px] font-medium text-[#D97706]">Không được chứa khoảng trắng</p>
               ) : null}
             </div>
           </div>
@@ -615,7 +615,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
           {/* Confirm New Password (no decorative icon) */}
           <div>
             <PasswordField
-              label="Confirm New Password"
+              label="Xác nhận mật khẩu mới"
               name="confirmPassword"
               autoComplete="new-password"
               value={confirmPassword}
@@ -624,7 +624,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               onChange={(event) => setConfirmPassword(event.target.value)}
             />
             {passwordsMatch ? (
-              <p className="mt-1 text-[11px] font-medium text-[#0E9F6E]">Passwords match</p>
+              <p className="mt-1 text-[11px] font-medium text-[#0E9F6E]">Mật khẩu khớp</p>
             ) : null}
           </div>
 
@@ -637,7 +637,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               variant={admin ? 'forest' : 'teal'}
               loading={loading}
             >
-              Reset Password
+              Đặt lại mật khẩu
             </ActionButton>
             <ActionButton
               className="min-w-0 w-full"
@@ -648,7 +648,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               onClick={handleResendCode}
             >
               <span className="whitespace-nowrap text-xs tabular-nums">
-                {resendOnCooldown ? `Resend Code (${resendSecondsLeft}s)` : 'Resend Code'}
+                {resendOnCooldown ? `Gửi lại mã (${resendSecondsLeft}s)` : 'Gửi lại mã'}
               </span>
             </ActionButton>
           </div>
@@ -658,7 +658,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 arrow_back
               </span>
-              <span>Back to {admin ? 'Admin Login' : 'Sign In'}</span>
+              <span>{admin ? 'Quay lại đăng nhập quản trị' : 'Quay lại đăng nhập'}</span>
             </Link>
           </div>
         </form>
@@ -677,14 +677,14 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               feedback={{
                 tone: 'success',
                 message:
-                  'Your password has been reset successfully. Please sign in with your new password.',
+                  'Mật khẩu đã được đặt lại thành công. Vui lòng đăng nhập bằng mật khẩu mới.',
               }}
-              title="Password reset successful"
+              title="Đặt lại mật khẩu thành công"
             />
           </div>
 
           <p className="text-sm leading-relaxed text-brand-textSecondary">
-            Sign in with your new password to access TripMate.
+            Đăng nhập bằng mật khẩu mới để sử dụng TripMate.
           </p>
 
           <Link
@@ -695,7 +695,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
                 : 'flex min-h-11 items-center justify-center rounded-xl bg-brand-teal px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-brightTeal'
             }
           >
-            {admin ? 'Return to Admin Login' : 'Sign In'}
+            {admin ? 'Quay lại đăng nhập quản trị' : 'Đăng nhập'}
           </Link>
         </div>
       ) : null}

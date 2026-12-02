@@ -12,7 +12,7 @@ export function PublicPasswordRecoveryPage() {
       <aside className="relative hidden lg:flex overflow-hidden bg-[#0C2423] text-white">
         <Image
           src="/images/landing/hero-danang-sontra.jpg"
-          alt="Son Tra Peninsula coastline in Da Nang"
+          alt="Bờ biển bán đảo Sơn Trà, Đà Nẵng"
           fill
           priority
           sizes="52vw"
@@ -34,13 +34,13 @@ export function PublicPasswordRecoveryPage() {
 
           <div className="max-w-md space-y-3">
             <h1 className="text-4xl font-bold leading-[1.15] tracking-tight text-white xl:text-[42px]">
-              Get back to your trip.
+              Quay lại hành trình của bạn.
             </h1>
             <p className="text-[15px] leading-relaxed text-white/80">
-              Confirm the 6-digit code sent to your email and set a new password to continue planning across Central Vietnam.
+              Xác nhận mã 6 chữ số đã gửi tới email và đặt mật khẩu mới để tiếp tục lên kế hoạch khám phá miền Trung.
             </p>
             <p className="pt-2 text-xs font-medium tracking-wide text-white/60">
-              Son Tra Peninsula, Da Nang
+              Bán đảo Sơn Trà, Đà Nẵng
             </p>
           </div>
         </div>
