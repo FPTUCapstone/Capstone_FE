@@ -30,13 +30,18 @@ async function authorize() {
   const store = await cookies();
   const token = store.get(ADMIN_ACCESS_TOKEN_COOKIE)?.value;
   const session = verifyAdminSessionFromCookies(store);
-  if (!token || !session || session.role !== 'Administrator') return null;
+  if (!token || !session) {
+    return clearAdminSession(jsonNoStore({ title: 'Administrator sign-in required.' }, 401));
+  }
+  if (session.role !== 'Administrator') {
+    return jsonNoStore({ title: 'Administrator access required.' }, 403);
+  }
   return token;
 }
 
 export async function proxyStatisticalReport(request: Request): Promise<Response> {
   const token = await authorize();
-  if (!token) return clearAdminSession(jsonNoStore({ title: 'Administrator sign-in required.' }, 401));
+  if (typeof token !== 'string') return token;
   try {
     const upstream = await fetchBackend(upstreamPath(request), { headers: { Authorization: `Bearer ${token}` }, signal: request.signal });
     const body: unknown = await upstream.json().catch(() => null);
@@ -50,7 +55,7 @@ export async function proxyStatisticalReport(request: Request): Promise<Response
 
 export async function proxyStatisticalReportPeriods(request: Request): Promise<Response> {
   const token = await authorize();
-  if (!token) return clearAdminSession(jsonNoStore({ title: 'Administrator sign-in required.' }, 401));
+  if (typeof token !== 'string') return token;
   try {
     const upstream = await fetchBackend(upstreamPath(request, '/periods'), { headers: { Authorization: `Bearer ${token}` }, signal: request.signal });
     const body: unknown = await upstream.json().catch(() => null);
@@ -64,7 +69,7 @@ export async function proxyStatisticalReportPeriods(request: Request): Promise<R
 
 export async function proxyStatisticalReportOperators(request: Request): Promise<Response> {
   const token = await authorize();
-  if (!token) return clearAdminSession(jsonNoStore({ title: 'Administrator sign-in required.' }, 401));
+  if (typeof token !== 'string') return token;
   try {
     const upstream = await fetchBackend(upstreamPath(request, '/operators'), { headers: { Authorization: `Bearer ${token}` }, signal: request.signal });
     const body: unknown = await upstream.json().catch(() => null);
@@ -81,7 +86,7 @@ export async function proxyStatisticalReportOperators(request: Request): Promise
 // filter endpoints, not because the backend itself requires it.
 export async function proxyStatisticalReportDestinations(request: Request): Promise<Response> {
   const token = await authorize();
-  if (!token) return clearAdminSession(jsonNoStore({ title: 'Administrator sign-in required.' }, 401));
+  if (typeof token !== 'string') return token;
   try {
     const upstream = await fetchBackend('/api/v1/destinations', { headers: { Authorization: `Bearer ${token}` }, signal: request.signal });
     const body: unknown = await upstream.json().catch(() => null);
@@ -95,7 +100,7 @@ export async function proxyStatisticalReportDestinations(request: Request): Prom
 
 export async function proxyStatisticalReportExport(request: Request): Promise<Response> {
   const token = await authorize();
-  if (!token) return clearAdminSession(jsonNoStore({ title: 'Administrator sign-in required.' }, 401));
+  if (typeof token !== 'string') return token;
   try {
     const upstream = await fetchBackend(upstreamPath(request, '/export'), { headers: { Authorization: `Bearer ${token}` }, signal: request.signal });
     if (!upstream.ok) {
