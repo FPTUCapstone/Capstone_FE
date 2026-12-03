@@ -33,3 +33,20 @@ it('retains the case and evidence links after an admin decision', async () => {
   expect(screen.getByText('BK-TEST')).toBeTruthy();
   expect(screen.getByRole('link', { name: /Quay lại danh sách/ })).toBeTruthy();
 });
+it('shows a late-payment refund while the Traveler confirms the recipient', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    ...record,
+    sourceType: 'LatePayment',
+    status: 'AwaitingRecipient',
+    recipientBankCode: null,
+    recipientAccountNumberMasked: null,
+    recipientAccountHolder: null,
+    pendingTransfer: null,
+    allowedActions: [],
+  }))));
+  render(<OperatorDirectRefundCasePage caseId="1" />);
+
+  await screen.findByText('Payment received after booking expiry');
+  expect(screen.getByText('BK-TEST')).toBeTruthy();
+  expect(screen.queryByDisplayValue('ORIGINAL-REF')).toBeNull();
+});
