@@ -78,17 +78,6 @@ export const adminDashboardEn = {
       actionLabel: 'Open statistical reports',
     },
     {
-      id: 'refund-reconciliation',
-      title: 'Refund Reconciliation',
-      category: 'Financial operations',
-      description:
-        'Review refund obligations and reconcile confirmed return transfers.',
-      icon: 'payments',
-      status: 'available',
-      href: ROUTES.admin.refundReconciliation,
-      actionLabel: 'Open refund reconciliation',
-    },
-    {
       id: 'poi-master-data',
       title: 'POI Master Data',
       category: 'Catalog and moderation',
