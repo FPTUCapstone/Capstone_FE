@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UpdateTourPackageView } from './UpdateTourPackageView';
+import { OperatorTourValidationError } from '../services/operatorTourService';
 import type { TourPackageDto } from '../types/tourLifecycle';
 
 const mocks = vi.hoisted(() => ({
@@ -237,6 +238,95 @@ describe('UpdateTourPackageView (UC-36 Screen #42)', () => {
       await waitFor(() => expect(mocks.saveDraftVersion).toHaveBeenCalledWith(
         approvedTourBase.id, draft.id, expect.anything(), approvedTourBase,
       ));
+    });
+  });
+
+  describe('Gửi xét duyệt with unsaved edits on an Approved tour (TM-82 amendment 1)', () => {
+    const editTitle = async () => {
+      const titleInput = (await screen.findByLabelText(/Tên gói tour/i)) as HTMLInputElement;
+      fireEvent.change(titleInput, { target: { value: 'Tên đã chỉnh sửa chưa lưu' } });
+    };
+
+    it('saves the dirty form first and only then submits the draft version', async () => {
+      const draft = draftFor(approvedTourBase);
+      const order: string[] = [];
+      mocks.createOrResumeDraftVersion.mockResolvedValue(draft);
+      mocks.saveDraftVersion.mockImplementation(async () => { order.push('save'); return { status: 'SUCCESS', data: draft }; });
+      mocks.submitDraftVersion.mockImplementation(async () => { order.push('submit'); return { status: 'SUCCESS', data: { ...draft, status: 'PendingReview' } }; });
+
+      render(<UpdateTourPackageView initialTour={approvedTourBase} isDemo={false} />);
+      await editTitle();
+      fireEvent.click(screen.getByRole('button', { name: /Gửi xét duyệt/i }));
+
+      await waitFor(() => expect(mocks.submitDraftVersion).toHaveBeenCalledTimes(1));
+      expect(order).toEqual(['save', 'submit']);
+      expect(mocks.saveDraftVersion).toHaveBeenCalledWith(
+        approvedTourBase.id, draft.id,
+        expect.objectContaining({ title: 'Tên đã chỉnh sửa chưa lưu' }), approvedTourBase,
+      );
+    });
+
+    it('does not submit when saving the edits returns an error, and keeps the edits', async () => {
+      const draft = draftFor(approvedTourBase);
+      mocks.createOrResumeDraftVersion.mockResolvedValue(draft);
+      mocks.saveDraftVersion.mockResolvedValue({ status: 'ERROR', message: 'Lưu thất bại' });
+
+      render(<UpdateTourPackageView initialTour={approvedTourBase} isDemo={false} />);
+      await editTitle();
+      fireEvent.click(screen.getByRole('button', { name: /Gửi xét duyệt/i }));
+
+      await waitFor(() => expect(screen.getByText(/Lưu thất bại/i)).toBeDefined());
+      expect(mocks.submitDraftVersion).not.toHaveBeenCalled();
+      expect((screen.getByLabelText(/Tên gói tour/i) as HTMLInputElement).value).toBe('Tên đã chỉnh sửa chưa lưu');
+    });
+
+    it('does not submit when the server rejects the edits as invalid', async () => {
+      const draft = draftFor(approvedTourBase);
+      mocks.createOrResumeDraftVersion.mockResolvedValue(draft);
+      mocks.saveDraftVersion.mockRejectedValue(new OperatorTourValidationError({ title: 'Tên không hợp lệ' }, 'invalid'));
+
+      render(<UpdateTourPackageView initialTour={approvedTourBase} isDemo={false} />);
+      await editTitle();
+      fireEvent.click(screen.getByRole('button', { name: /Gửi xét duyệt/i }));
+
+      await waitFor(() => expect(mocks.saveDraftVersion).toHaveBeenCalledTimes(1));
+      expect(mocks.submitDraftVersion).not.toHaveBeenCalled();
+    });
+
+    it('shows the submit error but keeps the saved draft when submit fails after a successful save', async () => {
+      const draft = draftFor(approvedTourBase);
+      mocks.createOrResumeDraftVersion.mockResolvedValue(draft);
+      mocks.saveDraftVersion.mockResolvedValue({ status: 'SUCCESS', data: draft });
+      mocks.submitDraftVersion.mockResolvedValue({ status: 'ERROR', message: 'Gửi thất bại' });
+
+      render(<UpdateTourPackageView initialTour={approvedTourBase} isDemo={false} />);
+      await editTitle();
+      fireEvent.click(screen.getByRole('button', { name: /Gửi xét duyệt/i }));
+
+      await waitFor(() => expect(screen.getByText(/Gửi thất bại/i)).toBeDefined());
+      expect(mocks.saveDraftVersion).toHaveBeenCalledTimes(1);
+
+      // Retry: the form is clean now, so only submit runs again (no second save).
+      mocks.submitDraftVersion.mockResolvedValue({ status: 'SUCCESS', data: { ...draft, status: 'PendingReview' } });
+      fireEvent.click(screen.getByRole('button', { name: /Gửi xét duyệt/i }));
+      await waitFor(() => expect(mocks.submitDraftVersion).toHaveBeenCalledTimes(2));
+      expect(mocks.saveDraftVersion).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs one save and one submit when the button is clicked twice quickly', async () => {
+      const draft = draftFor(approvedTourBase);
+      mocks.createOrResumeDraftVersion.mockResolvedValue(draft);
+      mocks.saveDraftVersion.mockResolvedValue({ status: 'SUCCESS', data: draft });
+      mocks.submitDraftVersion.mockResolvedValue({ status: 'SUCCESS', data: { ...draft, status: 'PendingReview' } });
+
+      render(<UpdateTourPackageView initialTour={approvedTourBase} isDemo={false} />);
+      await editTitle();
+      const button = screen.getByRole('button', { name: /Gửi xét duyệt/i });
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      await waitFor(() => expect(mocks.submitDraftVersion).toHaveBeenCalledTimes(1));
+      expect(mocks.saveDraftVersion).toHaveBeenCalledTimes(1);
     });
   });
 
