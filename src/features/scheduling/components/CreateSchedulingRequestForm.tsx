@@ -707,14 +707,26 @@ export function CreateSchedulingRequestForm({
                           </span>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void locateStartPoint()}
-                        disabled={isLocating || isSubmitting}
-                        className="inline-flex items-center rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:bg-[#174B4A] hover:text-white disabled:opacity-60"
-                      >
-                        {isLocating ? 'Đang lấy vị trí…' : 'Dùng vị trí hiện tại'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Link
+                          href="/stays"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+                          title="Tìm nơi ở hoặc chọn khách sạn làm điểm xuất phát"
+                        >
+                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                            hotel
+                          </span>
+                          Chọn từ lưu trú
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => void locateStartPoint()}
+                          disabled={isLocating || isSubmitting}
+                          className="inline-flex items-center rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:bg-[#174B4A] hover:text-white disabled:opacity-60"
+                        >
+                          {isLocating ? 'Đang lấy vị trí…' : 'Dùng vị trí hiện tại'}
+                        </button>
+                      </div>
                     </div>
                     {stayPoiId && stayPoiId === unavailableStayId && !startPoint && (
                       <p
@@ -1452,35 +1464,6 @@ export function CreateSchedulingRequestForm({
                     </p>
                   )}
                 </div>
-              </div>
-            </section>
-
-            {/* Dedicated Stay Section — Separated from Sightseeing Stops */}
-            <section className="overflow-hidden rounded-2xl border border-[#C2D6CC] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]">
-              <div className="flex items-center justify-between gap-2 border-b border-[#C2D6CC] bg-[#E8F0EA] px-5 py-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-[#174B4A]">
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    hotel
-                  </span>
-                  <span>Lưu trú</span>
-                </div>
-                <span className="rounded-full border border-[#C2D6CC] bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#5B6E69]">
-                  Khu vực riêng
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                <p className="max-w-md text-xs leading-relaxed text-[#5B6E69]">
-                  Tìm nơi ở hoặc chọn khách sạn làm <strong>Điểm xuất phát</strong> mà không thêm khách sạn vào danh sách điểm dừng tham quan.
-                </p>
-                <Link
-                  href="/stays"
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] px-3.5 py-2 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#DAE8DF]"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    hotel
-                  </span>
-                  Tìm nơi ở
-                </Link>
               </div>
             </section>
 
