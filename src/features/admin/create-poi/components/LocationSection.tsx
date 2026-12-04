@@ -1,12 +1,12 @@
 import type { PoiFormData, ValidationErrors } from '../types/poi';
-import { MapPickerMock } from './MapPickerMock';
+import { PoiLocationMapPicker } from './PoiLocationMapPicker';
 
 interface LocationSectionProps {
   formData: PoiFormData;
   errors: ValidationErrors;
   onChange: (field: keyof PoiFormData, value: unknown) => void;
   disabled?: boolean;
-  /** Create keeps the illustrative map; the Update screen hides it so only the real inputs remain. */
+  /** Toggle interactive Mapbox coordinate picker; enabled by default for Create and Update POI. */
   showMap?: boolean;
 }
 
@@ -35,15 +35,17 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
       <div className="space-y-4">
         {showMap ? (
           <>
-            {/* Map Picker Canvas */}
-            <MapPickerMock
+            {/* Interactive Mapbox Coordinate Picker */}
+            <PoiLocationMapPicker
               latitude={formData.latitude}
               longitude={formData.longitude}
               onSelectCoordinates={handleSelectCoords}
               disabled={disabled}
             />
 
-            <p className="text-[11px] text-[#5B6E69]">Tap and drag pin to refine location. Coordinate inputs sync automatically.</p>
+            <p className="text-[11px] text-[#5B6E69]">
+              Click on the map, drag the pin, or search a place above. Latitude and longitude inputs sync automatically.
+            </p>
           </>
         ) : null}
 
@@ -108,11 +110,6 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
           </div>
         </div>
 
-        {/* Info Box */}
-        <div className="p-3 rounded-lg bg-[#F7F5EF] text-[#1C2928] text-xs flex items-start gap-2 border border-[#DCE2DD]">
-          <span className="material-symbols-outlined text-[18px] text-[#174B4A] mt-0.5">info</span>
-          <span>The map is an illustrative preview. Enter the exact coordinates below; live map selection and address geocoding are not available.</span>
-        </div>
       </div>
     </section>
   );

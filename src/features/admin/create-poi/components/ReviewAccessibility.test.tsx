@@ -2,8 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createEmptyPoiForm } from '../services/poi-contract';
-import { DANANG_COORDINATE_PRESETS } from '../mock/defaultPoiData';
-import { MapPickerMock } from './MapPickerMock';
+import { LocationSection } from './LocationSection';
 import { OpeningHoursSection } from './OpeningHoursSection';
 import { VisitAttributesSection } from './VisitAttributesSection';
 
@@ -32,12 +31,12 @@ describe('Create POI reviewed controls', () => {
     expect(document.getElementById(errorId ?? '')?.textContent).toBe(message);
   });
 
-  it('only exposes the working coordinate presets as map buttons', () => {
-    const onSelectCoordinates = vi.fn();
-    render(<MapPickerMock latitude="" longitude="" onSelectCoordinates={onSelectCoordinates} />);
+  it('renders LocationSection with coordinate inputs and no illustrative-preview placeholder', () => {
+    const onChange = vi.fn();
+    render(<LocationSection formData={createEmptyPoiForm()} errors={{}} onChange={onChange} />);
 
-    expect(screen.getAllByRole('button')).toHaveLength(DANANG_COORDINATE_PRESETS.length);
-    fireEvent.click(screen.getByRole('button', { name: 'Dragon Bridge' }));
-    expect(onSelectCoordinates).toHaveBeenCalledWith(16.061099, 108.227282, 'An Hai Tay, Son Tra, Da Nang');
+    expect(screen.queryByText(/illustrative preview/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Latitude/i), { target: { value: '16.061099' } });
+    expect(onChange).toHaveBeenCalledWith('latitude', '16.061099');
   });
 });
