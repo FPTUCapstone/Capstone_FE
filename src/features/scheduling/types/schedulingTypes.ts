@@ -416,8 +416,8 @@ export function isValidSchedulingResponseDto(data: unknown): data is SchedulingR
 /** Shortest trip a Traveler can plan (minutes). */
 export const MIN_AVAILABLE_MINUTES = 60;
 
-/** Longest trip: one continuous window of 72 hours that may cross midnight. */
-export const MAX_AVAILABLE_MINUTES = 72 * 60;
+/** Longest trip: planning is single-day only, at most 16 hours. */
+export const MAX_AVAILABLE_MINUTES = 16 * 60;
 
 /**
  * Validates the free "Thời lượng" input (hours + minutes). Returns the total in minutes,
@@ -442,7 +442,7 @@ export function parseAvailableDuration(
     return { minutes: null, error: 'Thời lượng tối thiểu là 1 giờ.' };
   }
   if (total > MAX_AVAILABLE_MINUTES) {
-    return { minutes: null, error: 'Thời lượng tối đa là 72 giờ (3 ngày).' };
+    return { minutes: null, error: 'Lịch trình tối đa 16 giờ trong một ngày.' };
   }
   return { minutes: total, error: null };
 }
