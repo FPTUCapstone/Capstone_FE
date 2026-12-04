@@ -481,7 +481,6 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                     errors={errors}
                     onChange={handleFieldChange}
                     disabled={formDisabled}
-                    showMap={false}
                   />
                   <VisitAttributesSection
                     formData={formData}
