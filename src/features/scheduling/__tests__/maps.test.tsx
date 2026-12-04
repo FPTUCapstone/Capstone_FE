@@ -238,6 +238,40 @@ describe('Web maps (Review 2, D9)', () => {
     expect(onUnavailable).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the map when one tile fails before the map loads (a passing network error)', async () => {
+    mapbox.state.deferLoad = true;
+    const onUnavailable = vi.fn();
+    render(
+      <MapboxRadiusMap token="pk.test" center={{ latitude: 16.06, longitude: 108.22 }} radiusKm={5} onUnavailable={onUnavailable} />,
+    );
+    await waitFor(() => expect(mapbox.state.handlers).toHaveLength(1));
+
+    mapbox.state.handlers[0].get('error')?.({ sourceId: 'composite', tile: {}, error: { message: 'Failed to fetch' } });
+
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('falls back when the map style itself cannot load', async () => {
+    mapbox.state.deferLoad = true;
+    const onUnavailable = vi.fn();
+    render(
+      <MapboxRadiusMap token="pk.test" center={{ latitude: 16.06, longitude: 108.22 }} radiusKm={5} onUnavailable={onUnavailable} />,
+    );
+    await waitFor(() => expect(mapbox.state.handlers).toHaveLength(1));
+
+    mapbox.state.handlers[0].get('error')?.({ error: { message: 'Failed to fetch' } });
+
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps wheel scrolling over the radius map away from the page smooth scroll', () => {
+    const { getByRole } = render(
+      <MapboxRadiusMap token="pk.test" center={{ latitude: 16.06, longitude: 108.22 }} radiusKm={5} />,
+    );
+
+    expect(getByRole('region', { name: 'Bản đồ khu vực khám phá' }).hasAttribute('data-lenis-prevent')).toBe(true);
+  });
+
   it('draws nothing on a map that was removed before the drawing finished', async () => {
     const { unmount } = render(
       <MapboxItineraryMap token="pk.test" model={model} highlightedItemId={null} onSelectItem={vi.fn()} />,
