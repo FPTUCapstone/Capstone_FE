@@ -57,15 +57,15 @@ export function ClaimStay({ poiId }: { poiId: number }) {
   }
 
   return (
-    <details onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }} className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-[0_4px_20px_-2px_rgba(0,21,42,0.04)]">
-      <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-[#174B4A]">
-        <span className="inline-flex items-center gap-2">
-          <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+    <details onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }} className="rounded-2xl border border-[#DCE2DD] bg-white px-4 py-3 shadow-2xs">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-bold text-[#174B4A]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
             verified_user
           </span>
           Bạn là đại diện cơ sở? Đề nghị quản lý khách sạn này
         </span>
-        <span className="text-xs font-semibold text-text-secondary">Hồ sơ của bạn</span>
+        <span className="text-[11px] font-semibold text-text-secondary">Hồ sơ của bạn</span>
       </summary>
       {opened && !items && !error && <p role="status" className="mt-3 text-sm text-text-secondary">Đang tải hồ sơ…</p>}
       {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
