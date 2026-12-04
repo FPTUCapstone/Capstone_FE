@@ -873,10 +873,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                   />
                 </div>
 
-                {/* Right Column: Dedicated Stays Block + Route Map Preview (40%) */}
-                <aside className="space-y-4 lg:col-span-2 lg:sticky lg:top-24">
-                  <ItineraryStays itineraryId={itinerary.itineraryId} />
-
+                {/* Right Column: Route Map Preview first + Collapsible Stays Block (40%) */}
+                <aside className="space-y-3 lg:col-span-2 lg:sticky lg:top-24">
                   {/* Real Interactive Mapbox Map: "Bản đồ lộ trình" */}
                   <section
                     ref={mapSectionRef}
@@ -1096,6 +1094,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       </>
                     )}
                   </section>
+
+                  <ItineraryStays itineraryId={itinerary.itineraryId} defaultExpanded={false} />
 
                   {/* Mobile App Sync / Live Navigation Note (UC-13 Mobile Feature) */}
                   <div className="rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-2xs">

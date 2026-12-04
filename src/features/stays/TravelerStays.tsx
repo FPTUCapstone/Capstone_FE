@@ -88,8 +88,8 @@ function InquiryStatusBadge({ status }: { status: StayInquiry['status'] }) {
 
 function DirectExchangeNotice() {
   return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-[#EECAB7] bg-[#FDF2EC] px-3.5 py-3 text-xs leading-relaxed text-[#1C2928]">
-      <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-[#995436]" aria-hidden="true">
+    <div className="flex items-start gap-2 rounded-xl border border-[#EECAB7] bg-[#FDF2EC] px-3 py-2 text-[11px] leading-snug text-[#1C2928]">
+      <span className="material-symbols-outlined mt-0.5 shrink-0 text-[15px] text-[#995436]" aria-hidden="true">
         forum
       </span>
       <p className="font-semibold text-[#995436]">{STAY_DIRECT_EXCHANGE_NOTICE}</p>
@@ -104,7 +104,7 @@ function StayPhotoHeader({
   facility: StayFacility;
   tall?: boolean;
 }) {
-  const heightClass = tall ? 'h-56 sm:h-72' : 'h-44';
+  const heightClass = tall ? 'h-48 sm:h-60' : 'h-36';
   if (facility.imageUrl) {
     return (
       <div className={`relative ${heightClass} overflow-hidden bg-[#E8F0EA]`}>
@@ -195,59 +195,48 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        {itineraryId && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C2D6CC] bg-[#E8F0EA] px-4 py-3 text-sm">
-            <div className="flex items-start gap-2.5">
-              <span className="material-symbols-outlined mt-0.5 text-[20px] text-[#174B4A]" aria-hidden="true">
-                event_note
-              </span>
-              <div>
-                <p className="font-bold text-[#1C2928]">
-                  Đang tìm nơi ở gắn với lịch trình #{itineraryId}
-                </p>
-                <p className="text-xs text-[#5B6E69]">
-                  Yêu cầu lưu trú sẽ tự động gắn với chuyến đi này. Bạn cũng có thể chọn khách sạn làm Điểm xuất phát.
-                </p>
-              </div>
+      <main className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6 lg:px-8">
+        {/* Compact Header + Search & Status Filter Toolbar */}
+        <section className={`${SURFACE_CARD} space-y-3 p-3.5 sm:p-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h1 className="font-display text-lg font-bold tracking-tight text-[#1C2928] sm:text-xl">
+                Lưu trú
+              </h1>
+              {!loading && !error && (
+                <span className="text-xs text-[#5B6E69]">
+                  <strong className="text-[#1C2928]">{visibleItems.length}</strong> cơ sở
+                </span>
+              )}
             </div>
-            <Link href={`/itinerary/${itineraryId}`} className={`${BTN_SECONDARY} px-3.5 py-2 text-xs`}>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                arrow_back
-              </span>
-              Quay lại lịch trình
-            </Link>
-          </div>
-        )}
 
-        {/* Coastal Heritage Page Header */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#995436]">
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                hotel
-              </span>
-              Lưu trú · TripMate Coastal Heritage
-            </p>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#1C2928] sm:text-3xl">
-              Tìm nơi ở và gửi yêu cầu lưu trú
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#5B6E69]">
-              Tìm khách sạn, homestay và resort theo tên hoặc khu vực. Gửi yêu cầu lưu trú trực tiếp tới cơ sở hoặc chọn khách sạn làm Điểm xuất phát cho lịch trình.
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ['all', 'Tất cả'],
+                  ['open', 'Đang nhận yêu cầu'],
+                  ['closed', 'Chưa mở nhận yêu cầu'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  aria-pressed={statusFilter === key}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                    statusFilter === key
+                      ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                      : 'border-[#DCE2DD] bg-[#FBF9F4] text-[#5B6E69] hover:border-[#174B4A] hover:text-[#174B4A]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-          <Link href={stayRequestsHref(itineraryId)} className={BTN_SECONDARY}>
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              receipt_long
-            </span>
-            Yêu cầu lưu trú của tôi
-          </Link>
-        </div>
 
-        {/* Filter Surface */}
-        <section className={`${SURFACE_CARD} space-y-3.5 p-4 sm:p-5`}>
           <form
-            className="flex flex-col gap-3 sm:flex-row sm:items-end"
+            className="flex flex-col gap-2 sm:flex-row sm:items-center"
             onSubmit={(event) => {
               event.preventDefault();
               const next = query.trim();
@@ -258,30 +247,28 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
               }
             }}
           >
-            <div className="min-w-0 flex-1">
-              <label htmlFor="stay-search-input" className="block text-xs font-bold text-[#1C2928]">
+            <div className="relative min-w-0 flex-1">
+              <label htmlFor="stay-search-input" className="sr-only">
                 Tìm theo tên cơ sở hoặc khu vực
               </label>
-              <div className="relative mt-1.5">
-                <span
-                  className="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] text-[#5B6E69]"
-                  aria-hidden="true"
-                >
-                  search
-                </span>
-                <input
-                  id="stay-search-input"
-                  className="block w-full rounded-xl border border-[#BFC9C3] bg-white py-2.5 pl-10 pr-3.5 text-sm text-[#1C2928] placeholder:text-[#7C8E89] focus:border-[#174B4A] focus:outline-none focus:ring-3 focus:ring-[#174B4A]/10"
-                  maxLength={150}
-                  placeholder="Ví dụ: Hội An, Đà Nẵng, Huế hoặc tên khách sạn..."
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </div>
+              <span
+                className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#5B6E69]"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                id="stay-search-input"
+                className="block w-full rounded-xl border border-[#BFC9C3] bg-white py-2 pl-9 pr-3 text-sm text-[#1C2928] placeholder:text-[#7C8E89] focus:border-[#174B4A] focus:outline-none focus:ring-3 focus:ring-[#174B4A]/10"
+                maxLength={150}
+                placeholder="Tìm theo tên khách sạn, homestay hoặc khu vực (Hội An, Đà Nẵng, Huế...)"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <button type="submit" className={BTN_PRIMARY}>
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              <button type="submit" className={`${BTN_PRIMARY} py-2 text-xs`}>
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   search
                 </span>
                 Tìm nơi ở
@@ -298,53 +285,21 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                       setTerm('');
                     }
                   }}
-                  className={BTN_SECONDARY}
+                  className={`${BTN_SECONDARY} py-2 text-xs`}
                 >
                   Đặt lại
                 </button>
               )}
             </div>
           </form>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF1ED] pt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-[#5B6E69]">Trạng thái nhận yêu cầu:</span>
-              {(
-                [
-                  ['all', 'Tất cả'],
-                  ['open', 'Đang nhận yêu cầu'],
-                  ['closed', 'Chưa mở nhận yêu cầu'],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStatusFilter(key)}
-                aria-pressed={statusFilter === key}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
-                    statusFilter === key
-                      ? 'border-[#174B4A] bg-[#174B4A] text-white'
-                      : 'border-[#DCE2DD] bg-[#FBF9F4] text-[#5B6E69] hover:border-[#174B4A] hover:text-[#174B4A]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {!loading && !error && (
-              <span className="text-xs text-[#5B6E69]">
-                Hiển thị <strong className="text-[#1C2928]">{visibleItems.length}</strong> cơ sở lưu trú
-              </span>
-            )}
-          </div>
         </section>
 
         {error && (
           <div
             role="alert"
-            className="flex items-center gap-2.5 rounded-2xl border border-[#FECDD3] bg-[#FDECEF] px-4 py-3.5 text-sm font-semibold text-[#991B1B]"
+            className="flex items-center gap-2.5 rounded-2xl border border-[#FECDD3] bg-[#FDECEF] px-4 py-3 text-sm font-semibold text-[#991B1B]"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               error
             </span>
             <span>{error}</span>
@@ -352,11 +307,11 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
         )}
 
         {!loading && !error && visibleItems.length === 0 && (
-          <div className={`${SURFACE_CARD} flex flex-col items-center px-6 py-12 text-center`}>
-            <span className="material-symbols-outlined text-[36px] text-[#5B6E69]" aria-hidden="true">
+          <div className={`${SURFACE_CARD} flex flex-col items-center px-6 py-10 text-center`}>
+            <span className="material-symbols-outlined text-[32px] text-[#5B6E69]" aria-hidden="true">
               hotel
             </span>
-            <p className="mt-2 text-base font-bold text-[#1C2928]">
+            <p className="mt-2 text-sm font-bold text-[#1C2928]">
               Chưa tìm thấy cơ sở lưu trú phù hợp.
             </p>
             <p className="mt-1 text-xs text-[#5B6E69]">
@@ -365,7 +320,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
           </div>
         )}
 
-        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleItems.map((facility) => {
             const detailHref = `/stays/${facility.poiId}${itineraryId ? `?itineraryId=${itineraryId}` : ''}`;
             return (
@@ -380,47 +335,55 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                 <Link href={detailHref} className="block">
                   <StayPhotoHeader facility={facility} />
                 </Link>
-                <div className="flex flex-1 flex-col gap-2.5 p-4 sm:p-5">
+                <div className="flex flex-1 flex-col gap-2 p-3.5">
                   <Link
                     href={detailHref}
-                    className="font-display text-lg font-bold leading-snug text-[#1C2928] transition hover:text-[#174B4A]"
+                    className="line-clamp-1 font-display text-base font-bold leading-snug text-[#1C2928] transition hover:text-[#174B4A]"
                   >
                     {facility.name}
                   </Link>
                   {facility.address && (
-                    <p className="flex items-start gap-1.5 text-xs leading-relaxed text-[#5B6E69]">
-                      <span className="material-symbols-outlined mt-0.5 shrink-0 text-[15px]" aria-hidden="true">
+                    <p className="flex items-start gap-1 text-xs leading-snug text-[#5B6E69]">
+                      <span className="material-symbols-outlined mt-0.5 shrink-0 text-[14px]" aria-hidden="true">
                         location_on
                       </span>
-                      <span>{facility.address}</span>
+                      <span className="line-clamp-1">{facility.address}</span>
                     </p>
                   )}
                   {facility.description && (
-                    <p className="line-clamp-2 text-xs leading-relaxed text-[#5B6E69]">
+                    <p className="line-clamp-2 text-xs leading-snug text-[#5B6E69]">
                       {facility.description}
                     </p>
                   )}
 
-                  {/* Strictly separated primary stay inquiry vs start-point actions */}
-                  <div className="mt-auto flex flex-col gap-2 border-t border-[#EEF1ED] pt-3.5">
+                  {/* Compact single-row actions: primary inquiry + optional start-point icon link */}
+                  <div className="mt-auto flex items-center gap-2 border-t border-[#EEF1ED] pt-2.5">
                     <Link
                       href={detailHref}
-                      className={facility.acceptingRequests ? `${BTN_PRIMARY} w-full py-2 text-xs` : `${BTN_SECONDARY} w-full py-2 text-xs`}
+                      className={
+                        facility.acceptingRequests
+                          ? `${BTN_PRIMARY} flex-1 px-3 py-1.5 text-xs`
+                          : `${BTN_SECONDARY} flex-1 px-3 py-1.5 text-xs`
+                      }
                     >
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                         {facility.acceptingRequests ? 'mail' : 'info'}
                       </span>
-                      {facility.acceptingRequests ? 'Xem & Gửi yêu cầu lưu trú' : 'Xem thông tin cơ sở'}
+                      {facility.acceptingRequests ? 'Gửi yêu cầu' : 'Xem thông tin'}
                     </Link>
-                    {canUseStayStartPoint(facility) && (<Link
-                      href={`/plan?stayPoiId=${facility.poiId}`}
-                      className={`${BTN_TEAL_SOFT} w-full`}
-                    >
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                        trip_origin
-                      </span>
-                      Dùng làm điểm xuất phát
-                    </Link>)}
+                    {canUseStayStartPoint(facility) && (
+                      <Link
+                        href={`/plan?stayPoiId=${facility.poiId}`}
+                        aria-label="Dùng làm điểm xuất phát"
+                        title="Dùng làm điểm xuất phát"
+                        className={`${BTN_TEAL_SOFT} shrink-0 px-2.5 py-1.5 text-xs`}
+                      >
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          trip_origin
+                        </span>
+                        <span className="hidden xl:inline">Điểm xuất phát</span>
+                      </Link>
+                    )}
                   </div>
                 </div>
               </li>
@@ -1118,16 +1081,35 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
   );
 }
 
-export function ItineraryStays({ itineraryId }: { itineraryId: number }) {
+export function ItineraryStays({
+  itineraryId,
+  defaultExpanded = true,
+}: {
+  itineraryId: number;
+  defaultExpanded?: boolean;
+}) {
   const { context } = useWebSession();
   if (context?.role !== 'Traveler') return null;
-  return <ItineraryStaysContent key={`${context.userId}:${itineraryId}`} itineraryId={itineraryId} />;
+  return (
+    <ItineraryStaysContent
+      key={`${context.userId}:${itineraryId}`}
+      itineraryId={itineraryId}
+      defaultExpanded={defaultExpanded}
+    />
+  );
 }
 
-function ItineraryStaysContent({ itineraryId }: { itineraryId: number }) {
+function ItineraryStaysContent({
+  itineraryId,
+  defaultExpanded,
+}: {
+  itineraryId: number;
+  defaultExpanded: boolean;
+}) {
   const [suggestions, setSuggestions] = useState<StayFacility[]>([]);
   const [requests, setRequests] = useState<StayInquiry[]>([]);
   const [failed, setFailed] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1148,137 +1130,166 @@ function ItineraryStaysContent({ itineraryId }: { itineraryId: number }) {
     return () => controller.abort();
   }, [itineraryId]);
 
+  const summaryParts: string[] = [];
+  if (requests.length > 0) summaryParts.push(`${requests.length} yêu cầu`);
+  if (suggestions.length > 0) summaryParts.push(`${suggestions.length} gợi ý`);
+  const summaryText = summaryParts.length > 0 ? summaryParts.join(' · ') : 'Tùy chọn';
+
   return (
     <section
       aria-labelledby="stays-heading"
-      className="overflow-hidden rounded-2xl border-2 border-[#C2D6CC] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]"
+      className="overflow-hidden rounded-2xl border border-[#C2D6CC] bg-white shadow-2xs"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[#C2D6CC] bg-[#E8F0EA] px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-[19px] text-[#174B4A]" aria-hidden="true">
+      <div className="flex items-center justify-between gap-2 bg-[#E8F0EA]/80 px-3.5 py-2.5">
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A] rounded-lg"
+        >
+          <span className="material-symbols-outlined shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">
             hotel
           </span>
-          <h2 id="stays-heading" className="font-display text-base font-bold text-[#174B4A]">
-            Lưu trú
-          </h2>
-        </div>
-        <span className="rounded-full border border-[#C2D6CC] bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-[#5B6E69]">
-          Tách khỏi tuyến tham quan
-        </span>
+          <div className="min-w-0">
+            <h2 id="stays-heading" className="font-display text-sm font-bold text-[#174B4A]">
+              Lưu trú
+            </h2>
+            <p className="truncate text-[11px] font-medium text-[#5B6E69]">{summaryText}</p>
+          </div>
+          <span
+            className={`material-symbols-outlined ml-auto shrink-0 text-[18px] text-[#174B4A] transition-transform ${
+              expanded ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          >
+            expand_more
+          </span>
+        </button>
+        <Link
+          href={`/stays?itineraryId=${itineraryId}`}
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#174B4A] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#103B39]"
+        >
+          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+            search
+          </span>
+          Tìm nơi ở
+        </Link>
       </div>
 
-      <div className="space-y-4 p-4">
-        <div className="space-y-2.5">
-          <p className="text-xs leading-relaxed text-[#5B6E69]">
-            Gửi yêu cầu lưu trú trực tiếp tới cơ sở hoặc chọn một khách sạn làm <strong>Điểm xuất phát</strong> cho chuyến đi.
+      {expanded && (
+        <div className="max-h-80 space-y-3 overflow-y-auto border-t border-[#DCE2DD] p-3.5">
+          <p className="text-[11px] leading-relaxed text-[#5B6E69]">
+            Tách khỏi tuyến tham quan. Gửi yêu cầu lưu trú trực tiếp tới cơ sở hoặc chọn làm{' '}
+            <strong>Điểm xuất phát</strong>.
           </p>
-          <Link href={`/stays?itineraryId=${itineraryId}`} className={`${BTN_PRIMARY} w-full py-2 text-xs`}>
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              hotel
-            </span>
-            Tìm nơi ở
-          </Link>
-        </div>
 
-        {failed && (
-          <p role="status" className="rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-3 py-2 text-xs text-[#5B6E69]">
-            Chưa tải được dữ liệu lưu trú lúc này. Bạn vẫn có thể bấm Tìm nơi ở ở trên.
-          </p>
-        )}
+          {failed && (
+            <p role="status" className="rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-3 py-2 text-xs text-[#5B6E69]">
+              Chưa tải được dữ liệu lưu trú lúc này. Bạn vẫn có thể bấm Tìm nơi ở ở trên.
+            </p>
+          )}
 
-        {requests.length > 0 && (
-          <div className="space-y-2.5 border-t border-[#EEF1ED] pt-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">
-              Yêu cầu đã gửi cho chuyến đi
-            </h3>
-            <Link href={stayRequestsHref(itineraryId)} className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}>
-              Xem tất cả yêu cầu của chuyến đi
-            </Link>
-            {requests.map((item) => (
-              <div key={item.id} className="space-y-2 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Link
-                    href={stayRequestsHref(itineraryId, item.id)}
-                    className="text-sm font-bold text-[#1C2928] hover:text-[#174B4A] hover:underline"
-                  >
-                    {item.facilityName}
-                  </Link>
-                  <InquiryStatusBadge status={item.status} />
-                </div>
-                <p className="text-xs font-semibold text-[#5B6E69]">
-                  {formatStayDate(item.arrival)} – {formatStayDate(item.departure)} · {item.guests} khách
-                </p>
-                {item.status === 'Replied' && item.reply && (
-                  <p className="line-clamp-2 rounded-lg border border-[#A7F3D0] bg-[#F4FAF7] px-2.5 py-2 text-xs text-[#1C2928]">
-                    {item.reply}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2 pt-0.5">
-                  <Link
-                    href={stayRequestsHref(itineraryId, item.id)}
-                    className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}
-                  >
-                    Chi tiết yêu cầu
-                  </Link>
-                  {item.poiId && item.canUseStartPoint && (
-                    <Link
-                      href={`/plan?stayPoiId=${item.poiId}`}
-                      className={`${BTN_COPPER_SOFT} px-2.5 py-1.5 text-[11px]`}
-                    >
-                      Dùng làm điểm xuất phát
-                    </Link>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {suggestions.length > 0 && (
-          <div className="space-y-2.5 border-t border-[#EEF1ED] pt-3.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">
-              Gợi ý lưu trú
-            </h3>
-            <div className="space-y-2.5">
-              {suggestions.map((item) => (
-                <div
-                  key={item.poiId}
-                  className="space-y-2.5 rounded-xl border border-[#DCE2DD] bg-white p-3 transition hover:border-[#174B4A]/60"
+          {requests.length > 0 && (
+            <div className="space-y-2 border-t border-[#EEF1ED] pt-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
+                  Yêu cầu đã gửi ({requests.length})
+                </h3>
+                <Link
+                  href={stayRequestsHref(itineraryId)}
+                  className="text-[11px] font-bold text-[#174B4A] hover:underline"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <Link
-                        href={`/stays/${item.poiId}?itineraryId=${itineraryId}`}
-                        className="block truncate text-sm font-bold text-[#1C2928] hover:text-[#174B4A]"
-                      >
-                        {item.name}
-                      </Link>
-                      {item.address && (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-[#5B6E69]">{item.address}</p>
-                      )}
-                    </div>
-                  </div>
-                  <AcceptingBadge accepting={item.acceptingRequests} />
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  Xem tất cả
+                </Link>
+              </div>
+              {requests.map((item) => (
+                <div key={item.id} className="space-y-1.5 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <Link
-                      href={`/stays/${item.poiId}?itineraryId=${itineraryId}`}
-                      className={`${BTN_TEAL_SOFT} px-2.5 py-1.5 text-[11px]`}
+                      href={stayRequestsHref(itineraryId, item.id)}
+                      className="text-xs font-bold text-[#1C2928] hover:text-[#174B4A] hover:underline"
                     >
-                      {item.acceptingRequests ? 'Gửi yêu cầu' : 'Xem thông tin'}
+                      {item.facilityName}
                     </Link>
-                    {canUseStayStartPoint(item) && (<Link
-                      href={`/plan?stayPoiId=${item.poiId}`}
-                      className={`${BTN_SECONDARY} px-2.5 py-1.5 text-[11px]`}
+                    <InquiryStatusBadge status={item.status} />
+                  </div>
+                  <p className="text-[11px] font-medium text-[#5B6E69]">
+                    {formatStayDate(item.arrival)} – {formatStayDate(item.departure)} · {item.guests} khách
+                  </p>
+                  {item.status === 'Replied' && item.reply && (
+                    <p className="line-clamp-2 rounded-lg border border-[#A7F3D0] bg-[#F4FAF7] px-2 py-1.5 text-[11px] text-[#1C2928]">
+                      {item.reply}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <Link
+                      href={stayRequestsHref(itineraryId, item.id)}
+                      className={`${BTN_SECONDARY} px-2 py-1 text-[11px]`}
                     >
-                      Dùng làm điểm xuất phát
-                    </Link>)}
+                      Chi tiết yêu cầu
+                    </Link>
+                    {item.poiId && item.canUseStartPoint && (
+                      <Link
+                        href={`/plan?stayPoiId=${item.poiId}`}
+                        className={`${BTN_COPPER_SOFT} px-2 py-1 text-[11px]`}
+                      >
+                        Dùng làm điểm xuất phát
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        )}
-      </div>
+          )}
+
+          {suggestions.length > 0 && (
+            <div className="space-y-2 border-t border-[#EEF1ED] pt-2.5">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
+                Gợi ý lưu trú ({suggestions.length})
+              </h3>
+              <div className="space-y-2">
+                {suggestions.map((item) => (
+                  <div
+                    key={item.poiId}
+                    className="space-y-1.5 rounded-xl border border-[#DCE2DD] bg-white p-2.5 transition hover:border-[#174B4A]/60"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/stays/${item.poiId}?itineraryId=${itineraryId}`}
+                          className="block truncate text-xs font-bold text-[#1C2928] hover:text-[#174B4A]"
+                        >
+                          {item.name}
+                        </Link>
+                        {item.address && (
+                          <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5B6E69]">{item.address}</p>
+                        )}
+                      </div>
+                      <AcceptingBadge accepting={item.acceptingRequests} />
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Link
+                        href={`/stays/${item.poiId}?itineraryId=${itineraryId}`}
+                        className={`${BTN_TEAL_SOFT} px-2.5 py-1 text-[11px]`}
+                      >
+                        {item.acceptingRequests ? 'Gửi yêu cầu' : 'Xem thông tin'}
+                      </Link>
+                      {canUseStayStartPoint(item) && (
+                        <Link
+                          href={`/plan?stayPoiId=${item.poiId}`}
+                          className={`${BTN_SECONDARY} px-2.5 py-1 text-[11px]`}
+                        >
+                          Dùng làm điểm xuất phát
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
