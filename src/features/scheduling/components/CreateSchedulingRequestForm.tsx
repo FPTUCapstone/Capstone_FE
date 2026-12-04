@@ -51,8 +51,6 @@ const DURATION_PRESETS = [
   { label: '4 giờ', hours: '4', minutes: '0' },
   { label: '1 ngày (8h)', hours: '8', minutes: '0' },
   { label: '12 giờ', hours: '12', minutes: '0' },
-  { label: '2 ngày', hours: '36', minutes: '0' },
-  { label: '3 ngày', hours: '72', minutes: '0' },
 ] as const;
 const QUICK_DEPARTURE_TIMES = [
   '06:00',
@@ -848,7 +846,7 @@ export function CreateSchedulingRequestForm({
                   2. Thời gian &amp; Phương tiện
                 </h2>
                 <p className="mt-0.5 text-xs text-[#5B6E69]">
-                  Chuyến đi từ 1 giờ đến 3 ngày, có thể kéo dài qua đêm
+                  Chuyến đi trong một ngày, từ 1 giờ đến 16 giờ
                 </p>
               </div>
 
