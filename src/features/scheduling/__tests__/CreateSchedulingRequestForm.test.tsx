@@ -903,21 +903,30 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     expect(screen.getByText(/\(cùng ngày\)/i)).toBeDefined();
   });
 
-  it('allows a trip that runs past midnight into the next days', () => {
+  it('allows a trip of up to 16 hours that runs past midnight', () => {
     render(<CreateSchedulingRequestForm />);
 
     fireEvent.change(screen.getByLabelText(/Giờ xuất phát/i), { target: { value: '20:00' } });
     openCustomDuration();
-    fireEvent.change(screen.getByLabelText('Số giờ'), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Số giờ'), { target: { value: '16' } });
     fireEvent.change(screen.getByLabelText('Số phút'), { target: { value: '0' } });
 
-    expect(screen.getByText('02:00')).toBeDefined();
-    expect(screen.getByText(/\(sau 2 ngày\)/i)).toBeDefined();
+    expect(screen.getByText('12:00')).toBeDefined();
+    expect(screen.getByText(/\(sau 1 ngày\)/i)).toBeDefined();
+    expect(screen.queryByText('Lịch trình tối đa 16 giờ trong một ngày.')).toBeNull();
+  });
+
+  it('offers no multi-day preset', () => {
+    render(<CreateSchedulingRequestForm />);
+
+    expect(screen.getByRole('button', { name: '12 giờ' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: '2 ngày' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '3 ngày' })).toBeNull();
   });
 
   it.each([
     ['0', '45', 'Thời lượng tối thiểu là 1 giờ.'],
-    ['72', '1', 'Thời lượng tối đa là 72 giờ (3 ngày).'],
+    ['16', '1', 'Lịch trình tối đa 16 giờ trong một ngày.'],
     ['2', '75', 'Nhập số giờ nguyên và số phút từ 0 đến 59.'],
   ])('rejects %s h %s min', (hours, minutes, message) => {
     render(<CreateSchedulingRequestForm />);
@@ -1027,10 +1036,10 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), { timeout: 4000 });
     expect(createSpy.mock.calls[0][0].availableMinutes).toBe(240);
 
-    fireEvent.click(screen.getByRole('button', { name: '2 ngày' }));
+    fireEvent.click(screen.getByRole('button', { name: '12 giờ' }));
     fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
-    expect(createSpy.mock.calls[1][0].availableMinutes).toBe(2160);
+    expect(createSpy.mock.calls[1][0].availableMinutes).toBe(720);
   });
 
   it('opens PlacePickerDialog pre-filled and searching when a quick destination chip is clicked', async () => {
