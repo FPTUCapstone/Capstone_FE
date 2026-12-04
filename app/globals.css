@@ -259,7 +259,7 @@ html:not(.lenis) {
 
 .page-enter,
 .animate-page-enter {
-  animation: page-enter-fade 320ms var(--motion-ease-out-cubic, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  animation: page-enter-fade 320ms var(--motion-ease-out-cubic, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
 }
 
 /* 5. Image Reveal Transition Utilities */
@@ -489,7 +489,7 @@ textarea {
 }
 
 .animate-page-enter {
-  animation: page-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: page-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes editorial-crossfade {
