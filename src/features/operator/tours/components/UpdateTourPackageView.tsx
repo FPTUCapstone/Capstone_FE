@@ -583,14 +583,16 @@ export function UpdateTourPackageView({
   };
 
   /** TM-82 / UC-36: saves the draft version of an Approved/Published tour (spec §5.1/§5.3). */
-  const handleSaveDraft = async () => {
-    if (!draft) return;
+  const draftActionInFlight = useRef(false);
+
+  /** Persists the current form into the draft version. Resolves true only when the save succeeded. */
+  const persistDraft = async (): Promise<boolean> => {
+    if (!draft) return false;
     setErrorMessage(null);
     setPendingMessage(null);
     setSuccessMessage(null);
     const payload = buildPayload(schedules);
     setErrors({});
-    setSubmitting(true);
     try {
       const result = await saveDraftVersion(tour.id, draft.id, payload, tour);
       if (result.status === 'SUCCESS' && result.data) {
@@ -598,9 +600,12 @@ export function UpdateTourPackageView({
         itineraryWarnings.setServerWarnings(result.data.warnings);
         setSavedSnapshot(currentSnapshot);
         setSuccessMessage(result.message || OPERATOR_TOUR_MESSAGES.UPDATE_SUCCESS);
-      } else if (result.status === 'ERROR') {
+        return true;
+      }
+      if (result.status === 'ERROR') {
         setErrorMessage(result.message || OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
       }
+      return false;
     } catch (err) {
       if (err instanceof OperatorTourValidationError) {
         setErrors(err.errors);
@@ -609,20 +614,37 @@ export function UpdateTourPackageView({
       } else {
         setErrorMessage(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
       }
+      return false;
+    }
+  };
+
+  /** TM-82 / UC-36: saves the draft version of an Approved/Published tour (spec §5.1/§5.3). */
+  const handleSaveDraft = async () => {
+    if (!draft || draftActionInFlight.current) return;
+    draftActionInFlight.current = true;
+    setSubmitting(true);
+    try {
+      await persistDraft();
     } finally {
+      draftActionInFlight.current = false;
       setSubmitting(false);
     }
   };
 
   const handleSave = () => (isApproved ? void handleSaveDraft() : void handleSaveDirectEdit(false));
 
-  /** TM-82 / UC-36: submits the draft version directly — never the UC-37 first-time submit page. */
+  /**
+   * TM-82 / UC-36: submits the draft version directly — never the UC-37 first-time submit page.
+   * Unsaved edits are saved into the draft first (TM-82 amendment 1); if that save fails nothing is submitted.
+   */
   const handleSubmitDraft = async () => {
-    if (!draft) return;
-    setErrorMessage(null);
-    setSuccessMessage(null);
+    if (!draft || draftActionInFlight.current) return;
+    draftActionInFlight.current = true;
     setSubmitting(true);
     try {
+      if (isDirty && !(await persistDraft())) return;
+      setErrorMessage(null);
+      setSuccessMessage(null);
       const result = await submitDraftVersion(tour.id, draft.id, tour);
       if (result.status === 'SUCCESS' && result.data) {
         setDraft(result.data);
@@ -633,6 +655,7 @@ export function UpdateTourPackageView({
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
     } finally {
+      draftActionInFlight.current = false;
       setSubmitting(false);
     }
   };
