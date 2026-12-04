@@ -105,6 +105,7 @@ export function MapboxRadiusMap({ token, center, radiusKm, onUnavailable }: Mapb
     <div
       ref={containerRef}
       className="h-72 w-full overflow-hidden rounded-xl bg-[#EFECE3]"
+      data-lenis-prevent
       role="region"
       aria-label="Bản đồ khu vực khám phá"
     />
