@@ -8,7 +8,7 @@ import type { TourDetailDto, TourScheduleDto } from '../types/tour';
 import { describeCancellationRules } from '../services/tourDetailResponse';
 import { formatDateDisplay, formatDateTimeVietnam, formatVndPrice } from '../utils/tourQuery';
 import { summarizeTourCancellation } from '../utils/tourRouteMap';
-import { TourItinerarySection } from './TourItinerarySection';
+import { summarizeTourItinerary, TourItinerarySection } from './TourItinerarySection';
 import { ROUTES } from '@/lib/routes';
 import {
   canAccessTravelerActions,
@@ -61,6 +61,8 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
     selectedSchedule?.bookable !== undefined ? selectedSchedule.meetingPoint : tour.meetingPoint;
   const cancellationLines = tour.cancellationRules ? describeCancellationRules(tour.cancellationRules) : [];
   const cancellationSummary = summarizeTourCancellation(tour.cancellationRules);
+
+  const { totalStops, formattedVisitDuration } = summarizeTourItinerary(tour.itinerary);
 
   const showSelfGuidedLink = canAccessTravelerActions(
     userContext ? 'authenticated' : 'unauthenticated',
