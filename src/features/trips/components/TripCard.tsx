@@ -117,15 +117,31 @@ export function TripCard({ item, onOpenDetail, isDemo = false }: TripCardProps) 
               )}
             </div>
           ) : (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5B6E69]">
-              <span className="font-medium text-[#1C2928]">
-                {tripReviewEn.tripHistory.card.bookingCode(item.bookingCode)}
-              </span>
-              <span className="text-[#DCE2DD]" aria-hidden="true">·</span>
-              <span>{tripReviewEn.tripHistory.card.participantCount(item.participantCount)}</span>
-              <span className="text-[#DCE2DD]" aria-hidden="true">·</span>
-              <span className="font-bold text-[#1C2928]">{formatVnd(item.totalAmount)}</span>
-            </div>
+            <>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5B6E69]">
+                <span className="font-medium text-[#1C2928]">
+                  {tripReviewEn.tripHistory.card.bookingCode(item.bookingCode)}
+                </span>
+                <span className="text-[#DCE2DD]" aria-hidden="true">·</span>
+                <span>{tripReviewEn.tripHistory.card.participantCount(item.participantCount)}</span>
+                <span className="text-[#DCE2DD]" aria-hidden="true">·</span>
+                <span className="font-bold text-[#1C2928]">{formatVnd(item.totalAmount)}</span>
+                {item.status === 'DepositPaid' && item.remainingAmount !== undefined && (
+                  <>
+                    <span className="text-[#DCE2DD]" aria-hidden="true">·</span>
+                    <span className="font-semibold text-amber-800">
+                      Còn lại {formatVnd(item.remainingAmount)}
+                      {item.balanceDueAtUtc ? ` (hạn ${formatTripDate(item.balanceDueAtUtc)})` : ''}
+                    </span>
+                  </>
+                )}
+              </div>
+              {item.status === 'DepositPaid' && (
+                <p className="mt-1 text-[11px] text-[#5B6E69]">
+                  Vé điện tử QR sẽ được mở sau khi tất toán số dư.
+                </p>
+              )}
+            </>
           )}
         </div>
 
@@ -143,6 +159,17 @@ export function TripCard({ item, onOpenDetail, isDemo = false }: TripCardProps) 
               <span>{tripReviewEn.actions.viewItinerary}</span>
             </Link>
           )}
+
+          {item.kind === 'commerceBooking' &&
+            (item.actions.canPayBalance === true || item.status === 'DepositPaid') &&
+            !isDemo && (
+              <Link
+                href={ROUTES.bookingPay(item.id)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#174B4A]"
+              >
+                <span>Thanh toán số dư</span>
+              </Link>
+            )}
 
           {ticketId !== null && (
             <Link href={ROUTES.account.ticket(ticketId)} className={SOFT_ACTION}>

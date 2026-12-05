@@ -16,6 +16,10 @@ export const PAYMENT_ERROR_MESSAGES: Record<string, string> = {
     'Đơn đặt tour không ở trạng thái hợp lệ để thanh toán.',
   PAYMENT_BOOKING_EXPIRED:
     'Đơn đặt tour đã hết hạn giữ chỗ. Vui lòng đặt lại tour mới.',
+  PAYMENT_BOOKING_CUTOFF_REACHED:
+    'Không thể thanh toán trong vòng 72 giờ trước giờ khởi hành. Đơn đặt chỗ của bạn đã được hủy.',
+  PAYMENT_BALANCE_DEADLINE_PASSED:
+    'Đã quá hạn tất toán số dư cho đơn đặt tour này.',
   PAYMENT_NOT_FOUND: 'Không tìm thấy thông tin giao dịch thanh toán.',
   PAYMENT_MOCK_DISABLED:
     'Cổng thanh toán giả lập không khả dụng trong môi trường hiện tại.',

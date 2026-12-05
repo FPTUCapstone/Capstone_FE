@@ -22,6 +22,19 @@ function formatCurrency(amount: number, currency: string = 'VND'): string {
   }).format(amount);
 }
 
+function formatDateTime(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
+}
+
 /**
  * UC-28 Make Electronic Payment — entry point.
  * Calls createOrReusePayment(bookingId) to receive the authoritative checkoutUrl.
@@ -59,19 +72,35 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
     };
   }, [bookingId, isDemo]);
 
-  // Countdown is derived from server paymentExpiresAt
+  const isBalancePhase = booking?.bookingStatus === 'DepositPaid';
+  const dueAmount = isBalancePhase
+    ? (booking?.remainingAmount ?? booking?.balanceAmount ?? booking?.amount ?? 0)
+    : (booking?.amount ??
+      (booking?.paymentPlan === 'Deposit' ? booking?.depositAmount : undefined) ??
+      0);
+  const deadlineIso = isBalancePhase
+    ? (booking?.balanceDueAtUtc ?? booking?.paymentLinkExpiresAtUtc ?? '')
+    : (booking?.bookingPaymentExpiresAtUtc ?? '');
+
+  // Countdown is derived from server deadline (initial hold or balance due date)
   useEffect(() => {
     if (!booking) return;
-    const expiryMs = new Date(booking.bookingPaymentExpiresAtUtc ?? '').getTime();
+    const expiryMs = new Date(deadlineIso).getTime();
     const tick = () => {
+      if (Number.isNaN(expiryMs)) {
+        setSecondsRemaining(60);
+        setIsExpired(false);
+        return;
+      }
       const remainingMs = expiryMs - Date.now();
       setSecondsRemaining(Math.max(0, Math.floor(remainingMs / 1000)));
       if (remainingMs <= 0) setIsExpired(true);
     };
     tick();
+    if (Number.isNaN(expiryMs)) return;
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [booking]);
+  }, [booking, deadlineIso]);
 
   useEffect(() => {
     if (!isExpired || !booking || expiryRefreshRequested.current) return;
@@ -150,7 +179,11 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
     );
   }
 
-  if (booking.bookingStatus !== 'PendingPayment' && booking.bookingStatus !== 'Expired') {
+  if (
+    booking.bookingStatus !== 'PendingPayment' &&
+    booking.bookingStatus !== 'DepositPaid' &&
+    booking.bookingStatus !== 'Expired'
+  ) {
     const stopped = booking.bookingStatus === 'Interrupted';
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center font-sans" lang="vi">
@@ -188,10 +221,10 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
           </div>
           <div className="text-right">
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-              Chờ thanh toán
+              {isBalancePhase ? 'Chờ tất toán số dư' : 'Chờ thanh toán'}
             </span>
             <p className="text-2xl font-black text-[#103B39] mt-1">
-              {formatCurrency(booking.amount ?? 0, booking.currency ?? 'VND')}
+              {formatCurrency(dueAmount, booking.currency ?? 'VND')}
             </p>
           </div>
         </div>
@@ -199,7 +232,23 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
         {isExpired ? (
           <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-center text-xs text-red-800 flex items-center justify-center gap-2 mt-3">
             <span className="material-symbols-outlined text-red-600 text-sm">error</span>
-            <span>Thời gian giữ chỗ đã hết. Vui lòng đặt lại tour để tiếp tục.</span>
+            <span>
+              {isBalancePhase
+                ? 'Đã quá hạn tất toán số dư cho đơn đặt cọc này.'
+                : 'Thời gian giữ chỗ đã hết. Vui lòng đặt lại tour để tiếp tục.'}
+            </span>
+          </div>
+        ) : isBalancePhase ? (
+          <div className="rounded-xl bg-teal-50/80 border border-teal-200 p-3 text-center text-xs text-teal-900 flex items-center justify-center gap-2 mt-3">
+            <span className="material-symbols-outlined text-teal-700 text-sm">event</span>
+            <span>
+              Đã đặt cọc{' '}
+              <strong>
+                {formatCurrency(booking.paidAmount ?? booking.depositAmount ?? 0, booking.currency ?? 'VND')}
+              </strong>
+              . Hạn tất toán số dư:{' '}
+              <strong className="font-mono font-bold">{formatDateTime(deadlineIso)}</strong>
+            </span>
           </div>
         ) : (
           <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3 text-center text-xs text-amber-900 flex items-center justify-center gap-2 mt-3">
@@ -274,7 +323,8 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
             ) : (
               <>
                 <span>
-                  Thanh toán {formatCurrency(booking.amount ?? 0, booking.currency ?? 'VND')} ngay
+                  {isBalancePhase ? 'Thanh toán số dư ' : 'Thanh toán '}
+                  {formatCurrency(dueAmount, booking.currency ?? 'VND')} ngay
                 </span>
                 <span className="material-symbols-outlined text-base">lock</span>
               </>

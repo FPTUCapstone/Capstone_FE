@@ -118,6 +118,14 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : invalid();
 }
 
+function optionalMoney(value: unknown): number | undefined {
+  return value === null || value === undefined ? undefined : money(value);
+}
+
+function optionalText(value: unknown): string | undefined {
+  return value === null || value === undefined ? undefined : text(value);
+}
+
 function actions(value: unknown): TripActions {
   const source = fields(value);
   return {
@@ -125,6 +133,7 @@ function actions(value: unknown): TripActions {
     canViewETicket: bool(source.canViewETicket),
     ticketId: nullableIdentity(source.ticketId),
     canViewRefund: bool(source.canViewRefund),
+    ...(source.canPayBalance !== undefined ? { canPayBalance: bool(source.canPayBalance) } : {}),
   };
 }
 
@@ -143,6 +152,13 @@ function bookingItem(source: Fields): BookingTripItem {
   const id = identity(source.id);
   const record = fields(source.reviewableRecord);
   if (record.kind !== 'commerceBooking' || identity(record.id) !== id) invalid();
+  const paymentPlan = optionalText(source.paymentPlan);
+  const paymentStatus = optionalText(source.paymentStatus);
+  const depositAmount = optionalMoney(source.depositAmount);
+  const balanceAmount = optionalMoney(source.balanceAmount);
+  const paidAmount = optionalMoney(source.paidAmount);
+  const remainingAmount = optionalMoney(source.remainingAmount);
+  const balanceDueAtUtc = optionalInstant(source.balanceDueAtUtc);
   return {
     kind: 'commerceBooking',
     id,
@@ -154,6 +170,13 @@ function bookingItem(source: Fields): BookingTripItem {
     bookingCode: text(source.bookingCode),
     participantCount: integer(source.participantCount, 0),
     totalAmount: money(source.totalAmount),
+    ...(paymentPlan === 'Full' || paymentPlan === 'Deposit' ? { paymentPlan } : {}),
+    ...(paymentStatus !== undefined ? { paymentStatus } : {}),
+    ...(depositAmount !== undefined ? { depositAmount } : {}),
+    ...(balanceAmount !== undefined ? { balanceAmount } : {}),
+    ...(paidAmount !== undefined ? { paidAmount } : {}),
+    ...(remainingAmount !== undefined ? { remainingAmount } : {}),
+    ...(balanceDueAtUtc !== undefined ? { balanceDueAtUtc } : {}),
     reviewableRecord: { kind: 'commerceBooking', id },
     actions: actions(source.actions),
     review: reviewState(source.review),
