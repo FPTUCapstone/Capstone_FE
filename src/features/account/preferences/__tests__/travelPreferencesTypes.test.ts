@@ -37,6 +37,20 @@ describe('parseTravelPreferenceOptions', () => {
     expect(options.interests).toEqual(validOptions.interests);
   });
 
+  it('accepts Vietnamese labels on legacy and dynamic catalog keys', () => {
+    const options = parseTravelPreferenceOptions({
+      ...validOptions,
+      interests: [
+        { key: 'culinary', source: 'Category', label: 'Ẩm thực' },
+        { key: 'Hải sản', source: 'Tag', label: 'Hải sản' },
+      ],
+    });
+    expect(options.interests).toEqual([
+      { key: 'culinary', source: 'Category', label: 'Ẩm thực' },
+      { key: 'Hải sản', source: 'Tag', label: 'Hải sản' },
+    ]);
+  });
+
   it('accepts an empty interest catalogue', () => {
     expect(parseTravelPreferenceOptions({ ...validOptions, interests: [] }).interests).toEqual([]);
   });
