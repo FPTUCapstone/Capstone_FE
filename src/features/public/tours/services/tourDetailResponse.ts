@@ -323,6 +323,8 @@ export function mapTourDetailResponse(wire: TourDetailWire): TourDetailDto {
       poiId: item.poi.poiId,
       poiName: item.poi.name,
       address: item.poi.address ?? undefined,
+      latitude: item.poi.latitude,
+      longitude: item.poi.longitude,
       plannedTime: item.plannedTime ?? undefined,
       stayDurationMinutes: item.stayDurationMinutes,
       notes: item.notes ?? undefined,
