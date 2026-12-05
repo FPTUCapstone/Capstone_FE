@@ -152,4 +152,40 @@ describe('CreateSchedulingRequestPage (/plan - UC-10)', () => {
 
     expect(mocks.replace).toHaveBeenCalledWith(destination);
   });
+
+  it('redirects onboarding TourOperator directly to contract or application without double bouncing through /partner', () => {
+    mockUseWebSession.mockReturnValue({
+      status: 'authenticated',
+      context: {
+        userId: 5,
+        email: 'awaiting@tripmate.vn',
+        fullName: 'Pending Contract Operator',
+        role: 'TourOperator',
+        status: 'Active',
+        applicationStatus: 'Approved',
+        onboardingState: 'AwaitingSignature',
+        accessToken: 'op-token',
+      },
+    });
+    const { unmount } = render(<CreateSchedulingRequestPage />);
+    expect(mocks.replace).toHaveBeenCalledWith('/partner/contract');
+    unmount();
+
+    vi.clearAllMocks();
+    mockUseWebSession.mockReturnValue({
+      status: 'authenticated',
+      context: {
+        userId: 6,
+        email: 'review@tripmate.vn',
+        fullName: 'Pending Review Operator',
+        role: 'TourOperator',
+        status: 'Active',
+        applicationStatus: 'PendingApproval',
+        onboardingState: 'AwaitingReview',
+        accessToken: 'op-token-2',
+      },
+    });
+    render(<CreateSchedulingRequestPage />);
+    expect(mocks.replace).toHaveBeenCalledWith('/partner/application');
+  });
 });

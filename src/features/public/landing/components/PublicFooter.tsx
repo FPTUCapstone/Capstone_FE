@@ -1,11 +1,28 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ScrollReveal } from '@/components/ui/ScrollReveal';
+import {
+  canAccessTravelerActions,
+  getRoleDisplayLabel,
+  getWorkspaceActionMeta,
+} from '@/features/auth/routing/roleNavigation';
+import { useAuthContext } from '@/features/auth/session/useAuthContext';
 import { ROUTES } from '@/lib/routes';
+import { BecomePartnerDialog } from './BecomePartnerDialog';
 
 export function PublicFooter() {
+  const authContext = useAuthContext();
+  const [becomePartnerOpen, setBecomePartnerOpen] = useState(false);
+
+  const isAuthenticated = Boolean(authContext);
+  const isTraveler = authContext?.role === 'Traveler';
+  const isTourOperator = authContext?.role === 'TourOperator';
+  const showPlanLink = canAccessTravelerActions(isAuthenticated ? 'authenticated' : 'unauthenticated', authContext);
+  const workspaceAction = authContext ? getWorkspaceActionMeta(authContext) : null;
+
   return (
     <footer className="border-t border-[#174B4A]/30 bg-[#0C2423] text-slate-300 px-4 py-14 sm:px-8">
       <ScrollReveal animation="fade-up">
@@ -52,11 +69,13 @@ export function PublicFooter() {
                     Tour kiểm duyệt bản địa
                   </Link>
                 </li>
-                <li>
-                  <Link href={ROUTES.plan} className="hover:text-teal-300 transition">
-                    Lập lịch trình thông minh (CSP)
-                  </Link>
-                </li>
+                {showPlanLink && (
+                  <li>
+                    <Link href={ROUTES.plan} className="hover:text-teal-300 transition">
+                      Lập lịch trình thông minh (CSP)
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <Link href={ROUTES.about} className="hover:text-teal-300 transition">
                     Về TripMate &amp; Sứ mệnh
@@ -80,7 +99,7 @@ export function PublicFooter() {
               </ul>
             </div>
 
-            {/* Col 3: Hỗ trợ & Khách hàng */}
+            {/* Col 3: Hỗ trợ & Điều hướng */}
             <div>
               <h4 className="font-bold text-xs uppercase tracking-wider text-white mb-4">
                 Hỗ trợ &amp; Điều hướng
@@ -96,65 +115,153 @@ export function PublicFooter() {
                     Ứng dụng di động TripMate
                   </Link>
                 </li>
-                <li>
-                  <Link href={ROUTES.signIn} className="hover:text-teal-300 transition">
-                    Đăng nhập du khách
-                  </Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.admin.login} className="hover:text-teal-300 transition">
-                    Cổng quản trị viên
-                  </Link>
-                </li>
+                {!isAuthenticated ? (
+                  <>
+                    <li>
+                      <Link href={ROUTES.signIn} className="hover:text-teal-300 transition">
+                        Đăng nhập du khách
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={ROUTES.admin.login} className="hover:text-teal-300 transition">
+                        Cổng quản trị viên
+                      </Link>
+                    </li>
+                  </>
+                ) : isTraveler ? (
+                  <>
+                    <li>
+                      <Link href={ROUTES.account.profile} className="hover:text-teal-300 transition">
+                        Tài khoản của tôi
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href={ROUTES.myItineraries} className="hover:text-teal-300 transition">
+                        Lịch trình của tôi
+                      </Link>
+                    </li>
+                  </>
+                ) : workspaceAction ? (
+                  <li>
+                    <Link href={workspaceAction.href} className="hover:text-teal-300 transition">
+                      {workspaceAction.label}
+                    </Link>
+                  </li>
+                ) : null}
               </ul>
             </div>
 
-            {/* Col 4: Hợp tác cùng TripMate (Guest Partner Onboarding Hub) */}
+            {/* Col 4: Role-Aware Partner / Workspace Hub */}
             <div className="rounded-2xl border border-white/10 bg-[#103B39]/70 p-5 backdrop-blur-xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="material-symbols-outlined text-lg text-teal-400" aria-hidden="true">
-                    handshake
-                  </span>
-                  <h4 className="font-bold text-xs uppercase tracking-wider text-white">
-                    Hợp tác cùng TripMate
-                  </h4>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Dành cho doanh nghiệp lữ hành và nhà tổ chức trải nghiệm bản địa tại Đà Nẵng, Hội An, Huế.
-                </p>
-              </div>
+              {!isAuthenticated ? (
+                <>
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="material-symbols-outlined text-lg text-teal-400" aria-hidden="true">
+                        handshake
+                      </span>
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-white">
+                        Hợp tác cùng TripMate
+                      </h4>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Dành cho doanh nghiệp lữ hành và nhà tổ chức trải nghiệm bản địa tại Đà Nẵng, Hội An, Huế.
+                    </p>
+                  </div>
 
-              <div className="pt-4 space-y-2">
-                <Link
-                  href={ROUTES.partner.register}
-                  className="inline-flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#174B4A] hover:bg-[#103B39] text-white text-xs font-bold py-2.5 px-4 shadow-sm transition border border-[#174B4A]/60"
-                >
-                  <span>Trở thành đối tác</span>
-                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </Link>
+                  <div className="pt-4 space-y-2">
+                    <Link
+                      href={ROUTES.partner.register}
+                      className="inline-flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#174B4A] hover:bg-[#103B39] text-white text-xs font-bold py-2.5 px-4 shadow-sm transition border border-[#174B4A]/60"
+                    >
+                      <span>Trở thành đối tác</span>
+                      <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                        arrow_forward
+                      </span>
+                    </Link>
 
-                <Link
-                  href={ROUTES.signIn}
-                  className="inline-flex items-center justify-center gap-1.5 w-full rounded-xl border border-slate-700 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold py-2 px-4 transition"
-                >
-                  <span>Đăng nhập đối tác</span>
-                </Link>
+                    <Link
+                      href={ROUTES.signIn}
+                      className="inline-flex items-center justify-center gap-1.5 w-full rounded-xl border border-slate-700 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold py-2 px-4 transition"
+                    >
+                      <span>Đăng nhập đối tác</span>
+                    </Link>
 
-                <div className="text-center pt-1">
-                  <Link
-                    href={ROUTES.partner.application}
-                    className="text-[11px] text-slate-400 hover:text-teal-300 transition inline-flex items-center gap-1"
-                  >
-                    <span>Tra cứu hồ sơ đăng ký</span>
-                    <span className="material-symbols-outlined text-xs" aria-hidden="true">
-                      open_in_new
-                    </span>
-                  </Link>
-                </div>
-              </div>
+                    <div className="text-center pt-1">
+                      <Link
+                        href={ROUTES.partner.application}
+                        className="text-[11px] text-slate-400 hover:text-teal-300 transition inline-flex items-center gap-1"
+                      >
+                        <span>Tra cứu hồ sơ đăng ký</span>
+                        <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                          open_in_new
+                        </span>
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              ) : isTraveler ? (
+                <>
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="material-symbols-outlined text-lg text-teal-400" aria-hidden="true">
+                        handshake
+                      </span>
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-white">
+                        Hợp tác cùng TripMate
+                      </h4>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Bạn muốn đăng ký làm Đơn vị điều hành tour? Hồ sơ đối tác sử dụng tài khoản doanh nghiệp riêng biệt với tài khoản Du khách.
+                    </p>
+                  </div>
+
+                  <div className="pt-4 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setBecomePartnerOpen(true)}
+                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 w-full rounded-xl bg-[#174B4A] hover:bg-[#103B39] text-white text-xs font-bold py-2.5 px-4 shadow-sm transition border border-[#174B4A]/60"
+                    >
+                      <span>Trở thành đối tác</span>
+                      <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                        arrow_forward
+                      </span>
+                    </button>
+                  </div>
+                </>
+              ) : workspaceAction ? (
+                <>
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="material-symbols-outlined text-lg text-teal-400" aria-hidden="true">
+                        {workspaceAction.icon}
+                      </span>
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-white">
+                        {isTourOperator ? 'Không gian đối tác' : 'Không gian làm việc'}
+                      </h4>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Bạn đang đăng nhập với vai trò{' '}
+                      <strong className="text-slate-200">
+                        {getRoleDisplayLabel(authContext!.role)}
+                      </strong>
+                      . Quay lại cổng vận hành để tiếp tục công việc.
+                    </p>
+                  </div>
+
+                  <div className="pt-4 space-y-2">
+                    <Link
+                      href={workspaceAction.href}
+                      className="inline-flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#174B4A] hover:bg-[#103B39] text-white text-xs font-bold py-2.5 px-4 shadow-sm transition border border-[#174B4A]/60"
+                    >
+                      <span>{workspaceAction.label}</span>
+                      <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                        arrow_forward
+                      </span>
+                    </Link>
+                  </div>
+                </>
+              ) : null}
             </div>
           </div>
 
@@ -171,6 +278,13 @@ export function PublicFooter() {
           </div>
         </div>
       </ScrollReveal>
+
+      {becomePartnerOpen && (
+        <BecomePartnerDialog
+          open={becomePartnerOpen}
+          onClose={() => setBecomePartnerOpen(false)}
+        />
+      )}
     </footer>
   );
 }

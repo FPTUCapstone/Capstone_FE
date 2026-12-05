@@ -316,4 +316,65 @@ describe('TourDetailView (demo data)', () => {
     expect(screen.getByText('Cáp treo')).toBeTruthy();
     expect(screen.getByText('Ngắm cảnh trên đỉnh núi')).toBeTruthy();
   });
+
+  it('hides booking CTA and renders role-aware workspace link for non-Traveler roles', () => {
+    render(
+      <TourDetailView
+        tour={realTourDetailViewModel()}
+        isAuthenticated
+        userContext={{
+          role: 'TourOperator',
+          applicationStatus: 'Approved',
+          onboardingState: 'AwaitingSignature',
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole('link', { name: /Đặt tour ngay/i })).toBeNull();
+    expect(screen.getByText(/Đặt tour chỉ áp dụng cho tài khoản Du khách/i)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Ký hợp đồng đối tác/i }).getAttribute('href')).toBe(
+      '/partner/contract',
+    );
+    // Self-guided /plan cross-link is hidden for non-Traveler roles
+    expect(screen.queryByRole('link', { name: /Lập lịch trình riêng/i })).toBeNull();
+  });
+
+  it('links numeric POI stops to /pois/[id], displays truthful cancellation summary, and filters multi-day itinerary', () => {
+    const multiDayTour = realTourDetailViewModel((wire) => {
+      const itinerary = wire.itinerary as Array<Record<string, unknown>>;
+      itinerary.push({
+        dayNo: 2,
+        items: [
+          {
+            sequenceNo: 1,
+            poi: { poiId: '202', name: 'Bà Nà Hills', address: 'Hòa Vang', latitude: 15.9977, longitude: 107.988 },
+            plannedTime: '08:00',
+            stayDurationMinutes: 180,
+            notes: 'Cáp treo | Ngắm Cầu Vàng',
+          },
+        ],
+      });
+    });
+
+    render(<TourDetailView tour={multiDayTour} />);
+
+    // Scope clarity & truthful cancellation summary
+    expect(screen.getByText('Tour trọn gói có hướng dẫn')).toBeTruthy();
+    expect(screen.getByText('Miễn phí trước 30 ngày')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Lập lịch trình riêng/i }).getAttribute('href')).toBe('/plan');
+
+    // Numeric POI stops link directly to POI detail
+    const itinerary = screen.getByRole('region', { name: /Lịch Trình Chi Tiết/i });
+    expect(within(itinerary).getByRole('link', { name: 'Phố cổ Hội An' }).getAttribute('href')).toBe('/pois/100');
+    expect(within(itinerary).getByRole('link', { name: 'Bà Nà Hills' }).getAttribute('href')).toBe('/pois/202');
+
+    // Day filter pill narrows timeline to Day 2
+    fireEvent.click(within(itinerary).getByRole('button', { name: /Ngày 2 · 1 điểm/i }));
+    expect(within(itinerary).getByRole('link', { name: 'Bà Nà Hills' })).toBeTruthy();
+    expect(within(itinerary).queryByRole('link', { name: 'Phố cổ Hội An' })).toBeNull();
+
+    // Switching back to All restores Day 1 stops
+    fireEvent.click(within(itinerary).getByRole('button', { name: /Tất cả \(3 điểm\)/i }));
+    expect(within(itinerary).getByRole('link', { name: 'Phố cổ Hội An' })).toBeTruthy();
+  });
 });
