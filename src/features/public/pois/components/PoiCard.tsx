@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import type { PoiSummary } from '../types/poi';
-import { getPoiCategoryVisual } from '../utils/poiCategoryVisuals';
+import { getPoiCategoryLabel, getPoiCategoryVisual } from '../utils/poiCategoryVisuals';
 import { formatDuration, formatReviewCount } from '../utils/poiPresentation';
 import { PoiCategoryIcon } from './PoiCategoryIcon';
 import { PoiImage } from './PoiImage';
@@ -14,6 +14,7 @@ export interface PoiCardProps {
 
 export function PoiCard({ poi, isSelected = false, onSelect }: PoiCardProps) {
   const categoryVisual = getPoiCategoryVisual(poi.categoryName);
+  const categoryLabel = getPoiCategoryLabel(poi.categoryName);
 
   function handleCardClick() {
     onSelect?.(poi);
@@ -35,7 +36,7 @@ export function PoiCard({ poi, isSelected = false, onSelect }: PoiCardProps) {
         <PoiImage
           src={poi.thumbnailUrl}
           alt={poi.name}
-          categoryName={poi.categoryName}
+          categoryName={categoryLabel}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
         <div className="absolute left-2.5 top-2.5 z-10">
@@ -58,7 +59,7 @@ export function PoiCard({ poi, isSelected = false, onSelect }: PoiCardProps) {
               className={`inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold ${categoryVisual.badgeClass}`}
             >
               <PoiCategoryIcon kind={categoryVisual.kind} className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{poi.categoryName}</span>
+              <span className="truncate">{categoryLabel}</span>
             </span>
 
             {poi.averageRating !== null ? (
