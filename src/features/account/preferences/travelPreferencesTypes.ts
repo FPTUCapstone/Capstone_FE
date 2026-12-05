@@ -43,6 +43,7 @@ export type PreferenceFieldErrors = Partial<Record<PreferenceField, string>>;
 export interface InterestOption {
   key: string;
   source: 'Category' | 'Tag';
+  label?: string;
 }
 
 export interface TravelPreferenceOptions {
@@ -126,7 +127,10 @@ export function parseTravelPreferenceOptions(value: unknown): TravelPreferenceOp
     ) {
       throw new PreferencesContractError('interest option is malformed');
     }
-    return { key: item.key, source: item.source };
+    if (item.label !== undefined && (typeof item.label !== 'string' || item.label.trim() === '')) {
+      throw new PreferencesContractError('interest option label is malformed');
+    }
+    return { key: item.key, source: item.source, ...(typeof item.label === 'string' ? { label: item.label } : {}) };
   });
 
   return {

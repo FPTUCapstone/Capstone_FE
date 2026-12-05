@@ -244,7 +244,7 @@ export function TravelPreferencesForm({
                       check
                     </span>
                   ) : null}
-                  {interestLabel(option.key)}
+                  {option.label ?? interestLabel(option.key)}
                 </button>
               );
             })}
