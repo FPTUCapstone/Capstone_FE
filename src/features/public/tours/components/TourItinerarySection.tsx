@@ -10,6 +10,18 @@ import { LazyItineraryMap } from '@/features/scheduling/components/maps/LazyMaps
 import { MARKER_COLORS } from '@/features/scheduling/utils/mapGeometry';
 import { ROUTE_LINE_COLOR } from '@/features/scheduling/components/maps/mapboxStyle';
 
+export function summarizeTourItinerary(itinerary: TourDetailDto['itinerary']) {
+  const totalStops = itinerary.reduce(
+    (sum, day) => sum + (day.stops?.length || day.activities.length), 0,
+  );
+  const totalMinutes = itinerary.reduce(
+    (sum, day) => sum + (day.stops ?? []).reduce(
+      (minutes, stop) => minutes + (stop.stayDurationMinutes || 0), 0,
+    ), 0,
+  );
+  return { totalStops, formattedVisitDuration: formatTourDurationMinutes(totalMinutes) };
+}
+
 function isNumericPoiId(poiId: string | undefined): boolean {
   return Boolean(poiId && /^[1-9]\d*$/.test(poiId));
 }
@@ -23,26 +35,7 @@ export function TourItinerarySection({ itinerary, selectedSchedule }: {
   const [highlightedStopId, setHighlightedStopId] = useState<number | null>(null);
   const [mapUnavailable, setMapUnavailable] = useState(false);
 
-  const totalStops = useMemo(
-    () =>
-      itinerary.reduce(
-        (sum, day) => sum + (day.stops?.length ? day.stops.length : day.activities.length),
-        0,
-      ),
-    [itinerary],
-  );
-
-  const totalStopMinutes = useMemo(
-    () =>
-      itinerary.reduce(
-        (sum, day) =>
-          sum + (day.stops ?? []).reduce((daySum, stop) => daySum + (stop.stayDurationMinutes || 0), 0),
-        0,
-      ),
-    [itinerary],
-  );
-  const formattedVisitDuration = formatTourDurationMinutes(totalStopMinutes);
-
+  const { totalStops, formattedVisitDuration } = summarizeTourItinerary(itinerary);
   const visibleItineraryDays = useMemo(
     () =>
       activeDayNumber === null
