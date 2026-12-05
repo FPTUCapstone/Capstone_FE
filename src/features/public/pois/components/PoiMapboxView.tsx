@@ -6,6 +6,7 @@ import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 import type { PoiSummary } from '../types/poi';
+import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { PoiImage } from './PoiImage';
 
 export interface PoiMapboxViewProps {
@@ -39,6 +40,7 @@ function checkWebGLSupported(): boolean {
 }
 
 function buildMarkerContent(poi: PoiSummary, isSelected: boolean): HTMLElement {
+  const categoryLabel = getPoiCategoryLabel(poi.categoryName);
   const container = document.createElement('div');
   container.className = 'poi-marker-container group relative flex items-center justify-center';
 
@@ -57,7 +59,7 @@ function buildMarkerContent(poi: PoiSummary, isSelected: boolean): HTMLElement {
 
   const categoryBadge = document.createElement('span');
   categoryBadge.className = 'rounded-md bg-[#103B39] px-2 py-0.5 text-white';
-  categoryBadge.textContent = poi.categoryName;
+  categoryBadge.textContent = categoryLabel;
   headerRow.appendChild(categoryBadge);
 
   if (poi.averageRating !== null) {
@@ -283,7 +285,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         const rootEl = existing.getElement();
         if (rootEl) {
           rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-          rootEl.setAttribute('aria-label', `${poi.name} - ${poi.categoryName}`);
+          rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
           rootEl.replaceChildren(buildMarkerContent(poi, isSelected));
         }
       } else {
@@ -291,7 +293,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         rootEl.className = 'poi-mapbox-marker-root cursor-pointer outline-none select-none';
         rootEl.setAttribute('role', 'button');
         rootEl.setAttribute('tabindex', '0');
-        rootEl.setAttribute('aria-label', `${poi.name} - ${poi.categoryName}`);
+        rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
         rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
         rootEl.setAttribute('data-poi-id', String(poi.id));
         rootEl.appendChild(buildMarkerContent(poi, isSelected));
@@ -399,7 +401,9 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
             <PoiImage
               src={selectedPoi.thumbnailUrl}
               alt={selectedPoi.name}
-              categoryName={selectedPoi.categoryName}
+              categoryName={selectedPoi.categoryName == null
+                ? selectedPoi.categoryName
+                : getPoiCategoryLabel(selectedPoi.categoryName)}
               compact
               className="h-[72px] w-[72px] shrink-0 rounded-xl sm:h-[82px] sm:w-[82px]"
             />
@@ -421,7 +425,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
                 {selectedPoi.address ?? 'Địa chỉ đang cập nhật'}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6E69]">
-                <span className="font-semibold text-[#30434c]">{selectedPoi.categoryName}</span>
+                <span className="font-semibold text-[#30434c]">{getPoiCategoryLabel(selectedPoi.categoryName)}</span>
                 <span className={`font-bold ${selectedPoi.isOpenNow ? 'text-[#174B4A]' : 'text-[#68767c]'}`}>
                   {selectedPoi.isOpenNow ? '● Đang mở cửa' : '○ Đã đóng'}
                 </span>

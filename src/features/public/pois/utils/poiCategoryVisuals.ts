@@ -75,6 +75,23 @@ const VISUALS: Record<PoiCategoryVisualKind, PoiCategoryVisual> = {
   },
 };
 
+const CATEGORY_LABELS_VI: Record<string, string> = {
+  beach: 'Bãi biển',
+  culture: 'Văn hóa',
+  'food & drink': 'Ẩm thực',
+  museum: 'Bảo tàng',
+  'natural attraction': 'Điểm tham quan tự nhiên',
+  nature: 'Thiên nhiên',
+  'theme park': 'Công viên chủ đề',
+  'water park': 'Công viên nước',
+};
+
+/** Localizes known canonical category names for display while preserving unknown names. */
+export function getPoiCategoryLabel(categoryName?: string | null): string {
+  if (categoryName == null) return '';
+  return CATEGORY_LABELS_VI[categoryName.trim().toLowerCase()] ?? categoryName;
+}
+
 export function resolvePoiCategoryKind(categoryName?: string | null): PoiCategoryVisualKind {
   const normalized = (categoryName ?? '').trim().toLowerCase();
   if (!normalized) return 'default';

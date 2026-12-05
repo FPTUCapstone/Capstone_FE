@@ -33,8 +33,8 @@ export const foodLabels: Record<FoodPreference, string> = {
 };
 
 /**
- * Fixed UC-09 interest contract. The key is the persisted/API value; display labels never cross
- * the API boundary. Add a Vietnamese map beside this one when Web enables locale switching.
+ * Fallback labels for the twelve legacy English interest keys. Dynamic catalogue labels come
+ * from the API; unknown keys remain visible as returned.
  */
 const interestLabels: Record<string, string> = {
   adventure: 'Adventure',
@@ -52,7 +52,7 @@ const interestLabels: Record<string, string> = {
 };
 
 export function interestLabel(key: string): string {
-  return interestLabels[key] ?? key;
+  return interestLabels[key.toLowerCase()] ?? key;
 }
 
 export function optionLabel<K extends string>(labels: Record<K, string>, key: K): string {

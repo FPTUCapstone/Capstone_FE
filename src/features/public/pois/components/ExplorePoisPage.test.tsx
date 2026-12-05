@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PoiApiError } from '../types/poi';
 import { fetchPoiCategories, fetchPois } from '../services/poiApi';
+import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { ExplorePoisPage } from './ExplorePoisPage';
 
 const push = vi.fn();
@@ -82,6 +83,19 @@ describe('ExplorePoisPage', () => {
     vi.mocked(fetchPoiCategories).mockResolvedValue(mockCategories);
   });
 
+  it('localizes canonical POI category names without guessing unknown category labels', () => {
+    expect(getPoiCategoryLabel('Beach')).toBe('Bãi biển');
+    expect(getPoiCategoryLabel('Culture')).toBe('Văn hóa');
+    expect(getPoiCategoryLabel('Food & Drink')).toBe('Ẩm thực');
+    expect(getPoiCategoryLabel('Museum')).toBe('Bảo tàng');
+    expect(getPoiCategoryLabel('Natural attraction')).toBe('Điểm tham quan tự nhiên');
+    expect(getPoiCategoryLabel('Nature')).toBe('Thiên nhiên');
+    expect(getPoiCategoryLabel('Theme park')).toBe('Công viên chủ đề');
+    expect(getPoiCategoryLabel('Water park')).toBe('Công viên nước');
+    expect(getPoiCategoryLabel('Danh lam & Di sản')).toBe('Danh lam & Di sản');
+    expect(getPoiCategoryLabel('Custom category')).toBe('Custom category');
+  });
+
   it('renders loaded POI items and displays result count', async () => {
     render(<ExplorePoisPage />);
     expect((await screen.findAllByText('Bãi biển Mỹ Khê')).length).toBeGreaterThan(0);
@@ -89,6 +103,19 @@ describe('ExplorePoisPage', () => {
     expect(screen.getByText('1–2 trong 2 địa điểm')).toBeTruthy();
     expect(screen.getAllByText('● Đang mở cửa').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('○ Đã đóng').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows Vietnamese category labels for canonical API names in chips and cards', async () => {
+    vi.mocked(fetchPoiCategories).mockResolvedValue([{ id: 2, name: 'Beach', poiCount: 42 }]);
+    vi.mocked(fetchPois).mockResolvedValue({
+      ...mockData,
+      items: mockData.items.map((poi) => ({ ...poi, categoryName: 'Beach' })),
+    });
+
+    render(<ExplorePoisPage />);
+
+    expect((await screen.findAllByText('Bãi biển')).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('Beach')).toBeNull();
   });
 
   it('submits search only after the form is submitted', async () => {
