@@ -81,6 +81,20 @@ describe('EditPoiPage (/admin/catalogue/points-of-interest/[id]/edit, Screen #18
     expect(mocks.updatePoiPage).not.toHaveBeenCalled();
   });
 
+  it('redirects a mustChangePassword session to /admin/first-password without rendering UpdatePoiPage (P2-TM228-2)', async () => {
+    mockSealedSession('Administrator');
+    mocks.verifyAdminSessionFromCookies.mockReturnValueOnce({
+      role: 'Administrator',
+      mustChangePassword: true,
+    } as never);
+
+    const element = await EditPoiPage({ params: Promise.resolve({ id: '42' }) });
+    render(element);
+
+    expect(mocks.redirect).toHaveBeenCalledWith('/admin/first-password');
+    expect(mocks.updatePoiPage).not.toHaveBeenCalled();
+  });
+
   it.each(['Staff', 'Administrator'] as const)(
     'allows %s and passes the exact string POI id into UpdatePoiPage',
     async (role) => {

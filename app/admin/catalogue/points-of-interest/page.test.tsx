@@ -104,6 +104,27 @@ describe('AdminPoiCatalogPage (/admin/catalogue/points-of-interest, Screen #16)'
     expect(mocks.loadPoiManagement).not.toHaveBeenCalled();
   });
 
+  it('redirects a mustChangePassword session to /admin/first-password without loading the catalogue (P2-TM228-2)', async () => {
+    const sealed = createAdminSessionSeal({
+      token: 'valid-backend-token',
+      role: 'Staff',
+      userId: 2,
+      mustChangePassword: true,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      secret: TEST_SECRET,
+    })!;
+    mocks.getCookie.mockImplementation((name: string) => {
+      if (name === ADMIN_ACCESS_TOKEN_COOKIE) return { value: 'valid-backend-token' };
+      if (name === ADMIN_SESSION_SEAL_COOKIE) return { value: sealed.seal };
+      return undefined;
+    });
+
+    await AdminPoiCatalogPage();
+
+    expect(mocks.redirect).toHaveBeenCalledWith('/admin/first-password');
+    expect(mocks.loadPoiManagement).not.toHaveBeenCalled();
+  });
+
   it.each(['Staff', 'Administrator'] as const)(
     'renders one shell and performs one client list load for a sealed %s session',
     async (role) => {
