@@ -222,7 +222,7 @@ describe('parseTripHistoryPage', () => {
 const bookingDetail = (over: Record<string, string> = {}) =>
   obj({
     ...bookingItem(),
-    tour: '{"title":"Hoi An Lantern Tour","destinationSummary":"Hoi An"}',
+    tour: '{"title":"Hoi An Lantern Tour","destinationSummary":"Hoi An","tourId":"9007199254740993"}',
     schedule:
       '{"startAtUtc":"2026-10-01T02:00:00+00:00","endAtUtc":"2026-10-01T10:00:00+00:00","meetingPoint":"Old Town gate"}',
     participants: '{"adult":2,"child":1,"infant":0}',
@@ -253,7 +253,7 @@ describe('parseTripDetail', () => {
     if (detail.kind !== 'commerceBooking') throw new Error('unreachable');
     expect(detail.id).toBe('123');
     expect(detail.actions.ticketId).toBe('77');
-    expect(detail.tour).toEqual({ title: 'Hoi An Lantern Tour', destinationSummary: 'Hoi An' });
+    expect(detail.tour).toEqual({ title: 'Hoi An Lantern Tour', destinationSummary: 'Hoi An', tourId: '9007199254740993' });
     expect(detail.schedule).toEqual({
       startAtUtc: '2026-10-01T02:00:00+00:00',
       endAtUtc: '2026-10-01T10:00:00+00:00',
