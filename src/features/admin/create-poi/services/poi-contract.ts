@@ -6,7 +6,8 @@ const validTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test
 const timeOnly = (value: string) => value.length === 5 ? `${value}:00` : value;
 
 const commercialCategories = new Set([
-  'hotel', 'khách sạn', 'vehicle', 'vehicle rental', 'thuê xe', 'restaurant', 'nhà hàng',
+  'hotel', 'khách sạn', 'vehicle', 'vehicle rental', 'vehiclerental', 'thuê xe', 'thuê phương tiện',
+  'restaurant', 'nhà hàng',
   'lưu trú', 'accommodation', 'resort', 'homestay',
   'food & drink', 'food and drink', 'ẩm thực', 'ăn uống', 'quán ăn', 'café', 'cafe', 'coffee',
 ]);

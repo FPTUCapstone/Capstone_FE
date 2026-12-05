@@ -33,7 +33,8 @@ export function AddPoiToItinerary({ poiId, accessToken }: { poiId: number; acces
     try {
       const result = await listMyItineraries(nextPage, PAGE_SIZE, { accessToken });
       const editable = result.items.filter((trip) =>
-        trip.canManage && trip.schedulingRequestId !== null && trip.openNavigationSessionId === null);
+        trip.canManage && trip.schedulingRequestId !== null && trip.openNavigationSessionId === null
+        && trip.status !== 'Completed' && trip.status !== 'Cancelled');
       setItineraries((previous) => nextPage === 1
         ? editable
         : [...previous, ...editable.filter((trip) => !previous.some((item) => item.itineraryId === trip.itineraryId))]);
@@ -52,7 +53,8 @@ export function AddPoiToItinerary({ poiId, accessToken }: { poiId: number; acces
     setError(null);
     try {
       const itinerary = await getItineraryById(Number(selectedId), { accessToken });
-      if (!itinerary.canManage || itinerary.isNavigationInProgress || itinerary.schedulingRequestId === null) {
+      if (!itinerary.canManage || itinerary.isNavigationInProgress || itinerary.schedulingRequestId === null
+        || itinerary.status === 'Completed' || itinerary.status === 'Cancelled') {
         setError('Lịch trình này hiện không thể chỉnh sửa.');
         return;
       }
