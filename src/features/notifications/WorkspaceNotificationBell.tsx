@@ -9,11 +9,20 @@ import { NotificationBell } from './NotificationBell';
 import { useNotificationInbox } from './useNotificationInbox';
 import type { NotificationInboxItem } from './types';
 
-function destination(role: AuthRole, item: NotificationInboxItem): string | undefined {
+const OPERATOR_TOUR_NOTIFICATION_TYPES = new Set([
+  'TourApproved',
+  'TourRejected',
+  'TourPendingChangeApproved',
+  'TourPendingChangeRejected',
+]);
+
+export function resolveNotificationHref(role: AuthRole, item: NotificationInboxItem): string | undefined {
   const id = item.relatedEntityId;
   if (role === 'Traveler' && item.relatedEntityType === 'Booking' && id) return ROUTES.bookingTicket(id);
-  if (role === 'TourOperator' && item.type === 'TourApproved' && item.relatedEntityType === 'Tour' && id) {
-    return OPERATOR_TOUR_ROUTES.edit(id);
+  if (role === 'TourOperator' && OPERATOR_TOUR_NOTIFICATION_TYPES.has(item.type)) {
+    if (item.relatedEntityType === 'Tour' && id) return OPERATOR_TOUR_ROUTES.edit(id);
+    if (item.relatedEntityType === 'TourPendingChangeSet') return OPERATOR_TOUR_ROUTES.list;
+    return OPERATOR_TOUR_ROUTES.list;
   }
   if (role === 'TourOperator' && item.relatedEntityType === 'PostTripComplaint' && id) return ROUTES.partner.postTripComplaint(id);
   if (role === 'ServiceProvider' && item.relatedEntityType === 'ServiceBooking' && id) return ROUTES.provider.bookingDetail(id);
@@ -38,7 +47,7 @@ export function WorkspaceNotificationBell({ role, consoleSessionKey }: { role: A
 
   async function open(item: NotificationInboxItem) {
     if (!item.isRead && !await inbox.markRead(item.id)) return;
-    const href = destination(role, item);
+    const href = resolveNotificationHref(role, item);
     if (href) router.push(href);
   }
 

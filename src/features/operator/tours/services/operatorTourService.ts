@@ -564,10 +564,10 @@ export function validateScheduleEntry(
  * Validates Tour Package creation payload per Report 3 §3.8.2.1 and BR-101, BR-22, BR-79.
  *
  * `pastDepartureScheduleIds`, when given, exempts those schedule ids from BR-22's "not in the
- * past" check (TM-82 backend spec §0/§6 — a past-departure schedule carried over unchanged by a
- * draft version of an Approved/Published tour is never re-validated against BR-22, since it is
- * neither new nor a future schedule being edited; §9 AC 8). Creation never passes this, since a
- * brand-new tour has no existing schedule to exempt.
+ * past / not today" check (TM-82 backend spec §0/§6 — an existing schedule departing on or before
+ * today carried over unchanged by a draft version of an Approved/Published tour is never
+ * re-validated against BR-22, since it is neither new nor a future schedule being edited; §9 AC 8).
+ * Creation never passes this, since a brand-new tour has no existing schedule to exempt.
  */
 export function validateCreateTourPackage(
   payload: CreateTourPackagePayload,
@@ -726,7 +726,7 @@ export function validateUpdateTourPackage(
   const today = vietnamToday();
   const pastDepartureScheduleIds = new Set(
     (currentTour.schedules ?? [])
-      .filter((schedule) => schedule.departureDate < today)
+      .filter((schedule) => schedule.departureDate <= today)
       .map((schedule) => schedule.id),
   );
   const errors = validateCreateTourPackage(payload, pastDepartureScheduleIds);
@@ -1288,13 +1288,17 @@ function toPendingChangeSaveBody(payload: UpdateTourPackagePayload): ApiPendingC
   };
 }
 
-function mapPendingChangeItineraryItem(item: ApiItineraryItem, index: number): TourPackageDto['itinerary'][number]['activities'][number] {
+function mapPendingChangeItineraryItem(
+  item: ApiItineraryItem,
+  index: number,
+  livePoiNames?: ReadonlyMap<number, string>,
+): TourPackageDto['itinerary'][number]['activities'][number] {
   const [transport = '', ...noteParts] = (item.notes ?? '').split(' | ');
   return {
     id: `${item.dayNo}-${item.sequenceNo}-${index}`,
     time: item.plannedTime?.slice(0, 5) ?? '',
     poiId: item.poiId,
-    poiName: item.poiName?.trim() || `POI #${item.poiId}`,
+    poiName: item.poiName?.trim() || livePoiNames?.get(item.poiId) || `POI #${item.poiId}`,
     stayDurationMinutes: item.stayDurationMinutes,
     transport: item.transportModeToNext !== undefined ? '' : transport,
     transportModeToNext: item.transportModeToNext ?? null,
@@ -1302,22 +1306,33 @@ function mapPendingChangeItineraryItem(item: ApiItineraryItem, index: number): T
   };
 }
 
-function mapPendingChangeSchedule(schedule: ApiPendingChangeScheduleItem): TourPackageDto['schedules'][number] {
+function mapPendingChangeSchedule(
+  schedule: ApiPendingChangeScheduleItem,
+  liveSchedulesById: ReadonlyMap<string, TourDepartureSchedule>,
+  timeZoneId: string,
+): TourPackageDto['schedules'][number] {
+  // A new proposed schedule (scheduleId: null) has no server id yet; give it a stable
+  // client-only one so the form can track it until the next save assigns a real id.
+  const id = schedule.scheduleId === null ? `sch-pending-${crypto.randomUUID()}` : String(schedule.scheduleId);
+  const liveSchedule = schedule.scheduleId === null ? undefined : liveSchedulesById.get(id);
+  const status = liveSchedule?.status ?? 'Scheduled';
   return {
-    // A new proposed schedule (scheduleId: null) has no server id yet; give it a stable
-    // client-only one so the form can track it until the next save assigns a real id.
-    id: schedule.scheduleId === null ? `sch-pending-${crypto.randomUUID()}` : String(schedule.scheduleId),
-    departureDate: dateOnly(schedule.startAtUtc),
-    returnDate: dateOnly(schedule.endAtUtc),
+    id,
+    departureDate: dateOnly(schedule.startAtUtc, timeZoneId),
+    returnDate: dateOnly(schedule.endAtUtc, timeZoneId),
     totalCapacity: schedule.totalCapacity,
-    reservedCapacity: 0, // Pending changes never carry a reserved-capacity figure of their own (spec §4).
+    // Pending changes do not carry live booking counts or completion state; reconcile from the live tour.
+    reservedCapacity: liveSchedule?.reservedCapacity ?? 0,
     meetingPoint: schedule.meetingPoint ?? undefined,
-    status: 'Scheduled',
+    meetingLatitude: schedule.meetingLatitude ?? null,
+    meetingLongitude: schedule.meetingLongitude ?? null,
+    isCompleted: liveSchedule ? (liveSchedule.isCompleted ?? status === 'Completed') : false,
+    status,
     minimumCapacity: schedule.minimumCapacity,
     adultPrice: schedule.adultPrice ?? undefined,
     childPrice: schedule.childPrice,
     infantPrice: schedule.infantPrice,
-    registrationDeadlineDate: schedule.registrationDeadlineAtUtc ? dateOnly(schedule.registrationDeadlineAtUtc) : '',
+    registrationDeadlineDate: schedule.registrationDeadlineAtUtc ? dateOnly(schedule.registrationDeadlineAtUtc, timeZoneId) : '',
     serverTerms: {
       startAtUtc: schedule.startAtUtc,
       endAtUtc: schedule.endAtUtc,
@@ -1338,10 +1353,23 @@ function mapPendingChangeSchedule(schedule: ApiPendingChangeScheduleItem): TourP
  * is reviewing it), not the live tour, which is the entire point of this flow (spec TM-82 §5.3).
  */
 function mapPendingChangeToDto(pendingChange: ApiPendingChange, liveTour: TourPackageDto): TourPackageDto {
+  const tz = pendingChange.timeZoneId || liveTour.timeZoneId || 'Asia/Ho_Chi_Minh';
+  const livePoiNames = new Map<number, string>();
+  for (const day of liveTour.itinerary ?? []) {
+    for (const activity of day.activities ?? []) {
+      const poiId = Number(activity.poiId);
+      if (Number.isSafeInteger(poiId) && poiId > 0 && activity.poiName?.trim()) {
+        livePoiNames.set(poiId, activity.poiName.trim());
+      }
+    }
+  }
+  const liveSchedulesById = new Map(
+    (liveTour.schedules ?? []).map((schedule) => [schedule.id, schedule]),
+  );
   const itinerary = new Map<number, TourPackageDto['itinerary'][number]>();
   pendingChange.itineraryItems.forEach((item, index) => {
     const day = itinerary.get(item.dayNo) ?? { dayNo: item.dayNo, activities: [] };
-    day.activities.push(mapPendingChangeItineraryItem(item, index));
+    day.activities.push(mapPendingChangeItineraryItem(item, index, livePoiNames));
     itinerary.set(item.dayNo, day);
   });
   return {
@@ -1371,7 +1399,7 @@ function mapPendingChangeToDto(pendingChange: ApiPendingChange, liveTour: TourPa
     rejectionReason: pendingChange.rejectionReason ?? undefined,
     submittedAtUtc: pendingChange.submittedAtUtc,
     itinerary: [...itinerary.values()].sort((a, b) => a.dayNo - b.dayNo),
-    schedules: pendingChange.schedules.map(mapPendingChangeSchedule),
+    schedules: pendingChange.schedules.map((schedule) => mapPendingChangeSchedule(schedule, liveSchedulesById, tz)),
     createdAt: pendingChange.createdAtUtc,
     updatedAt: pendingChange.updatedAtUtc,
     isDemo: false,
