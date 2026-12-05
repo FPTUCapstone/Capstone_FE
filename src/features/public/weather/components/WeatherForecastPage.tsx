@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { PageHeader } from '@/components/layout/PageHeader';
+import {
+  canAccessTravelerActions,
+  getWorkspaceActionMeta,
+} from '@/features/auth/routing/roleNavigation';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { PublicFooter } from '@/features/public/landing/components/PublicFooter';
 import { ROUTES } from '@/lib/routes';
@@ -57,6 +61,11 @@ export function WeatherForecastPage() {
     getServerAuthSnapshot,
   );
   const travelerUserId = authContext?.role === 'Traveler' ? authContext.userId : null;
+  const showPlanCta = canAccessTravelerActions(
+    authContext ? 'authenticated' : 'unauthenticated',
+    authContext,
+  );
+  const workspaceAction = authContext ? getWorkspaceActionMeta(authContext) : null;
 
   const urlLocation = useMemo(
     () => parseWeatherLocationFromSearchParams(searchParams),
@@ -330,15 +339,27 @@ export function WeatherForecastPage() {
                 </span>
               </button>
 
-              <Link
-                href={ROUTES.plan}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A]"
-              >
-                <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                  calendar_month
-                </span>
-                <span>Lập lịch trình</span>
-              </Link>
+              {showPlanCta ? (
+                <Link
+                  href={ROUTES.plan}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A]"
+                >
+                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                    calendar_month
+                  </span>
+                  <span>Lập lịch trình</span>
+                </Link>
+              ) : workspaceAction ? (
+                <Link
+                  href={workspaceAction.href}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A]"
+                >
+                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                    {workspaceAction.icon}
+                  </span>
+                  <span>{workspaceAction.shortLabel}</span>
+                </Link>
+              ) : null}
             </>
           }
         />
@@ -406,45 +427,47 @@ export function WeatherForecastPage() {
                 hourlyAvailableDates={hourlyAvailableDates}
               />
 
-              {/* Subtle Journey Planning Handoff Strip */}
-              <section
-                aria-label="Kết nối lịch trình du lịch"
-                className="flex flex-col justify-between gap-4 rounded-3xl border border-[#DCE2DD] bg-white px-5 py-4 shadow-2xs sm:flex-row sm:items-center sm:px-6"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F0EA] text-[#174B4A]">
-                    <span className="material-symbols-outlined text-xl" aria-hidden="true">
-                      explore
-                    </span>
+              {/* Subtle Journey Planning Handoff Strip (Guest & Traveler only) */}
+              {showPlanCta && (
+                <section
+                  aria-label="Kết nối lịch trình du lịch"
+                  className="flex flex-col justify-between gap-4 rounded-3xl border border-[#DCE2DD] bg-white px-5 py-4 shadow-2xs sm:flex-row sm:items-center sm:px-6"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F0EA] text-[#174B4A]">
+                      <span className="material-symbols-outlined text-xl" aria-hidden="true">
+                        explore
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#1C2928]">
+                        Sẵn sàng lên lịch trình cho {activeLocation.name}?
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#5B6E69]">
+                        Kết hợp dự báo thời tiết theo giờ với bộ lập lịch thông minh của TripMate để chọn điểm tham quan phù hợp.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-[#1C2928]">
-                      Sẵn sàng lên lịch trình cho {activeLocation.name}?
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[#5B6E69]">
-                      Kết hợp dự báo thời tiết theo giờ với bộ lập lịch thông minh của TripMate để chọn điểm tham quan phù hợp.
-                    </p>
-                  </div>
-                </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <Link
-                    href={ROUTES.pois}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
-                  >
-                    <span>Khám phá địa điểm</span>
-                  </Link>
-                  <Link
-                    href={ROUTES.plan}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
-                  >
-                    <span>Tạo lịch trình ngay</span>
-                    <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                      arrow_forward
-                    </span>
-                  </Link>
-                </div>
-              </section>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Link
+                      href={ROUTES.pois}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+                    >
+                      <span>Khám phá địa điểm</span>
+                    </Link>
+                    <Link
+                      href={ROUTES.plan}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
+                    >
+                      <span>Tạo lịch trình ngay</span>
+                      <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                        arrow_forward
+                      </span>
+                    </Link>
+                  </div>
+                </section>
+              )}
             </>
           ) : null}
         </div>

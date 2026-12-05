@@ -18,14 +18,27 @@ export function couponRouteDecision(context: WebAuthContext | null): CouponRoute
   if (context.role === 'Administrator') {
     return { action: 'redirect', href: ROUTES.admin.dashboard };
   }
+  if (context.role === 'Staff') {
+    return { action: 'redirect', href: ROUTES.admin.staffDashboard };
+  }
+  if (context.role === 'ServiceProvider') {
+    return { action: 'redirect', href: ROUTES.provider.bookings };
+  }
 
   // Fails closed if not TourOperator or not Active status
   if (context.role !== 'TourOperator' || context.status !== 'Active') {
     return { action: 'redirect', href: ROUTES.signIn };
   }
 
+  if (context.onboardingState === 'AwaitingSignature') {
+    return { action: 'redirect', href: ROUTES.partner.contract };
+  }
+
   // TourOperator requires approved application status and no unresolved application state
-  const isApproved = context.applicationStatus === 'Approved' && !context.applicationUnresolved;
+  const isApproved =
+    context.applicationStatus === 'Approved' &&
+    !context.applicationUnresolved &&
+    (context.onboardingState === undefined || context.onboardingState === 'Active');
   if (isApproved) {
     return { action: 'allow' };
   }

@@ -2,9 +2,21 @@
 
 import Link from 'next/link';
 import { ScrollReveal } from '@/components/ui/ScrollReveal';
+import {
+  canAccessTravelerActions,
+  getWorkspaceActionMeta,
+} from '@/features/auth/routing/roleNavigation';
+import { useAuthContext } from '@/features/auth/session/useAuthContext';
 import { ROUTES } from '@/lib/routes';
 
 export function AboutCtaSection() {
+  const authContext = useAuthContext();
+  const showPlanCta = canAccessTravelerActions(
+    authContext ? 'authenticated' : 'unauthenticated',
+    authContext,
+  );
+  const workspaceAction = authContext ? getWorkspaceActionMeta(authContext) : null;
+
   return (
     <section className="py-16 sm:py-24 bg-[#103B39] text-white px-4 sm:px-8 relative overflow-hidden border-t border-slate-800">
       {/* Background Ambience */}
@@ -31,15 +43,27 @@ export function AboutCtaSection() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href={ROUTES.plan}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#103B39] hover:bg-[#174B4A] text-white text-sm font-bold px-7 py-3 shadow-lg shadow-teal-900/50 transition cursor-pointer"
-            >
-              <span>Lập lịch trình ngay</span>
-              <span className="material-symbols-outlined text-base" aria-hidden="true">
-                calendar_month
-              </span>
-            </Link>
+            {showPlanCta ? (
+              <Link
+                href={ROUTES.plan}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#103B39] hover:bg-[#174B4A] text-white text-sm font-bold px-7 py-3 shadow-lg shadow-teal-900/50 transition cursor-pointer"
+              >
+                <span>Lập lịch trình ngay</span>
+                <span className="material-symbols-outlined text-base" aria-hidden="true">
+                  calendar_month
+                </span>
+              </Link>
+            ) : workspaceAction ? (
+              <Link
+                href={workspaceAction.href}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white text-[#103B39] hover:bg-[#F7F5EF] text-sm font-bold px-7 py-3 shadow-lg shadow-teal-900/50 transition cursor-pointer"
+              >
+                <span>{workspaceAction.label}</span>
+                <span className="material-symbols-outlined text-base" aria-hidden="true">
+                  arrow_forward
+                </span>
+              </Link>
+            ) : null}
 
             <Link
               href={ROUTES.pois}

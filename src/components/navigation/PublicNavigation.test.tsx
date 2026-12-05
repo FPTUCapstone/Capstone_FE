@@ -335,4 +335,67 @@ describe('PublicNavigation Partner Navigation v2.0 & Role dropdowns', () => {
     fireEvent.mouseDown(screen.getByTestId('outside-element'));
     expect(screen.queryByRole('menu', { name: publicNavigationEn.account.partnerMenuAria })).toBeNull();
   });
+
+  it('hides Smart Itinerary (/plan) for TourOperator, Administrator, Staff, and ServiceProvider while keeping it for Guest and Traveler', async () => {
+    mocks.webRefresh.mockRejectedValue({ status: 401, code: 'AUTH_TOKEN_INVALID' });
+    const { unmount } = render(<PublicNavigation locale="en" />);
+    expect(await screen.findByRole('link', { name: publicNavigationEn.links.smartItinerary })).toBeDefined();
+    unmount();
+
+    AuthStorage.accept(context({ role: 'Traveler' }), false);
+    const { unmount: unmountTraveler } = render(<PublicNavigation locale="en" />);
+    expect(screen.getByRole('link', { name: publicNavigationEn.links.smartItinerary })).toBeDefined();
+    unmountTraveler();
+
+    for (const role of ['TourOperator', 'Administrator', 'Staff', 'ServiceProvider'] as const) {
+      AuthStorage.accept(
+        context({
+          role,
+          ...(role === 'TourOperator'
+            ? { applicationStatus: 'Approved', onboardingState: 'AwaitingSignature' }
+            : {}),
+        }),
+        false,
+      );
+      const { unmount: unmountRole } = render(<PublicNavigation locale="en" />);
+      expect(screen.queryByRole('link', { name: publicNavigationEn.links.smartItinerary })).toBeNull();
+      unmountRole();
+    }
+  });
+
+  it('routes AwaitingSignature TourOperator dropdown to partner contract instead of partner dashboard', () => {
+    AuthStorage.accept(
+      context({
+        role: 'TourOperator',
+        fullName: 'Pending Contract Co',
+        applicationStatus: 'Approved',
+        onboardingState: 'AwaitingSignature',
+      }),
+      false,
+    );
+    render(<PublicNavigation locale="en" />);
+    const trigger = screen.getByRole('button', { name: publicNavigationEn.account.partnerMenuAria });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: publicNavigationEn.account.partnerMenuAria });
+    const contractLink = within(menu).getByRole('menuitem', {
+      name: new RegExp(publicNavigationEn.account.partnerContract, 'i'),
+    });
+    expect(contractLink.getAttribute('href')).toBe('/partner/contract');
+    expect(
+      within(menu).queryByRole('menuitem', {
+        name: new RegExp(publicNavigationEn.account.partnerWorkspace, 'i'),
+      }),
+    ).toBeNull();
+  });
+
+  it('routes Staff to /admin/staff and ServiceProvider to /provider/bookings', () => {
+    AuthStorage.accept(context({ role: 'Staff', fullName: 'Staff Minh' }), false);
+    const { unmount } = render(<PublicNavigation locale="en" />);
+    expect(screen.getByRole('link', { name: /Staff Minh/i }).getAttribute('href')).toBe('/admin/staff');
+    unmount();
+
+    AuthStorage.accept(context({ role: 'ServiceProvider', fullName: 'Hotel Provider' }), false);
+    render(<PublicNavigation locale="en" />);
+    expect(screen.getByRole('link', { name: /Hotel Provider/i }).getAttribute('href')).toBe('/provider/bookings');
+  });
 });

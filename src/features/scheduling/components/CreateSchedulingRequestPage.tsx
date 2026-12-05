@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { ROUTES } from '@/lib/routes';
 import { CreateSchedulingRequestForm } from './CreateSchedulingRequestForm';
 
@@ -16,14 +17,8 @@ export function CreateSchedulingRequestPage({ stayPoiId }: { stayPoiId?: number 
     if (status === 'unauthenticated') {
       const returnUrl = stayPoiId ? `${ROUTES.plan}?stayPoiId=${stayPoiId}` : ROUTES.plan;
       router.replace(`${ROUTES.signIn}?returnUrl=${encodeURIComponent(returnUrl)}`);
-    } else if (status === 'authenticated' && context?.role === 'TourOperator') {
-      router.replace(ROUTES.partner.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Administrator') {
-      router.replace(ROUTES.admin.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Staff') {
-      router.replace(ROUTES.admin.staffDashboard);
-    } else if (status === 'authenticated' && context?.role === 'ServiceProvider') {
-      router.replace(ROUTES.provider.dashboard);
+    } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      router.replace(getRoleWorkspaceDestination(context));
     }
   }, [status, context, router, stayPoiId]);
 
