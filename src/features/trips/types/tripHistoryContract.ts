@@ -105,6 +105,7 @@ export interface TripHistoryPage {
 }
 
 export interface TripTourInfo {
+  tourId?: string;
   title: string;
   destinationSummary: string;
 }

@@ -2,6 +2,14 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
+import { getTourDetail } from '@/features/public/tours/services/tourApi';
+import { TourItinerarySection } from '@/features/public/tours/components/TourItinerarySection';
+import type { TourDetailDto } from '@/features/public/tours/types/tour';
+import { getItineraryById } from '@/features/scheduling/services/schedulingApi';
+import { buildItineraryMapModel } from '@/features/scheduling/utils/mapGeometry';
+import { LazyItineraryMap } from '@/features/scheduling/components/maps/LazyMaps';
+import { getMapboxPublicToken } from '@/lib/mapboxToken';
+
 import { tripReviewEn } from '../resources/en';
 import { fetchTripDetail, TripHistoryClientError } from '../services/tripHistoryClient';
 import type {
@@ -78,6 +86,47 @@ function Section({
   );
 }
 
+function BookedTourItinerary({ tourId }: { tourId: string }) {
+  const [itinerary, setItinerary] = useState<TourDetailDto['itinerary']>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getTourDetail(tourId, { signal: controller.signal })
+      .then((tour) => { if (!controller.signal.aborted) setItinerary(tour.itinerary); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [tourId]);
+
+  if (failed) return <p>Lịch trình tour hiện không khả dụng.</p>;
+  if (!itinerary) return <p role="status">Đang tải lịch trình tour…</p>;
+  return <TourItinerarySection itinerary={itinerary} />;
+}
+
+function SavedItineraryMap({ itineraryId, token }: { itineraryId: string; token: string }) {
+  const [model, setModel] = useState<ReturnType<typeof buildItineraryMapModel>>();
+  const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getItineraryById(itineraryId)
+      .then((itinerary) => { if (active) setModel(buildItineraryMapModel(itinerary)); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [itineraryId]);
+
+  if (failed || model?.markers.length === 0) return <p>Bản đồ lộ trình hiện không khả dụng.</p>;
+  if (!model) return <p role="status">Đang tải bản đồ lộ trình…</p>;
+  return (
+    <section aria-label="Bản đồ lộ trình" className="overflow-hidden rounded-2xl border border-brand-border">
+      <h5 className="px-4 py-3 font-bold">Bản đồ lộ trình</h5>
+      <LazyItineraryMap token={token} model={model} highlightedItemId={selected}
+        onSelectItem={setSelected} onUnavailable={() => setFailed(true)} />
+    </section>
+  );
+}
+
 function BookingSections({
   detail,
   focus,
@@ -107,6 +156,7 @@ function BookingSections({
           <Row label={copy.meetingPointLabel}>{detail.schedule.meetingPoint}</Row>
         )}
       </Section>
+      {detail.tour.tourId && <BookedTourItinerary key={detail.tour.tourId} tourId={detail.tour.tourId} />}
       <Section heading={copy.participantsHeading}>
         <div className="space-y-1 py-1">
           {counts.map((text) => (
@@ -147,8 +197,10 @@ function BookingSections({
 }
 
 function ItinerarySections({ detail }: { detail: ItineraryTripDetail }) {
+  const token = getMapboxPublicToken();
   return (
     <>
+      {token && <SavedItineraryMap key={detail.id} itineraryId={detail.id} token={token} />}
       {detail.visitedCount !== undefined && (
         <p className="text-xs font-semibold text-[#5B6E69]">
           {tripReviewEn.tripHistory.card.visitedOf(detail.visitedCount, detail.stopCount)}
@@ -260,7 +312,7 @@ export function TripDetailDialog({ item, focus, allowDemo, onClose }: TripDetail
       aria-labelledby={titleId}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C2928]/45 p-4 backdrop-blur-xs"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DCE2DD] bg-white shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#DCE2DD] bg-white shadow-xl">
         <div className="flex items-start justify-between gap-4 border-b border-[#EDEAE1] px-6 py-4">
           <h4 id={titleId} className="text-base font-bold text-[#1C2928]">
             {displayTitle}
