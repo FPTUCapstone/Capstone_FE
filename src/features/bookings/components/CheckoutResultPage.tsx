@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { isBookingDemoAllowedInCurrentEnv } from '@/features/bookings/services/bookingApi';
 import { ROUTES } from '@/lib/routes';
 import { CheckoutResultView } from './CheckoutResultView';
@@ -120,11 +121,7 @@ export function CheckoutResultPage() {
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
-                href={
-                  context.role === 'TourOperator'
-                    ? ROUTES.partner.dashboard
-                    : ROUTES.admin.dashboard
-                }
+                href={getRoleWorkspaceDestination(context)}
                 className="rounded-xl bg-[#103B39] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#174B4A] transition"
               >
                 Về Không gian làm việc ({context.role})

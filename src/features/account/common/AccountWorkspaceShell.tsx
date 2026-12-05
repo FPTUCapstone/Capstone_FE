@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import {
   getTravelerProfile,
   TRAVELER_PROFILE_UPDATED_EVENT,
@@ -114,12 +115,8 @@ export function AccountWorkspaceShell({ children }: AccountWorkspaceShellProps) 
     if (status === 'unauthenticated') {
       const returnUrl = encodeURIComponent(pathname || ROUTES.account.profile);
       router.replace(`${ROUTES.signIn}?returnUrl=${returnUrl}`);
-    } else if (status === 'authenticated' && context?.role === 'TourOperator') {
-      router.replace(ROUTES.partner.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Administrator') {
-      router.replace(ROUTES.admin.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Staff') {
-      router.replace(ROUTES.admin.staffDashboard);
+    } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      router.replace(getRoleWorkspaceDestination(context));
     }
   }, [status, context, router, pathname]);
 

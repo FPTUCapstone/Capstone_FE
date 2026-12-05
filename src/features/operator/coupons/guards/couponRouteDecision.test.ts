@@ -95,4 +95,29 @@ describe('couponRouteDecision (BR-07 Access Control for UC-38/39)', () => {
     });
     expect(couponRouteDecision(contextApproved)).toEqual({ action: 'allow' });
   });
+
+  it('redirects Staff, ServiceProvider, and AwaitingSignature TourOperator to their own destinations', () => {
+    expect(couponRouteDecision(createMockContext({ role: 'Staff', applicationStatus: null }))).toEqual({
+      action: 'redirect',
+      href: ROUTES.admin.staffDashboard,
+    });
+    expect(
+      couponRouteDecision(createMockContext({ role: 'ServiceProvider', applicationStatus: null })),
+    ).toEqual({
+      action: 'redirect',
+      href: ROUTES.provider.bookings,
+    });
+    expect(
+      couponRouteDecision(
+        createMockContext({
+          role: 'TourOperator',
+          applicationStatus: 'Approved',
+          onboardingState: 'AwaitingSignature',
+        }),
+      ),
+    ).toEqual({
+      action: 'redirect',
+      href: ROUTES.partner.contract,
+    });
+  });
 });

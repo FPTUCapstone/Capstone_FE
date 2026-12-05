@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAccountWorkspace } from '@/features/account/common/AccountWorkspaceContext';
 import { AccountWorkspaceNav } from '@/features/account/common/AccountWorkspaceNav';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { PoiPagination } from '@/features/public/pois/components/PoiPagination';
 import {
   DEFAULT_FAVORITE_POIS_PAGE_SIZE,
@@ -71,12 +72,8 @@ export function FavoritePoisPage() {
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.replace(SIGN_IN_RETURN);
-    } else if (status === 'authenticated' && context?.role === 'TourOperator') {
-      router.replace(ROUTES.partner.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Administrator') {
-      router.replace(ROUTES.admin.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Staff') {
-      router.replace(ROUTES.admin.staffDashboard);
+    } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      router.replace(getRoleWorkspaceDestination(context));
     }
   }, [status, context, router]);
 

@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import {
+  getRoleDisplayLabel,
+  getWorkspaceActionMeta,
+} from '@/features/auth/routing/roleNavigation';
 import { ROUTES } from '@/lib/routes';
 
 import {
@@ -474,9 +478,21 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                         </Link>
                       </div>
                     ) : context && context.role !== 'Traveler' ? (
-                      <div className="rounded-xl border border-[#FDE68A] bg-[#FEF3E2] p-4 text-xs font-semibold text-[#92400E]">
-                        Tài khoản hiện tại ({context.role}) không thuộc vai trò Du khách (Traveler) nên không thể gửi yêu cầu đặt dịch vụ.
-                      </div>
+                      (() => {
+                        const workspaceAction = getWorkspaceActionMeta(context);
+                        return (
+                          <div className="space-y-3 rounded-xl border border-[#FDE68A] bg-[#FEF3E2] p-4 text-xs font-semibold text-[#92400E]">
+                            <p>
+                              Tài khoản hiện tại ({getRoleDisplayLabel(context.role)}) không thuộc vai trò Du khách (Traveler) nên không thể gửi yêu cầu đặt dịch vụ.
+                            </p>
+                            {workspaceAction && (
+                              <Link href={workspaceAction.href} className={`${BTN_PRIMARY} w-full text-xs`}>
+                                {workspaceAction.label}
+                              </Link>
+                            )}
+                          </div>
+                        );
+                      })()
                     ) : (
                       <>
                         {/* Step 1: Date & Slot picker */}
