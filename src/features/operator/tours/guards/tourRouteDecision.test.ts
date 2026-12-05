@@ -104,4 +104,25 @@ describe('tourRouteDecision (BR-07 Access Boundary)', () => {
     });
     expect(tourRouteDecision(contextApproved)).toEqual({ action: 'allow' });
   });
+
+  it('redirects ServiceProvider and AwaitingSignature TourOperator to their own destinations', () => {
+    expect(
+      tourRouteDecision(createMockContext({ role: 'ServiceProvider', applicationStatus: null })),
+    ).toEqual({
+      action: 'redirect',
+      href: ROUTES.provider.bookings,
+    });
+    expect(
+      tourRouteDecision(
+        createMockContext({
+          role: 'TourOperator',
+          applicationStatus: 'Approved',
+          onboardingState: 'AwaitingSignature',
+        }),
+      ),
+    ).toEqual({
+      action: 'redirect',
+      href: ROUTES.partner.contract,
+    });
+  });
 });

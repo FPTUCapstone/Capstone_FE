@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { joinTravelGroup, TravelGroupHttpError } from '@/features/traveler/groups/services/travelGroupApi';
 import { ROUTES } from '@/lib/routes';
 
@@ -61,10 +62,8 @@ export function MyItinerariesPage() {
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.replace(`${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.myItineraries)}`);
-    } else if (status === 'authenticated' && context?.role === 'TourOperator') {
-      router.replace(ROUTES.partner.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Administrator') {
-      router.replace(ROUTES.admin.dashboard);
+    } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      router.replace(getRoleWorkspaceDestination(context));
     }
   }, [status, context, router]);
 

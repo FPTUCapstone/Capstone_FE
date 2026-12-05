@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import type { AuthRole } from '@/features/auth/session/authSession';
 import { ROUTES } from '@/lib/routes';
 import { searchChatUsers, type ChatUser } from '../services/directChatApi';
@@ -35,7 +36,7 @@ export function GroupChatHub({ dock = false, onOpenChange }: { dock?: boolean; o
   if (dock && (status === 'restoring' || !context)) return null;
   if (status === 'restoring') return <div role="status" className="p-8 text-center">Đang khôi phục phiên đăng nhập…</div>;
   if (!context) return <main className="mx-auto max-w-lg space-y-4 p-8 text-center"><h1 className="text-2xl font-bold">Trò chuyện TripMate</h1><p>Đăng nhập để xem nhóm của bạn và gửi tin nhắn riêng.</p><Link className={control} href={`${ROUTES.signIn}?returnTo=${encodeURIComponent(ROUTES.messages)}`}>Đăng nhập để trò chuyện</Link></main>;
-  return <Messenger key={`${context.userId}:${context.role}`} userId={context.userId} role={context.role} name={context.fullName} dock={dock} onOpenChange={onOpenChange} />;
+  return <Messenger key={`${context.userId}:${context.role}`} userId={context.userId} role={context.role} backHref={context.role === 'Traveler' ? ROUTES.myItineraries : getRoleWorkspaceDestination(context)} name={context.fullName} dock={dock} onOpenChange={onOpenChange} />;
 }
 
 function NewConversation({ onClose, onOpen }: { onClose: () => void; onOpen: (userId: number, signal?: AbortSignal) => Promise<void> }) {
@@ -66,7 +67,7 @@ function NewConversation({ onClose, onOpen }: { onClose: () => void; onOpen: (us
   </div></div>;
 }
 
-function Messenger({ userId, role, name, dock = false, onOpenChange }: { userId: number; role: AuthRole; name: string; dock?: boolean; onOpenChange?: (open: boolean) => void }) {
+function Messenger({ userId, role, backHref, name, dock = false, onOpenChange }: { userId: number; role: AuthRole; backHref: string; name: string; dock?: boolean; onOpenChange?: (open: boolean) => void }) {
   const [dockView, setDockView] = useState<'closed' | 'chat'>('closed');
   const [listOpen, setListOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -230,7 +231,7 @@ function Messenger({ userId, role, name, dock = false, onOpenChange }: { userId:
     <aside data-messenger-picker={listOpen ? "open" : "closed"} id={dock ? "tripmate-messenger-picker" : undefined} onKeyDown={event => { if (dock && event.key === 'Escape') { setListOpen(false); document.querySelector<HTMLElement>('[data-messenger-toggle]')?.focus(); } }} ref={listRef} hidden={dock && !listOpen} aria-label="Danh sách trò chuyện" className={dock ? `pointer-events-auto fixed right-2 top-20 z-20 max-h-[calc(100dvh-10rem)] w-[360px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-xl ${listOpen ? 'flex' : 'hidden'}` : `w-full shrink-0 flex-col border-r border-brand-border bg-white md:flex md:w-80 lg:w-96 ${detail ? 'hidden' : 'flex'}`}>
       <div className="space-y-2 border-b border-brand-border p-3">
         <div className="flex items-center gap-3">
-          {dock ? <button className="grid size-10 shrink-0 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal" onClick={() => { openingAbort.current?.abort(); setListOpen(false); }} aria-label="Quay lại trang đang xem"><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></button> : <Link className="grid size-10 shrink-0 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal" href={role === 'TourOperator' ? '/partner' : ROUTES.myItineraries} aria-label="Quay lại TripMate"><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></Link>}
+          {dock ? <button className="grid size-10 shrink-0 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal" onClick={() => { openingAbort.current?.abort(); setListOpen(false); }} aria-label="Quay lại trang đang xem"><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></button> : <Link className="grid size-10 shrink-0 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal" href={backHref} aria-label="Quay lại TripMate"><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span></Link>}
           <h1 className="min-w-0 flex-1 text-xl font-bold tracking-tight">Tin nhắn</h1>
           <button className="grid size-10 shrink-0 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal" onClick={() => setModal('new')} aria-label="Cuộc trò chuyện mới"><span className="material-symbols-outlined" aria-hidden="true">edit_square</span></button>
         </div>

@@ -4,6 +4,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
+import {
+  canAccessTravelerActions,
+  getWorkspaceActionMeta,
+} from '@/features/auth/routing/roleNavigation';
+import { useAuthContext } from '@/features/auth/session/useAuthContext';
 import { gsap } from 'gsap';
 import { SplitText } from 'gsap/SplitText';
 
@@ -136,6 +141,12 @@ function getVideoEligibilityServerSnapshot(): boolean {
  * B. Son Tra Cinematic Aerial Drone Video Background with instant-loading image poster fallback
  */
 export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHeroProps) {
+  const authContext = useAuthContext();
+  const showPlanCta = canAccessTravelerActions(
+    authContext ? 'authenticated' : 'unauthenticated',
+    authContext,
+  );
+  const workspaceAction = authContext ? getWorkspaceActionMeta(authContext) : null;
   // Preserve callback compatibility if needed by parent
   if (activeCity !== 'danang' && onSelectCity) {
     // Graceful no-op to maintain type and prop interface without unexpected state mutations
@@ -468,19 +479,34 @@ export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHero
             ref={ctaContainerRef}
             className="mt-6 sm:mt-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4"
           >
-            {/* Primary CTA: Solid TripMate Teal with arrow */}
-            <Link
-              href={ROUTES.plan}
-              className="group inline-flex min-h-[48px] sm:min-h-[54px] items-center justify-center gap-2.5 rounded-xl bg-[#103B39] px-7 sm:px-8 py-3.5 text-sm sm:text-base font-bold text-white shadow-lg shadow-[#103B39]/30 hover:bg-[#174B4A] hover:shadow-xl hover:shadow-[#103B39]/40 transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99]"
-            >
-              <span>Lập lịch trình</span>
-              <span
-                className="material-symbols-outlined text-lg transition-transform duration-200 group-hover:translate-x-1"
-                aria-hidden="true"
+            {/* Primary CTA: Plan for Guest/Traveler, or Workspace CTA for management/partner roles */}
+            {showPlanCta ? (
+              <Link
+                href={ROUTES.plan}
+                className="group inline-flex min-h-[48px] sm:min-h-[54px] items-center justify-center gap-2.5 rounded-xl bg-[#103B39] px-7 sm:px-8 py-3.5 text-sm sm:text-base font-bold text-white shadow-lg shadow-[#103B39]/30 hover:bg-[#174B4A] hover:shadow-xl hover:shadow-[#103B39]/40 transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99]"
               >
-                arrow_forward
-              </span>
-            </Link>
+                <span>Lập lịch trình</span>
+                <span
+                  className="material-symbols-outlined text-lg transition-transform duration-200 group-hover:translate-x-1"
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </Link>
+            ) : workspaceAction ? (
+              <Link
+                href={workspaceAction.href}
+                className="group inline-flex min-h-[48px] sm:min-h-[54px] items-center justify-center gap-2.5 rounded-xl bg-[#103B39] px-7 sm:px-8 py-3.5 text-sm sm:text-base font-bold text-white shadow-lg shadow-[#103B39]/30 hover:bg-[#174B4A] hover:shadow-xl hover:shadow-[#103B39]/40 transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99]"
+              >
+                <span>{workspaceAction.label}</span>
+                <span
+                  className="material-symbols-outlined text-lg transition-transform duration-200 group-hover:translate-x-1"
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </Link>
+            ) : null}
 
             {/* Secondary CTA: Clean Dark Navy Button */}
             <Link
