@@ -23,9 +23,13 @@ export const publicNavigationVi = {
     partnerWorkspace: 'Quản lý đối tác',
     partnerProfile: 'Hồ sơ doanh nghiệp',
     partnerApplication: 'Hồ sơ đối tác',
+    partnerContract: 'Ký hợp đồng đối tác',
     partnerMenuAria: 'Menu tài khoản đối tác',
     logOut: 'Đăng xuất',
     operatorRoleBadge: 'Đối tác',
+    adminRoleBadge: 'Quản trị',
+    staffRoleBadge: 'Nhân viên',
+    providerRoleBadge: 'Dịch vụ',
   },
   drawer: {
     openAria: 'Mở menu điều hướng',

@@ -12,6 +12,7 @@ import { PoiDetailMapboxView } from './PoiDetailMapboxView';
 import { PoiFavoriteButton } from './PoiFavoriteButton';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation';
 import { TripadvisorReviews } from './TripadvisorReviews';
 import { AddPoiToItinerary } from './AddPoiToItinerary';
 
@@ -49,6 +50,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
   // Tripadvisor reviews (Review 2, §3.6) and the favorite heart (UC-10 feedback, D12) are for signed-in Travelers only.
   const { status: sessionStatus, context: sessionContext } = useWebSession();
   const isTraveler = sessionStatus === 'authenticated' && sessionContext?.role === 'Traveler';
+  const showPlanCard = canAccessTravelerActions(sessionStatus, sessionContext);
   const validId = /^\d+$/.test(id) && Number(id) > 0;
   const [detail, setDetail] = useState<PoiDetail | null>(null);
   const [failure, setFailure] = useState<DetailFailure | null>(validId ? null : 'invalid');
@@ -208,23 +210,25 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                 <TripadvisorReviews poiId={detail.id} />
               </section>
             ) : null}
-            <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="font-black text-[#174B4A] text-base">Lập lịch trình cùng địa điểm này</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#2d6259]">
-                    Chọn một lịch trình hiện có hoặc mở công cụ lập lịch trình TripMate.
-                  </p>
+            {showPlanCard ? (
+              <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-black text-[#174B4A] text-base">Lập lịch trình cùng địa điểm này</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[#2d6259]">
+                      Chọn một lịch trình hiện có hoặc mở công cụ lập lịch trình TripMate.
+                    </p>
+                  </div>
+                  <Link
+                    href="/plan"
+                    className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#103B39] px-4 text-xs font-bold text-white hover:bg-[#174B4A] transition"
+                  >
+                    Lập lịch trình →
+                  </Link>
                 </div>
-                <Link
-                  href="/plan"
-                  className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#103B39] px-4 text-xs font-bold text-white hover:bg-[#174B4A] transition"
-                >
-                  Lập lịch trình →
-                </Link>
+                {isTraveler && <AddPoiToItinerary key={detail.id} poiId={detail.id} accessToken={sessionContext?.accessToken} />}
               </div>
-              {isTraveler && <AddPoiToItinerary key={detail.id} poiId={detail.id} accessToken={sessionContext?.accessToken} />}
-            </div>
+            ) : null}
 
             <div className="mt-8 rounded-2xl border border-[#cfe1de] bg-[#eef9f6] p-5">
               <h3 className="font-black text-[#075b52]">Thông tin tham quan phi thương mại</h3>

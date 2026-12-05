@@ -172,6 +172,18 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Thêm vào lịch trình' })).toBeNull();
   });
 
+  it('hides the itinerary planning CTA card for authenticated non-Traveler roles', async () => {
+    session.role = 'TourOperator';
+    try {
+      render(<PoiDetailPage id="42" />);
+      await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
+      expect(screen.queryByText('Lập lịch trình cùng địa điểm này')).toBeNull();
+      expect(screen.queryByRole('link', { name: /Lập lịch trình/i })).toBeNull();
+    } finally {
+      session.role = null;
+    }
+  });
+
   it('adds the POI to the selected editable itinerary and opens the saved version', async () => {
     session.role = 'Traveler';
     const summary = {

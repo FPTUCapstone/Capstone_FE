@@ -5,6 +5,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import {
+  canAccessTravelerActions,
+  getRoleDisplayLabel,
+  getWorkspaceActionMeta,
+} from '@/features/auth/routing/roleNavigation';
 
 import {
   canUseStayStartPoint,
@@ -449,6 +454,11 @@ function StayDetailContent({ poiId, itineraryId, session }: {
 
   const nights = countStayNights(arrival, departure);
   const today = todayInVietnam();
+  const showPlanAction = canAccessTravelerActions(session.status, session.context);
+  const nonTravelerWorkspace =
+    session.status === 'authenticated' && session.context && session.context.role !== 'Traveler'
+      ? getWorkspaceActionMeta(session.context)
+      : null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -584,7 +594,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                     </div>
 
                     {/* Separate Start-Point Action */}
-                    {canUseStayStartPoint(facility) && (<Link
+                    {showPlanAction && canUseStayStartPoint(facility) && (<Link
                       href={`/plan?stayPoiId=${facility.poiId}`}
                       className={BTN_COPPER_SOFT}
                     >
@@ -612,7 +622,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                       <div>
                         <h2 className="text-sm font-bold text-[#1C2928]">Chưa mở nhận yêu cầu</h2>
                         <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
-                          Cơ sở hiện tạm đóng nhận yêu cầu lưu trú trực tuyến trên TripMate. Bạn vẫn có thể xem đầy đủ thông tin{canUseStayStartPoint(facility) && <> hoặc chọn cơ sở này làm <strong>Điểm xuất phát</strong> khi lập lịch trình</>}.
+                          Cơ sở hiện tạm đóng nhận yêu cầu lưu trú trực tuyến trên TripMate. Bạn vẫn có thể xem đầy đủ thông tin{showPlanAction && canUseStayStartPoint(facility) && <> hoặc chọn cơ sở này làm <strong>Điểm xuất phát</strong> khi lập lịch trình</>}.
                         </p>
                       </div>
                     </div>
@@ -651,7 +661,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                     <Link href={`/stays${itineraryId ? `?itineraryId=${itineraryId}` : ''}`} className={`${BTN_PRIMARY} w-full`}>
                       Xem cơ sở đang nhận yêu cầu
                     </Link>
-                    {canUseStayStartPoint(facility) && (<Link href={`/plan?stayPoiId=${facility.poiId}`} className={`${BTN_COPPER_SOFT} w-full py-2.5`}>
+                    {showPlanAction && canUseStayStartPoint(facility) && (<Link href={`/plan?stayPoiId=${facility.poiId}`} className={`${BTN_COPPER_SOFT} w-full py-2.5`}>
                       <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                         trip_origin
                       </span>
@@ -826,6 +836,17 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                           {busy ? 'Đang gửi…' : 'Gửi yêu cầu lưu trú'}
                         </button>
                       </form>
+                    ) : session.status === 'authenticated' && session.context ? (
+                      <div className="space-y-3 rounded-xl border border-[#FDE68A] bg-[#FEF3E2] p-4">
+                        <p className="text-xs font-semibold leading-relaxed text-[#92400E]">
+                          Tài khoản hiện tại ({getRoleDisplayLabel(session.context.role)}) không thuộc vai trò Du khách (Traveler) nên không thể gửi yêu cầu lưu trú.
+                        </p>
+                        {nonTravelerWorkspace && (
+                          <Link href={nonTravelerWorkspace.href} className={`${BTN_PRIMARY} w-full text-xs`}>
+                            {nonTravelerWorkspace.label}
+                          </Link>
+                        )}
+                      </div>
                     ) : (
                       <div className="space-y-4">
                         <DirectExchangeNotice />
@@ -919,6 +940,25 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
               Đăng nhập Traveler
             </Link>
           </div>
+        )}
+
+        {session.status === 'authenticated' && session.context && session.context.role !== 'Traveler' && (
+          (() => {
+            const workspaceAction = getWorkspaceActionMeta(session.context);
+            return (
+              <div className="space-y-3 rounded-2xl border border-[#FDE68A] bg-[#FEF3E2] p-6 text-center">
+                <p className="text-sm font-semibold text-[#92400E]">
+                  Khu vực yêu cầu lưu trú chỉ dành cho tài khoản Du khách (Traveler). Bạn đang đăng nhập với vai trò{' '}
+                  <strong>{getRoleDisplayLabel(session.context.role)}</strong>.
+                </p>
+                {workspaceAction && (
+                  <Link className={BTN_PRIMARY} href={workspaceAction.href}>
+                    {workspaceAction.label}
+                  </Link>
+                )}
+              </div>
+            );
+          })()
         )}
 
         {error && (

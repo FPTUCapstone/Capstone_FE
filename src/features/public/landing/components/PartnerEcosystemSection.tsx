@@ -1,9 +1,18 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
 import { ScrollReveal } from '@/components/ui/ScrollReveal';
+import { getWorkspaceActionMeta } from '@/features/auth/routing/roleNavigation';
+import { useAuthContext } from '@/features/auth/session/useAuthContext';
+import { BecomePartnerDialog } from './BecomePartnerDialog';
 import { LandingEyebrow } from './LandingEyebrow';
 
 export function PartnerEcosystemSection() {
+  const authContext = useAuthContext();
+  const [becomePartnerOpen, setBecomePartnerOpen] = useState(false);
+  const workspaceAction = authContext ? getWorkspaceActionMeta(authContext) : null;
   return (
     <section id="partner" className="scroll-mt-20 py-16 sm:py-24 bg-[#103B39] text-white px-4 sm:px-8 border-b border-[#174B4A]/30">
       <div className="mx-auto max-w-7xl">
@@ -63,19 +72,40 @@ export function PartnerEcosystemSection() {
             {/* Action Buttons */}
             <ScrollReveal animation="fade-up" delay={300}>
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <Link
-                  href={ROUTES.partner.register}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white hover:bg-[#F7F5EF] px-6 py-3 text-sm font-black text-[#103B39] shadow-lg shadow-black/20 transition-all cursor-pointer active:scale-95 btn-press"
-                >
-                  <span>Đăng ký Trở thành Tour Operator</span>
-                  <span className="material-symbols-outlined text-lg">arrow_forward</span>
-                </Link>
-                <Link
-                  href={ROUTES.partner.application}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 px-6 py-3 text-sm font-bold text-white transition-all cursor-pointer btn-press"
-                >
-                  <span>Tra cứu Hồ sơ Đăng ký</span>
-                </Link>
+                {!authContext ? (
+                  <>
+                    <Link
+                      href={ROUTES.partner.register}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white hover:bg-[#F7F5EF] px-6 py-3 text-sm font-black text-[#103B39] shadow-lg shadow-black/20 transition-all cursor-pointer active:scale-95 btn-press"
+                    >
+                      <span>Đăng ký Trở thành Tour Operator</span>
+                      <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                    </Link>
+                    <Link
+                      href={ROUTES.partner.application}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 px-6 py-3 text-sm font-bold text-white transition-all cursor-pointer btn-press"
+                    >
+                      <span>Tra cứu Hồ sơ Đăng ký</span>
+                    </Link>
+                  </>
+                ) : authContext.role === 'Traveler' ? (
+                  <button
+                    type="button"
+                    onClick={() => setBecomePartnerOpen(true)}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white hover:bg-[#F7F5EF] px-6 py-3 text-sm font-black text-[#103B39] shadow-lg shadow-black/20 transition-all cursor-pointer active:scale-95 btn-press"
+                  >
+                    <span>Đăng ký Trở thành Tour Operator</span>
+                    <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                  </button>
+                ) : workspaceAction ? (
+                  <Link
+                    href={workspaceAction.href}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white hover:bg-[#F7F5EF] px-6 py-3 text-sm font-black text-[#103B39] shadow-lg shadow-black/20 transition-all cursor-pointer active:scale-95 btn-press"
+                  >
+                    <span>{workspaceAction.label}</span>
+                    <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                  </Link>
+                ) : null}
               </div>
             </ScrollReveal>
           </div>
@@ -151,6 +181,12 @@ export function PartnerEcosystemSection() {
           </div>
         </div>
       </div>
+      {becomePartnerOpen && (
+        <BecomePartnerDialog
+          open={becomePartnerOpen}
+          onClose={() => setBecomePartnerOpen(false)}
+        />
+      )}
     </section>
   );
 }

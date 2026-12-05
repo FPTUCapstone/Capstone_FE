@@ -10,6 +10,12 @@ import LogoutDialog from '@/components/LogoutDialog';
 import { webLogout } from '@/lib/authApi';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import {
+  canAccessTravelerActions,
+  getRoleWorkspaceDestination,
+  isOperatorActive,
+  isOperatorAwaitingSignature,
+} from '@/features/auth/routing/roleNavigation';
 import { WorkspaceNotificationBell } from '@/features/notifications/WorkspaceNotificationBell';
 import {
   getTravelerProfile,
@@ -191,8 +197,10 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
   const strings = resolvedLocale === 'en' ? publicNavigationEn : publicNavigationVi;
   const drawerStrings = strings.drawer;
 
-  const isOperatorApproved =
-    context?.role === 'TourOperator' && context.applicationStatus === 'Approved';
+  const isOperatorApproved = isOperatorActive(context);
+  const isOperatorAwaitingContract = isOperatorAwaitingSignature(context);
+  const showTravelerPlanningNav = canAccessTravelerActions(status, context);
+  const operatorDestination = getRoleWorkspaceDestination(context);
 
   const isHome = isLanding || pathname === '/' || pathname === '';
 
@@ -333,7 +341,9 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
       label: strings.links.destinations,
       isAnchor: isLanding,
     },
-    { key: 'plan', href: ROUTES.plan, label: strings.links.smartItinerary },
+    ...(showTravelerPlanningNav
+      ? [{ key: 'plan', href: ROUTES.plan, label: strings.links.smartItinerary }]
+      : []),
     ...(context?.role === 'Traveler'
       ? [{ key: 'itineraries', href: ROUTES.myItineraries, label: strings.links.myItineraries }]
       : []),
@@ -549,6 +559,21 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                               <span>{strings.account.partnerProfile}</span>
                             </Link>
                           </>
+                        ) : isOperatorAwaitingContract ? (
+                          <Link
+                            href={ROUTES.partner.contract}
+                            role="menuitem"
+                            onClick={() => setIsPartnerMenuOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-50"
+                          >
+                            <span
+                              className="material-symbols-outlined text-base text-amber-600"
+                              aria-hidden="true"
+                            >
+                              draw
+                            </span>
+                            <span>{strings.account.partnerContract}</span>
+                          </Link>
                         ) : (
                           <Link
                             href={ROUTES.partner.application}
@@ -584,7 +609,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                     </div>
                   )}
                 </div>
-              ) : context?.role === 'Administrator' || context?.role === 'Staff' ? (
+              ) : context?.role === 'Administrator' ? (
                 <Link
                   href={ROUTES.admin.dashboard}
                   className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
@@ -593,6 +618,35 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                     admin_panel_settings
                   </span>
                   <span className="max-w-[120px] truncate">{displayName}</span>
+                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                    {strings.account.adminRoleBadge}
+                  </span>
+                </Link>
+              ) : context?.role === 'Staff' ? (
+                <Link
+                  href={ROUTES.admin.staffDashboard}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+                >
+                  <span className="material-symbols-outlined text-base" aria-hidden="true">
+                    badge
+                  </span>
+                  <span className="max-w-[120px] truncate">{displayName}</span>
+                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                    {strings.account.staffRoleBadge}
+                  </span>
+                </Link>
+              ) : context?.role === 'ServiceProvider' ? (
+                <Link
+                  href={ROUTES.provider.bookings}
+                  className="flex items-center gap-2 rounded-xl border border-[#B2D6C4] bg-[#E8F0EA] px-3.5 py-1.5 text-xs font-bold text-[#174B4A] transition hover:bg-[#d5e7dc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+                >
+                  <span className="material-symbols-outlined text-base" aria-hidden="true">
+                    room_service
+                  </span>
+                  <span className="max-w-[120px] truncate">{displayName}</span>
+                  <span className="rounded-md bg-teal-700/10 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800">
+                    {strings.account.providerRoleBadge}
+                  </span>
                 </Link>
               ) : (
                 <Link
@@ -723,19 +777,21 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                   </div>
                 </a>
 
-                <Link
-                  href={ROUTES.plan}
-                  onClick={() => setIsDrawerOpen(false)}
-                  className="flex items-center gap-3.5 p-3 rounded-xl text-sm font-bold text-[#1C2928] hover:bg-[#EFECE4] transition btn-press"
-                >
-                  <span className="material-symbols-outlined text-xl text-[#174B4A]">calendar_month</span>
-                  <div>
-                    <div>{strings.links.smartItinerary}</div>
-                    <div className="text-[10px] font-normal text-[#5B6E69]">
-                      {drawerStrings.planDesc}
+                {showTravelerPlanningNav && (
+                  <Link
+                    href={ROUTES.plan}
+                    onClick={() => setIsDrawerOpen(false)}
+                    className="flex items-center gap-3.5 p-3 rounded-xl text-sm font-bold text-[#1C2928] hover:bg-[#EFECE4] transition btn-press"
+                  >
+                    <span className="material-symbols-outlined text-xl text-[#174B4A]">calendar_month</span>
+                    <div>
+                      <div>{strings.links.smartItinerary}</div>
+                      <div className="text-[10px] font-normal text-[#5B6E69]">
+                        {drawerStrings.planDesc}
+                      </div>
                     </div>
-                  </div>
-                </Link>
+                  </Link>
+                )}
 
 
                 <Link
@@ -791,20 +847,40 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                 <div className="space-y-3">
                   {context?.role === 'TourOperator' ? (
                     <Link
-                      href={isOperatorApproved ? ROUTES.partner.dashboard : ROUTES.partner.application}
+                      href={operatorDestination}
                       onClick={() => setIsDrawerOpen(false)}
                       className="w-full flex items-center gap-2 p-3 rounded-xl border border-[#B2D6C4] bg-[#E8F0EA] text-xs font-bold text-[#174B4A]"
                     >
-                      <span className="material-symbols-outlined text-base">storefront</span>
+                      <span className="material-symbols-outlined text-base">
+                        {isOperatorAwaitingContract ? 'draw' : 'storefront'}
+                      </span>
                       <span className="truncate">{displayName}</span>
                     </Link>
-                  ) : context?.role === 'Administrator' || context?.role === 'Staff' ? (
+                  ) : context?.role === 'Administrator' ? (
                     <Link
                       href={ROUTES.admin.dashboard}
                       onClick={() => setIsDrawerOpen(false)}
                       className="w-full flex items-center gap-2 p-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
                     >
                       <span className="material-symbols-outlined text-base">admin_panel_settings</span>
+                      <span className="truncate">{displayName}</span>
+                    </Link>
+                  ) : context?.role === 'Staff' ? (
+                    <Link
+                      href={ROUTES.admin.staffDashboard}
+                      onClick={() => setIsDrawerOpen(false)}
+                      className="w-full flex items-center gap-2 p-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
+                    >
+                      <span className="material-symbols-outlined text-base">badge</span>
+                      <span className="truncate">{displayName}</span>
+                    </Link>
+                  ) : context?.role === 'ServiceProvider' ? (
+                    <Link
+                      href={ROUTES.provider.bookings}
+                      onClick={() => setIsDrawerOpen(false)}
+                      className="w-full flex items-center gap-2 p-3 rounded-xl border border-[#B2D6C4] bg-[#E8F0EA] text-xs font-bold text-[#174B4A]"
+                    >
+                      <span className="material-symbols-outlined text-base">room_service</span>
                       <span className="truncate">{displayName}</span>
                     </Link>
                   ) : (
@@ -817,7 +893,23 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                       <span className="truncate">{displayName}</span>
                     </Link>
                   )}
-                  {context?.role !== 'TourOperator' && <LogoutButton />}
+                  {context?.role === 'TourOperator' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsDrawerOpen(false);
+                        setIsLogoutDialogOpen(true);
+                      }}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-base" aria-hidden="true">
+                        logout
+                      </span>
+                      <span>{strings.account.logOut}</span>
+                    </button>
+                  ) : (
+                    <LogoutButton />
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2.5">
