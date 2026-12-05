@@ -120,8 +120,27 @@ describe('DraftVersionReview (TM-82 §5.4)', () => {
 
     await screen.findByRole('heading', { name: 'Tour Bà Nà (đã duyệt)', level: 1 });
     expect(screen.getByText('Tour Bà Nà (bản nháp)')).toBeTruthy(); // proposed title, in the diff row
-    expect(screen.getByText('1000000')).toBeTruthy();
-    expect(screen.getByText('1200000')).toBeTruthy();
+    expect(screen.getByText('1,000,000 VND')).toBeTruthy();
+    expect(screen.getAllByText('1,200,000 VND').length).toBeGreaterThan(0);
+    // Sidebar summary & tour context cards are rendered alongside the decision panel.
+    expect(screen.getByRole('heading', { name: copy.summary.title })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: copy.context.title })).toBeTruthy();
+  });
+
+  it('filters proposed-changes rows to changed fields only when toggled', async () => {
+    mockBackend({ [DETAIL_URL]: () => json(draft()), [LIVE_URL]: () => json(liveTour()) });
+
+    render(<DraftVersionReview pendingChangeId="55" onDecision={() => {}} />);
+
+    await screen.findByRole('heading', { name: copy.diffTitle });
+    // All 11 fields visible initially (including unchanged Duration).
+    expect(screen.getByText(copy.fields.durationDays)).toBeTruthy();
+
+    // Toggle to changed-only (title, description, basePrice, inclusions = 4 changed fields).
+    fireEvent.click(screen.getByRole('button', { name: copy.filterChangedOnly(4) }));
+    expect(screen.queryByText(copy.fields.durationDays)).toBeNull();
+    expect(screen.getByText(copy.fields.title)).toBeTruthy();
+    expect(screen.getByText(copy.fields.description)).toBeTruthy();
   });
 
   // 2026-11-26 E2E finding (item 2.5): the diff was missing itinerary, category and

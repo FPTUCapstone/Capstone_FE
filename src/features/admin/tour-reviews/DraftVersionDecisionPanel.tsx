@@ -78,12 +78,30 @@ export function DraftVersionDecisionPanel({
 
   return (
     <section aria-labelledby="draft-decision-title" className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs">
-      <h2 id="draft-decision-title" className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#1C2928]">
-        <span className="material-symbols-outlined text-[#174B4A]" aria-hidden="true">
-          checklist
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 id="draft-decision-title" className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#1C2928]">
+          <span className="material-symbols-outlined text-[#174B4A]" aria-hidden="true">
+            checklist
+          </span>
+          {copy.title}
+        </h2>
+        <span
+          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+            decision?.kind === 'approved'
+              ? 'bg-emerald-100 text-emerald-800'
+              : decision?.kind === 'rejected'
+                ? 'bg-rose-100 text-rose-800'
+                : 'bg-amber-100 text-amber-800'
+          }`}
+        >
+          {decision?.kind === 'approved'
+            ? copy.approveButton
+            : decision?.kind === 'rejected'
+              ? copy.rejectButton
+              : tourModerationEn.queue.pendingStatus}
         </span>
-        {copy.title}
-      </h2>
+      </div>
+      <p className="mb-4 text-xs leading-relaxed text-[#5B6E69]">{copy.hint}</p>
 
       {decision ? (
         <div
