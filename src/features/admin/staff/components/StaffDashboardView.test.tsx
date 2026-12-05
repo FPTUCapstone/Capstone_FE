@@ -147,6 +147,8 @@ describe('Screen #35 StaffDashboardView and Administration Role Foundation', () 
     expect(within(staffNav).getByRole('link', { name: adminStaffEn.navigation.staffDashboard })).toBeTruthy();
     expect(within(staffNav).queryByRole('link', { name: adminStaffEn.navigation.adminDashboard })).toBeNull();
     expect(within(staffNav).getByRole('link', { name: adminStaffEn.navigation.createPoi })).toBeTruthy();
+    expect(within(staffNav).getByRole('link', { name: adminStaffEn.navigation.tourReviews })).toBeTruthy();
+    expect(within(staffNav).getByRole('link', { name: 'Active Trips' })).toBeTruthy();
     expect(within(staffNav).queryByRole('link', { name: adminStaffEn.navigation.statisticalReports })).toBeNull();
     expect(within(staffNav).queryByRole('link', { name: adminStaffEn.navigation.algorithmSettings })).toBeNull();
     expect(within(staffNav).queryByRole('link', { name: adminStaffEn.navigation.auditLogs })).toBeNull();
@@ -157,7 +159,10 @@ describe('Screen #35 StaffDashboardView and Administration Role Foundation', () 
     const adminNav = screen.getByRole('navigation', { name: adminStaffEn.navigation.navAriaLabel });
     expect(within(adminNav).getByRole('link', { name: adminStaffEn.navigation.adminDashboard })).toBeTruthy();
     expect(within(adminNav).queryByRole('link', { name: adminStaffEn.navigation.staffDashboard })).toBeNull();
-    expect(within(adminNav).getByRole('link', { name: adminStaffEn.navigation.tourReviews })).toBeTruthy();
+    // TM-228: Tour Reviews and Active Trips are Staff-only operational screens (SRS §B);
+    // Administrator must not see them (previously shown in error).
+    expect(within(adminNav).queryByRole('link', { name: adminStaffEn.navigation.tourReviews })).toBeNull();
+    expect(within(adminNav).queryByRole('link', { name: 'Active Trips' })).toBeNull();
     expect(within(adminNav).queryByRole('link', { name: adminStaffEn.navigation.createPoi })).toBeNull();
     expect(within(adminNav).getByRole('link', { name: adminStaffEn.navigation.statisticalReports })).toBeTruthy();
     expect(

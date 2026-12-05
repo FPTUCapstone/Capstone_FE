@@ -51,15 +51,13 @@ export function AdminNavigation({ role = 'Administrator' }: AdminNavigationProps
             {adminStaffEn.navigation.staffDashboard}
           </Link> : null}
           {isStaffUser ? (
-            <Link
-              href={ROUTES.admin.createPoi}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-[#DCE2DD] hover:bg-[#103B39] hover:text-white transition"
-            >
-              {adminStaffEn.navigation.createPoi}
-            </Link>
-          ) : null}
-          {!isStaffUser ? (
             <>
+              <Link
+                href={ROUTES.admin.createPoi}
+                className="rounded-lg px-3 py-2 text-xs font-semibold text-[#DCE2DD] hover:bg-[#103B39] hover:text-white transition"
+              >
+                {adminStaffEn.navigation.createPoi}
+              </Link>
               <Link
                 href={ROUTES.admin.tourReviews}
                 className="rounded-lg px-3 py-2 text-xs font-semibold text-[#DCE2DD] hover:bg-[#103B39] hover:text-white transition"
@@ -72,6 +70,10 @@ export function AdminNavigation({ role = 'Administrator' }: AdminNavigationProps
               >
                 Active Trips
               </Link>
+            </>
+          ) : null}
+          {!isStaffUser ? (
+            <>
               <Link
                 href={ROUTES.admin.reports}
                 className="rounded-lg px-3 py-2 text-xs font-semibold text-[#DCE2DD] hover:bg-[#103B39] hover:text-white transition"
