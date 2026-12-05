@@ -37,7 +37,7 @@ function classifyFailure(caught: unknown): Failure {
 export function TourDetailPage({ id }: TourDetailPageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { status } = useWebSession();
+  const { status, context } = useWebSession();
   const isDemo = searchParams.get('demo') === '1' && isTourDemoAllowedInCurrentEnv();
 
   const [tour, setTour] = useState<TourDetailDto | null>(null);
@@ -105,7 +105,7 @@ export function TourDetailPage({ id }: TourDetailPageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
 
       <main className="py-6">
         {loading ? (
@@ -114,15 +114,15 @@ export function TourDetailPage({ id }: TourDetailPageProps) {
             aria-label="Đang tải chi tiết tour..."
             className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 animate-pulse space-y-6"
           >
-            <div className="h-6 w-48 rounded-md bg-slate-200" />
-            <div className="h-10 w-3/4 rounded-lg bg-slate-200" />
-            <div className="aspect-16/9 w-full rounded-3xl bg-slate-200" />
+            <div className="h-6 w-48 rounded-md bg-[#E8EDE9]" />
+            <div className="h-10 w-3/4 rounded-lg bg-[#E8EDE9]" />
+            <div className="aspect-16/9 w-full rounded-3xl bg-[#E8EDE9]" />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               <div className="lg:col-span-2 space-y-4">
-                <div className="h-40 rounded-2xl bg-slate-200" />
-                <div className="h-40 rounded-2xl bg-slate-200" />
+                <div className="h-40 rounded-2xl bg-[#E8EDE9]" />
+                <div className="h-40 rounded-2xl bg-[#E8EDE9]" />
               </div>
-              <div className="h-64 rounded-2xl bg-slate-200" />
+              <div className="h-64 rounded-2xl bg-[#E8EDE9]" />
             </div>
             <span className="sr-only">Đang tải chi tiết tour...</span>
           </div>
@@ -172,6 +172,7 @@ export function TourDetailPage({ id }: TourDetailPageProps) {
             tour={tour}
             onBackToResults={handleBackToResults}
             isAuthenticated={status === 'authenticated'}
+            userContext={status === 'authenticated' ? context : null}
           />
         ) : null}
       </main>

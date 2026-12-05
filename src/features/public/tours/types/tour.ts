@@ -74,6 +74,8 @@ export interface TourItineraryStopDto {
   poiId: string;
   poiName: string;
   address?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   /** "HH:mm" */
   plannedTime?: string;
   stayDurationMinutes: number;
