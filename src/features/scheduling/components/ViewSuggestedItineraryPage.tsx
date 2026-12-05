@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { getMapboxPublicToken } from '@/lib/mapboxToken';
 import { formatVnd } from '@/lib/priceLabel';
 import { ROUTES } from '@/lib/routes';
@@ -275,12 +276,10 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       router.replace(
         `${ROUTES.signIn}?returnUrl=${encodeURIComponent(`/itinerary/${itineraryId}`)}`,
       );
-    } else if (status === 'authenticated' && role === 'TourOperator') {
-      router.replace(ROUTES.partner.dashboard);
-    } else if (status === 'authenticated' && role === 'Administrator') {
-      router.replace(ROUTES.admin.dashboard);
+    } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      router.replace(getRoleWorkspaceDestination(context));
     }
-  }, [status, role, router, itineraryId]);
+  }, [status, context, router, itineraryId]);
 
   useEffect(() => {
     if (status !== 'authenticated' || userId === undefined || role !== 'Traveler') {

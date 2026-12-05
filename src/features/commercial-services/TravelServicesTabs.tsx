@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation';
+import { useAuthContext } from '@/features/auth/session/useAuthContext';
 
 export type TravelServiceTab = 'stays' | 'Vehicle' | 'Restaurant';
 
@@ -10,6 +12,11 @@ interface TravelServicesTabsProps {
 }
 
 export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsProps) {
+  const authContext = useAuthContext();
+  const showTravelerRequests = canAccessTravelerActions(
+    authContext ? 'authenticated' : 'unauthenticated',
+    authContext,
+  );
   const itineraryQuery = itineraryId ? `itineraryId=${itineraryId}` : '';
   const staysHref = itineraryId ? `/stays?${itineraryQuery}` : '/stays';
   const vehicleHref = itineraryId
@@ -83,15 +90,17 @@ export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsPr
               Gắn với lịch trình #{itineraryId}
             </Link>
           ) : null}
-          <Link
-            href={requestsHref}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              receipt_long
-            </span>
-            Yêu cầu của tôi
-          </Link>
+          {showTravelerRequests && (
+            <Link
+              href={requestsHref}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                receipt_long
+              </span>
+              Yêu cầu của tôi
+            </Link>
+          )}
         </div>
       </div>
     </div>

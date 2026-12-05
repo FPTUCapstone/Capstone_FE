@@ -7,6 +7,7 @@ import { useCallback, useEffect } from 'react';
 import { AccountWorkspaceNav } from '@/features/account/common/AccountWorkspaceNav';
 import { useAccountWorkspace } from '@/features/account/common/AccountWorkspaceContext';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { ROUTES } from '@/lib/routes';
 import { TravelerProfileForm } from './TravelerProfileForm';
 import { announceTravelerProfileUpdated } from './travelerProfileApi';
@@ -22,10 +23,8 @@ export function TravelerProfilePage() {
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.replace(`${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.account.profile)}`);
-    } else if (status === 'authenticated' && context?.role === 'TourOperator') {
-      router.replace(ROUTES.partner.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Administrator') {
-      router.replace(ROUTES.admin.dashboard);
+    } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      router.replace(getRoleWorkspaceDestination(context));
     }
   }, [status, context, router]);
 
