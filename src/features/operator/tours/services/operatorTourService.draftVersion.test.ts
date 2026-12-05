@@ -227,4 +227,137 @@ describe('draft-version functions against the TM-82 backend contract', () => {
       status: 400, code: 'operator_tour.pending_change_review_prerequisites_missing',
     });
   });
+
+  it('preserves meeting coordinates and reconciles live reservedCapacity/status/isCompleted across draft load, save, and submit (A-06)', async () => {
+    const liveTourWithMixedSchedules: TourPackageDto = {
+      ...liveTour,
+      schedules: [
+        {
+          id: '5',
+          departureDate: '2026-11-20',
+          returnDate: '2026-11-20',
+          totalCapacity: 12,
+          reservedCapacity: 4,
+          meetingLatitude: 16.054407,
+          meetingLongitude: 108.202167,
+          isCompleted: false,
+          status: 'Scheduled',
+        },
+        {
+          id: '6',
+          departureDate: '2026-09-01',
+          returnDate: '2026-09-01',
+          totalCapacity: 10,
+          reservedCapacity: 9,
+          isCompleted: true,
+          status: 'Completed',
+        },
+      ],
+    };
+
+    const pendingWithCoords: ApiPendingChange = {
+      ...pendingChange,
+      schedules: [
+        {
+          ...pendingChange.schedules[0],
+          scheduleId: 5,
+          meetingLatitude: 16.054407,
+          meetingLongitude: 108.202167,
+        },
+        {
+          scheduleId: 6,
+          startAtUtc: '2026-09-01T01:30:00+00:00',
+          endAtUtc: '2026-09-01T09:30:00+00:00',
+          meetingPoint: null,
+          totalCapacity: 10,
+          minimumCapacity: 1,
+          registrationDeadlineAtUtc: null,
+          adultPrice: 1000000,
+          childPrice: null,
+          infantPrice: null,
+          meetingLatitude: null,
+          meetingLongitude: null,
+        },
+        {
+          scheduleId: null,
+          startAtUtc: '2026-12-05T01:30:00+00:00',
+          endAtUtc: '2026-12-05T09:30:00+00:00',
+          meetingPoint: 'Cổng chính',
+          totalCapacity: 15,
+          minimumCapacity: 2,
+          registrationDeadlineAtUtc: null,
+          adultPrice: 1200000,
+          childPrice: null,
+          infantPrice: null,
+          meetingLatitude: 15.880058,
+          meetingLongitude: 108.338047,
+        },
+      ],
+    };
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 55, tourId: 42, status: 'Draft', isNew: false }, 200));
+    fetchMock.mockResolvedValueOnce(jsonResponse(pendingWithCoords));
+    const loaded = await createOrResumeDraftVersion('42', liveTourWithMixedSchedules);
+
+    expect(loaded.schedules[0]).toMatchObject({
+      id: '5',
+      reservedCapacity: 4,
+      status: 'Scheduled',
+      isCompleted: false,
+      meetingLatitude: 16.054407,
+      meetingLongitude: 108.202167,
+    });
+    expect(loaded.schedules[1]).toMatchObject({
+      id: '6',
+      reservedCapacity: 9,
+      status: 'Completed',
+      isCompleted: true,
+      meetingLatitude: null,
+      meetingLongitude: null,
+    });
+    expect(loaded.schedules[2]).toMatchObject({
+      reservedCapacity: 0,
+      status: 'Scheduled',
+      isCompleted: false,
+      meetingLatitude: 15.880058,
+      meetingLongitude: 108.338047,
+    });
+
+    // Saving back round-trips the preserved coordinates and keeps reconciled reservedCapacity.
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 55, tourId: 42, status: 'Draft' }));
+    fetchMock.mockResolvedValueOnce(jsonResponse(pendingWithCoords));
+    const saved = await saveDraftVersion(
+      '42',
+      '55',
+      { ...updatePayload, schedules: loaded.schedules },
+      liveTourWithMixedSchedules,
+    );
+    const [, saveInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    const sentSchedules = JSON.parse(saveInit.body as string).schedules;
+    expect(sentSchedules[0]).toMatchObject({
+      scheduleId: 5,
+      meetingLatitude: 16.054407,
+      meetingLongitude: 108.202167,
+    });
+    expect(sentSchedules[2]).toMatchObject({
+      scheduleId: null,
+      meetingLatitude: 15.880058,
+      meetingLongitude: 108.338047,
+    });
+    expect(saved.data?.schedules[0]).toMatchObject({
+      reservedCapacity: 4,
+      meetingLatitude: 16.054407,
+      meetingLongitude: 108.202167,
+    });
+
+    // Submitting also reconciles reservedCapacity and preserves coordinates.
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 55, tourId: 42, status: 'PendingReview' }));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ...pendingWithCoords, status: 'PendingReview' }));
+    const submitted = await submitDraftVersion('42', '55', liveTourWithMixedSchedules);
+    expect(submitted.data?.schedules[0]).toMatchObject({
+      reservedCapacity: 4,
+      meetingLatitude: 16.054407,
+      meetingLongitude: 108.202167,
+    });
+  });
 });

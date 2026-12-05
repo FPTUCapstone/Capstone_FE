@@ -120,7 +120,7 @@ describe('DraftVersionReview (TM-82 §5.4)', () => {
 
     await screen.findByRole('heading', { name: 'Tour Bà Nà (đã duyệt)', level: 1 });
     expect(screen.getByText('Tour Bà Nà (bản nháp)')).toBeTruthy(); // proposed title, in the diff row
-    expect(screen.getByText('1,000,000 VND')).toBeTruthy();
+    expect(screen.getAllByText('1,000,000 VND').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1,200,000 VND').length).toBeGreaterThan(0);
     // Sidebar summary & tour context cards are rendered alongside the decision panel.
     expect(screen.getByRole('heading', { name: copy.summary.title })).toBeTruthy();
@@ -262,5 +262,176 @@ describe('DraftVersionReview (TM-82 §5.4)', () => {
     fireEvent.click(await screen.findByRole('button', { name: tourModerationEn.approveDialog.confirm }));
 
     expect(await screen.findByText(copy.decision.staleDecision)).toBeTruthy();
+  });
+
+  it('keeps Staff on the review page with an inline error and enabled Reject when approve returns 409 schedule_has_active_bookings (A-08)', async () => {
+    const onDecision = vi.fn();
+    mockBackend({
+      [DETAIL_URL]: () => json(draft()),
+      [LIVE_URL]: () => json(liveTour()),
+      [APPROVE_URL]: () =>
+        json(
+          {
+            title: 'MSG143: Proposed capacity 8 is below active bookings (10).',
+            errorCode: 'operator_tour.schedule_has_active_bookings',
+          },
+          409,
+        ),
+      [REJECT_URL]: () => json({ id: 55, tourId: 42, status: 'Rejected', tourStatus: 'Approved', message: 'MSG145' }),
+    });
+
+    render(<DraftVersionReview pendingChangeId="55" onDecision={onDecision} />);
+    await screen.findByText(copy.decision.approveButton);
+
+    fireEvent.click(screen.getByRole('button', { name: copy.decision.approveButton }));
+    fireEvent.click(await screen.findByRole('button', { name: tourModerationEn.approveDialog.confirm }));
+
+    expect(await screen.findByText('MSG143: Proposed capacity 8 is below active bookings (10).')).toBeTruthy();
+    expect(screen.queryByText(copy.decision.staleDecision)).toBeNull();
+    expect(onDecision).not.toHaveBeenCalled();
+
+    // Reject stays enabled so Staff can reject the conflicting draft right away.
+    const rejectBtn = screen.getByRole('button', { name: copy.decision.rejectButton }) as HTMLButtonElement;
+    expect(rejectBtn.disabled).toBe(false);
+    fireEvent.click(rejectBtn);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /reason/i }), {
+      target: { value: 'Proposed capacity is below confirmed bookings.' },
+    });
+    fireEvent.submit(within(dialog).getByRole('textbox', { name: /reason/i }).closest('form')!);
+    fireEvent.click(await screen.findByRole('button', { name: /reject tour post/i }));
+
+    await waitFor(() => expect(screen.getByText(copy.decision.rejectedResult)).toBeTruthy());
+  });
+
+  it('also handles a 409 MSG143 message inline even when errorCode is omitted (A-08)', async () => {
+    const onDecision = vi.fn();
+    mockBackend({
+      [DETAIL_URL]: () => json(draft()),
+      [LIVE_URL]: () => json(liveTour()),
+      [APPROVE_URL]: () => json({ title: 'Cannot apply changes due to MSG143 active bookings conflict.' }, 409),
+    });
+
+    render(<DraftVersionReview pendingChangeId="55" onDecision={onDecision} />);
+    await screen.findByText(copy.decision.approveButton);
+
+    fireEvent.click(screen.getByRole('button', { name: copy.decision.approveButton }));
+    fireEvent.click(await screen.findByRole('button', { name: tourModerationEn.approveDialog.confirm }));
+
+    expect(await screen.findByText('Cannot apply changes due to MSG143 active bookings conflict.')).toBeTruthy();
+    expect(onDecision).not.toHaveBeenCalled();
+    expect((screen.getByRole('button', { name: copy.decision.rejectButton }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('displays transportMode, full schedule term diffs, itinerary notes/transportModeToNext, and resolved POI names (A-08)', async () => {
+    mockBackend({
+      [DETAIL_URL]: () =>
+        json(
+          draft({
+            transportMode: 'Motorbike',
+            itineraryItems: [
+              {
+                dayNo: 1,
+                sequenceNo: 1,
+                poiId: 11,
+                plannedTime: '08:00:00',
+                stayDurationMinutes: 60,
+                transportModeToNext: 'Walking',
+                notes: 'Bring sunscreen',
+              },
+            ],
+            schedules: [
+              {
+                scheduleId: 5,
+                startAtUtc: '2026-11-20T01:30:00+00:00',
+                endAtUtc: '2026-11-20T09:30:00+00:00',
+                meetingPoint: 'Da Nang Airport Gate 2',
+                totalCapacity: 12,
+                minimumCapacity: 6,
+                registrationDeadlineAtUtc: '2026-11-17T00:00:00+00:00',
+                adultPrice: 1250000,
+                childPrice: 750000,
+                infantPrice: 150000,
+              },
+              {
+                scheduleId: null,
+                startAtUtc: '2026-12-01T01:00:00+00:00',
+                endAtUtc: '2026-12-01T09:00:00+00:00',
+                meetingPoint: 'Hotel Lobby',
+                totalCapacity: 10,
+                minimumCapacity: 2,
+                registrationDeadlineAtUtc: '2026-11-29T00:00:00+00:00',
+                adultPrice: 1300000,
+                childPrice: 800000,
+                infantPrice: 200000,
+              },
+            ],
+          }),
+        ),
+      [LIVE_URL]: () =>
+        json(
+          liveTour({
+            transportMode: 'Car',
+            itineraryItems: [
+              {
+                dayNo: 1,
+                sequenceNo: 1,
+                poiId: 11,
+                poiName: 'Bà Nà Hills',
+                plannedTime: '08:00:00',
+                stayDurationMinutes: 60,
+                transportModeToNext: 'Car',
+                notes: 'Meet at cable car station',
+              },
+            ],
+            departures: [
+              {
+                id: 5,
+                startAtUtc: '2026-11-20T01:30:00+00:00',
+                endAtUtc: '2026-11-20T09:30:00+00:00',
+                meetingPoint: 'Da Nang Airport Gate 1',
+                minimumCapacity: 4,
+                totalCapacity: 12,
+                reservedCapacity: 4,
+                registrationDeadlineAtUtc: '2026-11-18T00:00:00+00:00',
+                adultPrice: 1000000,
+                childPrice: 600000,
+                infantPrice: 100000,
+                status: 'Scheduled',
+              },
+            ],
+          }),
+        ),
+    });
+
+    render(<DraftVersionReview pendingChangeId="55" onDecision={() => {}} />);
+
+    await screen.findByRole('heading', { name: copy.diffTitle });
+    // Transport mode field diff
+    expect(screen.getByText(copy.fields.transportMode)).toBeTruthy();
+    expect(screen.getByText(copy.transportModes.Car)).toBeTruthy();
+    expect(screen.getByText(copy.transportModes.Motorbike)).toBeTruthy();
+
+    // Itinerary resolves POI name from liveTour instead of raw "POI #11", and displays transportModeToNext + notes
+    expect(screen.getByText(/Bà Nà Hills · 08:00:00 · 60min · Next leg: Car \/ Tour bus · Notes: Meet at cable car station/)).toBeTruthy();
+    expect(screen.getByText(/Bà Nà Hills · 08:00:00 · 60min · Next leg: Walking · Notes: Bring sunscreen/)).toBeTruthy();
+    expect(screen.queryByText(/POI #11/)).toBeNull();
+
+    // Matched schedule marks Modified even though totalCapacity and start/end stayed identical, and displays all term diffs
+    expect(screen.getByText(copy.modifiedScheduleLabel)).toBeTruthy();
+    expect(screen.getByText('Da Nang Airport Gate 1')).toBeTruthy();
+    expect(screen.getByText('Da Nang Airport Gate 2')).toBeTruthy();
+    expect(screen.getByText('1,250,000 VND')).toBeTruthy();
+    expect(screen.getByText('600,000 VND')).toBeTruthy();
+    expect(screen.getByText('750,000 VND')).toBeTruthy();
+    expect(screen.getByText('100,000 VND')).toBeTruthy();
+    expect(screen.getByText('150,000 VND')).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(copy.registrationDeadlineLabel)).length).toBeGreaterThan(0);
+
+    // New schedule also displays its pricing, min capacity, and meeting point
+    expect(screen.getByText('Hotel Lobby')).toBeTruthy();
+    expect(screen.getByText('1,300,000 VND')).toBeTruthy();
+    expect(screen.getByText('800,000 VND')).toBeTruthy();
+    expect(screen.getByText('200,000 VND')).toBeTruthy();
   });
 });
