@@ -1,6 +1,10 @@
-export type BookingStatus = 'PendingPayment' | 'Confirmed' | 'Cancelled' | 'Completed' | 'Expired';
+export type BookingStatus = 'PendingPayment' | 'DepositPaid' | 'Confirmed' | 'Cancelled' | 'Completed' | 'Expired';
 
-export type PaymentStatus = 'Pending' | 'Paid' | 'Failed' | 'Refunded';
+export type PaymentStatus = 'Unpaid' | 'Pending' | 'DepositPaid' | 'Paid' | 'DepositForfeited' | 'Failed' | 'Refunded' | 'PartiallyRefunded';
+
+export type BookingPaymentPlan = 'Full' | 'Deposit';
+
+export type PaymentInstallmentType = 'Full' | 'Deposit' | 'Balance';
 
 export type PaymentMethod = 'VNPay' | 'VNPayQR';
 
@@ -31,6 +35,7 @@ export interface BookingQuoteRequestDto {
   tourScheduleId: string;
   participantCounts: ParticipantCounts;
   voucherCode?: string;
+  paymentPlan?: BookingPaymentPlan;
 }
 
 export interface QuotePriceBreakdownLine {
@@ -56,6 +61,16 @@ export interface BookingQuoteDto {
   totalAmount: number;
   remainingSlots: number;
   appliedVoucher?: QuoteAppliedVoucherDto | null;
+  allowDeposit?: boolean;
+  depositEligible?: boolean;
+  depositIneligibleReason?: string | null;
+  depositPercent?: number | null;
+  balanceDueDaysBeforeDeparture?: number | null;
+  balanceDueAtUtc?: string | null;
+  selectedPaymentPlan?: BookingPaymentPlan;
+  amountDueNow?: number;
+  depositAmount?: number | null;
+  balanceAmount?: number;
 }
 
 /** POST /api/v1/traveler/tour-bookings request (BE spec §3.2). */
@@ -63,6 +78,7 @@ export interface CreateBookingRequestDto {
   tourScheduleId: string;
   participants: BookingParticipantRequestDto[];
   voucherCode?: string;
+  paymentPlan?: BookingPaymentPlan;
 }
 
 /** Create-booking response. UC-27 ends here; payment is a separate, user-initiated UC-28 step. */
@@ -78,6 +94,12 @@ export interface BookingDto {
   /** Matches the Backend wire field exactly (BE spec §3.2); no "Utc" suffix on the wire. */
   paymentExpiresAt: string;
   createdAt: string;
+  paymentPlan?: BookingPaymentPlan;
+  amountDueNow?: number;
+  depositAmount?: number | null;
+  balanceAmount?: number;
+  paidAmount?: number;
+  balanceDueAtUtc?: string | null;
   isDemo?: boolean;
 }
 
