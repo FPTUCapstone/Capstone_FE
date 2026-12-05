@@ -90,7 +90,7 @@ describe('Tour Deposit Setup, Quick Packing Tags & Version History UI Workflow',
     });
   });
 
-  it('clones Approved v1 into v2 with updated deposit and renders clickable Version History across v2 and archived v1', async () => {
+  it('keeps deposit locked on Approved v1, lets v2 Draft update deposit, and renders clickable Version History across v2 and archived v1', async () => {
     const v1Approved: TourPackageDto = {
       id: '101',
       tourCode: 'TP-101',
@@ -136,26 +136,58 @@ describe('Tour Deposit Setup, Quick Packing Tags & Version History UI Workflow',
       updatedAt: '2026-10-10T00:00:00Z',
     };
 
-    mocks.updateTourPackage.mockResolvedValue({
+    const v2Draft: TourPackageDto = {
+      ...v1Approved,
+      id: '102',
+      tourCode: 'TP-102',
+      version: 2,
+      status: 'Draft',
+      versions: [
+        { tourId: '102', versionNo: 2, status: 'Draft', createdAtUtc: '2026-10-20T00:00:00Z' },
+        { tourId: '101', versionNo: 1, status: 'Approved', createdAtUtc: '2026-10-10T00:00:00Z' },
+      ],
+    };
+
+    mocks.updateTourPackage.mockResolvedValueOnce({
       status: 'SUCCESS',
-      data: { ...v1Approved, id: '102', version: 2, status: 'Draft', depositPercent: 50, balanceDueDaysBeforeDeparture: 14 },
+      data: v2Draft,
       isDemo: false,
     });
 
     const { unmount } = render(<UpdateTourPackageView initialTour={v1Approved} isDemo={false} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /50% · Lễ Tết/ }));
-    fireEvent.click(screen.getByRole('button', { name: /14 ngày/ }));
+    // A-05: Deposit controls are disabled on an Approved tour with a helper note.
+    expect(screen.getByText(/Cài đặt đặt cọc giữ nguyên từ phiên bản đang hoạt động/i)).toBeDefined();
+    expect((screen.getByRole('button', { name: /50% · Lễ Tết/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Lưu thành bản nháp mới/i }));
 
     await waitFor(() => expect(mocks.updateTourPackage).toHaveBeenCalledTimes(1));
     expect(mocks.updateTourPackage.mock.calls[0][0]).toMatchObject({
       allowDeposit: true,
-      depositPercent: 50,
-      balanceDueDaysBeforeDeparture: 14,
+      depositPercent: 30,
+      balanceDueDaysBeforeDeparture: 7,
     });
     expect(mocks.push).toHaveBeenCalledWith('/partner/tours/102/edit');
     unmount();
+
+    // On the cloned v2 Draft, deposit controls are enabled and can be updated to 50% / 14 days.
+    mocks.updateTourPackage.mockResolvedValueOnce({
+      status: 'SUCCESS',
+      data: { ...v2Draft, depositPercent: 50, balanceDueDaysBeforeDeparture: 14 },
+      isDemo: false,
+    });
+    const v2DraftRender = render(<UpdateTourPackageView initialTour={v2Draft} isDemo={false} />);
+    fireEvent.click(screen.getByRole('button', { name: /50% · Lễ Tết/ }));
+    fireEvent.click(screen.getByRole('button', { name: /14 ngày/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
+
+    await waitFor(() => expect(mocks.updateTourPackage).toHaveBeenCalledTimes(2));
+    expect(mocks.updateTourPackage.mock.calls[1][0]).toMatchObject({
+      allowDeposit: true,
+      depositPercent: 50,
+      balanceDueDaysBeforeDeparture: 14,
+    });
+    v2DraftRender.unmount();
 
     // Render v2 Approved with full version history pointing to archived v1
     const v2Approved: TourPackageDto = {

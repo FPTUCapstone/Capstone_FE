@@ -8,10 +8,17 @@ import { RejectTourDialog, type RejectionReason } from './components/RejectTourD
 import { tourModerationEn } from './resources/en';
 import type { ApprovalOutcome } from './services/approvalFeedback';
 import { approveDraftVersion, rejectDraftVersion } from './services/pendingChangeModerationApi';
-import type { DecisionSender } from './services/tourModerationApi';
+import { ModerationApiError, type DecisionSender } from './services/tourModerationApi';
 import { classifyFailure, type ModerationFailure } from './useModerationResource';
 
 const copy = tourModerationEn.draftVersion.decision;
+
+function isActiveBookingsConflict(error: unknown): error is ModerationApiError {
+  if (!(error instanceof ModerationApiError) || error.status !== 409) return false;
+  if (error.errorCode === 'operator_tour.schedule_has_active_bookings') return true;
+  const text = error.title ?? error.message ?? '';
+  return /\bMSG143\b/i.test(text);
+}
 
 function composeReason(reason: RejectionReason): string {
   return reason.categoryLabel ? `${reason.categoryLabel} — ${reason.detail}` : reason.detail;
@@ -66,6 +73,10 @@ export function DraftVersionDecisionPanel({
       setDecision(recorded);
       if (recorded.kind === 'approved') onDecision('draftApproved');
     } catch (error) {
+      if (isActiveBookingsConflict(error)) {
+        setSubmitError(error.title?.trim() || copy.activeBookingsConflict);
+        return;
+      }
       const failure = classifyFailure(error);
       setSubmitError(FAILURE_MESSAGE[failure]);
       if (failure === 'conflict' || failure === 'notFound') setLockedByConflict(true);
