@@ -98,7 +98,7 @@ describe('PoiCatalogListView (Screen #16)', () => {
     expect(await screen.findByText('Marble Mountains')).toBeTruthy();
   });
 
-  it('renders exact string IDs, Active/Inactive, null address, honest hours and unchanged Create/Preview affordances', async () => {
+  it('renders exact string IDs, Active/Inactive, null address, honest hours and the unchanged Preview affordance', async () => {
     await renderSuccess();
 
     expect(screen.getByText('#9007199254740993')).toBeTruthy();
@@ -109,9 +109,30 @@ describe('PoiCatalogListView (Screen #16)', () => {
     expect(screen.getByText(/Thứ Hai: 08:00:00–17:00:00.0000001/)).toBeTruthy();
     expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('Ngừng hoạt động').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByRole('link', { name: /Tạo địa điểm mới/i })[0].getAttribute('href')).toBe('/admin/catalogue/points-of-interest/new');
+    // Creation is Staff-only; Administrator retains the approved editing actions.
+    expect(screen.queryByRole('link', { name: /Tạo địa điểm mới/i })).toBeNull();
     expect(screen.getByRole('link', { name: /Xem trước Marble Mountains/i }).getAttribute('href')).toBe('/pois/9007199254740993');
     expect(screen.queryByText(/Remove/i)).toBeNull();
+  });
+
+  describe('Create New POI role gating (P2-TM39-1)', () => {
+    it('shows exactly one Create New POI link for Staff', async () => {
+      loadPoiManagementMock.mockResolvedValueOnce(response());
+      render(<PoiCatalogListView role="Staff" />);
+      await screen.findByText('Marble Mountains');
+
+      expect(screen.getAllByRole('link', { name: /Tạo địa điểm mới/i })[0].getAttribute('href')).toBe(
+        '/admin/catalogue/points-of-interest/new',
+      );
+    });
+
+    it('hides Create New POI for Administrator (clicking it previously caused Access Denied)', async () => {
+      loadPoiManagementMock.mockResolvedValueOnce(response());
+      render(<PoiCatalogListView role="Administrator" />);
+      await screen.findByText('Marble Mountains');
+
+      expect(screen.queryByRole('link', { name: /Tạo địa điểm mới/i })).toBeNull();
+    });
   });
 
   it('uses complete metadata for category choices and fetches only when search is explicitly submitted', async () => {
@@ -317,9 +338,9 @@ describe('PoiCatalogListView (Screen #16)', () => {
     });
   });
 
-  describe('UC-52 Edit POI affordance (Staff and Administrator)', () => {
+  describe('UC-52 Edit POI affordance (Staff and Administrator, Active POIs only — P2-TM39-1)', () => {
     it.each(['Staff', 'Administrator'] as const)(
-      'shows Edit links for %s preserving exact 64-bit string POI IDs on both Active and Inactive rows',
+      'shows Edit for the Active POI preserving its exact 64-bit string POI ID, but not for the Inactive POI',
       async (role) => {
         loadPoiManagementMock.mockResolvedValueOnce(response());
         render(<PoiCatalogListView role={role} />);
@@ -328,9 +349,7 @@ describe('PoiCatalogListView (Screen #16)', () => {
         expect(screen.getByRole('link', { name: /Chỉnh sửa Marble Mountains/i }).getAttribute('href')).toBe(
           '/admin/catalogue/points-of-interest/9007199254740993/edit',
         );
-        expect(screen.getByRole('link', { name: /Chỉnh sửa Historic Museum/i }).getAttribute('href')).toBe(
-          '/admin/catalogue/points-of-interest/9223372036854775807/edit',
-        );
+        expect(screen.queryByRole('link', { name: /Chỉnh sửa Historic Museum/i })).toBeNull();
       },
     );
   });

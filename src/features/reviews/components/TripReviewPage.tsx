@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 
 import { PublicNavigation } from '@/components/navigation/PublicNavigation';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { tripReviewEn } from '@/features/trips/legacyReviewContext';
 import {
   getTripById,
@@ -38,10 +39,8 @@ export function TripReviewPage({ tripId }: TripReviewPageProps) {
       router.replace(
         `${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.account.tripReview(tripId))}`
       );
-    } else if (status === 'authenticated' && context?.role === 'TourOperator') {
-      router.replace(ROUTES.partner.dashboard);
-    } else if (status === 'authenticated' && context?.role === 'Administrator') {
-      router.replace(ROUTES.admin.dashboard);
+    } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      router.replace(getRoleWorkspaceDestination(context));
     }
   }, [status, context, router, tripId]);
 

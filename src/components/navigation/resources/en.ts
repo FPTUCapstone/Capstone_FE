@@ -24,9 +24,13 @@ export const publicNavigationEn = {
     partnerWorkspace: 'Partner Workspace',
     partnerProfile: 'Business Profile',
     partnerApplication: 'Partner Application',
+    partnerContract: 'Sign Partner Contract',
     partnerMenuAria: 'Partner account menu',
     logOut: 'Log out',
     operatorRoleBadge: 'Partner',
+    adminRoleBadge: 'Admin',
+    staffRoleBadge: 'Staff',
+    providerRoleBadge: 'Provider',
   },
   drawer: {
     openAria: 'Open navigation menu',

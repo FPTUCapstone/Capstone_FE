@@ -17,9 +17,10 @@ vi.mock('../travelPreferencesApi', () => ({
 
 const options: TravelPreferenceOptions = {
   interests: [
+    { key: 'culinary', source: 'Category', label: 'Ẩm thực' },
     { key: 'Beach', source: 'Category' },
     { key: 'Culture', source: 'Category' },
-    { key: 'street food', source: 'Tag' },
+    { key: 'Hải sản', source: 'Tag', label: 'Hải sản' },
   ],
   preferredTransportModes: ['Walking', 'Motorbike', 'Car', 'PublicTransit'],
   travelPaces: ['Relaxed', 'Moderate', 'Fast'],
@@ -61,7 +62,8 @@ describe('TravelPreferencesForm', () => {
     expect(screen.getByRole('group', { name: /Chế độ ăn uống/ })).toBeDefined();
     expect(screen.getByRole('group', { name: /Mức chấp nhận rủi ro/ })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Beach' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'street food' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Ẩm thực' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Hải sản' })).toBeDefined();
     expect(screen.queryByText(/Phong cách chuyến đi/)).toBeNull();
     expect(screen.queryByText(/Tự động áp dụng/)).toBeNull();
   });
@@ -77,6 +79,23 @@ describe('TravelPreferencesForm', () => {
 
     expect(screen.getByRole('button', { name: 'Beach' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Motorbike' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps a saved legacy culinary key selected under its API label', () => {
+    renderForm({ ...saved, interests: ['culinary'] });
+
+    expect(screen.getByRole('button', { name: 'Ẩm thực' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('displays the API label and submits the dynamic raw key', async () => {
+    vi.mocked(api.updateTravelPreferences).mockResolvedValue({ ok: true, data: saved });
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hải sản' }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(api.updateTravelPreferences).toHaveBeenCalled());
+    expect(vi.mocked(api.updateTravelPreferences).mock.calls[0][0].interests).toEqual(['Hải sản']);
   });
 
   it('saves the complete empty state and shows MSG21 only after 200', async () => {

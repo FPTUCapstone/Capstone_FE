@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import {
+  getRoleDisplayLabel,
+  getWorkspaceActionMeta,
+} from '@/features/auth/routing/roleNavigation';
 import { ROUTES } from '@/lib/routes';
 
 import {
@@ -186,9 +190,25 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
               </Link>
             </div>
           ) : context && context.role !== 'Traveler' ? (
-            <div className="rounded-2xl border border-[#FDE68A] bg-[#FEF3E2] p-5 text-sm font-semibold text-[#92400E]">
-              Khu vực này dành cho tài khoản Du khách (Traveler).
-            </div>
+            (() => {
+              const workspaceAction = getWorkspaceActionMeta(context);
+              return (
+                <div className="space-y-3 rounded-2xl border border-[#FDE68A] bg-[#FEF3E2] p-5 text-sm font-semibold text-[#92400E]">
+                  <p>
+                    Khu vực này dành cho tài khoản Du khách (Traveler). Bạn đang đăng nhập với vai trò{' '}
+                    <strong>{getRoleDisplayLabel(context.role)}</strong>.
+                  </p>
+                  {workspaceAction && (
+                    <Link
+                      href={workspaceAction.href}
+                      className="inline-flex rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]"
+                    >
+                      {workspaceAction.label}
+                    </Link>
+                  )}
+                </div>
+              );
+            })()
           ) : (
             <>
               {error ? (

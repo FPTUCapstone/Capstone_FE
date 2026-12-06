@@ -143,6 +143,7 @@ interface TourDepositFieldsProps {
     balanceDueDaysBeforeDeparture?: number | null;
   }) => void;
   disabled?: boolean;
+  disabledNotice?: string;
   depositPercentError?: string;
   balanceDueDaysError?: string;
 }
@@ -155,6 +156,7 @@ export function TourDepositFields({
   basePrice,
   onChange,
   disabled = false,
+  disabledNotice,
   depositPercentError,
   balanceDueDaysError,
 }: TourDepositFieldsProps) {
@@ -174,6 +176,12 @@ export function TourDepositFields({
           </p>
         </div>
       </div>
+
+      {disabledNotice && (
+        <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
+          {disabledNotice}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button

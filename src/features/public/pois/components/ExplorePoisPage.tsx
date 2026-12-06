@@ -17,7 +17,7 @@ import {
   type PoiOrigin,
   type PoiSearchState,
 } from '../types/poi';
-import { resolvePoiCategoryKind } from '../utils/poiCategoryVisuals';
+import { getPoiCategoryLabel, resolvePoiCategoryKind } from '../utils/poiCategoryVisuals';
 import {
   buildPoiQuery,
   DEFAULT_POI_SORT,
@@ -339,7 +339,7 @@ export function ExplorePoisPage() {
                       }`}
                     >
                       <PoiCategoryIcon kind={iconKind} className="h-3.5 w-3.5 shrink-0 opacity-85" />
-                      <span>{category.name}</span>
+                      <span>{getPoiCategoryLabel(category.name)}</span>
                       {typeof category.poiCount === 'number' && category.poiCount > 0 ? (
                         <span
                           aria-hidden="true"
