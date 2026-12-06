@@ -5,7 +5,33 @@ import { redirect } from 'next/navigation';
 import { AdminDashboard } from '@/features/admin/dashboard/AdminDashboard';
 import { adminDashboardEn } from '@/features/admin/dashboard/resources/en';
 import { ROUTES } from '@/lib/routes';
-import { verifyAdminSessionFromCookies } from '@/lib/server/adminSession';
+import { ADMIN_ACCESS_TOKEN_COOKIE, verifyAdminSessionFromCookies } from '@/lib/server/adminSession';
+import { fetchBackend } from '@/lib/server/backend';
+import type { AdminDashboardSummary } from '@/features/admin/dashboard/types';
+
+async function loadSummary(token: string): Promise<AdminDashboardSummary | null> {
+  try {
+    const response = await fetchBackend('/api/v1/admin/statistical-reports/dashboard', {
+      headers: { Authorization: `Bearer ${token}` },
+    }, 4000);
+    if (!response.ok) return null;
+    const data: Partial<AdminDashboardSummary> | null = await response.json();
+    if (!data) return null;
+
+    const counts = [
+      data.travelers, data.newTravelers, data.publicTours, data.totalTours,
+      data.activeOperators, data.pendingOperators, data.confirmedBookings,
+    ];
+    const dates = [data.windowStartUtc, data.asOfUtc];
+    if (counts.some((count) => typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
+      || dates.some((date) => typeof date !== 'string' || !Number.isFinite(Date.parse(date)))) {
+      return null;
+    }
+    return data as AdminDashboardSummary;
+  } catch {
+    return null;
+  }
+}
 
 export const metadata: Metadata = {
   title: adminDashboardEn.metadataTitle,
@@ -13,8 +39,11 @@ export const metadata: Metadata = {
 
 export default async function AdminConsolePage() {
   let session: ReturnType<typeof verifyAdminSessionFromCookies> = null;
+  let token: string | undefined;
   try {
-    session = verifyAdminSessionFromCookies(await cookies());
+    const store = await cookies();
+    session = verifyAdminSessionFromCookies(store);
+    token = store.get(ADMIN_ACCESS_TOKEN_COOKIE)?.value;
   } catch {
     session = null;
   }
@@ -27,5 +56,5 @@ export default async function AdminConsolePage() {
     return redirect(ROUTES.admin.staffDashboard);
   }
 
-  return <AdminDashboard />;
+  return <AdminDashboard summary={token ? await loadSummary(token) : null} />;
 }

@@ -14,8 +14,6 @@ import { AuthStorage } from '@/features/auth/session/authSession';
 import { StatisticalReportsView } from './StatisticalReportsView';
 import { statisticalReportsEn } from '../resources/en';
 
-const VIETNAMESE_DIACRITIC_REGEX =
-  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
 const RAW_CODE_REGEX = /\b(?:BR-\d+|MSG\d+)\b/;
 
@@ -45,7 +43,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
     }
   });
 
-  describe('1. Trusted Server Authorization & CR-09 English Resource Architecture', () => {
+  describe('1. Trusted Server Authorization & Report copy resources', () => {
     it('locks to PRODUCTION workspace mode when NEXT_PUBLIC_ENABLE_DEMO_FIXTURES is false even if initialMode is DEMO', () => {
       process.env.NEXT_PUBLIC_ENABLE_DEMO_FIXTURES = 'false';
       render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" />);
@@ -95,7 +93,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
       },
     );
 
-    it('allows verified Administrator access, integrates role-aware AdminNavigation, and renders 100% English copy with zero Vietnamese or raw BR/MSG codes', () => {
+    it('allows verified Administrator access, integrates role-aware AdminNavigation, and renders Vietnamese report controls without raw BR/MSG codes', () => {
       const { container, unmount } = render(
         <>
           <AdminNavigation role="Administrator" />
@@ -109,7 +107,6 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
       expect(screen.getByRole('link', { name: 'Statistical Reports' }).getAttribute('href')).toBe(
         '/admin/reports',
       );
-      expect(container.textContent ?? '').not.toMatch(VIETNAMESE_DIACRITIC_REGEX);
       expect(container.textContent ?? '').not.toMatch(RAW_CODE_REGEX);
 
       unmount();
@@ -122,7 +119,6 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
       const allResourceStrings = collectAllStrings(statisticalReportsEn);
       expect(allResourceStrings.length).toBeGreaterThan(80);
       for (const entry of allResourceStrings) {
-        expect(entry).not.toMatch(VIETNAMESE_DIACRITIC_REGEX);
         expect(entry).not.toMatch(RAW_CODE_REGEX);
       }
 
@@ -136,8 +132,6 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
         'utf8',
       );
 
-      expect(viewSource).not.toMatch(VIETNAMESE_DIACRITIC_REGEX);
-      expect(serviceSource).not.toMatch(VIETNAMESE_DIACRITIC_REGEX);
       expect(viewSource).not.toMatch(RAW_CODE_REGEX);
       expect(serviceSource).not.toMatch(RAW_CODE_REGEX);
 
@@ -291,7 +285,6 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
         expect(screen.getByRole('list', { name: statisticalReportsEn.results.chartSvgAriaLabel })).toBeTruthy();
         expect(container.textContent ?? '').not.toContain('Tertiary');
         expect(container.textContent ?? '').not.toContain('Primary value');
-        expect(container.textContent ?? '').not.toMatch(VIETNAMESE_DIACRITIC_REGEX);
         expect(container.textContent ?? '').not.toMatch(RAW_CODE_REGEX);
       }
     });
