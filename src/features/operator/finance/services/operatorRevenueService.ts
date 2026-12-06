@@ -4,6 +4,7 @@
  * recomputing them in the browser. Demo mode is isolated from live accounting and is for UI review only.
  */
 
+import { errorText, vietnameseText } from '@/lib/vietnameseText';
 import {
   DEMO_OPERATOR_TOURS,
   DEMO_PLATFORM_COMMISSION_RATE,
@@ -55,7 +56,7 @@ export class RevenueToursLoadError extends Error {
     public readonly code: string,
     public readonly status?: number
   ) {
-    super('Unable to load tour filters.');
+    super('Không tải được bộ lọc tour.');
     this.name = 'RevenueToursLoadError';
   }
 }
@@ -229,11 +230,11 @@ export async function getOperatorRevenueReport(
       const body = await response.json().catch(() => null);
       const data = body?.data ?? body;
       if (!response.ok || !data?.summary) {
-        throw new Error(body?.title || 'Không thể tải dữ liệu doanh thu. Hãy kiểm tra Backend và đăng nhập lại.');
+        throw new Error(vietnameseText(body?.title) ?? 'Không thể tải dữ liệu doanh thu. Hãy kiểm tra Backend và đăng nhập lại.');
       }
       return { ...data, appliedFilters: filters, messageCode: REVENUE_ERROR_CODES.SUCCESS } as RevenueReportResult;
     } catch (error) {
-      return { summary: { ...ZERO_SUMMARY }, chartData: [], tourDetails: [], totalToursCount: 0, page, pageSize, totalPages: 0, appliedFilters: filters, errorMessage: error instanceof Error ? error.message : 'Không thể tải dữ liệu doanh thu. Hãy kiểm tra Backend và đăng nhập lại.', messageCode: REVENUE_ERROR_CODES.SYSTEM_FAILURE };
+      return { summary: { ...ZERO_SUMMARY }, chartData: [], tourDetails: [], totalToursCount: 0, page, pageSize, totalPages: 0, appliedFilters: filters, errorMessage: errorText(error, 'Không thể tải dữ liệu doanh thu. Hãy kiểm tra Backend và đăng nhập lại.'), messageCode: REVENUE_ERROR_CODES.SYSTEM_FAILURE };
     }
   }
 

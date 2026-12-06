@@ -20,14 +20,14 @@ describe('SettlementDetailsCard (SRS §3.8.5.1 settlement summary card)', () => 
   it('renders the title and all settlement figures from the summary DTO', () => {
     render(<SettlementDetailsCard summary={summary} />);
 
-    expect(screen.getByText(/Settlement Breakdown/i)).toBeDefined();
-    expect(screen.getByText('Gross Booking Value')).toBeDefined();
-    expect(screen.getByText('Discounts Given')).toBeDefined();
-    expect(screen.getByText('Payments Received')).toBeDefined();
-    expect(screen.getByText('Customer Refunds')).toBeDefined();
-    expect(screen.getByText('Net Sales')).toBeDefined();
-    expect(screen.getByText('Platform Commission')).toBeDefined();
-    expect(screen.getByText('Settled Payout')).toBeDefined();
+    expect(screen.getByText(/Chi tiết đối soát/i)).toBeDefined();
+    expect(screen.getByText('Tổng giá trị đặt tour')).toBeDefined();
+    expect(screen.getByText('Giảm giá đã áp dụng')).toBeDefined();
+    expect(screen.getByText('Tiền đã nhận')).toBeDefined();
+    expect(screen.getByText('Hoàn tiền cho khách')).toBeDefined();
+    expect(screen.getByText('Doanh số thuần')).toBeDefined();
+    expect(screen.getByText('Hoa hồng nền tảng')).toBeDefined();
+    expect(screen.getByText('Đã chuyển cho bạn')).toBeDefined();
 
     // Supporting figure: gross revenue shown as a plain positive amount
     expect(screen.getByText('6.200.000 ₫')).toBeDefined();
@@ -41,7 +41,7 @@ describe('SettlementDetailsCard (SRS §3.8.5.1 settlement summary card)', () => 
     expect(screen.getByText('3.640.000 ₫')).toBeDefined();
 
     expect(
-      screen.getByText(/Only payout settlements marked Settled, less bank returns confirmed by TripMate/i)
+      screen.getByText(/Chỉ tính các đợt đối soát đã hoàn tất, trừ khoản ngân hàng trả về đã được TripMate xác nhận/i)
     ).toBeDefined();
   });
 
@@ -52,6 +52,6 @@ describe('SettlementDetailsCard (SRS §3.8.5.1 settlement summary card)', () => 
       />
     );
 
-    expect(screen.getByText('Discounts Given').nextSibling?.textContent).toBe('0 ₫');
+    expect(screen.getByText('Giảm giá đã áp dụng').nextSibling?.textContent).toBe('0 ₫');
   });
 });

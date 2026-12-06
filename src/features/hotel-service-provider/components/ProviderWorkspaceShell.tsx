@@ -57,7 +57,7 @@ function ProviderWorkspaceShellInner({
   const copy = isVi
     ? {
         portalName: 'Cổng đối tác dịch vụ',
-        providerTag: 'Provider',
+        providerTag: 'ĐỐI TÁC DỊCH VỤ',
         sectionOperations: 'Vận hành dịch vụ',
         bookingsLabel: 'Yêu cầu đặt dịch vụ',
         bookingDetailLabel: 'Chi tiết yêu cầu',
@@ -65,7 +65,7 @@ function ProviderWorkspaceShellInner({
         statementsLabel: 'Bảng kê hoa hồng',
         activeStatus: 'Tài khoản đang hoạt động',
         defaultAccountName: 'Đối tác dịch vụ TripMate',
-        accountRole: 'Service Provider',
+        accountRole: 'Đối tác dịch vụ',
         collapseLabel: 'Thu gọn',
         expandLabel: 'Mở rộng thanh điều hướng',
         openMenuLabel: 'Mở menu điều hướng',
@@ -171,8 +171,8 @@ function ProviderWorkspaceShellInner({
   const isAvailability = pathname.startsWith(ROUTES.provider.availability);
   const isStatements = pathname.startsWith(ROUTES.provider.statements);
   const staysLabel = isVi ? 'Lưu trú' : 'Stays';
-  const roleBadge = isStays ? 'Hotel Operator' : copy.providerTag;
-  const roleSubtitle = isStays ? 'Hotel Operator · ServiceProvider' : copy.accountRole;
+  const roleBadge = isStays ? 'ĐỐI TÁC LƯU TRÚ' : copy.providerTag;
+  const roleSubtitle = isStays ? 'Đối tác lưu trú' : copy.accountRole;
 
   const renderSidebar = (isMobile = false) => {
     const isCollapsedDesktop = collapsed && !isMobile;
@@ -357,7 +357,7 @@ function ProviderWorkspaceShellInner({
               </span>
             </button>
 
-            <nav aria-label="Breadcrumb" className="min-w-0">
+            <nav aria-label={isVi ? 'Điều hướng' : 'Breadcrumb'} className="min-w-0">
               <ol className="flex items-center gap-1.5 text-xs text-[#5B6E69]">
                 <li className="hidden sm:inline truncate">{copy.portalName}</li>
                 <li className="hidden sm:inline" aria-hidden="true">

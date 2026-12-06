@@ -28,7 +28,7 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   'auth.admin_google_sign_in_disabled':
     'Tài khoản quản trị phải đăng nhập bằng email và mật khẩu.',
   AUTH_EMAIL_MISMATCH:
-    'The email address does not match the account used for registration. Please try again with the same email address.',
+    'Email không khớp với tài khoản đã đăng ký. Vui lòng thử lại với đúng email đó.',
 
   // Semantic Message Codes
   REGISTER_SUCCESS: 'Đăng ký tài khoản thành công! Vui lòng kiểm tra email để nhận liên kết xác minh.',
@@ -189,17 +189,17 @@ export function mapGoogleSignInError(error: unknown): string {
 export function mapWebRecoveryError(error: unknown): string {
   const value = error && typeof error === 'object' ? error as { code?: string; status?: number } : {};
   const messages: Record<string, string> = {
-    MSG14: 'Your verification session is invalid or has expired. Please sign in and try again.',
+    MSG14: 'Phiên xác minh không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập và thử lại.',
     MSG_EMAIL_NOT_VERIFIED: 'Vui lòng xác minh email trước khi đăng nhập.',
-    AUTH_HEADER_MISSING: 'Unable to confirm email verification. Please sign in and try again.',
-    'auth.verification_email_missing': 'Unable to identify the email being verified. Please sign in and try again.',
+    AUTH_HEADER_MISSING: 'Không thể xác nhận việc xác minh email. Vui lòng đăng nhập và thử lại.',
+    'auth.verification_email_missing': 'Không xác định được email đang xác minh. Vui lòng đăng nhập và thử lại.',
     MSG_USER_NOT_FOUND: 'Không tìm thấy tài khoản. Vui lòng đăng ký trước.',
-    'auth.verification_unavailable': 'Email verification is temporarily unavailable. Please try again later.',
+    'auth.verification_unavailable': 'Tính năng xác minh email đang tạm gián đoạn. Vui lòng thử lại sau.',
     MSG_EMAIL_SEND_FAILED: 'Không thể gửi email xác minh. Vui lòng thử lại.',
     MSG_COOLDOWN: 'Vui lòng chờ trước khi yêu cầu email xác minh khác.',
-    'auth.verification_resend_not_allowed': 'This account no longer needs email verification.',
+    'auth.verification_resend_not_allowed': 'Tài khoản này không cần xác minh email nữa.',
     'auth.invalid_credentials': 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
-    FIREBASE_SESSION_MISMATCH: 'Please sign in with the email you want to verify before requesting a new link.',
+    FIREBASE_SESSION_MISMATCH: 'Vui lòng đăng nhập bằng email cần xác minh trước khi yêu cầu liên kết mới.',
     'auth/invalid-credential': 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
     'auth/wrong-password': 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',
     'auth/user-not-found': 'Email hoặc mật khẩu không đúng. Vui lòng thử lại.',

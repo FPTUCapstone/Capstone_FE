@@ -31,7 +31,7 @@ export function PaymentHandoffPage({ bookingId }: PaymentHandoffPageProps) {
 
   if (status === 'restoring') {
     return (
-      <div className="flex min-h-screen flex-col bg-[#f8fafc]">
+      <div className="flex min-h-screen flex-col bg-[#F7F5EF]">
         <PublicNavigation />
         <main className="flex flex-1 items-center justify-center p-8">
           <div
@@ -44,7 +44,7 @@ export function PaymentHandoffPage({ bookingId }: PaymentHandoffPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc]">
+    <div className="min-h-screen bg-[#F7F5EF]">
       <PublicNavigation />
       <main className="pb-16 pt-4">
         <PaymentHandoffView bookingId={bookingId} isDemo={isDemo} />

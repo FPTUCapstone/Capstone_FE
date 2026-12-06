@@ -49,10 +49,10 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: 'TripMate - Explore Central Vietnam',
+    default: 'TripMate - Khám phá miền Trung Việt Nam',
     template: '%s | TripMate',
   },
-  description: 'Discover destinations and published tours across Central Vietnam with TripMate.',
+  description: 'Khám phá điểm đến và các tour đang mở bán khắp miền Trung Việt Nam cùng TripMate.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

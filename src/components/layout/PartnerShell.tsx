@@ -52,7 +52,7 @@ export function PartnerShell({ children, description, title }: PartnerShellProps
                       href={ROUTES.partner.createCoupon}
                       className="rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-[#174B4A] hover:bg-[#E8F0EA]"
                     >
-                      Tạo mã giảm giá
+                      Tạo mã ưu đãi
                     </Link>
                   </>
                 ) : operatorAwaitingContract ? (

@@ -92,6 +92,15 @@ describe('PoiDetailPage', () => {
     expect(screen.getByText(/^Thứ hai/).parentElement?.textContent).toContain('07:00–17:30');
   });
 
+  it('shows the Vietnamese label for an English catalogue category and says "danh mục"', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, categoryName: 'Theme park' });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('Công viên chủ đề')).toBeTruthy();
+    expect(screen.queryByText('Theme park')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/catalogue/i);
+  });
+
   it('shows the expected price with its meaning (Review 2, D1)', async () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, estimatedVisitCost: 40000, costKind: 'AdmissionTicket' });
     render(<PoiDetailPage id="42" />);

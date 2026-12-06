@@ -512,7 +512,7 @@ describe('ViewSuggestedItineraryPage — Review 2 itinerary map (D9)', () => {
     await renderLoaded(mapped);
 
     expect(screen.getByText('Bản đồ lộ trình')).toBeDefined();
-    expect(screen.getByText('Chưa cấu hình Mapbox Access Token')).toBeDefined();
+    expect(screen.getByText('Chưa cấu hình khóa bản đồ Mapbox')).toBeDefined();
     expect(screen.queryByText('Sơ đồ thứ tự điểm dừng')).toBeNull();
     expect(screen.queryByTestId('itinerary-map')).toBeNull();
   });

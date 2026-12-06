@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { fetchPoiDetail } from '../services/poiApi';
 import { PoiApiError, type PoiDetail } from '../types/poi';
 import { formatDuration, formatReviewCount } from '../utils/poiPresentation';
+import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { PoiImage } from './PoiImage';
 import { PoiDetailMapboxView } from './PoiDetailMapboxView';
 import { PoiFavoriteButton } from './PoiFavoriteButton';
@@ -155,7 +156,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
         <section className="py-7 sm:py-9">
           <div className="flex flex-wrap gap-2 text-xs font-extrabold">
-            <span className="rounded-full bg-[#103B39] px-3 py-2 text-white">{detail.categoryName}</span>
+            <span className="rounded-full bg-[#103B39] px-3 py-2 text-white">{getPoiCategoryLabel(detail.categoryName)}</span>
             <span className={`rounded-full px-3 py-2 ${detail.isOpenNow ? 'bg-[#d9f3ed] text-[#174B4A]' : 'bg-[#e8edef] text-[#4f5e65]'}`}>
               {detail.isOpenNow ? '● Đang mở cửa hôm nay' : '○ Hiện đang đóng cửa'}
             </span>
@@ -183,12 +184,12 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Thông tin nhanh">
-          <InfoCard eyebrow={detail.costKind === 'AverageSpend' ? 'Chi tiêu' : 'Giá vé'} value={formatPriceLabel(detail.estimatedVisitCost, detail.costKind)} detail="Ước tính theo dữ liệu catalogue" />
+          <InfoCard eyebrow={detail.costKind === 'AverageSpend' ? 'Chi tiêu' : 'Giá vé'} value={formatPriceLabel(detail.estimatedVisitCost, detail.costKind)} detail="Ước tính theo dữ liệu danh mục" />
           <InfoCard eyebrow="Thời lượng gợi ý" value={formatDuration(detail.averageVisitDurationMinutes)} detail="Thời lượng trung bình" />
-          <InfoCard eyebrow="Không gian" value={detail.indoorOutdoor === 'Outdoor' ? 'Ngoài trời' : detail.indoorOutdoor === 'Indoor' ? 'Trong nhà' : 'Hỗn hợp'} detail="Theo thông tin catalogue" />
+          <InfoCard eyebrow="Không gian" value={detail.indoorOutdoor === 'Outdoor' ? 'Ngoài trời' : detail.indoorOutdoor === 'Indoor' ? 'Trong nhà' : 'Hỗn hợp'} detail="Theo thông tin danh mục" />
           <InfoCard eyebrow="Mái che" value={detail.hasShelter ? 'Có mái che' : 'Không có mái che'} detail="Cân nhắc thời tiết khi tham quan" />
           {detail.scenicScore !== null || detail.photoRating !== null ? (
-            <InfoCard eyebrow="Điểm cảnh quan" value={[detail.scenicScore !== null ? `Scenic ${detail.scenicScore}` : '', detail.photoRating !== null ? `Photo ${detail.photoRating}` : ''].filter(Boolean).join(' / ')} detail="Điểm đánh giá trong catalogue" />
+            <InfoCard eyebrow="Điểm cảnh quan" value={[detail.scenicScore !== null ? `Cảnh quan ${detail.scenicScore}` : '', detail.photoRating !== null ? `Chụp ảnh ${detail.photoRating}` : ''].filter(Boolean).join(' / ')} detail="Điểm đánh giá trong danh mục" />
           ) : null}
         </section>
 
@@ -232,7 +233,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
             <div className="mt-8 rounded-2xl border border-[#cfe1de] bg-[#eef9f6] p-5">
               <h3 className="font-black text-[#075b52]">Thông tin tham quan phi thương mại</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#37665f]">TripMate hiển thị thông tin catalogue để hỗ trợ khám phá. Màn hình này không bán vé, nhận đặt chỗ hoặc thu phí giao dịch.</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#37665f]">TripMate hiển thị thông tin danh mục để hỗ trợ khám phá. Màn hình này không bán vé, nhận đặt chỗ hoặc thu phí giao dịch.</p>
             </div>
           </article>
 
@@ -285,10 +286,12 @@ interface InfoCardProps {
 
 function InfoCard({ eyebrow, value, detail }: InfoCardProps) {
   return (
-    <article className="rounded-[20px] bg-[#f0f4f5] p-5">
-      <p className="text-xs font-black uppercase tracking-[.11em] text-[#103B39]">{eyebrow}</p>
-      <p className="mt-2 text-lg font-black text-[#1C2928]">{value}</p>
-      <p className="mt-2 text-xs leading-relaxed text-[#66747b]">{detail}</p>
+    <article className="flex flex-col justify-between rounded-[20px] border border-[#DCE2DD]/70 bg-[#f0f4f5] p-5">
+      <div>
+        <p className="text-[11px] font-black uppercase tracking-[.1em] text-[#103B39]">{eyebrow}</p>
+        <p className="mt-2 text-base font-black leading-snug text-[#1C2928] sm:text-[17px]">{value}</p>
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-[#5B6E69]">{detail}</p>
     </article>
   );
 }

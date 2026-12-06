@@ -23,7 +23,7 @@ describe('Operator Mobile email verification', () => {
 
   it('applies the action code but never calls BE before the Mobile application is submitted', async () => {
     render(<OperatorMobileVerifyEmailHandler mode="verifyEmail" oobCode="valid-code" />);
-    expect(await screen.findByText('Return to the TripMate app')).toBeDefined();
+    expect(await screen.findByText('Quay lại ứng dụng TripMate')).toBeDefined();
     expect(firebaseMocks.applyActionCode).toHaveBeenCalledWith(authState, 'valid-code');
     expect(apiMocks.webVerifyEmail).not.toHaveBeenCalled();
     expect(apiMocks.verifyEmail).not.toHaveBeenCalled();
@@ -31,14 +31,14 @@ describe('Operator Mobile email verification', () => {
 
   it('does not claim a submitted application without an action code', () => {
     render(<OperatorMobileVerifyEmailHandler />);
-    expect(screen.getByText('Return to the TripMate app')).toBeDefined();
-    expect(screen.getByText(/before sending the Tour Operator application/i)).toBeDefined();
+    expect(screen.getByText('Quay lại ứng dụng TripMate')).toBeDefined();
+    expect(screen.getByText(/trước khi gửi hồ sơ đơn vị tổ chức tour/i)).toBeDefined();
   });
 
   it('shows an invalid link safely', async () => {
     firebaseMocks.checkActionCode.mockRejectedValue(new Error('private Firebase details'));
     render(<OperatorMobileVerifyEmailHandler mode="verifyEmail" oobCode="bad-code" />);
-    expect(await screen.findByText('Verification Failed')).toBeDefined();
+    expect(await screen.findByText('Xác minh không thành công')).toBeDefined();
     expect(screen.queryByText(/private Firebase details/)).toBeNull();
   });
 });

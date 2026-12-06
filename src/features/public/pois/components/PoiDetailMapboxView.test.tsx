@@ -96,7 +96,7 @@ describe('PoiDetailMapboxView', () => {
     );
 
     expect(screen.getByText('Bản đồ vị trí chưa khả dụng')).toBeTruthy();
-    expect(screen.getByText(/Chưa cấu hình Mapbox Access Token/i)).toBeTruthy();
+    expect(screen.getByText(/Chưa cấu hình khóa bản đồ Mapbox/i)).toBeTruthy();
   });
 
   it('cleans up map and marker on unmount', () => {

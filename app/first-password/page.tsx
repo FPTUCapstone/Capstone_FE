@@ -1,4 +1,4 @@
 import { WebFirstPasswordPage } from '@/features/auth/session/FirstPasswordView';
 
-export const metadata = { title: 'Change Temporary Password | TripMate' };
+export const metadata = { title: 'Đổi mật khẩu tạm thời' };
 export default function FirstPasswordPage() { return <WebFirstPasswordPage />; }

@@ -253,7 +253,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     );
 
     await expect(createTourPackage(payload, { idempotencyKey: 'key-2' })).rejects.toThrow(
-      'Between 1 and 10 unique destinations are required.',
+      'Giá trị không hợp lệ.',
     );
   });
 
@@ -525,10 +525,10 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     await expect(createTourPackage(payload, { idempotencyKey: 'key-dh06' })).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof OperatorTourValidationError &&
-        err.errors.title === 'Title is too long.' &&
-        err.errors.basePrice === 'BasePrice must be positive.' &&
-        err.errors.schedules === 'StartAtUtc must be in the future.' &&
-        err.errors.itinerary === 'Invalid time.',
+        err.errors.title === 'Giá trị không hợp lệ.' &&
+        err.errors.basePrice === 'Giá trị không hợp lệ.' &&
+        err.errors.schedules === 'Giá trị không hợp lệ.' &&
+        err.errors.itinerary === 'Giá trị không hợp lệ.',
     );
 
     fetchMock.mockResolvedValueOnce(jsonResponse(detail)).mockResolvedValueOnce(jsonResponse([]));
@@ -550,7 +550,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     ).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof OperatorTourValidationError &&
-        err.errors.cancellationPolicy === 'Invalid policy.',
+        err.errors.cancellationPolicy === 'Giá trị không hợp lệ.',
     );
   });
 

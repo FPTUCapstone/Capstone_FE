@@ -20,10 +20,10 @@ const stopped: EmergencyTourActionResponse = {
 describe('refund messages', () => {
   it('explains the refund for each emergency action before it is confirmed', () => {
     expect(refundNotice('CancelBeforeDeparture')).toBe(
-      'Mỗi booking đã thanh toán sẽ được hoàn 100% số tiền đã trả. Booking chưa thanh toán không phát sinh hoàn tiền.'
+      'Mỗi đơn đặt tour đã thanh toán sẽ được hoàn 100% số tiền đã trả. Đơn chưa thanh toán không phát sinh hoàn tiền.'
     );
     expect(refundNotice('EmergencyStopActive')).toBe(
-      'Booking đã thanh toán sẽ được TripMate xem xét hoàn phần dịch vụ chưa thực hiện.'
+      'Đơn đã thanh toán sẽ được TripMate xem xét hoàn phần dịch vụ chưa thực hiện.'
     );
     expect(refundNotice('None')).toBeNull();
   });
@@ -35,7 +35,7 @@ describe('refund messages', () => {
 
   it('says paid bookings went to TripMate for review after an emergency stop', () => {
     expect(refundResultMessage({ ...stopped, refundsSubmitted: 0 })).toBe(
-      'Các booking đã thanh toán đã được chuyển cho TripMate xem xét hoàn tiền.'
+      'Các đơn đã thanh toán đã được chuyển cho TripMate xem xét hoàn tiền.'
     );
   });
 

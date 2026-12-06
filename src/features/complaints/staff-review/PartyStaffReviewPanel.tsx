@@ -3,12 +3,13 @@
 import { useEffect, useId, useState } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
+import { errorText } from '@/lib/vietnameseText';
 
 type ReviewEvent = { id: number; action: string; reason: string; contractBasis?: string | null; amount?: number | null; targetParty?: string | null; createdAtUtc: string; dueAtUtc?: string | null };
 type Review = { status: string; isClosed?: boolean; allowedActions: string[]; reviewHistory: ReviewEvent[]; evidence?: { id: number; fileName: string }[] };
 type Party = 'Traveler' | 'Operator';
-const eventLabels: Record<string, string> = { RequestEvidence: 'Yêu cầu bổ sung bằng chứng', EvidenceSubmitted: 'Đã gửi bằng chứng', EvidenceExpired: 'Hết hạn bổ sung — Staff tiếp tục xem xét', Reject: 'Quyết định từ chối khiếu nại', RefundFull: 'Quyết định hoàn toàn bộ', RefundPartial: 'Quyết định hoàn một phần', ReconsiderationRequested: 'Đã gửi yêu cầu xem xét lại' };
-const dateTime = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
+const eventLabels: Record<string, string> = { RequestEvidence: 'Yêu cầu bổ sung bằng chứng', EvidenceSubmitted: 'Đã gửi bằng chứng', EvidenceExpired: 'Hết hạn bổ sung — nhân viên tiếp tục xem xét', Reject: 'Quyết định từ chối khiếu nại', RefundFull: 'Quyết định hoàn toàn bộ', RefundPartial: 'Quyết định hoàn một phần', ReconsiderationRequested: 'Đã gửi yêu cầu xem xét lại' };
+const dateTime = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
 
 export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: number; party: Party }) {
   const formId = useId();
@@ -27,10 +28,10 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
     const controller = new AbortController();
     void fetch(`${prefix}/staff-review`, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
       if (response.status === 404) return null;
-      if (!response.ok) throw new Error('Không thể tải kết quả Staff xem xét.');
+      if (!response.ok) throw new Error('Không thể tải kết quả nhân viên xem xét.');
       return await response.json() as Review;
     }).then((value) => { if (!controller.signal.aborted) { setReview(value); setError(null); } }).catch(() => {
-      if (!controller.signal.aborted) setError('Không thể tải kết quả Staff xem xét. Vui lòng thử lại.');
+      if (!controller.signal.aborted) setError('Không thể tải kết quả nhân viên xem xét. Vui lòng thử lại.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [prefix, reload]);
@@ -60,13 +61,13 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
       if (!response.ok) throw new Error(response.status === 409 ? 'Yêu cầu này đã thay đổi. Vui lòng tải lại trước khi gửi lại.' : 'Không thể gửi bằng chứng. Vui lòng thử lại.');
       setReview(await response.json() as Review); setFiles([]); setReason(''); setOperationId(null);
       setNotice(canSubmitEvidence ? 'Đã ghi nhận bằng chứng của bạn.' : 'Đã ghi nhận yêu cầu xem xét lại. Quyết định và khoản hoàn tiền hiện tại không thay đổi.');
-    } catch (value) { setError(value instanceof Error ? value.message : 'Không thể gửi bằng chứng.'); }
+    } catch (value) { setError(errorText(value, 'Không thể gửi bằng chứng.')); }
     finally { setSaving(false); }
   }
 
-  if (loading) return <p role="status" className="mt-5 text-sm text-brand-textSecondary">Đang tải kết quả Staff xem xét…</p>;
+  if (loading) return <p role="status" className="mt-5 text-sm text-brand-textSecondary">Đang tải kết quả nhân viên xem xét…</p>;
   if (!review && !error) return null;
-  return <section className="mt-5 space-y-4 rounded-2xl border border-brand-border bg-white p-5" aria-label="Staff complaint review">
+  return <section className="mt-5 space-y-4 rounded-2xl border border-brand-border bg-white p-5" aria-label="Nhân viên xem xét khiếu nại">
     <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold text-brand-textPrimary">Kết quả xử lý khiếu nại</h2><ActionButton type="button" variant="outline" disabled={saving} onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Tải lại</ActionButton></div>
     {error ? <FeedbackAlert tone="error">{error}</FeedbackAlert> : null}
     {notice ? <FeedbackAlert tone="success">{notice}</FeedbackAlert> : null}
@@ -88,7 +89,7 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
           <p className="mt-2 whitespace-pre-wrap break-words text-brand-textPrimary">{event.reason}</p>
           {event.contractBasis ? <p className="mt-1 whitespace-pre-wrap break-words text-brand-textSecondary"><span className="font-medium">Căn cứ hợp đồng: </span>{event.contractBasis}</p> : null}
           {event.amount != null ? <p className="mt-2 text-right font-bold tabular-nums text-brand-teal">{event.amount.toLocaleString('vi-VN')} ₫</p> : null}
-          {activeRequest && event.dueAtUtc ? <div className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-brand-textPrimary"><p className="font-semibold">Hạn bổ sung: {dateTime(event.dueAtUtc)} (giờ Việt Nam)</p><p className="mt-1">Sau 72 giờ, Staff tiếp tục xem xét. Khiếu nại không tự động bị từ chối.</p></div> : null}
+          {activeRequest && event.dueAtUtc ? <div className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-brand-textPrimary"><p className="font-semibold">Hạn bổ sung: {dateTime(event.dueAtUtc)} (giờ Việt Nam)</p><p className="mt-1">Sau 72 giờ, nhân viên tiếp tục xem xét. Khiếu nại không tự động bị từ chối.</p></div> : null}
         </li>;
       })}</ol>
     </details> : null}

@@ -50,7 +50,7 @@ export function TripHistoryPage() {
     <>
       {!isInsideShell && (
         <>
-          <PublicNavigation locale="en" />
+          <PublicNavigation />
           <nav
             aria-label={tripReviewEn.accessibility.breadcrumbAria}
             className="mb-5 flex items-center gap-2 text-xs text-[#5B6E69]"

@@ -192,6 +192,14 @@ describe('CheckoutResultView (UC-28 Canonical Payment Status)', () => {
     )).toBe('http://localhost:3001/checkout/result?bookingId=42&status=CANCELLED&cancel=true');
   });
 
+  it('does not redirect across different local loopback ports', () => {
+    expect(getCheckoutResultRedirectUrl(
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'demo=1',
+    )).toBeNull();
+  });
+
   it('renders expired booking state when booking has expired', async () => {
     mockSearchParams.set('bookingId', '42');
 

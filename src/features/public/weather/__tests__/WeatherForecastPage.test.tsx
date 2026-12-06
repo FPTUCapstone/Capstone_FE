@@ -374,7 +374,7 @@ describe('WeatherForecastPage', () => {
 
       const banner = await screen.findByRole('status', { name: /Cảnh báo thời tiết Tour Bà Nà/i });
       expect(banner.textContent).toContain('Tour Bà Nà (28/11): Dông lớn.');
-      expect(banner.textContent).toContain('Nhà điều hành đang xem xét.');
+      expect(banner.textContent).toContain('Đơn vị tổ chức tour đang xem xét.');
       expect(screen.getByText('Chuyến đi sắp tới của bạn')).toBeDefined();
 
       const tripCard = screen.getByRole('button', { name: /Tour Bà Nà/i });

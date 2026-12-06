@@ -41,7 +41,7 @@ describe('ChangePasswordForm', () => {
     expect(screen.getByRole('heading', { name: 'Đổi mật khẩu' })).toBeDefined();
     expect(screen.getByText('Nguyen Van A')).toBeDefined();
     expect(screen.getByText('vana@example.com')).toBeDefined();
-    expect(screen.getByText('Traveler')).toBeDefined();
+    expect(screen.getByText('Du khách')).toBeDefined();
     expect(screen.getByLabelText('Mật khẩu hiện tại')).toBeDefined();
     expect(screen.getByLabelText('Mật khẩu mới')).toBeDefined();
     expect(screen.getByLabelText('Xác nhận mật khẩu mới')).toBeDefined();
@@ -162,7 +162,7 @@ describe('ChangePasswordForm', () => {
 
     const currentPasswordInput = screen.getByLabelText('Mật khẩu hiện tại') as HTMLInputElement;
     expect(currentPasswordInput.type).toBe('password');
-    fireEvent.click(screen.getByRole('button', { name: 'Show Mật khẩu hiện tại' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện Mật khẩu hiện tại' }));
     expect(currentPasswordInput.type).toBe('text');
   });
 });

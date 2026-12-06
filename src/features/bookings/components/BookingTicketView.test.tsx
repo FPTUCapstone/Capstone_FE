@@ -100,7 +100,7 @@ describe('BookingTicketView (UC-29)', () => {
     refreshTicketQrMock.mockImplementationOnce(() => new Promise<TicketView>((resolve) => { finishRefresh = resolve; }));
     renderView();
     await confirmRefresh();
-    fireEvent.click(screen.getByRole('button', { name: /hủy booking/i }));
+    fireEvent.click(screen.getByRole('button', { name: /hủy đơn đặt tour/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm test cancellation' }));
     await screen.findByText(ticketMessages.status.Cancelled);
     await act(async () => { finishRefresh(ticket()); });
@@ -116,12 +116,12 @@ describe('BookingTicketView (UC-29)', () => {
     if (reload === 'failed') fetchTicketMock.mockRejectedValueOnce(new TicketClientError('system', ticketMessages.msg127, 503));
     if (reload === 'stale') fetchTicketMock.mockResolvedValueOnce(ticket());
     renderView();
-    fireEvent.click(await screen.findByRole('button', { name: /hủy booking/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /hủy đơn đặt tour/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm test cancellation' }));
     expect(await screen.findByText(ticketMessages.status.Cancelled)).toBeTruthy();
     await waitFor(() => expect(fetchTicketMock).toHaveBeenCalledTimes(2));
     expect(screen.queryByTestId('qr')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Làm mới mã QR|In vé|hủy booking/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Làm mới mã QR|In vé|hủy đơn đặt tour/i })).toBeNull();
     expect(screen.getByText(/Không tìm thấy thanh toán đã xác minh/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Về chuyến đi của tôi' })).toBeTruthy();
   });
@@ -288,7 +288,7 @@ describe('BookingTicketView (UC-29)', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     renderView();
 
-    expect(await screen.findByText('DEMO ONLY')).toBeTruthy();
+    expect(await screen.findByText('CHỈ ĐỂ DEMO')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /In vé/ }));
     expect(print).toHaveBeenCalled();
   });

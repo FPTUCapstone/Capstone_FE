@@ -63,6 +63,10 @@ import { ItineraryTimeline } from './ItineraryTimeline';
 import { StopRemovalReasonDialog } from './StopRemovalReasonDialog';
 import { BookedServices } from './BookedServices';
 import { ItineraryStays } from '@/features/stays/TravelerStays';
+import { itineraryStatusLabel } from '@/lib/displayLabels';
+import { errorText } from '@/lib/vietnameseText';
+import { TravelServicesQuickDrawer } from '@/features/commercial-services/TravelServicesQuickDrawer';
+import type { TravelServiceTab } from '@/features/commercial-services/TravelServicesTabs';
 
 /** How long the Undo toast stays after an edit (Review 2, D11-4). */
 const UNDO_VISIBLE_MS = 8000;
@@ -143,6 +147,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const [reviewsFor, setReviewsFor] = useState<ItineraryDetailItemDto | null>(null);
   const [removalFor, setRemovalFor] = useState<ItineraryDetailItemDto | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
+  const [serviceDrawerTab, setServiceDrawerTab] = useState<TravelServiceTab | null>(null);
   // Map ↔ timeline synchronization and active marker selection
   const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
   // The preview card opens only from a map marker. Opening it on hover changed the page height under the
@@ -311,9 +316,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         if (isMounted) {
           const httpStatus = err instanceof ItineraryHttpError ? err.status : undefined;
           const msg =
-            err instanceof Error
-              ? err.message
-              : 'Không thể tải chi tiết lịch trình. Vui lòng thử lại sau.';
+            errorText(err, 'Không thể tải chi tiết lịch trình. Vui lòng thử lại sau.');
           setError({ status: httpStatus, message: msg });
           setLoading(false);
         }
@@ -401,9 +404,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         setMutationError(describeStopInfeasible(mutationFailure.details, nameOf));
       } else {
         setMutationError(
-          mutationFailure instanceof Error
-            ? mutationFailure.message
-            : 'Không thể cập nhật lịch trình. Vui lòng thử lại sau.',
+          errorText(mutationFailure, 'Không thể cập nhật lịch trình. Vui lòng thử lại sau.'),
         );
       }
     } finally {
@@ -548,7 +549,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         <div className="mx-auto max-w-7xl">
           {/* Breadcrumb */}
           <nav
-            aria-label="Breadcrumb"
+            aria-label="Đường dẫn điều hướng"
             className="mb-4 flex flex-wrap items-center gap-2 text-xs text-[#5B6E69]"
           >
             <Link href={ROUTES.home} className="transition hover:text-[#174B4A]">
@@ -651,7 +652,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                             : 'bg-[#F7F5EF] text-[#5B6E69]'
                         }`}
                       >
-                        {itinerary.status}
+                        {itineraryStatusLabel(itinerary.status)}
                       </span>
                       <span className="font-medium text-[#5B6E69]">#{itinerary.itineraryId}</span>
                       <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
@@ -782,20 +783,30 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                   Bổ sung dịch vụ gắn với lịch trình #{itinerary.itineraryId}:
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    href={`/services?category=Vehicle&itineraryId=${itinerary.itineraryId}`}
+                  <button
+                    type="button"
+                    onClick={() => setServiceDrawerTab('stays')}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#C2D6CC] bg-white px-3 py-1.5 font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">hotel</span>
+                    Lưu trú
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setServiceDrawerTab('Vehicle')}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#C2D6CC] bg-white px-3 py-1.5 font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
                   >
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">two_wheeler</span>
                     Thuê xe
-                  </Link>
-                  <Link
-                    href={`/services?category=Restaurant&itineraryId=${itinerary.itineraryId}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setServiceDrawerTab('Restaurant')}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#C2D6CC] bg-white px-3 py-1.5 font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
                   >
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">restaurant</span>
                     Đặt bàn nhà hàng
-                  </Link>
+                  </button>
                   <Link
                     href={`/services/requests?itineraryId=${itinerary.itineraryId}`}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 font-semibold text-[#3B4E4A] transition hover:border-[#174B4A] hover:text-[#174B4A]"
@@ -898,7 +909,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                         className="flex flex-col items-center justify-center rounded-xl border border-amber-200 bg-[#FEF3E2]/70 p-6 text-center"
                       >
                         <h4 className="text-sm font-bold text-[#1C2928]">
-                          Chưa cấu hình Mapbox Access Token
+                          Chưa cấu hình khóa bản đồ Mapbox
                         </h4>
                         <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#5B6E69]">
                           Bản đồ địa lý tương tác cần biến môi trường{' '}
@@ -1334,6 +1345,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         />
       )}
 
+      {serviceDrawerTab && itinerary && (
+        <TravelServicesQuickDrawer
+          initialTab={serviceDrawerTab}
+          itineraryId={itinerary.itineraryId}
+          contextSummary="Đối chiếu trực tiếp với lịch trình bên trái — bấm Xem chi tiết để chuyển sang trang chính đặt dịch vụ."
+          onClose={() => setServiceDrawerTab(null)}
+        />
+      )}
+
       {undoStops && itinerary && (
         <div
           role="status"
@@ -1353,7 +1373,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
       <footer className="mt-14 border-t border-[#DCE2DD] bg-[#F7F5EF] py-6 text-center text-xs text-[#5B6E69]">
         <div className="mx-auto max-w-7xl px-4">
-          <p>© 2026 TripMate AI Travel Planner. Nền tảng du lịch thông minh Việt Nam.</p>
+          <p>© 2026 TripMate. Nền tảng du lịch thông minh Việt Nam.</p>
         </div>
       </footer>
     </div>

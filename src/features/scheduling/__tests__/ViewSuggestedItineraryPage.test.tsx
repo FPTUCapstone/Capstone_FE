@@ -347,7 +347,7 @@ describe('ViewSuggestedItineraryPage (UC-11)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Chấp nhận lịch trình/i }));
 
       await waitFor(() => expect(acceptSpy).toHaveBeenCalledWith(789));
-      expect(screen.getByText('Active')).toBeDefined();
+      expect(screen.getByText('Đang hoạt động')).toBeDefined();
       expect(screen.queryByRole('button', { name: /Chấp nhận lịch trình/i })).toBeNull();
     });
 
@@ -400,7 +400,7 @@ describe('ViewSuggestedItineraryPage (UC-11)', () => {
 
       render(<ViewSuggestedItineraryPage itineraryId="789" />);
 
-      await waitFor(() => expect(screen.getByText('Active')).toBeDefined());
+      await waitFor(() => expect(screen.getByText('Đang hoạt động')).toBeDefined());
       expect(screen.queryByRole('button', { name: /Chấp nhận lịch trình/i })).toBeNull();
     });
     it('TRUTH-1: does NOT render misleading "Chia sẻ" / Copy Link button', async () => {

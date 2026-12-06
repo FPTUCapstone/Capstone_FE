@@ -1,7 +1,8 @@
+import { vietnameseText } from '@/lib/vietnameseText';
 import type { ComplaintResponseResult, OperatorComplaintDetail, OperatorComplaintPage } from './operatorPostTripComplaints';
 
 export class OperatorComplaintError extends Error {
-  constructor(public readonly status: number, public readonly errorCode?: string, message = 'The request could not be completed.') {
+  constructor(public readonly status: number, public readonly errorCode?: string, message = 'Không thể hoàn tất yêu cầu.') {
     super(message);
     this.name = 'OperatorComplaintError';
   }
@@ -10,7 +11,7 @@ export class OperatorComplaintError extends Error {
 function problem(body: unknown): OperatorComplaintError {
   const record = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : {};
   return new OperatorComplaintError(0, typeof record.errorCode === 'string' ? record.errorCode : undefined,
-    typeof record.title === 'string' ? record.title : 'The request could not be completed.');
+    vietnameseText(record.title) ?? 'Không thể hoàn tất yêu cầu.');
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -18,14 +19,14 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(url, { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json', ...init?.headers }, ...init });
   } catch {
-    throw new OperatorComplaintError(0, undefined, 'The complaint service could not be reached.');
+    throw new OperatorComplaintError(0, undefined, 'Không kết nối được dịch vụ khiếu nại.');
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = problem(body);
     throw new OperatorComplaintError(response.status, error.errorCode, error.message);
   }
-  if (!body || typeof body !== 'object') throw new OperatorComplaintError(502, undefined, 'The complaint service returned an invalid response.');
+  if (!body || typeof body !== 'object') throw new OperatorComplaintError(502, undefined, 'Dịch vụ khiếu nại trả về dữ liệu không hợp lệ.');
   return body as T;
 }
 

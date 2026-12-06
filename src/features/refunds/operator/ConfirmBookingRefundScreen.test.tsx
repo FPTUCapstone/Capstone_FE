@@ -41,44 +41,44 @@ describe('ConfirmBookingRefundScreen', () => {
       status: 'AwaitingPartnerReturn',
     });
     render(<ConfirmBookingRefundScreen refundId={501} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Refund' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận hoàn tiền' }));
     await waitFor(() => expect(confirmOperatorRefund).toHaveBeenCalledWith(501));
-    expect(await screen.findByLabelText('Bank Transfer Reference')).toBeTruthy();
+    expect(await screen.findByLabelText('Mã tham chiếu chuyển khoản')).toBeTruthy();
   });
 
   it('shows the cancellation-created obligation and deadline without a confirmation action', async () => {
     render(<ConfirmBookingRefundScreen refundId={501} />);
     expect(await screen.findByText('BK-20261022-00042')).toBeTruthy();
-    expect(screen.getByText('AwaitingPartnerReturn')).toBeTruthy();
-    expect(screen.getByText(/5 Dec 2026/i)).toBeTruthy();
-    expect(screen.getByLabelText('Bank Transfer Reference')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Confirm Refund' })).toBeNull();
+    expect(screen.getByText('Chờ bạn chuyển hoàn')).toBeTruthy();
+    expect(screen.getByText(/05\/12\/2026/)).toBeTruthy();
+    expect(screen.getByLabelText('Mã tham chiếu chuyển khoản')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xác nhận hoàn tiền' })).toBeNull();
   });
 
   it('does not show a bank-transfer form for a zero-share automatic refund', async () => {
     vi.mocked(fetchOperatorRefundDetail).mockResolvedValue({ ...awaitingReturn, operatorReturnShare: 0, returnDeadlineAtUtc: null, status: 'Pending' });
     render(<ConfirmBookingRefundScreen refundId={501} />);
-    await screen.findByText('Pending');
-    expect(screen.queryByLabelText('Bank Transfer Reference')).toBeNull();
+    await screen.findByText('Chờ hoàn tiền');
+    expect(screen.queryByLabelText('Mã tham chiếu chuyển khoản')).toBeNull();
   });
 
   it('blocks a blank reference before any request is sent', async () => {
     render(<ConfirmBookingRefundScreen refundId={501} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm Return' }));
-    expect(await screen.findByText('A bank transfer reference is required.')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đã chuyển hoàn' }));
+    expect(await screen.findByText('Vui lòng nhập mã tham chiếu chuyển khoản.')).toBeTruthy();
     expect(reportOperatorRefundReturn).not.toHaveBeenCalled();
   });
 
   it('reports the transfer and re-fetches the committed status', async () => {
     render(<ConfirmBookingRefundScreen refundId={501} />);
-    await screen.findByRole('button', { name: 'Confirm Return' });
-    fireEvent.change(screen.getByLabelText('Bank Transfer Reference'), { target: { value: 'FT-998877' } });
+    await screen.findByRole('button', { name: 'Xác nhận đã chuyển hoàn' });
+    fireEvent.change(screen.getByLabelText('Mã tham chiếu chuyển khoản'), { target: { value: 'FT-998877' } });
     vi.mocked(fetchOperatorRefundDetail).mockResolvedValueOnce({ ...awaitingReturn, status: 'ReturnReported', returnReference: 'FT-998877', returnReportedAtUtc: '2026-12-02T03:00:00Z' });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Return' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã chuyển hoàn' }));
     await waitFor(() => expect(reportOperatorRefundReturn).toHaveBeenCalledWith(501, 'FT-998877'));
-    expect(await screen.findByText('ReturnReported')).toBeTruthy();
-    expect(screen.getByText('Bank transfer reference submitted successfully.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Confirm Return' })).toBeNull();
+    expect(await screen.findByText('Đã báo chuyển hoàn')).toBeTruthy();
+    expect(screen.getByText('Đã gửi mã tham chiếu chuyển khoản.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xác nhận đã chuyển hoàn' })).toBeNull();
   });
 
   it('redirects to sign-in on a 401 while loading', async () => {
@@ -90,9 +90,9 @@ describe('ConfirmBookingRefundScreen', () => {
   it('shows a retry affordance on an unavailable load failure', async () => {
     vi.mocked(fetchOperatorRefundDetail).mockRejectedValueOnce(new RefundsOperatorError(503, undefined, 'Unavailable.'));
     render(<ConfirmBookingRefundScreen refundId={501} />);
-    const retryButton = await screen.findByRole('button', { name: 'Retry' });
+    const retryButton = await screen.findByRole('button', { name: 'Thử lại' });
     vi.mocked(fetchOperatorRefundDetail).mockResolvedValueOnce(awaitingReturn);
     fireEvent.click(retryButton);
-    expect(await screen.findByText('AwaitingPartnerReturn')).toBeTruthy();
+    expect(await screen.findByText('Chờ bạn chuyển hoàn')).toBeTruthy();
   });
 });

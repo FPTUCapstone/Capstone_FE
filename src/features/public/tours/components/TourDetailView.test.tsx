@@ -251,11 +251,11 @@ describe('TourDetailView (real data)', () => {
   });
 
   describe('reviews', () => {
-    it('shows MSG128 when the tour has no review yet', () => {
+    it('shows the empty-review message when the tour has no review yet', () => {
       renderView(realTourDetailViewModel((wire) => { wire.rating = { average: null, count: 0 }; }));
 
       const section = screen.getByRole('region', { name: /Đánh Giá Từ Du Khách/i });
-      expect(within(section).getByText(/MSG128/)).toBeTruthy();
+      expect(within(section).getByText(/Chưa có đánh giá nào cho tour này/)).toBeTruthy();
       expect(screen.queryByText(/đánh giá\)/)).toBeNull();
     });
 

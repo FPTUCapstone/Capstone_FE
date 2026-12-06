@@ -55,6 +55,6 @@ describe('formatVnd', () => {
 
 describe('formatRunDate', () => {
   it('formats a calendar date without shifting it to a different day', () => {
-    expect(formatRunDate('2026-11-08')).toBe('8 Nov 2026');
+    expect(formatRunDate('2026-11-08')).toBe('08/11/2026');
   });
 });

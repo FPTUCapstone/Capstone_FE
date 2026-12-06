@@ -74,7 +74,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => removeToast(toast.id)}
                 className="hover:opacity-75 p-0.5 rounded cursor-pointer shrink-0"
-                aria-label="Dismiss message"
+                aria-label="Đóng thông báo"
               >
                 <span className="material-symbols-outlined text-[15px] leading-none">close</span>
               </button>

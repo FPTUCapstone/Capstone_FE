@@ -27,7 +27,7 @@ const TAB_LABELS: Record<PartnerWorkspaceTabKey, string> = {
   dashboard: 'Bảng điều khiển',
   weatherSafety: 'Cảnh báo an toàn',
   tours: 'Gói tour',
-  coupons: 'Mã giảm giá',
+  coupons: 'Mã ưu đãi',
   bookings: 'Đơn đặt chỗ',
   complaints: 'Khiếu nại sau tour',
   revenue: 'Doanh thu',
@@ -66,7 +66,7 @@ export function PartnerHeader({
         )}
 
         <div className="flex items-center gap-2 lg:hidden shrink-0">
-          <Link href={ROUTES.partner.dashboard} aria-label="TripMate Partner Dashboard">
+          <Link href={ROUTES.partner.dashboard} aria-label="Bảng điều khiển Đối tác TripMate">
             <BrandLogo context="partner" size={20} />
           </Link>
         </div>

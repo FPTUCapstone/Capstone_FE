@@ -6,7 +6,7 @@ import Link from 'next/link';
 
 import type { TourDetailDto, TourScheduleDto } from '../types/tour';
 import { describeCancellationRules } from '../services/tourDetailResponse';
-import { formatDateDisplay, formatDateTimeVietnam, formatVndPrice } from '../utils/tourQuery';
+import { formatDateDisplay, formatDateTimeVietnam, formatVndPrice, localizeTourCategory } from '../utils/tourQuery';
 import { summarizeTourCancellation } from '../utils/tourRouteMap';
 import { summarizeTourItinerary, TourItinerarySection } from './TourItinerarySection';
 import { ROUTES } from '@/lib/routes';
@@ -79,7 +79,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
     <article aria-labelledby="tour-detail-title" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       {/* Top Breadcrumb & Back action (aligned with Itinerary Detail) */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[#5B6E69]">
+        <nav aria-label="Đường dẫn điều hướng" className="flex flex-wrap items-center gap-2 text-xs text-[#5B6E69]">
           <Link href={ROUTES.home} className="transition hover:text-[#174B4A]">
             Trang chủ
           </Link>
@@ -155,7 +155,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
           {tour.category && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F5EF] px-2.5 py-0.5 text-xs font-semibold text-[#5B6E69]">
               <span className="material-symbols-outlined text-xs" aria-hidden="true">category</span>
-              <span>{tour.category}</span>
+              <span>{localizeTourCategory(tour.category)}</span>
             </span>
           )}
 
@@ -180,7 +180,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
           <span className="flex items-center gap-1.5 font-medium">
             <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">verified</span>
             <span>
-              Nhà tổ chức: <strong className="text-[#1C2928]">{tour.operatorName}</strong>
+              Đơn vị tổ chức tour: <strong className="text-[#1C2928]">{tour.operatorName}</strong>
             </span>
           </span>
           {tour.operatorContact && (
@@ -191,12 +191,20 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
         </div>
       </header>
 
-      {/* Asymmetric Photo Gallery (2/3 Main Image + 1/3 Supporting Images) */}
+      {/* Adaptive Photo Gallery: 1 photo full-width, 2 photos 7/5 split, 3+ photos 8/4 asymmetric */}
       <div className="mb-6 overflow-hidden rounded-3xl border border-[#DCE2DD] bg-white shadow-2xs">
         {images.length > 0 ? (
           <div className="grid grid-cols-1 gap-2 bg-[#EFECE4]/50 p-2 md:grid-cols-12">
-            {/* Main Featured Photo (~68% on desktop) */}
-            <div className="relative aspect-16/10 overflow-hidden rounded-2xl bg-[#E8EDE9] md:col-span-8 md:aspect-auto md:h-[420px]">
+            {/* Main Featured Photo */}
+            <div
+              className={`relative aspect-16/10 overflow-hidden rounded-2xl bg-[#E8EDE9] md:aspect-auto md:h-[420px] ${
+                images.length === 1
+                  ? 'md:col-span-12'
+                  : images.length === 2
+                    ? 'md:col-span-7'
+                    : 'md:col-span-8'
+              }`}
+            >
               <img
                 src={mainImage || ''}
                 alt={tour.imageDetails?.[activeImageIndex]?.altText || `${tour.title} - Ảnh tiêu biểu`}
@@ -212,13 +220,13 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
               )}
             </div>
 
-            {/* Supporting Images Column (~32% on desktop) */}
-            <div className="hidden h-[420px] flex-col gap-2 md:col-span-4 md:flex">
-              {sideImage1 ? (
+            {/* Supporting Images Column — only rendered when there are 2+ photos */}
+            {images.length === 2 && sideImage1 ? (
+              <div className="hidden h-[420px] md:col-span-5 md:flex">
                 <button
                   type="button"
                   onClick={() => setActiveImageIndex((activeImageIndex + 1) % images.length)}
-                  className="group relative flex-1 cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
+                  className="group relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
                   aria-label="Xem ảnh phụ 1"
                 >
                   <img
@@ -228,37 +236,47 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                   />
                   <div className="absolute inset-0 bg-[#0C2423]/10 transition-colors group-hover:bg-transparent" />
                 </button>
-              ) : (
-                <div className="flex flex-1 items-center justify-center rounded-2xl bg-[#E8EDE9]/60 text-[#5B6E69]">
-                  <span className="material-symbols-outlined text-3xl" aria-hidden="true">image</span>
-                </div>
-              )}
+              </div>
+            ) : images.length >= 3 ? (
+              <div className="hidden h-[420px] flex-col gap-2 md:col-span-4 md:flex">
+                {sideImage1 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveImageIndex((activeImageIndex + 1) % images.length)}
+                    className="group relative flex-1 cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
+                    aria-label="Xem ảnh phụ 1"
+                  >
+                    <img
+                      src={sideImage1}
+                      alt=""
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-[#0C2423]/10 transition-colors group-hover:bg-transparent" />
+                  </button>
+                )}
 
-              {sideImage2 ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveImageIndex((activeImageIndex + 2) % images.length)}
-                  className="group relative flex-1 cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
-                  aria-label="Xem ảnh phụ 2"
-                >
-                  <img
-                    src={sideImage2}
-                    alt=""
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-[#0C2423]/10 transition-colors group-hover:bg-transparent" />
-                  {images.length > 3 && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-[#0C2423]/55 text-xs font-bold text-white backdrop-blur-xs">
-                      +{images.length - 3} ảnh khác
-                    </div>
-                  )}
-                </button>
-              ) : (
-                <div className="flex flex-1 items-center justify-center rounded-2xl bg-[#E8EDE9]/60 text-[#5B6E69]">
-                  <span className="material-symbols-outlined text-3xl" aria-hidden="true">image</span>
-                </div>
-              )}
-            </div>
+                {sideImage2 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveImageIndex((activeImageIndex + 2) % images.length)}
+                    className="group relative flex-1 cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
+                    aria-label="Xem ảnh phụ 2"
+                  >
+                    <img
+                      src={sideImage2}
+                      alt=""
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-[#0C2423]/10 transition-colors group-hover:bg-transparent" />
+                    {images.length > 3 && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-[#0C2423]/55 text-xs font-bold text-white backdrop-blur-xs">
+                        +{images.length - 3} ảnh khác
+                      </div>
+                    )}
+                  </button>
+                )}
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className="flex h-72 w-full items-center justify-center bg-[#E8EDE9] text-[#5B6E69]">
@@ -325,7 +343,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
             <p className="mt-1 text-[11px] text-[#5B6E69]">
               {tour.allowDeposit && tour.depositPercent && tour.balanceDueDaysBeforeDeparture
                 ? `Hỗ trợ đặt cọc ${tour.depositPercent}%`
-                : 'Thanh toán bảo chứng Escrow'}
+                : 'Thanh toán ký quỹ an toàn'}
             </p>
           </div>
 
@@ -402,7 +420,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
       </nav>
 
       {/* 2-Column Responsive Body (68% Main Content + 32% Sticky Sidebar) */}
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Left Column (68% ~ lg:col-span-8): Sections */}
         <div className="space-y-8 lg:col-span-8">
           {/* Section 1: Overview */}
@@ -491,7 +509,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-[#5B6E69]">Nhà tổ chức chưa cung cấp thông tin này.</p>
+                  <p className="text-xs text-[#5B6E69]">Đơn vị tổ chức tour chưa cung cấp thông tin này.</p>
                 )}
               </div>
 
@@ -513,7 +531,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-[#5B6E69]">Nhà tổ chức chưa cung cấp thông tin này.</p>
+                  <p className="text-xs text-[#5B6E69]">Đơn vị tổ chức tour chưa cung cấp thông tin này.</p>
                 )}
               </div>
             </div>
@@ -623,7 +641,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
               </div>
             ) : (
               <div className="rounded-2xl border border-[#DCE2DD]/80 bg-[#FBF9F4] p-6 text-center text-xs text-[#5B6E69]">
-                Chưa có đánh giá nào cho tour này (MSG128). Hãy là người đầu tiên trải nghiệm!
+                Chưa có đánh giá nào cho tour này. Hãy là người đầu tiên trải nghiệm!
               </div>
             )}
           </section>
@@ -631,7 +649,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
 
         {/* Right Column (32% ~ lg:col-span-4): Sticky Booking Sidebar */}
         <div className="lg:col-span-4">
-          <div className="sticky top-24 rounded-3xl border-2 border-[#C2D6CC] bg-white p-6 shadow-[0_8px_30px_-8px_rgba(16,59,57,0.12)]">
+          <div className="rounded-3xl border-2 border-[#C2D6CC] bg-white p-6 shadow-[0_8px_30px_-8px_rgba(16,59,57,0.12)] lg:sticky lg:top-36">
             <div className="mb-5 border-b border-[#DCE2DD] pb-4">
               <span className="block text-xs font-semibold text-[#5B6E69]">Giá tour trọn gói</span>
               <div className="mt-0.5 flex items-baseline gap-2">
@@ -739,7 +757,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                   return (
                     <div className="space-y-2.5 rounded-xl border border-amber-200 bg-[#FEF3E2] p-3.5 text-left">
                       <p className="text-xs font-semibold leading-relaxed text-[#995436]">
-                        Đặt tour chỉ áp dụng cho tài khoản Du khách (Traveler). Bạn đang xem ở chế độ{' '}
+                        Đặt tour chỉ áp dụng cho tài khoản Du khách. Bạn đang xem ở chế độ{' '}
                         <strong>{getRoleDisplayLabel(userContext.role)}</strong>.
                       </p>
                       {workspaceAction && (

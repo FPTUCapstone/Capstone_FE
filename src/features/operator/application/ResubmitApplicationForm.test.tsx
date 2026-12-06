@@ -80,7 +80,7 @@ describe('ResubmitApplicationForm', () => {
     expect(screen.getByDisplayValue('0101234567')).toBeDefined();
     expect(screen.getByDisplayValue('Trần Văn C')).toBeDefined();
     expect(screen.getByText('Scan giấy phép bị mờ, không đọc được.')).toBeDefined();
-    expect(screen.getByText(/Leave empty to submit the latest existing licence for review again/)).toBeDefined();
+    expect(screen.getByText(/Để trống nếu muốn gửi lại giấy phép gần nhất/)).toBeDefined();
   });
 
   it('redirects to partner application page if application is not in Rejected state', async () => {
@@ -113,7 +113,7 @@ describe('ResubmitApplicationForm', () => {
     render(<ResubmitApplicationForm />);
     await screen.findByDisplayValue('Công Ty Du Lịch Miền Trung');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit Application' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp lại hồ sơ' }));
 
     await waitFor(() => {
       expect(resubmitOperatorApplication).toHaveBeenCalledWith(expect.objectContaining({
@@ -136,10 +136,10 @@ describe('ResubmitApplicationForm', () => {
     await screen.findByDisplayValue('Công Ty Du Lịch Miền Trung');
 
     const file = new File(['%PDF-new'], 'new-license.pdf', { type: 'application/pdf' });
-    const fileInput = screen.getByLabelText(/Replacement Business Licence \(optional\)/);
+    const fileInput = screen.getByLabelText(/Giấy phép kinh doanh thay thế \(không bắt buộc\)/);
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit Application' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp lại hồ sơ' }));
 
     await waitFor(() => {
       expect(resubmitOperatorApplication).toHaveBeenCalledWith(expect.objectContaining({
@@ -152,12 +152,12 @@ describe('ResubmitApplicationForm', () => {
     render(<ResubmitApplicationForm />);
     await screen.findByDisplayValue('Công Ty Du Lịch Miền Trung');
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Company Name' }), { target: { value: '   ' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Contact Person' }), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tên doanh nghiệp' }), { target: { value: '   ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Người liên hệ' }), { target: { value: '' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit Application' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp lại hồ sơ' }));
 
-    expect(await screen.findAllByText('This field is required.')).toHaveLength(2);
+    expect(await screen.findAllByText('Vui lòng nhập thông tin này.')).toHaveLength(2);
     expect(resubmitOperatorApplication).not.toHaveBeenCalled();
   });
 
@@ -165,13 +165,13 @@ describe('ResubmitApplicationForm', () => {
     render(<ResubmitApplicationForm />);
     await screen.findByDisplayValue('Công Ty Du Lịch Miền Trung');
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Tax Code' }), { target: { value: '123' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Business Licence Number' }), { target: { value: 'BAD-FORMAT' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mã số thuế' }), { target: { value: '123' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Số giấy phép kinh doanh' }), { target: { value: 'BAD-FORMAT' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit Application' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp lại hồ sơ' }));
 
-    expect(await screen.findByText(/Tax Code must be 10 digits/)).toBeDefined();
-    expect(screen.getByText(/Travel Licence Number must follow/)).toBeDefined();
+    expect(await screen.findByText(/Mã số thuế gồm 10 chữ số/)).toBeDefined();
+    expect(screen.getByText(/Số giấy phép lữ hành phải theo mẫu/)).toBeDefined();
     expect(resubmitOperatorApplication).not.toHaveBeenCalled();
   });
 
@@ -183,10 +183,10 @@ describe('ResubmitApplicationForm', () => {
     render(<ResubmitApplicationForm />);
     await screen.findByDisplayValue('Công Ty Du Lịch Miền Trung');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit Application' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp lại hồ sơ' }));
 
-    expect(await screen.findByText('This tax code is already registered.')).toBeDefined();
-    expect(screen.getByText('This business licence number or tax code is already registered.')).toBeDefined();
+    expect(await screen.findByText('Mã số thuế này đã được đăng ký.')).toBeDefined();
+    expect(screen.getByText('Số giấy phép kinh doanh hoặc mã số thuế này đã được đăng ký.')).toBeDefined();
   });
 
   it('handles 409 MSG161 application state conflict by refreshing and redirecting', async () => {
@@ -197,7 +197,7 @@ describe('ResubmitApplicationForm', () => {
     render(<ResubmitApplicationForm />);
     await screen.findByDisplayValue('Công Ty Du Lịch Miền Trung');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit Application' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp lại hồ sơ' }));
 
     await waitFor(() => {
       expect(router.replace).toHaveBeenCalledWith('/partner/application');
@@ -212,8 +212,8 @@ describe('ResubmitApplicationForm', () => {
     render(<ResubmitApplicationForm />);
     await screen.findByDisplayValue('Công Ty Du Lịch Miền Trung');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resubmit Application' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp lại hồ sơ' }));
 
-    expect(await screen.findByText(/TripMate is temporarily unable to process your request/)).toBeDefined();
+    expect(await screen.findByText(/TripMate tạm thời chưa xử lý được yêu cầu/)).toBeDefined();
   });
 });

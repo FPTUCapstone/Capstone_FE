@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { errorText } from '@/lib/vietnameseText';
 import { CommissionCalculationBreakdown } from './CommissionCalculationBreakdown';
 import { useCallback, useEffect, useState } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
@@ -19,7 +20,7 @@ export function CommissionStatementDetailScreen({ statementId }: { statementId: 
       const response = await fetch(`/api/v1/operator/commission-statements/${encodeURIComponent(statementId)}`, { cache: 'no-store', signal });
       const value = readStatement(await readCommissionResponse(response));
       if (!signal?.aborted) { setStatement(value); setError(''); }
-    } catch (e) { if (!signal?.aborted) setError(e instanceof Error ? e.message : 'Chưa tải được đối soát.'); }
+    } catch (e) { if (!signal?.aborted) setError(errorText(e, 'Chưa tải được đối soát.')); }
     finally { if (!signal?.aborted) setLoading(false); }
   }, [statementId]);
   useEffect(() => {
@@ -39,7 +40,7 @@ export function CommissionStatementDetailScreen({ statementId }: { statementId: 
       });
       await readCommissionResponse(response);
       setConfirmMock(false); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : 'Chưa thể tạo thanh toán.'); }
+    } catch (e) { setError(errorText(e, 'Chưa thể tạo thanh toán.')); }
     finally { setBusy(false); }
   }
 
@@ -54,7 +55,7 @@ export function CommissionStatementDetailScreen({ statementId }: { statementId: 
     {error ? <FeedbackAlert tone="error">{error}</FeedbackAlert> : null}
     {s ? <>
       <section className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-brand-border bg-brand-lightTeal p-5"><div><p className="text-sm text-brand-textSecondary">{s.statementCode ?? `Đối soát #${s.id}`}</p><span className={`mt-3 inline-block rounded-lg px-3 py-1 text-sm font-semibold ${commissionStatusClass(s.status)}`}>{noPaymentRequired ? 'Không cần thanh toán kỳ này' : commissionStatus(s.status)}</span><p className="mt-3 text-sm text-brand-textSecondary">{noPaymentRequired ? 'Khoản điều chỉnh đã được ghi nhận trong bảng đối soát.' : s.status === 'Paid' ? `Đã ghi nhận ngày ${commissionDate(s.paidAtUtc)}.` : `Thanh toán cho TripMate trước ${commissionDate(s.dueAtUtc)}.`}</p></div><div className="ml-auto text-right"><p className="text-sm text-brand-textSecondary">{s.status === 'Paid' ? 'Hoa hồng đã thanh toán' : 'Hoa hồng phải trả'}</p><p className="mt-2 text-3xl font-extrabold tabular-nums text-brand-teal">{commissionMoney(s.commissionAmountVnd)}</p></div></section>
-      <section className="rounded-2xl border border-brand-border bg-white p-5"><h2 className="font-bold">Cách tính hoa hồng</h2><dl className="mt-3 divide-y divide-brand-border text-sm"><Row label="Doanh thu đủ điều kiện sau hoàn tiền" value={commissionMoney(s.eligibleBaseVnd)} /><Row label="Tỷ lệ đã chốt" value={`${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(s.commissionRateSnapshot * 100)}%`} /><Row label="Hoa hồng kỳ này" value={commissionMoney(s.commissionAmountVnd)} /><Row label="Ngày phát hành" value={commissionDate(s.issuedAtUtc)} /><Row label="Hạn thanh toán" value={noPaymentRequired ? '—' : commissionDate(s.dueAtUtc)} /></dl><p className="mt-4 text-xs text-brand-textSecondary">Số tiền do hệ thống chốt theo bảng đối soát tháng. TO không cần nhập số tiền chuyển khoản.</p></section>
+      <section className="rounded-2xl border border-brand-border bg-white p-5"><h2 className="font-bold">Cách tính hoa hồng</h2><dl className="mt-3 divide-y divide-brand-border text-sm"><Row label="Doanh thu đủ điều kiện sau hoàn tiền" value={commissionMoney(s.eligibleBaseVnd)} /><Row label="Tỷ lệ đã chốt" value={`${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(s.commissionRateSnapshot * 100)}%`} /><Row label="Hoa hồng kỳ này" value={commissionMoney(s.commissionAmountVnd)} /><Row label="Ngày phát hành" value={commissionDate(s.issuedAtUtc)} /><Row label="Hạn thanh toán" value={noPaymentRequired ? '—' : commissionDate(s.dueAtUtc)} /></dl><p className="mt-4 text-xs text-brand-textSecondary">Số tiền do hệ thống chốt theo bảng đối soát tháng. Bạn không cần nhập số tiền chuyển khoản.</p></section>
       {s.calculation ? <CommissionCalculationBreakdown calculation={s.calculation} /> : null}
       {s.commissionAmountVnd > 0 && s.allowedActions.includes('Pay') ? <section className="space-y-4 rounded-2xl border border-brand-border bg-white p-5"><h2 className="font-bold">Thanh toán cho TripMate</h2>
         {mockReady ? <><FeedbackAlert tone="warning">Đang dùng Mock để kiểm thử. Thao tác này không chuyển tiền thật.</FeedbackAlert><ActionButton disabled={busy} onClick={() => setConfirmMock(true)}>Thanh toán thử (Mock)</ActionButton></> : checkout ? <><p className="text-sm text-brand-textSecondary">Mở QR/link payOS để thanh toán đúng số tiền. Hệ thống chỉ ghi nhận sau khi nhận xác nhận từ cổng thanh toán.</p><a href={checkout} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-brand-teal px-4 font-semibold text-white">Mở thanh toán payOS</a><p className="text-xs text-brand-textSecondary">Hiệu lực liên kết: {commissionDateTime(s.payment?.expiresAtUtc)}. Sau khi chuyển tiền, bấm Cập nhật trạng thái.</p></> : <><p className="text-sm text-brand-textSecondary">Tạo hoặc sử dụng lại liên kết thanh toán của bảng đối soát này.</p><ActionButton loading={busy} disabled={loading} onClick={() => void pay()}>Thanh toán hoa hồng</ActionButton></>}

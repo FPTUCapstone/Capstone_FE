@@ -3,9 +3,9 @@ import { formatDateTimeVietnam } from '../utils/tourQuery';
 export type SearchLocale = 'en' | 'vi';
 export const searchLocaleKey = 'tripmate.uc24.locale';
 
-export function resolveSearchLocale(saved: string | null, browserLanguage: string): SearchLocale {
-  if (saved === 'vi' || saved === 'en') return saved;
-  return browserLanguage.toLowerCase().split('-')[0] === 'vi' ? 'vi' : 'en';
+/** Tiếng Việt là mặc định; tiếng Anh chỉ khi người dùng đã tự chọn. */
+export function resolveSearchLocale(saved: string | null): SearchLocale {
+  return saved === 'en' ? 'en' : 'vi';
 }
 
 const en = {

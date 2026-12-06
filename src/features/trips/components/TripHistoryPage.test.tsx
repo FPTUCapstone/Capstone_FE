@@ -112,9 +112,9 @@ describe('TripHistoryPage Access Control (TRIP-2, TRIP-3, CR-09)', () => {
     expect(
       screen.getByRole('navigation', { name: accountCommonEn.navigation.workspaceNavAria })
     ).toBeDefined();
-    expect(screen.getByRole('tab', { name: /Personal Profile/i })).toBeDefined();
-    expect(screen.getByRole('tab', { name: /Travel Preferences/i })).toBeDefined();
-    expect(screen.getByRole('tab', { name: /Security & Password/i })).toBeDefined();
+    expect(screen.getByRole('tab', { name: /Hồ sơ cá nhân/i })).toBeDefined();
+    expect(screen.getByRole('tab', { name: /Sở thích du lịch/i })).toBeDefined();
+    expect(screen.getByRole('tab', { name: /Bảo mật & mật khẩu/i })).toBeDefined();
     expect(
       screen.getByRole('tab', { name: new RegExp(accountCommonEn.navigation.tabs.trips, 'i') })
     ).toBeDefined();

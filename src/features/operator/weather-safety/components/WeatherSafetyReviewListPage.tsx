@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import type { WeatherSafetyReview, WeatherSafetyReviewStatus } from '../types';
@@ -42,7 +43,7 @@ export function WeatherSafetyReviewListPage({
       setError(null);
     } catch (err: unknown) {
       if (!isBackground) {
-        const msg = err instanceof Error ? err.message : 'Lỗi không xác định';
+        const msg = errorText(err, 'Lỗi không xác định');
         setError(`Không thể tải danh sách cảnh báo: ${msg}`);
       }
     } finally {
@@ -74,7 +75,7 @@ export function WeatherSafetyReviewListPage({
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          const msg = err instanceof Error ? err.message : 'Lỗi không xác định';
+          const msg = errorText(err, 'Lỗi không xác định');
           setError(`Không thể tải danh sách cảnh báo: ${msg}`);
           setLoading(false);
         }

@@ -115,12 +115,12 @@ describe('UpcomingTripWeatherSection', () => {
     expect(banners).toHaveLength(3);
 
     expect(banners[0].textContent).toContain('Tour Bà Nà (28/11): Dông lớn.');
-    expect(banners[0].textContent).toContain('Nhà điều hành đang xem xét.');
+    expect(banners[0].textContent).toContain('Đơn vị tổ chức tour đang xem xét.');
     expect(banners[0].textContent).toContain('14:00–17:00');
     expect(banners[0].querySelector('a')?.getAttribute('href')).toBe('/bookings/101/ticket');
 
     expect(banners[1].textContent).toContain('Tour Hội An (29/11): Cảnh báo thời tiết khẩn.');
-    expect(banners[1].textContent).toContain('Nhà điều hành đã xác nhận.');
+    expect(banners[1].textContent).toContain('Đơn vị tổ chức tour đã xác nhận.');
     expect(banners[1].textContent).toContain('Lời dặn: Mang áo mưa, tập trung tại sảnh lúc 07:30.');
     expect(banners[1].querySelector('a')?.getAttribute('href')).toBe('/bookings/102/ticket');
 
@@ -151,7 +151,7 @@ describe('UpcomingTripWeatherSection', () => {
 
     const banner = screen.getByRole('status');
     expect(banner.textContent).toContain('Tour Bà Nà (28/11): Mưa kéo dài.');
-    expect(banner.textContent).not.toContain('Nhà điều hành');
+    expect(banner.textContent).not.toContain('Đơn vị tổ chức tour');
     expect(banner.textContent).not.toContain('Đội hỗ trợ');
   });
 

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { TravelerRegistrationPage } from '@/features/traveler/registration/TravelerRegistrationPage';
 
 export const metadata: Metadata = {
-  title: 'Đăng ký Traveler',
+  title: 'Đăng ký Du khách',
   description: 'Lên lịch trình thông minh & khám phá trọn vẹn chuyến đi',
 };
 

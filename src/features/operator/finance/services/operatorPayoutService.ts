@@ -74,11 +74,11 @@ export async function getBeneficiaryBankAccount(
   if (!isDemoActive) {
     try {
       const response = await fetch('/api/operator/payouts/bank-account', { cache: 'no-store' });
-      if (!response.ok) throw new PayoutLoadError('Failed to load the beneficiary bank account.', response.status);
+      if (!response.ok) throw new PayoutLoadError('Không tải được tài khoản ngân hàng thụ hưởng.', response.status);
       return (await response.json()) as BeneficiaryBankAccountDto;
     } catch (error) {
       if (error instanceof PayoutLoadError) throw error;
-      throw new PayoutLoadError('Network error while loading the beneficiary bank account.', null);
+      throw new PayoutLoadError('Lỗi mạng khi tải tài khoản ngân hàng thụ hưởng.', null);
     }
   }
 

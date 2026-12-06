@@ -10,7 +10,7 @@ function Harness() {
     <>
       <button type="button" onClick={() => setOpen(true)}>Open terms</button>
       {open ? (
-        <LegalModal title="Terms of Service" onClose={() => setOpen(false)}>
+        <LegalModal title="Điều khoản dịch vụ" onClose={() => setOpen(false)}>
           Terms content
         </LegalModal>
       ) : null}
@@ -26,8 +26,8 @@ describe('LegalModal keyboard accessibility', () => {
     trigger.focus();
     fireEvent.click(trigger);
 
-    const close = screen.getByRole('button', { name: 'Close' });
-    const acknowledge = screen.getByRole('button', { name: 'I understand' });
+    const close = screen.getByRole('button', { name: 'Đóng' });
+    const acknowledge = screen.getByRole('button', { name: 'Tôi đã hiểu' });
     expect(document.activeElement).toBe(close);
 
     close.focus();

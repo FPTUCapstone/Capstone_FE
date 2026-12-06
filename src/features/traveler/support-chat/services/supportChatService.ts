@@ -14,13 +14,13 @@ export interface ChatResponse { answer: string; sources: ChatSource[]; context?:
 export class SupportChatError extends Error {
   constructor(public readonly status: number) {
     super(messageForStatus(status, {
-      400: 'Check your message and selected record, then try again.',
-      401: 'Your session has expired. Sign in again to continue.',
-      403: 'Your account cannot access this support context.',
-      404: 'The selected record could not be found. Choose another record.',
-      429: 'Too many requests. Please wait before retrying.',
-      503: 'Support chat is temporarily unavailable. Please try again later.',
-    }, 'Support chat could not respond. Please try again later.'));
+      400: 'Vui lòng kiểm tra tin nhắn và mục đã chọn, rồi thử lại.',
+      401: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+      403: 'Tài khoản của bạn không có quyền truy cập nội dung hỗ trợ này.',
+      404: 'Không tìm thấy mục đã chọn. Vui lòng chọn mục khác.',
+      429: 'Bạn gửi yêu cầu quá nhiều. Vui lòng chờ rồi thử lại.',
+      503: 'Chat hỗ trợ đang tạm gián đoạn. Vui lòng thử lại sau.',
+    }, 'Chat hỗ trợ chưa phản hồi được. Vui lòng thử lại sau.'));
     this.name = 'SupportChatError';
   }
 }

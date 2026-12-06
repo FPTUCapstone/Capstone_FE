@@ -1,3 +1,4 @@
+import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 
@@ -24,7 +25,9 @@ function extractFieldErrors(errors: unknown): Record<string, string[]> | undefin
   const result: Record<string, string[]> = {};
   for (const [key, rawMessages] of Object.entries(errors as Record<string, unknown>)) {
     if (!Array.isArray(rawMessages)) continue;
-    const messages = rawMessages.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+    const messages = rawMessages
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => vietnameseText(item) ?? 'Giá trị không hợp lệ.');
     if (messages.length > 0) result[key] = messages;
   }
   return Object.keys(result).length > 0 ? result : undefined;
@@ -36,10 +39,6 @@ function firstValidationMessage(fieldErrors: Record<string, string[]> | undefine
     if (messages[0]) return messages[0];
   }
   return undefined;
-}
-
-function isGenericServerMessage(message: string): boolean {
-  return /^an unexpected error occurred\.?$/i.test(message.trim());
 }
 
 async function fail(response: Response): Promise<never> {
@@ -69,8 +68,8 @@ async function fail(response: Response): Promise<never> {
         : typeof value.code === 'string' ? value.code
           : typeof extensions?.errorCode === 'string' ? extensions.errorCode
             : undefined;
-      if (typeof value.title === 'string' && !isGenericServerMessage(value.title)) message = value.title;
-      if (typeof value.detail === 'string' && !isGenericServerMessage(value.detail)) message = value.detail;
+      message = vietnameseText(value.title) ?? message;
+      message = vietnameseText(value.detail) ?? message;
       fieldErrors = extractFieldErrors(value.errors);
       const firstFieldError = firstValidationMessage(fieldErrors);
       if (firstFieldError) message = firstFieldError;

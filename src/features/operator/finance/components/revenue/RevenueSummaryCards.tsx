@@ -63,7 +63,7 @@ export function RevenueSummaryCards({ summary }: RevenueSummaryCardsProps) {
   ];
 
   return (
-    <section aria-label="Revenue Summary Metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <section aria-label="Chỉ số tổng hợp doanh thu" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {cards.map((card, idx) => (
         <div
           key={idx}

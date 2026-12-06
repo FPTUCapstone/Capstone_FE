@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { CheckoutResultPage } from '@/features/bookings/components/CheckoutResultPage';
 
 export const metadata: Metadata = {
-  title: 'Kết quả thanh toán tour | TripMate',
+  title: 'Kết quả thanh toán tour',
   description: 'Trạng thái xác thực giao dịch và kết quả thanh toán điện tử trên TripMate.',
 };
 
@@ -12,7 +12,7 @@ export default function CheckoutResultRoute() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#f8fafc]">
+        <div className="flex min-h-screen items-center justify-center bg-[#F7F5EF]">
           <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#103B39] border-t-transparent" />
         </div>
       }

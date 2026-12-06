@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useState, useRef, useEffect } from 'react';
 import type {
   EmergencyTourImpactResponse,
@@ -99,7 +100,7 @@ export function EmergencyStopForm({
       setCurrentImpact(freshImpact);
       setShowConfirm(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể kiểm tra lại tác động';
+      const msg = errorText(err, 'Không thể kiểm tra lại tác động');
       setError(msg);
     } finally {
       setSubmitting(false);
@@ -141,7 +142,7 @@ export function EmergencyStopForm({
       );
       onSuccess(result);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Lỗi khi dừng khẩn cấp tour';
+      const msg = errorText(err, 'Lỗi khi dừng khẩn cấp tour');
       setError(msg);
       setCurrentPassword('');
       setTimeout(() => {

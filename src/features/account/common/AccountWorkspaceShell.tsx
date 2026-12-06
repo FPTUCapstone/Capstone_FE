@@ -49,7 +49,7 @@ const TAB_METADATA: Record<
   },
   favorites: {
     viTitle: 'Địa điểm yêu thích',
-    viSubtitle: 'Xem lại danh sách các địa điểm (POI) bạn đã đánh dấu yêu thích để dễ dàng lên lịch trình.',
+    viSubtitle: 'Xem lại danh sách các địa điểm bạn đã đánh dấu yêu thích để dễ dàng lên lịch trình.',
     enTitle: accountCommonEn.navigation.tabs.favorites,
     icon: 'favorite',
   },
@@ -213,7 +213,7 @@ export function AccountWorkspaceShell({ children }: AccountWorkspaceShellProps) 
           {/* Top Workspace Breadcrumb & Header */}
           <header className="mb-6">
             <nav
-              aria-label="Breadcrumb"
+              aria-label="Đường dẫn điều hướng"
               className="flex items-center gap-2 text-xs font-semibold text-[#5B6E69]"
             >
               <Link href={ROUTES.home} className="hover:text-[#174B4A] hover:underline">

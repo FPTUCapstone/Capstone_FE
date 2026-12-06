@@ -211,7 +211,7 @@ export function BookingTicketView({ ticketKey, returnPath }: BookingTicketViewPr
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 font-sans print:p-0" lang="vi">
-      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs text-slate-500 print:hidden">
+      <nav aria-label="Đường dẫn điều hướng" className="mb-6 flex items-center gap-2 text-xs text-slate-500 print:hidden">
         <Link href={ROUTES.home} className="transition hover:text-[#103B39]">
           Trang chủ
         </Link>
@@ -230,7 +230,7 @@ export function BookingTicketView({ ticketKey, returnPath }: BookingTicketViewPr
       {ticket.isDemo ? (
         <div className="mb-6 flex items-center justify-between rounded-2xl border border-teal-200 bg-teal-50/70 p-3.5 text-xs text-teal-900 print:hidden">
           <span className="font-semibold">Vé điện tử mô phỏng — không dùng để check-in</span>
-          <span className="rounded-md bg-teal-200 px-2 py-0.5 text-[10px] font-extrabold uppercase">DEMO ONLY</span>
+          <span className="rounded-md bg-teal-200 px-2 py-0.5 text-[10px] font-extrabold uppercase">CHỈ ĐỂ DEMO</span>
         </div>
       ) : null}
 

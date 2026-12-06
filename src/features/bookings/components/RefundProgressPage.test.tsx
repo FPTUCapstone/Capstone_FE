@@ -57,11 +57,11 @@ describe("RefundProgressPage", () => {
     render(<RefundProgressPage bookingId="42" />);
 
     await waitFor(() =>
-      expect(screen.getByText("Retry scheduled")).toBeDefined(),
+      expect(screen.getByText("Đã lên lịch thử lại")).toBeDefined(),
     );
     expect(screen.getByText("BK-20261022-00042")).toBeDefined();
     expect(screen.getByText(/500[.,]000/)).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Ask about this refund' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hỏi về khoản hoàn tiền này' }));
     expect(openSupportChat).toHaveBeenCalledWith({ kind: 'refund', id: '42' });
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/bookings/42/refund",
@@ -78,17 +78,17 @@ describe("RefundProgressPage", () => {
     render(<RefundProgressPage bookingId="42" />);
 
     expect(
-      await screen.findByText("No refund record was found for this booking."),
+      await screen.findByText("Đơn đặt tour này không có hồ sơ hoàn tiền."),
     ).toBeDefined();
   });
 
   it.each([
-    ["PendingOperatorConfirmation", "Refund requested"],
-    ["AwaitingPartnerReturn", "Refund requested"],
-    ["ReturnReported", "Refund requested"],
-    ["ReturnReceived", "Processing refund"],
-    ["Reconciliation", "Under review"],
-    ["Escalated", "Needs attention"],
+    ["PendingOperatorConfirmation", "Đã yêu cầu hoàn tiền"],
+    ["AwaitingPartnerReturn", "Đã yêu cầu hoàn tiền"],
+    ["ReturnReported", "Đã yêu cầu hoàn tiền"],
+    ["ReturnReceived", "Đang xử lý hoàn tiền"],
+    ["Reconciliation", "Đang xem xét"],
+    ["Escalated", "Cần xử lý"],
   ])("maps the new UC-42/UC-67 status %s to a defined label (%s)", async (status, label) => {
     vi.stubGlobal(
       "fetch",

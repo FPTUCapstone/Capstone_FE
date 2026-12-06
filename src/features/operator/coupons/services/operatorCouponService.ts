@@ -232,15 +232,15 @@ export function validateCreateCoupon(
   if (!isPositiveFiniteNumber(payload.discountValue)) {
     errors.discountValue = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
   } else if (payload.discountType === 'Percentage' && payload.discountValue > 100) {
-    errors.discountValue = 'Percentage discount cannot exceed 100%.';
+    errors.discountValue = 'Mức giảm phần trăm không được vượt quá 100%.';
   } else if (payload.discountType === 'Percentage' && payload.discountValue < 1) {
-    errors.discountValue = 'Percentage discount must be between 1% and 100%.';
+    errors.discountValue = 'Mức giảm phần trăm phải từ 1% đến 100%.';
   } else if (
     payload.discountType === 'Flat'
     && isPositiveFiniteNumber(payload.minSpend)
     && payload.discountValue > payload.minSpend
   ) {
-    errors.discountValue = 'Flat discount cannot exceed the minimum spend.';
+    errors.discountValue = 'Mức giảm cố định không được lớn hơn mức chi tối thiểu.';
   }
 
   if (payload.maxDiscountAmount !== undefined && payload.maxDiscountAmount !== null) {
@@ -263,7 +263,7 @@ export function validateCreateCoupon(
     if (!isPositiveInteger(payload.usageLimitPerTraveler)) {
       errors.usageLimitPerTraveler = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
     } else if (isPositiveInteger(payload.usageLimit) && payload.usageLimitPerTraveler > payload.usageLimit) {
-      errors.usageLimitPerTraveler = 'Per-traveler usage limit cannot exceed the total usage limit.';
+      errors.usageLimitPerTraveler = 'Giới hạn mỗi du khách không được lớn hơn tổng lượt dùng.';
     }
   }
 
@@ -295,7 +295,7 @@ export function validateCreateCoupon(
     }
   } else if (!payload.appliesToAllTours) {
     if (!payload.appliedTourIds || payload.appliedTourIds.length === 0) {
-      errors.appliedTourIds = 'Please select at least one tour package or apply to all tours.';
+      errors.appliedTourIds = 'Chọn ít nhất một gói tour hoặc áp dụng cho tất cả tour.';
     } else {
       const hasUnownedTour = payload.appliedTourIds.some(
         (id) => !options.ownedTourIds!.includes(id)
@@ -361,7 +361,7 @@ export function validateUpdateCoupon(
       if (!isPositiveInteger(payload.usageLimitPerTraveler)) {
         errors.usageLimitPerTraveler = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
       } else if (payload.usageLimit !== null && isPositiveInteger(payload.usageLimit) && payload.usageLimitPerTraveler > payload.usageLimit) {
-        errors.usageLimitPerTraveler = 'Per-traveler usage limit cannot exceed the total usage limit.';
+        errors.usageLimitPerTraveler = 'Giới hạn mỗi du khách không được lớn hơn tổng lượt dùng.';
       }
     }
     const from = Date.parse(payload.validFrom);
@@ -397,13 +397,13 @@ export function validateUpdateCoupon(
   } else if (discountType === 'Percentage' && payload.discountValue > 100) {
     errors.discountValue = couponVi.errors.invalidPercentage;
   } else if (discountType === 'Percentage' && payload.discountValue < 1) {
-    errors.discountValue = 'Percentage discount must be between 1% and 100%.';
+    errors.discountValue = 'Mức giảm phần trăm phải từ 1% đến 100%.';
   } else if (
     discountType === 'Flat'
     && isPositiveFiniteNumber(payload.minSpend)
     && payload.discountValue > payload.minSpend
   ) {
-    errors.discountValue = 'Flat discount cannot exceed the minimum spend.';
+    errors.discountValue = 'Mức giảm cố định không được lớn hơn mức chi tối thiểu.';
   }
 
   if (payload.maxDiscountAmount !== undefined && payload.maxDiscountAmount !== null) {
@@ -429,7 +429,7 @@ export function validateUpdateCoupon(
     if (!isPositiveInteger(payload.usageLimitPerTraveler)) {
       errors.usageLimitPerTraveler = OPERATOR_COUPON_MESSAGES.INVALID_NUMERIC;
     } else if (payload.usageLimit !== null && isPositiveInteger(payload.usageLimit) && payload.usageLimitPerTraveler > payload.usageLimit) {
-      errors.usageLimitPerTraveler = 'Per-traveler usage limit cannot exceed the total usage limit.';
+      errors.usageLimitPerTraveler = 'Giới hạn mỗi du khách không được lớn hơn tổng lượt dùng.';
     }
   }
 
@@ -461,7 +461,7 @@ export function validateUpdateCoupon(
     }
   } else if (!payload.appliesToAllTours) {
     if (!payload.appliedTourIds || payload.appliedTourIds.length === 0) {
-      errors.appliedTourIds = 'Please select at least one tour package or apply to all tours.';
+      errors.appliedTourIds = 'Chọn ít nhất một gói tour hoặc áp dụng cho tất cả tour.';
     } else {
       const hasUnownedTour = payload.appliedTourIds.some(
         (id) => !options.ownedTourIds!.includes(id)
@@ -695,7 +695,7 @@ export async function updateCoupon(
   if (!tourIds?.length || !tourIds.every((tourId) => Number.isSafeInteger(tourId) && tourId > 0)
     || !payload.discountType || !/Z$|[+-]\d\d:\d\d$/.test(payload.validFrom)
     || !/Z$|[+-]\d\d:\d\d$/.test(payload.validTo)) {
-    return { status: 'VALIDATION_ERROR', message: 'Review the coupon dates and selected tours.' };
+    return { status: 'VALIDATION_ERROR', message: 'Vui lòng kiểm tra thời gian hiệu lực và các tour đã chọn.' };
   }
   try {
     const saved = await updateOperatorCoupon(id, {

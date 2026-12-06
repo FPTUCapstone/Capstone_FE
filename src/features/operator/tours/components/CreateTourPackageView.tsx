@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useEffect, useRef, useState } from 'react';
 import { focusValidationError } from '@/lib/focusValidationError';
 import Link from 'next/link';
@@ -488,7 +489,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
         scrollToFirstError(Object.keys(err.errors), TOUR_FIELD_MAP);
       } else {
         setErrorMessage(
-          err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE
+          errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE)
         );
       }
     } finally {
@@ -532,7 +533,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
             </span>
           </div>
           <span className="rounded bg-amber-200 px-2 py-0.5 font-bold uppercase text-[10px] text-amber-800">
-            DEMO ONLY
+            CHỈ DÙNG THỬ
           </span>
         </div>
       )}

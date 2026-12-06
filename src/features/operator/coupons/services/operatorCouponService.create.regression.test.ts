@@ -123,11 +123,11 @@ describe('operatorCouponService UC-38 create regression coverage', () => {
     expect(validateCreateCoupon({ ...validPayload, discountType: 'Percentage', discountValue: 0.5 }, validationOptions).discountValue)
       .toContain('1%');
     expect(validateCreateCoupon({ ...validPayload, discountType: 'Flat', discountValue: 200000, minSpend: 100000, maxDiscountAmount: null }, validationOptions).discountValue)
-      .toContain('minimum spend');
+      .toContain('mức chi tối thiểu');
     expect(validateCreateCoupon({ ...validPayload, name: 'A'.repeat(121) }, validationOptions).name)
       .toBe(OPERATOR_COUPON_MESSAGES.NAME_TOO_LONG);
     expect(validateCreateCoupon({ ...validPayload, usageLimit: 5, usageLimitPerTraveler: 10 }, validationOptions).usageLimitPerTraveler)
-      .toContain('total usage limit');
+      .toContain('tổng lượt dùng');
   });
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -1])(

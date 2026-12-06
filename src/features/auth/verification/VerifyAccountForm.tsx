@@ -23,7 +23,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
       ? {
           tone: 'warning',
           message:
-            'The first verification email could not be delivered. Please request a new link below.',
+            'Không gửi được email xác minh đầu tiên. Vui lòng yêu cầu liên kết mới bên dưới.',
         }
       : null,
   );
@@ -41,7 +41,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
 
     try {
       if (flow === 'operator' && !recoveryEmail.trim()) {
-        setFeedback({ tone: 'error', message: 'Enter the registration email before requesting a new link.' });
+        setFeedback({ tone: 'error', message: 'Vui lòng nhập email đăng ký trước khi yêu cầu liên kết mới.' });
         return;
       }
       let user = getFirebaseAuth().currentUser;
@@ -53,7 +53,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
           user.email?.toLowerCase() !== recoveryEmail.trim().toLowerCase())) {
         setFeedback({
           tone: 'info',
-          message: 'Your registration session has expired. Please sign in to request a new verification link.',
+          message: 'Phiên đăng ký đã hết hạn. Vui lòng đăng nhập để yêu cầu liên kết xác minh mới.',
         });
         return;
       }
@@ -67,14 +67,14 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
       startCooldown();
       setFeedback({
         tone: 'success',
-        message: 'A fresh verification link has been sent to your email address.',
+        message: 'Đã gửi liên kết xác minh mới tới email của bạn.',
       });
     } catch (err: unknown) {
       if (isTooManyRequestsError(err)) {
         startCooldown();
         setFeedback({
           tone: 'error',
-          message: 'Too many resend attempts. Please wait a few minutes before trying again.',
+          message: 'Bạn đã gửi lại quá nhiều lần. Vui lòng chờ vài phút rồi thử lại.',
         });
         return;
       }
@@ -82,7 +82,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
         tone: 'error',
         message: mapFirebaseAuthError(
           err,
-          'Unable to send verification email. Please try again later or sign in.',
+          'Không thể gửi email xác minh. Vui lòng thử lại sau hoặc đăng nhập.',
         ),
       });
     } finally {
@@ -98,13 +98,13 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
       </div>
 
       <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">
-        Check your email
+        Kiểm tra email của bạn
       </h2>
 
       <p className="text-sm text-brand-textSecondary leading-relaxed max-w-sm mx-auto mb-4">
         {deliveryFailed
-          ? 'Use the button below to request a new verification link, then check your inbox to activate your account.'
-          : 'We have sent a verification link to your registered email address. Please check your inbox and click the link to activate your account.'}
+          ? 'Nhấn nút bên dưới để yêu cầu liên kết xác minh mới, sau đó kiểm tra hộp thư để kích hoạt tài khoản.'
+          : 'Chúng tôi đã gửi liên kết xác minh tới email đăng ký. Vui lòng kiểm tra hộp thư và bấm vào liên kết để kích hoạt tài khoản.'}
       </p>
 
       {email ? (
@@ -124,13 +124,13 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
         {flow === 'operator' ? (
           <>
             <label className="block text-left text-sm font-semibold text-brand-navy">
-              Registration email
+              Email đăng ký
               <input type="email" autoComplete="email" value={recoveryEmail}
                 onChange={(event) => setRecoveryEmail(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2" />
             </label>
             <label className="block text-left text-sm font-semibold text-brand-navy">
-              Password to restore your registration session
+              Mật khẩu để khôi phục phiên đăng ký
               <input type="password" autoComplete="current-password" value={recoveryPassword}
                 onChange={(event) => setRecoveryPassword(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2" />
@@ -148,7 +148,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />
           ) : (
             <>
-              <span>{isOnCooldown ? `Resend Email (${secondsLeft}s)` : 'Resend Verification Email'}</span>
+              <span>{isOnCooldown ? `Gửi lại email (${secondsLeft}s)` : 'Gửi lại email xác minh'}</span>
               <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true">
                 send
               </span>
@@ -160,7 +160,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
           href={ROUTES.signIn}
           className="w-full h-12 bg-white hover:bg-slate-50 active:scale-[0.98] border border-[#DCE2DD] rounded-xl text-[#1E293B] font-medium text-sm flex items-center justify-center gap-2 transition-all duration-200 shadow-sm"
         >
-          <span>Proceed to Sign In</span>
+          <span>Đến trang đăng nhập</span>
           <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
         </Link>
       </div>

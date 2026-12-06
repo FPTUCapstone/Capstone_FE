@@ -336,7 +336,7 @@ describe('TripMate Itinerary Map Restoration Verification', () => {
     // Informative token fallback card is displayed
     const fallback = screen.getByTestId('itinerary-map-fallback-no-token');
     expect(fallback).toBeDefined();
-    expect(within(fallback).getByText('Chưa cấu hình Mapbox Access Token')).toBeDefined();
+    expect(within(fallback).getByText('Chưa cấu hình khóa bản đồ Mapbox')).toBeDefined();
     expect(within(fallback).getByText(/NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN/)).toBeDefined();
     expect(screen.queryByTestId('itinerary-map')).toBeNull();
   });

@@ -79,7 +79,7 @@ export function LegalModal({ onClose, title, children, showDismissAction = true,
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Close"
+            aria-label="Đóng"
             className="rounded-lg p-1 text-[#5B6E69] hover:bg-[#DCE2DD] hover:text-[#1C2928]"
           >
             <span className="material-symbols-outlined text-xl">close</span>
@@ -98,7 +98,7 @@ export function LegalModal({ onClose, title, children, showDismissAction = true,
             onClick={handleClose}
             className="w-full rounded-xl bg-[#103B39] px-5 py-3 text-sm font-bold text-white hover:bg-[#174B4A]"
           >
-            I understand
+            Tôi đã hiểu
           </button>
         </div>}
       </div>
@@ -111,43 +111,36 @@ export function LegalModal({ onClose, title, children, showDismissAction = true,
 export function TermsContent() {
   return (
     <>
-      <p className="mb-4 text-xs text-[#5B6E69]">Last updated: September 2026</p>
+      <p className="mb-4 text-xs text-[#5B6E69]">Cập nhật lần cuối: tháng 9/2026</p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">1. Acceptance of Terms</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">1. Chấp nhận điều khoản</h3>
       <p className="mb-4">
-        By creating a TripMate account, you agree to these Terms of Service. If you do not agree,
-        you may not use the service.
+        Khi tạo tài khoản TripMate, bạn đồng ý với Điều khoản dịch vụ này. Nếu không đồng ý, bạn không được sử dụng dịch vụ.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">2. Account Responsibilities</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">2. Trách nhiệm đối với tài khoản</h3>
       <p className="mb-4">
-        You are responsible for maintaining the confidentiality of your credentials. You must
-        provide accurate information during registration. You may not register on behalf of another
-        person without their consent.
+        Bạn có trách nhiệm bảo mật thông tin đăng nhập. Bạn phải cung cấp thông tin chính xác khi đăng ký. Bạn không được đăng ký thay người khác khi chưa được họ đồng ý.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">3. Permitted Use</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">3. Phạm vi sử dụng được phép</h3>
       <p className="mb-4">
-        TripMate is intended for personal travel planning. Commercial use, scraping, or automated
-        access without written permission is prohibited.
+        TripMate dành cho việc lập kế hoạch du lịch cá nhân. Nghiêm cấm sử dụng cho mục đích thương mại, thu thập dữ liệu hoặc truy cập tự động khi chưa được cho phép bằng văn bản.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">4. Intellectual Property</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">4. Sở hữu trí tuệ</h3>
       <p className="mb-4">
-        All content, branding, and software on TripMate is owned by TripMate or its licensors.
-        User-submitted content remains yours; you grant TripMate a limited licence to display it
-        within the service.
+        Mọi nội dung, thương hiệu và phần mềm trên TripMate thuộc sở hữu của TripMate hoặc bên cấp phép. Nội dung do bạn đăng tải vẫn thuộc về bạn; bạn cấp cho TripMate quyền hiển thị có giới hạn trong phạm vi dịch vụ.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">5. Termination</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">5. Chấm dứt</h3>
       <p className="mb-4">
-        TripMate reserves the right to suspend or terminate accounts that violate these terms.
+        TripMate có quyền tạm khóa hoặc chấm dứt tài khoản vi phạm các điều khoản này.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">6. Limitation of Liability</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">6. Giới hạn trách nhiệm</h3>
       <p>
-        TripMate is provided &quot;as is&quot;. We are not liable for indirect, incidental, or consequential
-        damages arising from your use of the service.
+        TripMate được cung cấp theo nguyên trạng. Chúng tôi không chịu trách nhiệm đối với thiệt hại gián tiếp, ngẫu nhiên hoặc hệ quả phát sinh từ việc bạn sử dụng dịch vụ.
       </p>
     </>
   );
@@ -156,41 +149,36 @@ export function TermsContent() {
 export function PrivacyContent() {
   return (
     <>
-      <p className="mb-4 text-xs text-[#5B6E69]">Last updated: September 2026</p>
+      <p className="mb-4 text-xs text-[#5B6E69]">Cập nhật lần cuối: tháng 9/2026</p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">1. Information We Collect</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">1. Thông tin chúng tôi thu thập</h3>
       <p className="mb-4">
-        We collect your full name, email address, and optionally your phone number during
-        registration. We also collect usage data and device information to improve the service.
+        Khi đăng ký, chúng tôi thu thập họ tên, email và số điện thoại (không bắt buộc). Chúng tôi cũng thu thập dữ liệu sử dụng và thông tin thiết bị để cải thiện dịch vụ.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">2. How We Use Your Information</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">2. Cách chúng tôi sử dụng thông tin</h3>
       <p className="mb-4">
-        Your information is used to create and manage your account, send verification codes, and
-        provide TripMate services. We do not sell your personal data to third parties.
+        Thông tin của bạn được dùng để tạo và quản lý tài khoản, gửi mã xác minh và cung cấp dịch vụ TripMate. Chúng tôi không bán dữ liệu cá nhân của bạn cho bên thứ ba.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">3. Data Storage & Security</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">3. Lưu trữ và bảo mật dữ liệu</h3>
       <p className="mb-4">
-        Passwords are hashed using industry-standard algorithms (Argon2/BCrypt). Verification codes
-        are stored in encrypted form with a short expiry. We use HTTPS for all data in transit.
+        Mật khẩu được băm bằng thuật toán tiêu chuẩn (Argon2/BCrypt). Mã xác minh được lưu dưới dạng mã hóa với thời hạn ngắn. Toàn bộ dữ liệu truyền đi đều dùng HTTPS.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">4. Third-Party Services</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">4. Dịch vụ của bên thứ ba</h3>
       <p className="mb-4">
-        We use Firebase Authentication and Google Sign-In as secure identity providers. When using
-        these services, Google&apos;s privacy policy also applies.
+        Chúng tôi dùng Firebase Authentication và Google Sign-In để xác thực danh tính an toàn. Khi dùng các dịch vụ này, chính sách quyền riêng tư của Google cũng được áp dụng.
       </p>
 
-      <h3 className="mb-2 font-bold text-[#1C2928]">5. Your Rights</h3>
-      <p className="mb-4">
-        You may request access to, correction of, or deletion of your personal data by contacting
-        us. Account deletion removes all associated personal information within 30 days.
-      </p>
-
-      <h3 className="mb-2 font-bold text-[#1C2928]">6. Contact</h3>
+      <h3 className="mb-2 font-bold text-[#1C2928]">5. Quyền của bạn</h3>
       <p>
-        For privacy enquiries, contact us at{' '}
+        Bạn có thể liên hệ để yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu cá nhân. Khi xóa tài khoản, mọi thông tin cá nhân liên quan sẽ bị xóa trong vòng 30 ngày.
+      </p>
+
+      <h3 className="mb-2 font-bold text-[#1C2928]">6. Liên hệ</h3>
+      <p>
+        Mọi thắc mắc về quyền riêng tư, vui lòng liên hệ{' '}
         <a href="mailto:privacy@tripmate.io" className="font-bold text-[#174B4A] underline">
           privacy@tripmate.io
         </a>

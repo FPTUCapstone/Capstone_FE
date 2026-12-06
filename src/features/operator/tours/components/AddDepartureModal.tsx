@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   addOperatorTourDeparture,
@@ -147,7 +148,7 @@ function AddDepartureModalContent({
       } else if (err instanceof OperatorTourValidationError) {
         setError(err.errors.schedules || err.message);
       } else {
-        setError(err instanceof Error ? err.message : 'Không thể mở bán đợt khởi hành mới.');
+        setError(errorText(err, 'Không thể mở bán đợt khởi hành mới.'));
       }
     } finally {
       setSubmitting(false);

@@ -223,7 +223,7 @@ export function TourPriceRangeSlider({
       </div>
 
       {/* Preset price band chips */}
-      <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Price range presets">
+      <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Khoảng giá gợi ý">
         {PRESETS.map((preset) => {
           const active = isPresetActive(preset);
           const label = locale === 'vi' ? preset.labelVi : preset.labelEn;

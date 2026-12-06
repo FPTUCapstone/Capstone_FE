@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ViewSuggestedItineraryPage } from '@/features/scheduling/components/ViewSuggestedItineraryPage';
 
 export const metadata: Metadata = {
-  title: 'Kế hoạch lịch trình gợi ý | TripMate',
+  title: 'Kế hoạch lịch trình gợi ý',
   description:
     'Xem chi tiết lịch trình du lịch thông minh được tối ưu hóa theo thuật toán CSP trên TripMate.',
 };

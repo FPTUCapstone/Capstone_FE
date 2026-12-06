@@ -30,7 +30,7 @@ describe('VerifyAccountForm', () => {
 
     expect(
       screen.getByText(
-        'The first verification email could not be delivered. Please request a new link below.',
+        'Không gửi được email xác minh đầu tiên. Vui lòng yêu cầu liên kết mới bên dưới.',
       ),
     ).toBeDefined();
   });
@@ -40,11 +40,11 @@ describe('VerifyAccountForm', () => {
     mocks.sendEmailVerification.mockRejectedValue(new Error('SMTP host smtp-prod-01 failed'));
     render(<VerifyAccountForm email="traveler@example.com" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resend Verification Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại email xác minh' }));
 
     expect(
       await screen.findByText(
-        'Unable to send verification email. Please try again later or sign in.',
+        'Không thể gửi email xác minh. Vui lòng thử lại sau hoặc đăng nhập.',
       ),
     ).toBeDefined();
     expect(screen.queryByText('SMTP host smtp-prod-01 failed')).toBeNull();
@@ -55,13 +55,13 @@ describe('VerifyAccountForm', () => {
     mocks.sendEmailVerification.mockResolvedValue(undefined);
     render(<VerifyAccountForm email="traveler@example.com" deliveryFailed />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resend Verification Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại email xác minh' }));
 
     expect(
-      await screen.findByText('A fresh verification link has been sent to your email address.'),
+      await screen.findByText('Đã gửi liên kết xác minh mới tới email của bạn.'),
     ).toBeDefined();
     expect(mocks.sendEmailVerification).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Resend Email (60s)' }).hasAttribute('disabled')).toBe(
+    expect(screen.getByRole('button', { name: 'Gửi lại email (60s)' }).hasAttribute('disabled')).toBe(
       true,
     );
   });
@@ -76,7 +76,7 @@ describe('VerifyAccountForm', () => {
     );
     render(<VerifyAccountForm email="traveler@example.com" />);
 
-    const resendButton = screen.getByRole('button', { name: 'Resend Verification Email' });
+    const resendButton = screen.getByRole('button', { name: 'Gửi lại email xác minh' });
     fireEvent.click(resendButton);
     fireEvent.click(resendButton);
 
@@ -95,15 +95,15 @@ describe('VerifyAccountForm', () => {
     });
     render(<VerifyAccountForm email="traveler@example.com" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resend Verification Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại email xác minh' }));
 
     expect(
       await screen.findByText(
-        'Too many resend attempts. Please wait a few minutes before trying again.',
+        'Bạn đã gửi lại quá nhiều lần. Vui lòng chờ vài phút rồi thử lại.',
       ),
     ).toBeDefined();
     expect(screen.queryByText(/Firebase: Error/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Resend Email (60s)' }).hasAttribute('disabled')).toBe(
+    expect(screen.getByRole('button', { name: 'Gửi lại email (60s)' }).hasAttribute('disabled')).toBe(
       true,
     );
   });
@@ -114,11 +114,11 @@ describe('VerifyAccountForm', () => {
     mocks.sendEmailVerification.mockResolvedValue(undefined);
     render(<VerifyAccountForm email="traveler@example.com" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resend Verification Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại email xác minh' }));
     await act(async () => undefined);
 
     act(() => vi.advanceTimersByTime(60_000));
-    const retryButton = screen.getByRole('button', { name: 'Resend Verification Email' });
+    const retryButton = screen.getByRole('button', { name: 'Gửi lại email xác minh' });
     expect(retryButton.hasAttribute('disabled')).toBe(false);
 
     fireEvent.click(retryButton);
@@ -132,14 +132,14 @@ describe('VerifyAccountForm', () => {
     });
     mocks.sendEmailVerification.mockResolvedValue(undefined);
     render(<VerifyAccountForm flow="operator" />);
-    fireEvent.change(screen.getByLabelText('Registration email'), {
+    fireEvent.change(screen.getByLabelText('Email đăng ký'), {
       target: { value: 'operator@example.com' },
     });
-    fireEvent.change(screen.getByLabelText('Password to restore your registration session'), {
+    fireEvent.change(screen.getByLabelText('Mật khẩu để khôi phục phiên đăng ký'), {
       target: { value: 'Password1!' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Resend Verification Email' }));
-    expect(await screen.findByText('A fresh verification link has been sent to your email address.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại email xác minh' }));
+    expect(await screen.findByText('Đã gửi liên kết xác minh mới tới email của bạn.')).toBeDefined();
     expect(mocks.signInWithEmailAndPassword).toHaveBeenCalledWith(
       mocks, 'operator@example.com', 'Password1!',
     );

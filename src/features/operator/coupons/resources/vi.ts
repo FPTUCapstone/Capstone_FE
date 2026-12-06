@@ -1,18 +1,18 @@
 /**
- * Tài nguyên ngôn ngữ Tiếng Việt cho Quản lý mã giảm giá Đối tác (UC-38, UC-39).
+ * Tài nguyên ngôn ngữ Tiếng Việt cho Quản lý mã ưu đãi Đối tác (UC-38, UC-39).
  */
 export const couponVi = {
   metadata: {
-    title: 'Quản lý mã giảm giá | TripMate Partner',
-    description: 'Tạo và quản lý mã giảm giá, chương trình ưu đãi cho các gói tour của bạn.',
+    title: 'Quản lý mã ưu đãi',
+    description: 'Tạo và quản lý mã ưu đãi, chương trình ưu đãi cho các gói tour của bạn.',
   },
   list: {
-    title: 'Quản lý mã giảm giá',
+    title: 'Quản lý mã ưu đãi',
     description:
       'Tạo, chỉnh sửa điều kiện và theo dõi lượt sử dụng mã ưu đãi cho các gói tour của bạn.',
-    createButton: 'Tạo mã giảm giá',
+    createButton: 'Tạo mã ưu đãi',
     searchPlaceholder: 'Tìm mã hoặc tên chương trình...',
-    searchAriaLabel: 'Tìm mã giảm giá theo mã hoặc tên chương trình',
+    searchAriaLabel: 'Tìm mã ưu đãi theo mã hoặc tên chương trình',
     kpi: {
       total: 'Tổng mã khuyến mãi',
       totalSubtext: 'Tất cả trạng thái',
@@ -29,7 +29,7 @@ export const couponVi = {
       scheduled: 'Sắp diễn ra',
       inactive: 'Tạm ngưng',
       expired: 'Đã hết hạn',
-      ariaLabel: 'Lọc mã giảm giá theo trạng thái',
+      ariaLabel: 'Lọc mã ưu đãi theo trạng thái',
     },
     table: {
       codeAndName: 'Mã & Chương trình',
@@ -51,22 +51,22 @@ export const couponVi = {
       maxDiscountShort: 'Tối đa {amount}',
     },
     pagination: {
-      showing: 'Hiển thị {start} đến {end} trong tổng số {total} mã giảm giá',
+      showing: 'Hiển thị {start} đến {end} trong tổng số {total} mã ưu đãi',
       previous: 'Trước',
       next: 'Sau',
       page: 'Trang {current} / {total}',
     },
     empty: {
-      title: 'Không tìm thấy mã giảm giá',
-      description: 'Không có mã giảm giá nào phù hợp với bộ lọc hiện tại.',
+      title: 'Không tìm thấy mã ưu đãi',
+      description: 'Không có mã ưu đãi nào phù hợp với bộ lọc hiện tại.',
     },
-    authorizationRequired: 'Chỉ đối tác lữ hành đã được phê duyệt mới có quyền quản lý mã giảm giá.',
-    loadError: 'Không thể tải danh sách mã giảm giá.',
+    authorizationRequired: 'Chỉ đối tác lữ hành đã được phê duyệt mới có quyền quản lý mã ưu đãi.',
+    loadError: 'Không thể tải danh sách mã ưu đãi.',
     retry: 'Thử lại',
     banners: {
       productionTitle: 'Chế độ sản xuất — Đang chờ tích hợp máy chủ',
       productionBody:
-        'API quản lý mã giảm giá đang được hoàn thiện. Giao diện đang chạy ở chế độ chỉ đọc.',
+        'API quản lý mã ưu đãi đang được hoàn thiện. Giao diện đang chạy ở chế độ chỉ đọc.',
     },
   },
   statuses: {
@@ -77,9 +77,9 @@ export const couponVi = {
     unknown: 'Không xác định',
   },
   create: {
-    title: 'Tạo mã giảm giá',
+    title: 'Tạo mã ưu đãi',
     subtitle: 'Thiết lập điều kiện ưu đãi và các gói tour áp dụng cho du khách.',
-    backAria: 'Quay lại danh sách mã giảm giá',
+    backAria: 'Quay lại danh sách mã ưu đãi',
     sections: {
       general: 'Thông tin ưu đãi',
       discount: 'Điều kiện giảm giá',
@@ -95,19 +95,19 @@ export const couponVi = {
       nameHelp: 'Tên hiển thị hoặc nội bộ mô tả chương trình khuyến mãi.',
       discountType: 'Loại giảm giá',
       discountTypePercentage: 'Theo phần trăm (%)',
-      discountTypeFlat: 'Số tiền cố định (VND)',
+      discountTypeFlat: 'Số tiền cố định (VNĐ)',
       discountValue: 'Mức giảm',
       discountValuePercentage: 'Mức giảm (%)',
-      discountValueFlat: 'Số tiền giảm (VND)',
+      discountValueFlat: 'Số tiền giảm (VNĐ)',
       discountValuePercentageHelp: 'Nhập phần trăm từ 1 đến 100.',
       discountValueFlatHelp: 'Nhập số tiền giảm cố định bằng VND.',
-      maxDiscountAmount: 'Giảm tối đa (VND)',
+      maxDiscountAmount: 'Giảm tối đa (VNĐ)',
       maxDiscountAmountPlaceholder: 'VD: 300000',
       maxDiscountAmountHelp:
         'Bắt buộc với mã giảm theo phần trăm: số tiền giảm tối đa cho một đơn đặt tour.',
-      minSpend: 'Đơn hàng tối thiểu (VND)',
+      minSpend: 'Đơn hàng tối thiểu (VNĐ)',
       minSpendPlaceholder: '0',
-      minSpendHelp: 'Giá trị đơn tối thiểu trước khi áp dụng mã giảm giá.',
+      minSpendHelp: 'Giá trị đơn tối thiểu trước khi áp dụng mã ưu đãi.',
       usageLimit: 'Tổng số lượt dùng',
       usageLimitHelp: 'Tổng số lần mã có thể được áp dụng trên toàn hệ thống.',
       usageLimitPerTraveler: 'Giới hạn mỗi khách',
@@ -123,23 +123,23 @@ export const couponVi = {
       searchToursPlaceholder: 'Tìm nhanh theo tên gói tour hoặc điểm đến...',
       noEligibleToursTitle: 'Chưa có gói tour đủ điều kiện',
       noEligibleToursHelp:
-        'Cần ít nhất một gói tour đã được duyệt và phát hành để tạo hoặc cập nhật mã giảm giá.',
+        'Cần ít nhất một gói tour đã được duyệt và phát hành để tạo hoặc cập nhật mã ưu đãi.',
     },
     actions: {
       cancel: 'Hủy',
-      submit: 'Tạo mã giảm giá',
+      submit: 'Tạo mã ưu đãi',
       submitting: 'Đang tạo mã...',
     },
     notices: {
-      productionPending: 'Chức năng lưu mã giảm giá đang chờ tích hợp máy chủ.',
-      success: 'Tạo mã giảm giá thành công.',
-      genericError: 'Không thể tạo mã giảm giá. Vui lòng kiểm tra lại thông tin đã nhập.',
+      productionPending: 'Chức năng lưu mã ưu đãi đang chờ tích hợp máy chủ.',
+      success: 'Tạo mã ưu đãi thành công.',
+      genericError: 'Không thể tạo mã ưu đãi. Vui lòng kiểm tra lại thông tin đã nhập.',
     },
   },
   update: {
     title: 'Cập nhật mã {code}',
     subtitle: 'Điều chỉnh mức ưu đãi, giới hạn lượt dùng, hiệu lực và phạm vi tour áp dụng.',
-    backAria: 'Quay lại danh sách mã giảm giá',
+    backAria: 'Quay lại danh sách mã ưu đãi',
     couponCodeNote: 'Mã ưu đãi và loại giảm giá cố định sau khi tạo.',
     immutableBadge: 'Mã & Loại giảm giá cố định',
     startLockedBadge: 'Đã bắt đầu',
@@ -174,7 +174,7 @@ export const couponVi = {
       perTravelerTimes: '{count} lần',
       remainingSlots: '{count} lượt',
     },
-    formAriaLabel: 'Cập nhật mã giảm giá',
+    formAriaLabel: 'Cập nhật mã ưu đãi',
     readOnly: 'chỉ đọc',
     discountTypeLabel: 'Loại giảm giá',
     timezone: 'Giờ Việt Nam (GMT+7)',
@@ -205,11 +205,11 @@ export const couponVi = {
         'Đã có {count} đơn đặt tour sử dụng mã này. Thay đổi điều kiện chỉ áp dụng cho đơn đặt mới; mức giảm cũ được giữ nguyên.',
     },
     notices: {
-      success: 'Đã lưu cập nhật mã giảm giá thành công.',
-      statusSuccess: 'Đã cập nhật trạng thái mã giảm giá.',
-      genericError: 'Không thể cập nhật mã giảm giá. Vui lòng kiểm tra lại thông tin đã nhập.',
+      success: 'Đã lưu cập nhật mã ưu đãi thành công.',
+      statusSuccess: 'Đã cập nhật trạng thái mã ưu đãi.',
+      genericError: 'Không thể cập nhật mã ưu đãi. Vui lòng kiểm tra lại thông tin đã nhập.',
       expiredExtension:
-        'Đã gia hạn mã giảm giá thành công. Hãy kích hoạt lại để du khách có thể sử dụng.',
+        'Đã gia hạn mã ưu đãi thành công. Hãy kích hoạt lại để du khách có thể sử dụng.',
     },
   },
   dialog: {
@@ -230,7 +230,7 @@ export const couponVi = {
     requiredField: 'Vui lòng nhập trường này.',
     nameTooLong: 'Tên chương trình không được vượt quá 120 ký tự.',
     requiredSummary: 'Vui lòng điền đầy đủ các trường bắt buộc.',
-    duplicateCode: 'Mã giảm giá này đã tồn tại trong hệ thống.',
+    duplicateCode: 'Mã ưu đãi này đã tồn tại trong hệ thống.',
     invalidNumeric:
       'Mức giảm, giới hạn lượt dùng hoặc đơn hàng tối thiểu phải là số dương hợp lệ.',
     invalidPercentage: 'Mức giảm theo phần trăm không được vượt quá 100%.',
@@ -243,29 +243,29 @@ export const couponVi = {
     unauthorizedTourScope:
       'Danh sách tour đã chọn có gói tour không thuộc tài khoản đối tác của bạn.',
     noEligibleTours:
-      'Chưa có gói tour đủ điều kiện. Cần ít nhất một gói tour đã duyệt và phát hành để thiết lập mã giảm giá.',
+      'Chưa có gói tour đủ điều kiện. Cần ít nhất một gói tour đã duyệt và phát hành để thiết lập mã ưu đãi.',
     unauthorizedOwner:
-      'Bạn không có quyền truy cập. Bạn chỉ có thể xem và quản lý mã giảm giá thuộc tài khoản đối tác của mình.',
+      'Bạn không có quyền truy cập. Bạn chỉ có thể xem và quản lý mã ưu đãi thuộc tài khoản đối tác của mình.',
     selectAtLeastOneTour: 'Vui lòng chọn ít nhất một gói tour hoặc áp dụng cho tất cả gói tour.',
-    startLockedCannotChange: 'Không thể thay đổi thời gian bắt đầu sau khi mã giảm giá đã bắt đầu.',
+    startLockedCannotChange: 'Không thể thay đổi thời gian bắt đầu sau khi mã ưu đãi đã bắt đầu.',
     systemError: 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.',
-    notFound: 'Không tìm thấy mã giảm giá yêu cầu.',
+    notFound: 'Không tìm thấy mã ưu đãi yêu cầu.',
     pendingBe: 'Chức năng này đang chờ tích hợp máy chủ.',
     invalidVietnamDateTime: 'Vui lòng nhập ngày giờ hợp lệ theo giờ Việt Nam.',
     sessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
     usageConflict: 'Số lượt sử dụng của mã vừa thay đổi. Vui lòng tải lại trước khi lưu.',
-    reviewDetails: 'Vui lòng kiểm tra lại thông tin mã giảm giá và các gói tour đã chọn.',
+    reviewDetails: 'Vui lòng kiểm tra lại thông tin mã ưu đãi và các gói tour đã chọn.',
     invalidResponse: 'Phản hồi từ máy chủ không hợp lệ. Vui lòng tải lại trang và thử lại.',
   },
   page: {
-    loadingList: 'Đang tải danh sách mã giảm giá...',
-    loadingForm: 'Đang tải biểu mẫu mã giảm giá...',
-    loadingDetails: 'Đang tải thông tin mã giảm giá...',
+    loadingList: 'Đang tải danh sách mã ưu đãi...',
+    loadingForm: 'Đang tải biểu mẫu mã ưu đãi...',
+    loadingDetails: 'Đang tải thông tin mã ưu đãi...',
     loadingDefault: 'Đang tải...',
     unauthorizedTitle: 'Không có quyền truy cập',
-    notFoundTitle: 'Không tìm thấy mã giảm giá',
-    unableToLoadTitle: 'Không thể tải mã giảm giá',
-    backToList: 'Quay lại danh sách mã giảm giá',
+    notFoundTitle: 'Không tìm thấy mã ưu đãi',
+    unableToLoadTitle: 'Không thể tải mã ưu đãi',
+    backToList: 'Quay lại danh sách mã ưu đãi',
     requestedId: 'Mã định danh yêu cầu: {id}',
   },
 } as const;

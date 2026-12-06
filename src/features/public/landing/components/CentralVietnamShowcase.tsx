@@ -34,7 +34,7 @@ export function CentralVietnamShowcase({ activeCity, onSelectCity }: CentralViet
   return (
     <section
       id="destinations"
-      className="scroll-mt-20 py-12 sm:py-16 bg-[#F7F5EF] px-3 sm:px-6 lg:px-8 border-b border-[#DCE2DD]"
+      className="scroll-mt-28 py-12 sm:py-16 bg-[#F7F5EF] px-3 sm:px-6 lg:px-8 border-b border-[#DCE2DD]"
     >
       <div className="mx-auto max-w-7xl xl:max-w-[1440px]">
         {/* Section Header: Clean Editorial Travel Hierarchy */}
@@ -140,7 +140,7 @@ export function CentralVietnamShowcase({ activeCity, onSelectCity }: CentralViet
                               </h3>
                               {isCurrentActive && (
                                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E8F0EA] text-[#174B4A] border border-[#174B4A]/20">
-                                  Active Destination
+                                  Điểm đến nổi bật
                                 </span>
                               )}
                             </div>
@@ -154,14 +154,14 @@ export function CentralVietnamShowcase({ activeCity, onSelectCity }: CentralViet
                                 pin_drop
                               </span>
                               <strong className="font-bold text-[#174B4A]">{dest.poisCount}</strong>
-                              <span className="text-[11px] text-[#5B6E69]">POIs</span>
+                              <span className="text-[11px] text-[#5B6E69]">Điểm tham quan</span>
                             </span>
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50/90 border border-amber-200/70 text-amber-800 text-xs font-semibold">
                               <span className="material-symbols-outlined text-sm text-amber-600" aria-hidden="true">
                                 confirmation_number
                               </span>
                               <strong className="font-bold text-amber-900">{dest.toursCount}</strong>
-                              <span className="text-[11px] text-amber-700/80">Tours</span>
+                              <span className="text-[11px] text-amber-700/80">Tour</span>
                             </span>
                           </div>
                         </div>

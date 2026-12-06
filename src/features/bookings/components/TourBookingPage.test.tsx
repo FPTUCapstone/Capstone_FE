@@ -65,7 +65,7 @@ describe('TourBookingPage (UC-27 Route & Role Guards)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tài khoản không thuộc phạm vi Đặt tour')).toBeTruthy();
-      expect(screen.getAllByText(/TourOperator/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Đơn vị tổ chức tour/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/chỉ dành riêng cho tài khoản Du khách/)).toBeTruthy();
     });
   });
@@ -90,7 +90,7 @@ describe('TourBookingPage (UC-27 Route & Role Guards)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Tài khoản không thuộc phạm vi Đặt tour')).toBeTruthy();
-      expect(screen.getAllByText(/Administrator/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Quản trị viên/).length).toBeGreaterThanOrEqual(1);
     });
   });
 

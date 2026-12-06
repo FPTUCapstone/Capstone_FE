@@ -32,7 +32,7 @@ function outcomeContent(status: MockPayment['status']): { title: string; descrip
     case 'Cancelled':
       return {
         title: 'Thanh toán mô phỏng đã hủy',
-        description: 'Booking mẫu vẫn ở trạng thái chờ thanh toán để người dùng có thể thử lại.',
+        description: 'Đơn đặt mẫu vẫn ở trạng thái chờ thanh toán để người dùng có thể thử lại.',
         tone: 'border-amber-200 bg-amber-50 text-amber-900',
       };
     case 'Expired':
@@ -73,11 +73,11 @@ export function PaymentDemoView({ bookingId }: PaymentDemoViewProps) {
 
         <dl className="mt-7 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-slate-50 px-4">
           <div className="flex items-center justify-between gap-4 py-3 text-sm">
-            <dt className="text-slate-500">Mã booking mẫu</dt>
+            <dt className="text-slate-500">Mã đơn đặt mẫu</dt>
             <dd className="font-bold text-slate-900">{payment?.bookingCode ?? 'BK-DEMO-UC28'}</dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3 text-sm">
-            <dt className="text-slate-500">Booking ID</dt>
+            <dt className="text-slate-500">Mã đơn đặt tour</dt>
             <dd className="max-w-[58%] truncate font-mono text-xs text-slate-900">{bookingId}</dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3 text-sm">
@@ -86,7 +86,7 @@ export function PaymentDemoView({ bookingId }: PaymentDemoViewProps) {
           </div>
           <div className="flex items-center justify-between gap-4 py-3 text-sm">
             <dt className="text-slate-500">Cổng thanh toán</dt>
-            <dd className="font-bold text-slate-900">PayOS Mock</dd>
+            <dd className="font-bold text-slate-900">PayOS giả lập</dd>
           </div>
         </dl>
 

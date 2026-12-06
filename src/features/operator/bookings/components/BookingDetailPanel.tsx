@@ -6,6 +6,18 @@ import type { BookingDetailView, BookingListItemDto } from '../types/bookingLife
 import { BookingStatusBadge, CheckInStatusBadge } from './OperatorBookingStatusBadge';
 import { formatCurrencyVND, formatVietnamDate, formatVietnamDateTime } from '../utils/dateFormat';
 import { bookingEn } from '../resources/en';
+import { OPERATOR_REFUND_STATUS_LABELS } from '@/features/refunds/operator/refundVi';
+
+const TICKET_STATUS_LABELS: Readonly<Record<string, string>> = {
+  Valid: 'Còn hiệu lực',
+  Used: 'Đã sử dụng',
+  Cancelled: 'Đã hủy',
+  Expired: 'Đã hết hạn',
+};
+const REFUND_RECORD_LABELS: Readonly<Record<string, string>> = {
+  ...OPERATOR_REFUND_STATUS_LABELS,
+  Success: 'Thành công',
+};
 
 export type BookingDetailLoadState = 'loading' | 'ready' | 'error';
 
@@ -258,7 +270,7 @@ export function BookingDetailPanel({
                 <div>
                   <span className="text-slate-400 block">{bookingEn.detail.ticketCode}:</span>
                   <span className="font-semibold text-slate-800">
-                    {booking.ticket.ticketCode} ({booking.ticket.status})
+                    {booking.ticket.ticketCode} ({TICKET_STATUS_LABELS[booking.ticket.status] ?? booking.ticket.status})
                   </span>
                 </div>
               )}
@@ -375,7 +387,7 @@ export function BookingDetailPanel({
                   {bookingEn.detail.refundRecord}
                 </span>
                 <span className="rounded bg-teal-100 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">
-                  {booking.refund.status}
+                  {REFUND_RECORD_LABELS[booking.refund.status] ?? booking.refund.status}
                 </span>
               </div>
               <div className="space-y-1.5 text-xs text-slate-700">

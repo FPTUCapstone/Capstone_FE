@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { BookingTicketPage } from '@/features/bookings/components/BookingTicketPage';
 
 export const metadata: Metadata = {
-  title: 'Vé điện tử QR | TripMate',
+  title: 'Vé điện tử QR',
   description: 'Xem vé điện tử và mã QR check-in tour du lịch trên TripMate.',
 };
 

@@ -399,7 +399,7 @@ describe('TripHistoryView — trip details', () => {
     expect(within(refundDialog).getByText(`Live refund for ${refundable.id}`)).toBeDefined();
     expect(refundDialog.getAttribute('aria-modal')).toBe('true');
     expect(fetchDetailMock).not.toHaveBeenCalled();
-    fireEvent.click(within(refundDialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(refundDialog).getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: tripReviewEn.actions.refundDetails })).toBeDefined();
   });

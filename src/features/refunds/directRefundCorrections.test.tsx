@@ -46,7 +46,7 @@ it('shows a late-payment refund while the Traveler confirms the recipient', asyn
   }))));
   render(<OperatorDirectRefundCasePage caseId="1" />);
 
-  await screen.findByText('Payment received after booking expiry');
+  await screen.findByText('Thanh toán đến sau khi đơn hết hạn');
   expect(screen.getByText('BK-TEST')).toBeTruthy();
   expect(screen.queryByDisplayValue('ORIGINAL-REF')).toBeNull();
 });

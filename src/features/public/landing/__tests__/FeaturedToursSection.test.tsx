@@ -97,7 +97,7 @@ describe('FeaturedToursSection safety regression & behavior', () => {
       expect(within(modal).getByRole('heading', { level: 3, name: firstTour.title })).toBeDefined();
       expect(within(modal).getByText(firstTour.operator)).toBeDefined();
       expect(within(modal).getByText(firstTour.duration)).toBeDefined();
-      expect(within(modal).getByText('Bảo chứng TripMate Escrow')).toBeDefined();
+      expect(within(modal).getByText('Bảo chứng tạm giữ TripMate')).toBeDefined();
       expect(within(modal).getByText('Đã kiểm duyệt')).toBeDefined();
       expect(within(modal).getByText('Giá từ:')).toBeDefined();
       expect(within(modal).getByText(firstTour.price)).toBeDefined();

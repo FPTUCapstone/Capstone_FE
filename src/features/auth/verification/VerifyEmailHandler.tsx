@@ -22,7 +22,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
     isInitialValid ? 'verifying' : 'error'
   );
   const [errorMessage, setErrorMessage] = useState(
-    isInitialValid ? '' : 'Missing verification code or invalid mode.'
+    isInitialValid ? '' : 'Thiếu mã xác minh hoặc liên kết không hợp lệ.'
   );
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
         if (!currentUser) {
           if (isMounted) {
             setErrorMessage(
-              'Your email was verified with Firebase, but TripMate could not activate your account because this browser has no registration session. Please sign in to finish activation.',
+              'Email của bạn đã được xác minh, nhưng TripMate chưa thể kích hoạt tài khoản vì trình duyệt này không có phiên đăng ký. Vui lòng đăng nhập để hoàn tất kích hoạt.',
             );
             setStatus('incomplete');
           }
@@ -57,7 +57,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
         ) {
           if (isMounted) {
             setErrorMessage(
-              'The verification link does not match the signed-in registration session. Please sign in with the verified email to finish activation.',
+              'Liên kết xác minh không khớp với phiên đăng ký hiện tại. Vui lòng đăng nhập bằng email đã xác minh để hoàn tất kích hoạt.',
             );
             setStatus('incomplete');
           }
@@ -71,7 +71,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
         } catch {
           if (isMounted) {
             setErrorMessage(
-              'Your email was verified, but TripMate could not activate your account. Please sign in to finish activation.',
+              'Email đã được xác minh, nhưng TripMate chưa thể kích hoạt tài khoản. Vui lòng đăng nhập để hoàn tất kích hoạt.',
             );
             setStatus('incomplete');
           }
@@ -87,7 +87,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
           setErrorMessage(
             mapFirebaseAuthError(
               err,
-              'The verification link is invalid, expired, or has already been used.',
+              'Liên kết xác minh không hợp lệ, đã hết hạn hoặc đã được sử dụng.',
             ),
           );
         }
@@ -105,9 +105,9 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
     return (
       <div className="bg-brand-card rounded-3xl shadow-card-lg p-6 sm:p-8 md:p-10 border border-slate-100 text-center">
         <div className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-brand-teal border-t-transparent" />
-        <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">Verifying Email...</h2>
+        <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">Đang xác minh email...</h2>
         <p className="text-sm text-brand-textSecondary leading-relaxed">
-          Please wait while we confirm your email verification link.
+          Vui lòng chờ trong khi chúng tôi kiểm tra liên kết xác minh.
         </p>
       </div>
     );
@@ -120,17 +120,17 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
           <span className="material-symbols-outlined text-3xl">check_circle</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">
-          Email Verified!
+          Đã xác minh email!
         </h2>
         <p className="text-sm text-brand-textSecondary leading-relaxed max-w-sm mx-auto mb-8">
-          Your email address has been verified successfully. Please sign in to activate your account and start your journey with TripMate.
+          Email của bạn đã được xác minh thành công. Vui lòng đăng nhập để kích hoạt tài khoản và bắt đầu hành trình cùng TripMate.
         </p>
 
         <Link
           href={ROUTES.signIn}
           className="w-full h-12 bg-brand-teal hover:bg-brand-brightTeal active:scale-[0.98] text-white font-semibold text-base rounded-xl shadow-btn transition-all duration-200 flex items-center justify-center gap-2 group"
         >
-          <span>Proceed to Sign In</span>
+          <span>Đến trang đăng nhập</span>
           <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
         </Link>
       </div>
@@ -144,13 +144,13 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
           <span className="material-symbols-outlined text-3xl" aria-hidden="true">warning</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">
-          Verification Incomplete
+          Xác minh chưa hoàn tất
         </h2>
         <p className="text-sm text-brand-textSecondary leading-relaxed max-w-sm mx-auto mb-4">{errorMessage}</p>
 
         <div className="mb-6 text-left">
           <FeedbackAlert tone="warning">
-            Firebase accepted the email link, but TripMate has not confirmed the account yet.
+            Liên kết email đã được chấp nhận, nhưng TripMate chưa xác nhận được tài khoản.
           </FeedbackAlert>
         </div>
 
@@ -158,7 +158,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
           href={ROUTES.signIn}
           className="w-full h-12 bg-brand-teal hover:bg-brand-brightTeal active:scale-[0.98] text-white font-semibold text-base rounded-xl shadow-btn transition-all duration-200 flex items-center justify-center gap-2 group"
         >
-          <span>Proceed to Sign In</span>
+          <span>Đến trang đăng nhập</span>
           <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
         </Link>
       </div>
@@ -171,15 +171,15 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
         <span className="material-symbols-outlined text-3xl">error</span>
       </div>
       <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">
-        Verification Failed
+        Xác minh thất bại
       </h2>
       <p className="text-sm text-brand-textSecondary leading-relaxed max-w-sm mx-auto mb-4">
-        {errorMessage || 'The verification link is invalid, expired, or has already been used.'}
+        {errorMessage || 'Liên kết xác minh không hợp lệ, đã hết hạn hoặc đã được sử dụng.'}
       </p>
 
       <div className="mb-6 text-left">
         <FeedbackAlert tone="error">
-          Please request a new verification email from the verification screen or proceed to sign in if you already verified your account.
+          Hãy yêu cầu email xác minh mới ở màn hình xác minh, hoặc đăng nhập nếu bạn đã xác minh tài khoản.
         </FeedbackAlert>
       </div>
 
@@ -188,14 +188,14 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
           href={ROUTES.signIn}
           className="w-full h-12 bg-brand-teal hover:bg-brand-brightTeal active:scale-[0.98] text-white font-semibold text-base rounded-xl shadow-btn transition-all duration-200 flex items-center justify-center gap-2 group"
         >
-          <span>Back to Sign In</span>
+          <span>Quay lại đăng nhập</span>
           <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
         </Link>
         <Link
           href={ROUTES.register}
           className="w-full h-12 bg-white hover:bg-slate-50 active:scale-[0.98] border border-[#DCE2DD] rounded-xl text-[#1E293B] font-medium text-sm flex items-center justify-center gap-2 transition-all duration-200 shadow-sm"
         >
-          Back to Registration
+          Quay lại đăng ký
         </Link>
       </div>
     </div>

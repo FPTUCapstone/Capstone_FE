@@ -173,7 +173,7 @@ export function PoiSelect({ options, value, currentName, onChange, disabled = fa
         }}
         className="h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
       >
-        <option value="">Chọn POI đã xác minh</option>
+        <option value="">Chọn địa điểm đã xác minh</option>
         {current !== undefined && !knownCurrent && <option value={current}>{currentName || `POI #${current}`}</option>}
         {filtered.map((poi) => (
           <option key={poi.id} value={poi.id}>

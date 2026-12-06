@@ -51,7 +51,7 @@ export function OperatorTourStatusBadge({ status, publishedAtUtc, className = ''
           className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-200 ${className}`}
         >
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
-          {isPublic ? 'Đã xuất bản' : 'Đã duyệt (chưa xuất bản)'}
+          {isPublic ? 'Đang mở bán' : 'Đã duyệt (chưa mở bán)'}
         </span>
       );
     case 'Published':
@@ -60,7 +60,7 @@ export function OperatorTourStatusBadge({ status, publishedAtUtc, className = ''
           className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 border border-emerald-300 ${className}`}
         >
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
-          Đã xuất bản
+          Đang mở bán
         </span>
       );
     case 'Rejected':

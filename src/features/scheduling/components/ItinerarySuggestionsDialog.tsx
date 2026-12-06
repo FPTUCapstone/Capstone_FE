@@ -23,6 +23,7 @@ import {
   unfitReasonLabel,
 } from '../utils/itineraryPresentation';
 import { useDialogFocus } from './useDialogFocus';
+import { errorText } from '@/lib/vietnameseText';
 
 interface ItinerarySuggestionsDialogProps {
   itineraryId: number;
@@ -97,7 +98,7 @@ export function ItinerarySuggestionsDialog({
         if (error instanceof DOMException && error.name === 'AbortError') return;
         setState({
           status: 'error',
-          message: error instanceof Error ? error.message : 'Không tải được gợi ý địa điểm lúc này.',
+          message: errorText(error, 'Không tải được gợi ý địa điểm lúc này.'),
         });
       });
     return () => controller.abort();

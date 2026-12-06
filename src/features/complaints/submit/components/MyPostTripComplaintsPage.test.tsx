@@ -18,10 +18,10 @@ describe('MyPostTripComplaintsPage', () => {
     render(<MyPostTripComplaintsPage />);
 
     expect(await screen.findByRole('heading', { name: 'Khiếu nại sau chuyến đi của tôi' })).toBeDefined();
-    expect(screen.getByText('Chờ đơn vị điều hành phản hồi')).toBeDefined();
+    expect(screen.getByText('Chờ đơn vị tổ chức tour phản hồi')).toBeDefined();
     expect(screen.getByText(/Chất lượng dịch vụ · 2 tệp bằng chứng/)).toBeDefined();
     expect(screen.getByRole('link', { name: 'Xem khiếu nại' })).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Xem phản hồi của đơn vị điều hành' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Xem phản hồi của đơn vị tổ chức tour' })).toBeDefined();
     expect(screen.queryByText(/complaint/i)).toBeNull();
   });
 

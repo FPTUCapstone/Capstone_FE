@@ -32,7 +32,7 @@ const acceptSession = (overrides: Record<string, unknown> = {}): WebAuthContext 
     {
       userId: 101,
       email: 'operator@tripmate.vn',
-      fullName: 'Tour Operator',
+      fullName: 'Đối tác lữ hành',
       role: 'TourOperator',
       status: 'Active',
       applicationStatus: 'Approved',

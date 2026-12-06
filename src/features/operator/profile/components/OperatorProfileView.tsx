@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import { useState } from 'react';
 import type {
   OperatorProfileDto,
@@ -143,7 +144,7 @@ export function OperatorProfileView({
         if (el) el.focus();
       } else {
         setServerErrorMessage(
-          err instanceof Error ? err.message : OPERATOR_PROFILE_MESSAGES.SYSTEM_FAILURE
+          errorText(err, OPERATOR_PROFILE_MESSAGES.SYSTEM_FAILURE)
         );
       }
     } finally {
@@ -165,7 +166,7 @@ export function OperatorProfileView({
             </span>
           </div>
           <span className="rounded bg-amber-200 px-2 py-0.5 font-bold uppercase text-[10px] text-amber-800">
-            DEMO ONLY
+            CHỈ DÙNG THỬ
           </span>
         </div>
       )}

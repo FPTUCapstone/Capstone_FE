@@ -18,6 +18,7 @@ import type {
   BookingQuoteDto,
   ParticipantType,
 } from '../types/booking';
+import { errorText } from '@/lib/vietnameseText';
 
 interface TourBookingViewProps {
   tour: TourDetailDto;
@@ -212,7 +213,7 @@ export function TourBookingView({
         .catch((err: unknown) => {
           if (err instanceof DOMException && err.name === 'AbortError') return;
           setQuoteState(null);
-          setQuoteError(err instanceof Error ? err.message : 'Không thể tải báo giá từ máy chủ.');
+          setQuoteError(errorText(err, 'Không thể tải báo giá từ máy chủ.'));
         })
         .finally(() => setQuoteLoading(false));
     }, 300);
@@ -388,9 +389,7 @@ export function TourBookingView({
       const errorMsg =
         err instanceof BookingApiError
           ? err.message
-          : err instanceof Error
-            ? err.message
-            : 'Có lỗi xảy ra khi tạo đơn đặt tour.';
+          : errorText(err, 'Có lỗi xảy ra khi tạo đơn đặt tour.');
       setSubmissionError(errorMsg);
     } finally {
       setIsSubmitting(false);
@@ -405,7 +404,7 @@ export function TourBookingView({
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 font-sans" lang="vi">
       {/* Breadcrumb Navigation */}
-      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs text-slate-500">
+      <nav aria-label="Đường dẫn điều hướng" className="mb-6 flex items-center gap-2 text-xs text-slate-500">
         <Link href={ROUTES.home} className="hover:text-[#103B39] transition">
           Trang chủ
         </Link>
@@ -434,7 +433,7 @@ export function TourBookingView({
             </div>
           </div>
           <span className="rounded-lg bg-teal-200 px-2 py-0.5 text-[10px] font-extrabold tracking-wider uppercase text-teal-900">
-            DEMO ONLY
+            CHỈ ĐỂ DEMO
           </span>
         </div>
       )}
@@ -829,7 +828,7 @@ export function TourBookingView({
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
               <h3 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
                 <span className="material-symbols-outlined text-[#103B39] text-base">local_activity</span>
-                Mã giảm giá / Ưu đãi
+                Mã ưu đãi / Ưu đãi
               </h3>
 
               {appliedVoucherCode ? (
@@ -861,7 +860,7 @@ export function TourBookingView({
                 </div>
               ) : (
                 <form onSubmit={handleApplyCoupon} className="flex gap-2">
-                  <label htmlFor={couponInputId} className="sr-only">Mã giảm giá</label>
+                  <label htmlFor={couponInputId} className="sr-only">Mã ưu đãi</label>
                   <input
                     id={couponInputId}
                     type="text"

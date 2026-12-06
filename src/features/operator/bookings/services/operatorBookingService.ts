@@ -226,7 +226,7 @@ export async function getOperatorBookingById(
   const booking = inMemoryDemoBookings.find((b) => b.bookingId === bookingId);
 
   if (!booking) {
-    return { error: 'Booking not found.', messageCode: 'MSG128' };
+    return { error: 'Không tìm thấy đơn đặt tour.', messageCode: 'MSG128' };
   }
 
   // BR-105 ownership check
@@ -297,7 +297,7 @@ async function cancelBookingLive(
       return {
         success: true,
         messageCode: 'MSG136',
-        message: 'Booking cancelled. The refund requires payment reconciliation before it can proceed.',
+        message: 'Đã hủy đơn. Khoản hoàn tiền cần được đối chiếu thanh toán trước khi xử lý tiếp.',
         refundId,
         refundStatus,
       };
@@ -307,7 +307,7 @@ async function cancelBookingLive(
       return {
         success: true,
         messageCode: 'MSG136',
-        message: 'Booking cancelled. No verified payment was found, so no refund request was created.',
+        message: 'Đã hủy đơn. Không tìm thấy thanh toán đã xác minh nên không tạo yêu cầu hoàn tiền.',
         refundStatus,
       };
     }
@@ -315,7 +315,7 @@ async function cancelBookingLive(
     return {
       success: true,
       messageCode: 'BOOKING_CANCELLED',
-      message: 'Booking cancelled.',
+      message: 'Đã hủy đơn đặt tour.',
       refundId,
       refundStatus,
       refundTriggered: refundId !== undefined,
@@ -374,7 +374,7 @@ export async function cancelCustomerBooking(
     return {
       success: false,
       messageCode: 'VALIDATION_ERROR',
-      message: 'A valid cancellation reason category is required.',
+      message: 'Vui lòng chọn nhóm lý do hủy hợp lệ.',
     };
   }
 

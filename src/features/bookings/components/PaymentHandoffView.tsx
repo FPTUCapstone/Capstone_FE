@@ -8,6 +8,7 @@ import { ROUTES } from '@/lib/routes';
 import { createOrReusePayment, getBookingPaymentStatus } from '../services/paymentApi';
 import type { BookingPaymentStatusDto } from '../types/payment';
 import { PaymentApiError } from '../types/payment';
+import { errorText } from '@/lib/vietnameseText';
 
 interface PaymentHandoffViewProps {
   bookingId: string;
@@ -62,7 +63,7 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
       })
       .catch((err: unknown) => {
         if (!isMounted) return;
-        setLoadError(err instanceof Error ? err.message : 'Không thể tải thông tin đơn đặt tour.');
+        setLoadError(errorText(err, 'Không thể tải thông tin đơn đặt tour.'));
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -140,9 +141,7 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
       const message =
         err instanceof PaymentApiError
           ? err.message
-          : err instanceof Error
-            ? err.message
-            : 'Không thể kết nối cổng thanh toán. Vui lòng thử lại sau.';
+          : errorText(err, 'Không thể kết nối cổng thanh toán. Vui lòng thử lại sau.');
       setActionError(message);
     } finally {
       setIsSubmitting(false);

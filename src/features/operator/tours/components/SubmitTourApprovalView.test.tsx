@@ -204,7 +204,7 @@ describe('SubmitTourApprovalView (UC-37 Screen #43)', () => {
     ).toBeDefined();
     expect(screen.getByText('Khám phá Bà Nà Hills - Cầu Vàng')).toBeDefined();
     expect(screen.getByText(/TP-0142/i)).toBeDefined();
-    expect(screen.getByText(/1,250,000 đ/i)).toBeDefined();
+    expect(screen.getByText(/1\.250\.000 đ/i)).toBeDefined();
   });
 
   it('renders completeness checklist items', () => {

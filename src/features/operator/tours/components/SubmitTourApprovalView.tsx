@@ -132,7 +132,7 @@ export function SubmitTourApprovalView({
             Gửi duyệt gói tour
           </h1>
           <p className="mt-1 text-xs text-slate-500">
-            Kiểm tra các thông tin bắt buộc trước khi chuyển giao cho nhân viên TripMate (Staff) phê duyệt.
+            Kiểm tra các thông tin bắt buộc trước khi chuyển giao cho nhân viên TripMate phê duyệt.
           </p>
         </div>
 
@@ -156,7 +156,7 @@ export function SubmitTourApprovalView({
             </span>
           </div>
           <span className="rounded bg-amber-200 px-2 py-0.5 font-bold uppercase text-[10px] text-amber-800">
-            DEMO ONLY
+            CHỈ DÙNG THỬ
           </span>
         </div>
       )}
@@ -202,7 +202,7 @@ export function SubmitTourApprovalView({
             <div className="min-w-0">
               <h2 className="text-base font-extrabold text-[#1C2928] sm:text-lg">{tour.title}</h2>
               <p className="mt-1 font-mono text-xs text-slate-500">
-                {tour.tourCode} · {tour.destination} · {tour.durationDays} ngày · {tour.basePrice.toLocaleString()} đ
+                {tour.tourCode} · {tour.destination} · {tour.durationDays} ngày · {tour.basePrice.toLocaleString('vi-VN')} đ
               </p>
             </div>
           </div>
@@ -289,7 +289,7 @@ export function SubmitTourApprovalView({
                   3
                 </span>
                 <p>
-                  Gói tour chưa hiển thị công khai và chưa thể đặt chỗ cho tới khi được Staff phê duyệt và xuất bản.
+                  Gói tour chưa hiển thị công khai và chưa thể đặt chỗ cho tới khi được nhân viên TripMate phê duyệt và xuất bản.
                 </p>
               </div>
             </div>
@@ -302,7 +302,7 @@ export function SubmitTourApprovalView({
           {/* Note to Reviewer */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
             <label htmlFor="reviewer-note" className="block text-xs font-bold text-[#1C2928]">
-              Ghi chú gửi nhân viên TripMate (Staff) (Tùy chọn)
+              Ghi chú gửi nhân viên TripMate (Tùy chọn)
             </label>
             <textarea
               id="reviewer-note"
@@ -348,8 +348,8 @@ export function SubmitTourApprovalView({
         <ConfirmationDialog title="Gửi gói tour này để xét duyệt?" pending={submitting}
           onCancel={() => { if (!requestLock.current) setShowConfirmModal(false); }} onConfirm={handleConfirmSubmit}>
           <p className="font-bold">{tour.title} · {tour.tourCode}</p>
-          <p>Gói tour sẽ chuyển sang trạng thái <strong>Chờ duyệt</strong> và bị khóa chỉnh sửa cho đến khi nhân viên TripMate (Staff) đưa ra quyết định.</p>
-          <p>Tour chưa hiển thị công khai và chưa thể đặt chỗ cho tới khi được Staff phê duyệt và xuất bản.</p>
+          <p>Gói tour sẽ chuyển sang trạng thái <strong>Chờ duyệt</strong> và bị khóa chỉnh sửa cho đến khi nhân viên TripMate đưa ra quyết định.</p>
+          <p>Tour chưa hiển thị công khai và chưa thể đặt chỗ cho tới khi được nhân viên TripMate phê duyệt và xuất bản.</p>
         </ConfirmationDialog>
       )}
     </div>

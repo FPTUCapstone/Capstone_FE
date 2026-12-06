@@ -58,7 +58,7 @@ const WORKSPACE_NAV_ITEMS: NavItem[] = [
   },
   {
     key: 'coupons',
-    label: 'Mã giảm giá',
+    label: 'Mã ưu đãi',
     icon: 'confirmation_number',
     baseHref: '/partner/coupons',
   },
@@ -98,12 +98,6 @@ const ACCOUNT_NAV_ITEMS: NavItem[] = [
     icon: 'domain',
     baseHref: ROUTES.partner.profile,
   },
-  {
-    key: 'settings',
-    label: 'Cài đặt tài khoản',
-    icon: 'settings',
-    disabled: true,
-  },
 ];
 
 function buildHref(baseHref: string | undefined, isDemo: boolean): string | undefined {
@@ -142,7 +136,7 @@ export function PartnerSidebar({
         <Link
           href={ROUTES.partner.dashboard}
           onClick={onCloseMobile}
-          aria-label="TripMate Partner"
+          aria-label="Đối tác TripMate"
           className="flex min-w-0 items-center gap-2 group"
         >
           <BrandLogo context="partner" inverse size={20} labelClassName="text-[17px]" />
@@ -290,7 +284,7 @@ export function PartnerSidebar({
             <p className="truncate text-xs font-bold text-white" title={operatorName || 'Đối tác lữ hành'}>
               {operatorName || 'Đối tác lữ hành'}
             </p>
-            <p className="truncate text-[10px] text-[#9EB7B0]">Tour Operator</p>
+            <p className="truncate text-[10px] text-[#9EB7B0]">Đơn vị tổ chức tour</p>
           </div>
         </div>
         {/* The header hides its sign-out below `sm`; the drawer copy of the sidebar is the phone menu. */}

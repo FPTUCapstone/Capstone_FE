@@ -54,8 +54,8 @@ describe('OperatorPayoutView (beneficiary bank account)', () => {
   it('renders header, demo banner, and the bank card', async () => {
     render(<OperatorPayoutView />);
 
-    expect(screen.getByRole('heading', { name: /Beneficiary Bank Account/i, level: 1 })).toBeDefined();
-    expect(screen.getByText(/Demo Payout Mode Active/i)).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Tài khoản ngân hàng nhận tiền/i, level: 1 })).toBeDefined();
+    expect(screen.getByText(/Đang bật chế độ đối soát thử nghiệm/i)).toBeDefined();
 
     await waitFor(() => {
       expect(screen.getByText(/NGUYEN VAN AN/i)).toBeDefined();
@@ -84,14 +84,14 @@ describe('OperatorPayoutView (beneficiary bank account)', () => {
       expect(screen.getByText(/NGUYEN VAN AN/i)).toBeDefined();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Edit Bank Details/i }));
-    fireEvent.change(screen.getByLabelText(/Bank Name/i), { target: { value: 'BIDV' } });
-    fireEvent.change(screen.getByLabelText(/Account Holder/i), { target: { value: 'NGUYEN VAN AN TEST' } });
-    fireEvent.change(screen.getByLabelText(/Account Number/i), { target: { value: '9988776655' } });
-    fireEvent.click(screen.getByRole('button', { name: /Save Bank Details/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Sửa thông tin ngân hàng/i }));
+    fireEvent.change(screen.getByLabelText(/Ngân hàng/i), { target: { value: 'BIDV' } });
+    fireEvent.change(screen.getByLabelText(/Chủ tài khoản/i), { target: { value: 'NGUYEN VAN AN TEST' } });
+    fireEvent.change(screen.getByLabelText(/Số tài khoản/i), { target: { value: '9988776655' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thông tin ngân hàng/i }));
 
     expect(await screen.findByRole('status')).toBeDefined();
-    expect(await screen.findByText(/successfully/i)).toBeDefined();
+    expect(await screen.findByText(/Đã cập nhật tài khoản nhận tiền/i)).toBeDefined();
   });
 
   it('shows an error with Retry when the bank account fails to load, instead of a false empty state', async () => {
@@ -104,7 +104,7 @@ describe('OperatorPayoutView (beneficiary bank account)', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeDefined();
     });
-    expect(screen.getByRole('button', { name: /Retry/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Thử lại/i })).toBeDefined();
 
     vi.unstubAllGlobals();
   });

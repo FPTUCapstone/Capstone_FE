@@ -26,17 +26,17 @@ describe('CreateCouponForm', () => {
   it('keeps selected tours when the operator creates another coupon and submits campaign name', async () => {
     render(<CreateCouponForm />);
 
-    fireEvent.change(await screen.findByLabelText('Coupon code'), { target: { value: 'TRIP10' } });
-    fireEvent.change(screen.getByLabelText('Campaign name'), { target: { value: '  Summer Festival 10%  ' } });
-    fireEvent.change(screen.getByLabelText('Discount (%)'), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('Maximum discount (VND)'), { target: { value: '100000' } });
+    fireEvent.change(await screen.findByLabelText('Mã ưu đãi'), { target: { value: 'TRIP10' } });
+    fireEvent.change(screen.getByLabelText('Tên chiến dịch'), { target: { value: '  Summer Festival 10%  ' } });
+    fireEvent.change(screen.getByLabelText('Mức giảm (%)'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Giảm tối đa (VNĐ)'), { target: { value: '100000' } });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Create and activate coupon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo và kích hoạt mã' }));
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Create another coupon' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo mã khác' }));
 
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Campaign name') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Tên chiến dịch') as HTMLInputElement).value).toBe('');
     await waitFor(() => expect(mocks.createCoupon).toHaveBeenCalledTimes(1));
     expect(mocks.createCoupon).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'TRIP10', name: 'Summer Festival 10%' }),
@@ -46,13 +46,13 @@ describe('CreateCouponForm', () => {
   it('requires campaign name before submitting', async () => {
     render(<CreateCouponForm />);
 
-    fireEvent.change(await screen.findByLabelText('Coupon code'), { target: { value: 'TRIP10' } });
-    fireEvent.change(screen.getByLabelText('Discount (%)'), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('Maximum discount (VND)'), { target: { value: '100000' } });
+    fireEvent.change(await screen.findByLabelText('Mã ưu đãi'), { target: { value: 'TRIP10' } });
+    fireEvent.change(screen.getByLabelText('Mức giảm (%)'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Giảm tối đa (VNĐ)'), { target: { value: '100000' } });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Create and activate coupon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo và kích hoạt mã' }));
 
-    expect(await screen.findByText('Campaign name is required.')).toBeDefined();
+    expect(await screen.findByText('Vui lòng nhập tên chiến dịch.')).toBeDefined();
     expect(mocks.createCoupon).not.toHaveBeenCalled();
   });
 
@@ -64,7 +64,7 @@ describe('CreateCouponForm', () => {
       ]);
     render(<CreateCouponForm />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry loading tours' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lại danh sách tour' }));
 
     expect(await screen.findByRole('checkbox')).toBeDefined();
     expect(mocks.getEligibleCouponTours).toHaveBeenCalledTimes(2);
@@ -73,9 +73,9 @@ describe('CreateCouponForm', () => {
   it('uses the Stitch coupon-creation layout with accessible discount cards', async () => {
     render(<CreateCouponForm />);
 
-    expect(await screen.findByRole('heading', { name: 'Create a new promotional coupon' })).toBeDefined();
-    expect((screen.getByRole('radio', { name: 'Percentage discount' }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole('radio', { name: 'Fixed amount' }) as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByRole('button', { name: 'Generate code' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Tạo mã ưu đãi mới' })).toBeDefined();
+    expect((screen.getByRole('radio', { name: 'Giảm theo phần trăm' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('radio', { name: 'Giảm số tiền cố định' }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('button', { name: 'Tạo mã' })).toBeDefined();
   });
 });

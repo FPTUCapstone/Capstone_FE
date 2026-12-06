@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { Suspense, type ReactNode } from 'react';
 import { CouponRouteGuard } from '@/features/operator/coupons/guards/CouponRouteGuard';
-import { couponEn } from '@/features/operator/coupons/resources/en';
+import { couponVi as couponEn } from '@/features/operator/coupons/resources/vi';
 
 export const metadata: Metadata = {
-  title: `${couponEn.metadata.title} | TripMate`,
+  title: `${couponEn.metadata.title}`,
   description: couponEn.metadata.description,
 };
 

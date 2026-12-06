@@ -38,7 +38,7 @@ export function MobileAppShowcaseSection() {
                   <div className="p-4 flex-1 flex flex-col gap-3">
                     <div className="relative aspect-video rounded-2xl bg-teal-900 text-white p-3 overflow-hidden flex flex-col justify-between shadow-xs">
                       <div className="flex items-center justify-between text-[10px]">
-                        <span className="bg-emerald-500/80 px-2 py-0.5 rounded-full font-bold">GPS Live</span>
+                        <span className="bg-emerald-500/80 px-2 py-0.5 rounded-full font-bold">GPS trực tiếp</span>
                         <span>Offline Mode Sẵn sàng</span>
                       </div>
                       <div>
@@ -53,7 +53,7 @@ export function MobileAppShowcaseSection() {
                         <span className="material-symbols-outlined text-2xl text-[#103B39]">qr_code_2</span>
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-slate-900">Dynamic QR E-Ticket</p>
+                        <p className="text-xs font-bold text-slate-900">Vé điện tử QR động</p>
                         <p className="text-[10px] text-slate-400">Tự làm mới mỗi 30s • Chống gian lận</p>
                       </div>
                     </div>
@@ -140,7 +140,7 @@ export function MobileAppShowcaseSection() {
                     <span className="material-symbols-outlined">qr_code_2</span>
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">Ví Vé Điện tử Dynamic QR</h4>
+                    <h4 className="text-sm font-bold text-slate-900">Ví vé QR động</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Xuất trình vé ngay trên màn hình khóa, hỗ trợ quét check-in siêu tốc không cần kết nối mạng.</p>
                   </div>
                 </div>

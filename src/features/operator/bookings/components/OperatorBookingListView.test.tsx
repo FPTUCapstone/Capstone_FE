@@ -107,7 +107,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       });
 
       expect(screen.queryByText(OPERATOR_BOOKING_MESSAGES.PENDING_BE_INTEGRATION)).toBeNull();
-      expect(screen.queryByText(/Demo Active/i)).toBeNull();
+      expect(screen.queryByText(/Đang xem thử/i)).toBeNull();
       expect(screen.getAllByText('Nguyen Van A').length).toBeGreaterThan(0);
       expect(screen.getAllByText('a@example.com').length).toBeGreaterThan(0);
       expect(screen.getAllByText('Ba Na Hills full-day tour').length).toBeGreaterThan(0);
@@ -125,15 +125,15 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getByRole('option', { name: 'Food trail' })).toBeDefined();
       });
 
-      const tour = screen.getByLabelText(/Tour Package/i) as HTMLSelectElement;
+      const tour = screen.getByLabelText(/Gói tour/i) as HTMLSelectElement;
       expect(tour.disabled).toBe(false);
-      expect((screen.getByLabelText(/Booking Status/i) as HTMLSelectElement).disabled).toBe(false);
-      expect((screen.getByLabelText(/Departure from date/i) as HTMLInputElement).disabled).toBe(false);
-      expect((screen.getByLabelText(/To date/i) as HTMLInputElement).disabled).toBe(false);
-      expect((screen.getByPlaceholderText(/Search booking code/i) as HTMLInputElement).disabled).toBe(false);
-      expect((screen.getByRole('button', { name: /Apply Filter/i }) as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByLabelText(/Trạng thái đơn/i) as HTMLSelectElement).disabled).toBe(false);
+      expect((screen.getByLabelText(/Khởi hành từ ngày/i) as HTMLInputElement).disabled).toBe(false);
+      expect((screen.getByLabelText(/Đến ngày/i) as HTMLInputElement).disabled).toBe(false);
+      expect((screen.getByPlaceholderText(/Tìm theo mã đơn/i) as HTMLInputElement).disabled).toBe(false);
+      expect((screen.getByRole('button', { name: /Áp dụng/i }) as HTMLButtonElement).disabled).toBe(false);
       expect(Array.from(tour.options).map((o) => o.value)).toEqual(['ALL', '101', '55']);
-      const status = screen.getByLabelText(/Booking Status/i) as HTMLSelectElement;
+      const status = screen.getByLabelText(/Trạng thái đơn/i) as HTMLSelectElement;
       expect(Array.from(status.options).map((o) => o.value)).toContain('Expired');
     });
 
@@ -168,7 +168,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       await waitFor(() => {
         expect(screen.getByText(OPERATOR_BOOKING_MESSAGES.MSG128)).toBeDefined();
       });
-      expect(screen.queryByRole('button', { name: /Retry/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Thử lại/i })).toBeNull();
     });
 
     it('shows MSG127 with a Retry button that refetches and then renders the data', async () => {
@@ -182,7 +182,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getByText(OPERATOR_BOOKING_MESSAGES.MSG127)).toBeDefined();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
 
       await waitFor(() => {
         expect(screen.getAllByText('BK-20261020-0007').length).toBeGreaterThan(0);
@@ -198,7 +198,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       await waitFor(() => {
         expect(screen.getByText(OPERATOR_BOOKING_MESSAGES.MSG126)).toBeDefined();
       });
-      expect(screen.queryByRole('button', { name: /Retry/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Thử lại/i })).toBeNull();
     });
 
     it('keeps the list working with only "All Tour Packages" (select disabled) when the tour list fails', async () => {
@@ -209,12 +209,12 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20261020-0007').length).toBeGreaterThan(0);
       });
 
-      const tour = screen.getByLabelText(/Tour Package/i) as HTMLSelectElement;
+      const tour = screen.getByLabelText(/Gói tour/i) as HTMLSelectElement;
       expect(tour.disabled).toBe(true);
       expect(Array.from(tour.options).map((o) => o.value)).toEqual(['ALL']);
       expect(screen.getByText(bookingEn.filters.tourOptionsUnavailable)).toBeDefined();
       // the other filters still work
-      expect((screen.getByLabelText(/Booking Status/i) as HTMLSelectElement).disabled).toBe(false);
+      expect((screen.getByLabelText(/Trạng thái đơn/i) as HTMLSelectElement).disabled).toBe(false);
     });
 
     it('sends the applied filters mapped for the BE and resets to page 1 on Apply', async () => {
@@ -225,15 +225,15 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       });
       expect(listCalls()).toEqual(['/api/operator/bookings?pageNumber=1&pageSize=20']);
 
-      fireEvent.change(screen.getByLabelText(/Tour Package/i), { target: { value: '55' } });
-      fireEvent.change(screen.getByLabelText(/Booking Status/i), { target: { value: 'Expired' } });
-      fireEvent.change(screen.getByLabelText(/Departure from date/i), { target: { value: '2026-11-01' } });
-      fireEvent.change(screen.getByLabelText(/To date/i), { target: { value: '2026-11-30' } });
-      fireEvent.change(screen.getByPlaceholderText(/Search booking code/i), { target: { value: ' alice ' } });
+      fireEvent.change(screen.getByLabelText(/Gói tour/i), { target: { value: '55' } });
+      fireEvent.change(screen.getByLabelText(/Trạng thái đơn/i), { target: { value: 'Expired' } });
+      fireEvent.change(screen.getByLabelText(/Khởi hành từ ngày/i), { target: { value: '2026-11-01' } });
+      fireEvent.change(screen.getByLabelText(/Đến ngày/i), { target: { value: '2026-11-30' } });
+      fireEvent.change(screen.getByPlaceholderText(/Tìm theo mã đơn/i), { target: { value: ' alice ' } });
       // drafts are not sent until Apply (CR-02)
       expect(listCalls()).toHaveLength(1);
 
-      fireEvent.click(screen.getByRole('button', { name: /Apply Filter/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Áp dụng/i }));
 
       await waitFor(() => {
         expect(listCalls()).toHaveLength(2);
@@ -250,9 +250,9 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20261020-0007').length).toBeGreaterThan(0);
       });
 
-      fireEvent.change(screen.getByLabelText(/Departure from date/i), { target: { value: '2026-11-30' } });
-      fireEvent.change(screen.getByLabelText(/To date/i), { target: { value: '2026-11-01' } });
-      fireEvent.click(screen.getByRole('button', { name: /Apply Filter/i }));
+      fireEvent.change(screen.getByLabelText(/Khởi hành từ ngày/i), { target: { value: '2026-11-30' } });
+      fireEvent.change(screen.getByLabelText(/Đến ngày/i), { target: { value: '2026-11-01' } });
+      fireEvent.click(screen.getByRole('button', { name: /Áp dụng/i }));
 
       await waitFor(() => {
         expect(screen.getByText(OPERATOR_BOOKING_MESSAGES.MSG31)).toBeDefined();
@@ -264,10 +264,10 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       routeFetch();
       render(<OperatorBookingListView isDemo={false} />);
       await waitFor(() => {
-        expect(screen.getByText(/Showing/i)).toBeDefined();
+        expect(screen.getByText(/Hiển thị/i)).toBeDefined();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
 
       await waitFor(() => {
         expect(listCalls()).toHaveLength(2);
@@ -324,7 +324,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       await waitFor(() => {
         expect(screen.getAllByText('BK-20261020-0007').length).toBeGreaterThan(0);
       });
-      fireEvent.click(screen.getAllByRole('button', { name: /Details/i })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: /Chi tiết/i })[0]);
     }
 
     beforeEach(() => {
@@ -348,7 +348,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       expect(dialog.getAttribute('aria-busy')).toBe('true');
       expect(within(dialog).getByText(/BK-20261020-0007/)).toBeDefined();
       expect(within(dialog).getByRole('status', { name: bookingEn.detail.loading })).toBeDefined();
-      expect(within(dialog).queryByText(/Participant List/i)).toBeNull();
+      expect(within(dialog).queryByText(/Danh sách khách/i)).toBeNull();
 
       release(new Response(JSON.stringify(detailFor('1201', 'BK-20261020-0007')), { status: 200 }));
 
@@ -361,12 +361,12 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       // participants (name + type), booker phone, meeting point, ticket, payment gateway and reference, coupon
       expect(within(loaded).getByText('+84901234567')).toBeDefined();
       expect(within(loaded).getByText('Da Nang Cruise Port')).toBeDefined();
-      expect(within(loaded).getByText(/TK-0000001201 \(Valid\)/)).toBeDefined();
+      expect(within(loaded).getByText(/TK-0000001201 \(Còn hiệu lực\)/)).toBeDefined();
       expect(within(loaded).getByText('PayOS')).toBeDefined();
       expect(within(loaded).getByText('FT26102012345')).toBeDefined();
-      expect(within(loaded).getByText(/Applied Coupon \(SUMMER10\)/)).toBeDefined();
-      expect(within(loaded).getAllByText('Adult').length).toBeGreaterThan(0);
-      expect(within(loaded).getAllByText('Child').length).toBeGreaterThan(0);
+      expect(within(loaded).getByText(/Mã ưu đãi đã dùng \(SUMMER10\)/)).toBeDefined();
+      expect(within(loaded).getAllByText('Người lớn').length).toBeGreaterThan(0);
+      expect(within(loaded).getAllByText('Trẻ em').length).toBeGreaterThan(0);
     });
 
     it('hides the payment, coupon and ticket blocks when the BE returns null for them', async () => {
@@ -392,7 +392,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(within(dialog).getByText('Nguyen Thi B')).toBeDefined();
       });
       expect(within(dialog).queryByText(bookingEn.detail.transactionRef + ':')).toBeNull();
-      expect(within(dialog).queryByText(/Applied Coupon/)).toBeNull();
+      expect(within(dialog).queryByText(/Mã ưu đãi đã dùng/)).toBeNull();
       expect(within(dialog).queryByText(bookingEn.detail.ticketCode + ':')).toBeNull();
     });
 
@@ -428,7 +428,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       await waitFor(() => {
         expect(within(dialog).getByText('Nguyen Thi B')).toBeDefined();
       });
-      const cancel = within(dialog).getByRole('button', { name: /Cancel Booking/i }) as HTMLButtonElement;
+      const cancel = within(dialog).getByRole('button', { name: /Hủy đơn đặt/i }) as HTMLButtonElement;
       expect(cancel.disabled).toBe(false);
       expect(cancel.getAttribute('title')).toBe(bookingEn.detail.cancelBookingBtn);
     });
@@ -448,7 +448,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(within(dialog).getByRole('alert').textContent).toContain(message);
       });
       expect(within(dialog).getByText(/BK-20261020-0007/)).toBeDefined();
-      expect(within(dialog).queryByText(/Participant List/i)).toBeNull();
+      expect(within(dialog).queryByText(/Danh sách khách/i)).toBeNull();
       expect(!!within(dialog).queryByRole('button', { name: bookingEn.list.retryBtn })).toBe(hasRetry);
     });
 
@@ -486,13 +486,13 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       });
 
       // open row A (slow), close the drawer, open row B (fast)
-      fireEvent.click(screen.getAllByRole('button', { name: /Details/i })[0]);
+      fireEvent.click(screen.getAllByRole('button', { name: /Chi tiết/i })[0]);
       await screen.findByRole('dialog');
       fireEvent.click(screen.getByRole('button', { name: bookingEn.detail.closeBtn }));
       await waitFor(() => {
         expect(screen.queryByRole('dialog')).toBeNull();
       });
-      fireEvent.click(screen.getAllByRole('button', { name: /Details/i })[1]);
+      fireEvent.click(screen.getAllByRole('button', { name: /Chi tiết/i })[1]);
       await waitFor(() => {
         expect(within(screen.getByRole('dialog')).getByText(/BK-20261021-0008/)).toBeDefined();
         expect(screen.getByRole('dialog').getAttribute('aria-busy')).toBeNull();
@@ -560,19 +560,19 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       expect(spy).toHaveBeenCalledTimes(1);
 
       // Mutate all draft filter inputs without submitting
-      fireEvent.change(screen.getByPlaceholderText(/Search booking code/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Tìm theo mã đơn/i), {
         target: { value: '0148' },
       });
-      fireEvent.change(screen.getByLabelText(/Tour Package/i), {
+      fireEvent.change(screen.getByLabelText(/Gói tour/i), {
         target: { value: 'tour-142' },
       });
-      fireEvent.change(screen.getByLabelText(/Booking Status/i), {
+      fireEvent.change(screen.getByLabelText(/Trạng thái đơn/i), {
         target: { value: 'Confirmed' },
       });
-      fireEvent.change(screen.getByLabelText(/Departure from date/i), {
+      fireEvent.change(screen.getByLabelText(/Khởi hành từ ngày/i), {
         target: { value: '2026-09-01' },
       });
-      fireEvent.change(screen.getByLabelText(/To date/i), {
+      fireEvent.change(screen.getByLabelText(/Đến ngày/i), {
         target: { value: '2026-09-30' },
       });
 
@@ -580,7 +580,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       expect(spy).toHaveBeenCalledTimes(1);
 
       // Submit via "Apply Filter" button -> triggers exactly ONE new call with appliedFilters and page=1
-      fireEvent.click(screen.getByRole('button', { name: /Apply Filter/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Áp dụng/i }));
 
       await waitFor(() => {
         expect(spy).toHaveBeenCalledTimes(2);
@@ -603,7 +603,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       );
 
       // Reset via "Reset" button -> resets draft & applied filters and page=1 in a single retrieval
-      fireEvent.click(screen.getByRole('button', { name: /Reset/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
 
       await waitFor(() => {
         expect(spy).toHaveBeenCalledTimes(3);
@@ -632,18 +632,18 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       render(<OperatorBookingListView isDemo={true} initialParams={{ pageSize: 2 }} />);
 
       await waitFor(() => {
-        expect(screen.getByText(/Showing/i)).toBeDefined();
+        expect(screen.getByText(/Hiển thị/i)).toBeDefined();
       });
       expect(spy).toHaveBeenCalledTimes(1);
 
       // Edit draft search WITHOUT clicking Apply
-      fireEvent.change(screen.getByPlaceholderText(/Search booking code/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Tìm theo mã đơn/i), {
         target: { value: 'UNAPPLIED-DRAFT' },
       });
       expect(spy).toHaveBeenCalledTimes(1);
 
       // Click "Next" pagination button -> changes page to 2 while keeping appliedFilters
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
 
       await waitFor(() => {
         expect(spy).toHaveBeenCalledTimes(2);
@@ -658,7 +658,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       );
 
       // Now change draft search to '0141' and submit form (e.g. pressing Enter / submit) -> resets page to 1
-      const searchInput = screen.getByPlaceholderText(/Search booking code/i);
+      const searchInput = screen.getByPlaceholderText(/Tìm theo mã đơn/i);
       fireEvent.change(searchInput, { target: { value: '0141' } });
       fireEvent.submit(searchInput.closest('form')!);
 
@@ -705,7 +705,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       render(<OperatorBookingListView isDemo={true} />);
 
       await waitFor(() => {
-        expect(screen.getByText(/Demo Active/i)).toBeDefined();
+        expect(screen.getByText(/Đang xem thử/i)).toBeDefined();
       });
 
       // KPI summary cards
@@ -729,7 +729,7 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
 
       expect(screen.getAllByText('an.nguyen@example.com').length).toBeGreaterThan(0);
       expect(screen.queryByText('0901234567')).toBeNull();
-      const statusSelect = screen.getByLabelText(/Booking Status/i) as HTMLSelectElement;
+      const statusSelect = screen.getByLabelText(/Trạng thái đơn/i) as HTMLSelectElement;
       expect(Array.from(statusSelect.options).map((o) => o.value)).toContain('Expired');
       // 0144 is the Expired demo booking
       expect(screen.getAllByText(bookingEn.statuses.Expired).length).toBeGreaterThan(0);
@@ -742,10 +742,10 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20260919-0141').length).toBeGreaterThan(0);
       });
 
-      const selectTour = screen.getByLabelText(/Tour Package/i);
+      const selectTour = screen.getByLabelText(/Gói tour/i);
       fireEvent.change(selectTour, { target: { value: 'tour-55' } });
 
-      const applyBtn = screen.getByRole('button', { name: /Apply Filter/i });
+      const applyBtn = screen.getByRole('button', { name: /Áp dụng/i });
       fireEvent.click(applyBtn);
 
       await waitFor(() => {
@@ -761,10 +761,10 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20260919-0141').length).toBeGreaterThan(0);
       });
 
-      const selectStatus = screen.getByLabelText(/Booking Status/i);
+      const selectStatus = screen.getByLabelText(/Trạng thái đơn/i);
       fireEvent.change(selectStatus, { target: { value: 'PendingPayment' } });
 
-      const applyBtn = screen.getByRole('button', { name: /Apply Filter/i });
+      const applyBtn = screen.getByRole('button', { name: /Áp dụng/i });
       fireEvent.click(applyBtn);
 
       await waitFor(() => {
@@ -780,10 +780,10 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20260919-0141').length).toBeGreaterThan(0);
       });
 
-      const searchInput = screen.getByPlaceholderText(/Search booking code/i);
+      const searchInput = screen.getByPlaceholderText(/Tìm theo mã đơn/i);
       fireEvent.change(searchInput, { target: { value: '0148' } });
 
-      const applyBtn = screen.getByRole('button', { name: /Apply Filter/i });
+      const applyBtn = screen.getByRole('button', { name: /Áp dụng/i });
       fireEvent.click(applyBtn);
 
       await waitFor(() => {
@@ -799,13 +799,13 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20260919-0141').length).toBeGreaterThan(0);
       });
 
-      const startDateInput = screen.getByLabelText(/Departure from date/i);
-      const endDateInput = screen.getByLabelText(/To date/i);
+      const startDateInput = screen.getByLabelText(/Khởi hành từ ngày/i);
+      const endDateInput = screen.getByLabelText(/Đến ngày/i);
 
       fireEvent.change(startDateInput, { target: { value: '2026-09-30' } });
       fireEvent.change(endDateInput, { target: { value: '2026-09-01' } });
 
-      const applyBtn = screen.getByRole('button', { name: /Apply Filter/i });
+      const applyBtn = screen.getByRole('button', { name: /Áp dụng/i });
       fireEvent.click(applyBtn);
 
       await waitFor(() => {
@@ -820,10 +820,10 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20260919-0141').length).toBeGreaterThan(0);
       });
 
-      const searchInput = screen.getByPlaceholderText(/Search booking code/i);
+      const searchInput = screen.getByPlaceholderText(/Tìm theo mã đơn/i);
       fireEvent.change(searchInput, { target: { value: 'MA-DON-KHONG-CO' } });
 
-      const applyBtn = screen.getByRole('button', { name: /Apply Filter/i });
+      const applyBtn = screen.getByRole('button', { name: /Áp dụng/i });
       fireEvent.click(applyBtn);
 
       await waitFor(() => {
@@ -838,12 +838,12 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
         expect(screen.getAllByText('BK-20260919-0141').length).toBeGreaterThan(0);
       });
 
-      const detailButtons = screen.getAllByRole('button', { name: /Details/i });
+      const detailButtons = screen.getAllByRole('button', { name: /Chi tiết/i });
       fireEvent.click(detailButtons[0]);
 
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toBeDefined();
-        expect(screen.getByText(/Booking Details/i)).toBeDefined();
+        expect(screen.getByText(/Chi tiết đơn đặt/i)).toBeDefined();
       });
     });
 
@@ -855,21 +855,21 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       });
 
       // Open detail drawer
-      const detailButtons = screen.getAllByRole('button', { name: /Details/i });
+      const detailButtons = screen.getAllByRole('button', { name: /Chi tiết/i });
       fireEvent.click(detailButtons[0]);
 
       // Click cancel action in drawer
       const cancelDrawerBtn = await screen.findByRole('button', {
-        name: /Cancel Booking/i,
+        name: /Hủy đơn đặt/i,
       });
       fireEvent.click(cancelDrawerBtn);
 
       // Cancel dialog opens
-      const textarea = await screen.findByLabelText(/Cancellation Reason Details/i);
+      const textarea = await screen.findByLabelText(/Chi tiết lý do hủy/i);
       fireEvent.change(textarea, { target: { value: 'Customer has unexpected personal conflict' } });
 
       const submitCancelBtn = screen.getByRole('button', {
-        name: /Confirm Cancellation/i,
+        name: /Xác nhận hủy/i,
       });
       fireEvent.click(submitCancelBtn);
 

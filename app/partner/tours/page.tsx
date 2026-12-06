@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PartnerWorkspaceLayout } from '@/features/operator/common/components/PartnerWorkspaceLayout';
@@ -30,7 +31,7 @@ function OperatorToursContent() {
         }
       } catch (error) {
         if (isMounted) {
-          setLoadError(error instanceof Error ? error.message : 'Không thể tải danh sách gói tour.');
+          setLoadError(errorText(error, 'Không thể tải danh sách gói tour.'));
         }
       } finally {
         if (isMounted) setLoading(false);

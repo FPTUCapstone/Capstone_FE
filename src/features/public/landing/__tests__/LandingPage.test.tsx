@@ -59,7 +59,7 @@ describe('LandingPage integration & simplified architecture', () => {
     expect(screen.getByRole('heading', { level: 2, name: /Ba Bước Khởi Hành Trọn Vẹn/i })).toBeDefined();
 
     // 4. Featured Tours and footer remain intact
-    expect(screen.getByText(/Tour Trải Nghiệm Bản Địa/i)).toBeDefined();
+    expect(screen.getByRole('heading', { level: 2, name: /Tour Trải Nghiệm Bản Địa/i })).toBeDefined();
     expect(screen.getByRole('heading', { level: 2, name: /Bắt đầu hành trình Miền Trung/i })).toBeDefined();
     expect(screen.getByRole('contentinfo')).toBeDefined();
 

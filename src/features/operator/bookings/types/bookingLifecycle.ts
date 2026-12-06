@@ -7,20 +7,20 @@
  */
 
 export const OPERATOR_BOOKING_MESSAGES = {
-  MSG126: 'Access denied. You can only view and manage bookings for your own tours.',
-  MSG31: 'End date must be on or after the start date.',
-  MSG128: 'No customer bookings found matching the current filter criteria.',
-  MSG127: 'System encountered an error. Please try again later.',
-  MSG123: 'Cancellation reason details cannot be empty.',
-  MSG133: 'Booking is already cancelled/completed or a refund request already exists.',
-  MSG95: 'Customer has already checked in for the tour. This booking cannot be cancelled.',
-  MSG81: 'Customer booking cancelled successfully.',
-  MSG83: 'Booking refund request has been initiated successfully.',
-  MSG84: 'Booking does not have a valid payment transaction or is not eligible for refund.',
-  MSG89: 'Payment gateway timed out. Please try again or check refund queue status.',
-  MSG153: 'Refund initiation could not be completed immediately; queued for retry.',
+  MSG126: 'Không có quyền truy cập. Bạn chỉ xem và quản lý được đơn đặt của tour mình.',
+  MSG31: 'Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.',
+  MSG128: 'Không có đơn đặt nào phù hợp bộ lọc hiện tại.',
+  MSG127: 'Hệ thống gặp lỗi. Vui lòng thử lại sau.',
+  MSG123: 'Vui lòng nhập chi tiết lý do hủy.',
+  MSG133: 'Đơn đã hủy/hoàn tất hoặc đã có yêu cầu hoàn tiền.',
+  MSG95: 'Khách đã check-in tour. Không thể hủy đơn này.',
+  MSG81: 'Đã hủy đơn đặt của khách.',
+  MSG83: 'Đã khởi tạo yêu cầu hoàn tiền cho đơn.',
+  MSG84: 'Đơn không có giao dịch thanh toán hợp lệ hoặc không đủ điều kiện hoàn tiền.',
+  MSG89: 'Cổng thanh toán phản hồi quá lâu. Vui lòng thử lại hoặc kiểm tra trạng thái hàng đợi hoàn tiền.',
+  MSG153: 'Chưa khởi tạo được hoàn tiền ngay; đã đưa vào hàng đợi để thử lại.',
   PENDING_BE_INTEGRATION:
-    'Customer booking management is awaiting Backend API integration. No live server data available.',
+    'Chức năng quản lý đơn đặt tour đang chờ tích hợp API. Chưa có dữ liệu thật từ máy chủ.',
 } as const;
 
 export type OperatorBookingMessageKey = keyof typeof OPERATOR_BOOKING_MESSAGES;
@@ -165,7 +165,7 @@ export interface BookingDetailDto {
  * BR-77 & BR-107: Refund is a separate record from the original transaction.
  * BR-74: Idempotent - repeated notifications/clicks must not duplicate records.
  * BR-134: Retry tracking.
- * DEMO ONLY until the UC-42 FE integration: the UC-40 detail endpoint does not return refunds.
+ * CHỈ DÙNG THỬ until the UC-42 FE integration: the UC-40 detail endpoint does not return refunds.
  */
 export interface BookingRefundDto {
   id: string;
@@ -195,10 +195,10 @@ export function isCancellationReasonValue(val: unknown): val is CancellationReas
 }
 
 export const CANCELLATION_REASONS = [
-  { value: 'CUSTOMER_REQUEST', label: 'Customer requested cancellation' },
-  { value: 'TOUR_ITINERARY_CHANGE', label: 'Tour itinerary change' },
-  { value: 'FORCE_MAJEURE', label: 'Weather condition / force majeure' },
-  { value: 'OTHER', label: 'Other reason' },
+  { value: 'CUSTOMER_REQUEST', label: 'Khách yêu cầu hủy' },
+  { value: 'TOUR_ITINERARY_CHANGE', label: 'Thay đổi lịch trình tour' },
+  { value: 'FORCE_MAJEURE', label: 'Thời tiết / bất khả kháng' },
+  { value: 'OTHER', label: 'Lý do khác' },
 ] as const;
 
 /**

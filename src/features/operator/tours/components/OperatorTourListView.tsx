@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { isLivePublishedTour, OperatorTourStatusBadge } from './OperatorTourStatusBadge';
@@ -49,7 +50,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
       setTourPendingDeletion(null);
       showDeleteSuccess(tour.title);
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Không thể xóa tour. Vui lòng thử lại.');
+      setDeleteError(errorText(error, 'Không thể xóa tour. Vui lòng thử lại.'));
     } finally {
       setDeletingId(null);
     }
@@ -129,7 +130,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
             </span>
           </div>
           <span className="rounded bg-amber-200 px-2 py-0.5 font-bold uppercase text-[10px] text-amber-800">
-            DEMO ONLY
+            CHỈ DÙNG THỬ
           </span>
         </div>
       )}
@@ -142,7 +143,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
             { key: 'Draft', label: 'Bản nháp' },
             { key: 'Pending', label: 'Chờ duyệt' },
             { key: 'Approved', label: 'Đã duyệt' },
-            { key: 'Published', label: 'Đã xuất bản' },
+            { key: 'Published', label: 'Đang mở bán' },
             { key: 'Inactive', label: 'Ngừng hoạt động' },
             { key: 'Rejected', label: 'Bị từ chối' },
           ].map((tab) => {
@@ -242,7 +243,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                       <td className="p-3.5 font-medium text-[#1C2928] whitespace-nowrap">{t.destination}</td>
                       <td className="p-3.5 text-[#5B6E69] whitespace-nowrap">{t.durationDays} ngày</td>
                       <td className="p-3.5 text-right tabular-nums font-mono font-bold text-[#1C2928] whitespace-nowrap">
-                        {t.basePrice.toLocaleString()} đ
+                        {t.basePrice.toLocaleString('vi-VN')} đ
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         <OperatorTourStatusBadge status={t.status as TourLifecycleStatus} publishedAtUtc={t.publishedAtUtc} />

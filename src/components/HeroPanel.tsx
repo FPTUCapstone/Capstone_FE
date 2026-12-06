@@ -15,7 +15,7 @@ export default function HeroPanel({
       trong vài phút.
     </>
   ),
-  description = "Công cụ dành riêng cho traveler Việt — tối ưu lịch trình, khám phá điểm đến và đồng hành cùng bạn trên mọi chuyến đi.",
+  description = "Công cụ dành riêng cho du khách Việt — tối ưu lịch trình, khám phá điểm đến và đồng hành cùng bạn trên mọi chuyến đi.",
 }: HeroPanelProps) {
   return <AuthHeroPanel title={title} description={description} />;
 }

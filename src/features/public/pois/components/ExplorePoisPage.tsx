@@ -38,7 +38,7 @@ function resultRange(data: PagedPois): string {
   if (data.totalCount === 0) return '0 địa điểm';
   const start = (data.page - 1) * data.pageSize + 1;
   const end = Math.min(data.page * data.pageSize, data.totalCount);
-  return `${start}–${end} trong ${data.totalCount} địa điểm`;
+  return `${countFormatter.format(start)}–${countFormatter.format(end)} trong ${countFormatter.format(data.totalCount)} địa điểm`;
 }
 
 export function ExplorePoisPage() {
@@ -359,7 +359,7 @@ export function ExplorePoisPage() {
                 {categories.length > 5 ? (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute bottom-0 right-0 top-0 w-10 bg-gradient-to-l from-white via-white/80 to-transparent"
+                    className="pointer-events-none absolute bottom-0 right-0 top-0 w-6 bg-gradient-to-l from-white via-white/75 to-transparent"
                   />
                 ) : null}
               </div>

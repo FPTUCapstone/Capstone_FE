@@ -9,24 +9,24 @@ import { PREFERENCE_ERROR_CODES } from '../travelPreferencesTypes';
  */
 export const preferenceMessages = {
   locked: {
-    MSG21: 'Your travel preferences have been saved. TripMate will personalize your recommendations!',
-    MSG23: 'You have unsaved changes. Are you sure you want to leave without saving?',
-    MSG125: 'Your session has expired. Please sign in again to continue.',
-    MSG126: 'You do not have permission to access this function.',
+    MSG21: 'Đã lưu sở thích du lịch. TripMate sẽ cá nhân hóa gợi ý cho bạn!',
+    MSG23: 'Bạn có thay đổi chưa lưu. Bạn có chắc muốn rời trang mà không lưu?',
+    MSG125: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+    MSG126: 'Bạn không có quyền sử dụng chức năng này.',
     MSG127:
-      'TripMate is temporarily unable to process your request. Please check your connection and try again.',
+      'TripMate tạm thời không thể xử lý yêu cầu của bạn. Vui lòng kiểm tra kết nối và thử lại.',
   },
   catalog: {
     errors: {
-      [PREFERENCE_ERROR_CODES.invalidOption]: 'This option is no longer available. Please choose from the current list.',
-      [PREFERENCE_ERROR_CODES.tooManyInterests]: 'You can select up to 10 interests.',
+      [PREFERENCE_ERROR_CODES.invalidOption]: 'Lựa chọn này không còn khả dụng. Vui lòng chọn từ danh sách hiện tại.',
+      [PREFERENCE_ERROR_CODES.tooManyInterests]: 'Bạn có thể chọn tối đa 10 sở thích.',
       [PREFERENCE_ERROR_CODES.foodNoRestrictionExclusive]:
-        '“No restriction” cannot be selected with other dietary preferences.',
-      [PREFERENCE_ERROR_CODES.valueTooLong]: 'The selected values are too long. Please remove some selections.',
+        'Không thể chọn “Không kiêng” cùng với chế độ ăn khác.',
+      [PREFERENCE_ERROR_CODES.valueTooLong]: 'Các giá trị đã chọn quá dài. Vui lòng bỏ bớt lựa chọn.',
     } as Record<string, string>,
-    unknownField: 'One or more values are invalid. Please review your selections.',
-    clearConfirm: 'Clear all selected preferences? Changes are saved only after you select “Save preferences”.',
-    emptyInterests: 'There are no interest options available yet. You can still save the other preferences.',
+    unknownField: 'Một số giá trị không hợp lệ. Vui lòng kiểm tra lại lựa chọn.',
+    clearConfirm: 'Bỏ chọn tất cả sở thích? Thay đổi chỉ được lưu sau khi bạn bấm “Lưu sở thích”.',
+    emptyInterests: 'Chưa có danh sách sở thích. Bạn vẫn có thể lưu các tùy chọn khác.',
   },
 } as const;
 

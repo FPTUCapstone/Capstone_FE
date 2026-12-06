@@ -11,6 +11,7 @@ import {
   getBookingPaymentStatus,
 } from '../services/paymentApi';
 import type { BookingPaymentStatusDto } from '../types/payment';
+import { errorText } from '@/lib/vietnameseText';
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('vi-VN', {
@@ -96,7 +97,7 @@ export function CheckoutResultView() {
       .catch((err: unknown) => {
         if (!isMounted) return;
         const msg =
-          err instanceof Error ? err.message : 'Không thể tải thông tin thanh toán từ hệ thống.';
+          errorText(err, 'Không thể tải thông tin thanh toán từ hệ thống.');
         setErrorMessage(msg);
       })
       .finally(() => {
@@ -123,7 +124,7 @@ export function CheckoutResultView() {
     } catch (err: unknown) {
       setRetrying(false);
       const msg =
-        err instanceof Error ? err.message : 'Không thể kết nối cổng thanh toán. Vui lòng thử lại sau.';
+        errorText(err, 'Không thể kết nối cổng thanh toán. Vui lòng thử lại sau.');
       setErrorMessage(msg);
     }
   };

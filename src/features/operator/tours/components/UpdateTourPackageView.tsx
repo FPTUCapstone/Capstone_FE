@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import { formatDisplayDate } from '@/lib/displayDate';
 import { scrollToFirstError } from '@/lib/scrollUtils';
 
@@ -124,9 +125,9 @@ function formatTourStatusLabel(status: TourLifecycleStatus, publishedAtUtc?: str
     case 'PendingReview':
       return 'Bản nháp chờ duyệt';
     case 'Approved':
-      return isLivePublishedTour(status, publishedAtUtc) ? 'Đã xuất bản' : 'Đã duyệt';
+      return isLivePublishedTour(status, publishedAtUtc) ? 'Đang mở bán' : 'Đã duyệt';
     case 'Published':
-      return 'Đã xuất bản';
+      return 'Đang mở bán';
     case 'Rejected':
       return 'Bị từ chối';
     case 'Inactive':
@@ -407,7 +408,7 @@ export function UpdateTourPackageView({
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setDraftLoadError(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
+        setDraftLoadError(errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE));
       })
       .finally(() => {
         if (!cancelled) setLoadingDraft(false);
@@ -600,7 +601,7 @@ export function UpdateTourPackageView({
         revealErrors(err.errors);
         showValidationToast('Không thể lưu thay đổi. Vui lòng kiểm tra các trường được đánh dấu.');
       } else {
-        setErrorMessage(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
+        setErrorMessage(errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE));
       }
     } finally {
       setSubmitting(false);
@@ -671,7 +672,7 @@ export function UpdateTourPackageView({
         revealErrors(err.errors);
         showValidationToast('Không thể lưu thay đổi. Vui lòng kiểm tra các trường được đánh dấu.');
       } else {
-        setErrorMessage(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
+        setErrorMessage(errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE));
       }
     } finally {
       setSubmitting(false);
@@ -708,7 +709,7 @@ export function UpdateTourPackageView({
         revealErrors(err.errors);
         showValidationToast('Không thể lưu thay đổi. Vui lòng kiểm tra các trường được đánh dấu.');
       } else {
-        setErrorMessage(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
+        setErrorMessage(errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE));
       }
       return false;
     }
@@ -749,7 +750,7 @@ export function UpdateTourPackageView({
         setErrorMessage(result.message || OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
+      setErrorMessage(errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE));
     } finally {
       draftActionInFlight.current = false;
       setSubmitting(false);
@@ -764,7 +765,7 @@ export function UpdateTourPackageView({
       await discardDraftVersion(tour.id, draft.id);
       router.push(withTourDemoMode(OPERATOR_TOUR_ROUTES.list, isDemo));
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE);
+      setErrorMessage(errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE));
       setSubmitting(false);
     }
   };
@@ -821,7 +822,7 @@ export function UpdateTourPackageView({
             </span>
           </div>
           <span className="rounded bg-amber-200 px-2 py-0.5 font-bold uppercase text-[10px] text-amber-800">
-            DEMO ONLY
+            CHỈ DÙNG THỬ
           </span>
         </div>
       )}
@@ -870,7 +871,7 @@ export function UpdateTourPackageView({
               </span>
               <div className="leading-relaxed">
                 <strong>Gói tour này đang hoạt động và có {totalSoldSlots} chỗ đã xác nhận đặt chỗ.</strong>{' '}
-                Gói tour đã xuất bản không được sửa trực tiếp. Để mở bán thêm ngày đi mới mà giữ nguyên dữ liệu cũ, hãy dùng nút <strong>Mở bán đợt mới</strong>. Mọi thay đổi được lưu vào <strong>bản nháp riêng</strong> hoặc nhân bản thành <strong>phiên bản nháp mới (v{tour.version + 1})</strong> trước khi xét duyệt lại.
+                Gói tour đang mở bán không được sửa trực tiếp. Để mở bán thêm ngày đi mới mà giữ nguyên dữ liệu cũ, hãy dùng nút <strong>Mở bán đợt mới</strong>. Mọi thay đổi được lưu vào <strong>bản nháp riêng</strong> hoặc nhân bản thành <strong>phiên bản nháp mới (v{tour.version + 1})</strong> trước khi xét duyệt lại.
               </div>
             </div>
             <button

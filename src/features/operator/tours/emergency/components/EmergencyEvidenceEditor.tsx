@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useCallback, useEffect, useState } from 'react';
 import type {
   AddEmergencyTourEvidenceRequest,
@@ -83,7 +84,7 @@ export function EmergencyEvidenceEditor({
       setError('Bằng chứng vừa được thay đổi. Vui lòng xem lại nội dung mới nhất trước khi lưu.');
       return;
     }
-    setError(err instanceof Error ? err.message : fallback);
+    setError(errorText(err, fallback));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -170,7 +171,7 @@ export function EmergencyEvidenceEditor({
             <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
               badge
             </span>
-            Đơn vị điều hành cung cấp
+            Đơn vị tổ chức tour cung cấp
           </span>
         )}
       </div>
