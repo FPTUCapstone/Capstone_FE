@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_POI_DETAIL_JSON, UPDATED_AT_VERBATIM } from '../fixtures/admin-poi-detail.fixture';
 
@@ -88,6 +89,52 @@ describe('proxyPoiDetail (GET)', () => {
 });
 
 describe('proxyPoiUpdate (PUT)', () => {
+  it('forwards authenticated same-origin multipart updates to with-photos without JSON content-type', async () => {
+    const data = new FormData();
+    data.set('poi', JSON.stringify({ expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, retainedPhotoIds: [] }));
+    data.append('photos', new File(['image'], 'beach.jpg', { type: 'image/jpeg' }));
+    fetchBackendMock.mockResolvedValue(upstream({ messageCode: 'MSG192', poi: JSON.parse(ADMIN_POI_DETAIL_JSON) }, 200));
+    const response = await proxyPoiUpdate(new Request(URL_, { method: 'PUT', headers: { origin: 'http://localhost:3001' }, body: data }), '42');
+    expect(response.status).toBe(200);
+    const [path, init] = fetchBackendMock.mock.calls[0];
+    expect(path).toBe('/api/v1/admin/pois/42/with-photos');
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(init.headers['Content-Type']).toBeUndefined();
+    expect(JSON.parse(init.body.get('poi')).expectedUpdatedAtUtc).toBe(UPDATED_AT_VERBATIM);
+    expect(init.body.getAll('photos')).toHaveLength(1);
+  });
+
+  it('rejects invalid image types before forwarding multipart updates', async () => {
+    const data = new FormData();
+    data.set('poi', '{}');
+    data.append('photos', new File(['text'], 'bad.txt', { type: 'text/plain' }));
+    const response = await proxyPoiUpdate(new Request(URL_, { method: 'PUT', headers: { origin: 'http://localhost:3001' }, body: data }), '42');
+    expect(response.status).toBe(400);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('checks origin and session before accepting photo uploads', async () => {
+    const data = new FormData();
+    data.set('poi', '{}');
+    expect((await proxyPoiUpdate(new Request(URL_, { method: 'PUT', headers: { origin: 'http://evil.test' }, body: data }), '42')).status).toBe(403);
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyPoiUpdate(new Request(URL_, { method: 'PUT', headers: { origin: 'http://localhost:3001' }, body: data }), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed multipart POI JSON and over-limit uploads', async () => {
+    for (const poi of ['not-json', '[]']) {
+      const data = new FormData();
+      data.set('poi', poi);
+      const response = await proxyPoiUpdate(new Request(URL_, { method: 'PUT', headers: { origin: 'http://localhost:3001' }, body: data }), '42');
+      expect(response.status).toBe(400);
+    }
+    const oversized = new FormData();
+    oversized.set('poi', '{}');
+    oversized.append('photos', new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }));
+    expect((await proxyPoiUpdate(new Request(URL_, { method: 'PUT', headers: { origin: 'http://localhost:3001' }, body: oversized }), '42')).status).toBe(400);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
   const body = { name: 'My Khe Beach', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, confirmDuplicate: true, referenceSnapshotToken: 'TOKEN' };
 
   it.each(['Staff', 'Administrator'] as const)('forwards the body unchanged for %s (7-digit string intact)', async (role) => {

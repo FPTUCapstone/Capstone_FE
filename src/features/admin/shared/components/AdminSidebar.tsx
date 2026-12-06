@@ -51,69 +51,69 @@ export function AdminSidebar({
   // Navigation schema based on Table 3 and Approved Batch E0 IA
   const staffSections: NavSection[] = [
     {
-      title: 'Overview',
+      title: 'Tổng quan',
       items: [
-        { href: ROUTES.admin.staffDashboard, label: 'Staff Operations', icon: 'dashboard' },
+        { href: ROUTES.admin.staffDashboard, label: 'Vận hành nhân viên', icon: 'dashboard' },
       ],
     },
     {
-      title: 'Operational Queues',
+      title: 'Hàng đợi vận hành',
       items: [
         { href: ROUTES.admin.staffPostTripComplaints, label: 'Khiếu nại sau tour', icon: 'support_agent' },
-        { href: ROUTES.admin.tourOperatorApplications, label: 'Operator Applications', icon: 'assignment_ind' },
-        { href: ROUTES.admin.tourReviews, label: 'Tour Moderation', icon: 'rate_review' },
-        { href: ROUTES.admin.createServiceProvider, label: 'Create Service Provider', icon: 'person_add' },
+        { href: ROUTES.admin.tourOperatorApplications, label: 'Hồ sơ nhà điều hành', icon: 'assignment_ind' },
+        { href: ROUTES.admin.tourReviews, label: 'Kiểm duyệt tour', icon: 'rate_review' },
+        { href: ROUTES.admin.createServiceProvider, label: 'Tạo nhà cung cấp dịch vụ', icon: 'person_add' },
         { href: ROUTES.admin.tourCommissionStatements, label: 'Đối soát hoa hồng TO', icon: 'receipt_long' },
-        { href: ROUTES.admin.commissionReconciliation, label: 'Commission Reconciliation', icon: 'account_balance_wallet' },
+        { href: ROUTES.admin.commissionReconciliation, label: 'Đối soát hoa hồng', icon: 'account_balance_wallet' },
       ],
     },
     {
-      title: 'Catalog & Spatial',
+      title: 'Danh mục & bản đồ',
       items: [
-        { href: ROUTES.admin.pois, label: 'POI Catalog', icon: 'location_on' },
-        { href: ROUTES.admin.createPoi, label: 'Create POI', icon: 'add_location_alt' },
-        { href: ROUTES.admin.routesList, label: 'Routes & Network', icon: 'alt_route' },
+        { href: ROUTES.admin.pois, label: 'Danh mục địa điểm', icon: 'location_on' },
+        { href: ROUTES.admin.createPoi, label: 'Tạo địa điểm', icon: 'add_location_alt' },
+        { href: ROUTES.admin.routesList, label: 'Tuyến đường & mạng lưới', icon: 'alt_route' },
       ],
     },
     {
-      title: 'Live & Content',
+      title: 'Hoạt động & nội dung',
       items: [
-        { href: ROUTES.admin.activeTrips, label: 'Active Trips', icon: 'commute' },
-        { href: ROUTES.admin.users, label: 'User Directory', icon: 'group' },
-        { href: ROUTES.admin.landingContent, label: 'Landing Content', icon: 'web' },
+        { href: ROUTES.admin.activeTrips, label: 'Chuyến đi đang hoạt động', icon: 'commute' },
+        { href: ROUTES.admin.users, label: 'Danh sách người dùng', icon: 'group' },
+        { href: ROUTES.admin.landingContent, label: 'Nội dung trang chủ', icon: 'web' },
       ],
     },
   ];
 
   const adminSections: NavSection[] = [
     {
-      title: 'System Overview',
+      title: 'Tổng quan hệ thống',
       items: [
-        { href: ROUTES.admin.dashboard, label: 'Control Center', icon: 'admin_panel_settings' },
+        { href: ROUTES.admin.dashboard, label: 'Trung tâm điều khiển', icon: 'admin_panel_settings' },
       ],
     },
     {
-      title: 'Governance & Finance',
+      title: 'Quản trị & tài chính',
       items: [
         { href: ROUTES.admin.operatorPaymentChannels, label: 'Kênh thanh toán TO', icon: 'account_balance' },
-        { href: ROUTES.admin.users, label: 'User Governance', icon: 'manage_accounts' },
-        { href: ROUTES.admin.reports, label: 'Statistical Reports', icon: 'analytics' },
+        { href: ROUTES.admin.users, label: 'Quản trị người dùng', icon: 'manage_accounts' },
+        { href: ROUTES.admin.reports, label: 'Báo cáo thống kê', icon: 'analytics' },
         { href: ROUTES.admin.tourCommissionStatements, label: 'Đối soát hoa hồng TO', icon: 'receipt_long' },
-        { href: ROUTES.admin.commissionReconciliation, label: 'Commission Reconciliation', icon: 'account_balance_wallet' },
-        { href: ROUTES.admin.directRefundDisputes, label: 'Direct Refund Disputes', icon: 'gavel' },
+        { href: ROUTES.admin.commissionReconciliation, label: 'Đối soát hoa hồng', icon: 'account_balance_wallet' },
+        { href: ROUTES.admin.directRefundDisputes, label: 'Tranh chấp hoàn tiền trực tiếp', icon: 'gavel' },
       ],
     },
     {
-      title: 'Catalog & Moderation',
+      title: 'Danh mục & kiểm duyệt',
       items: [
-        { href: ROUTES.admin.pois, label: 'POI Master Data', icon: 'location_on' },
+        { href: ROUTES.admin.pois, label: 'Dữ liệu địa điểm', icon: 'location_on' },
       ],
     },
     {
-      title: 'Security & System',
+      title: 'Bảo mật & hệ thống',
       items: [
-        { href: ROUTES.admin.contractTemplates, label: 'Contract Templates', icon: 'description' },
-        { href: ROUTES.admin.auditLogs, label: 'Audit Logs', icon: 'history_edu' },
+        { href: ROUTES.admin.contractTemplates, label: 'Mẫu hợp đồng', icon: 'description' },
+        { href: ROUTES.admin.auditLogs, label: 'Nhật ký kiểm tra', icon: 'history_edu' },
       ],
     },
   ];
@@ -141,8 +141,8 @@ export function AdminSidebar({
             className={`flex min-w-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B6E69] ${
               isCollapsedDesktop ? 'justify-center' : ''
             }`}
-            aria-label="TripMate Administration Home"
-            title={isCollapsedDesktop ? 'TripMate Admin' : undefined}
+            aria-label="Trang chủ quản trị TripMate"
+            title={isCollapsedDesktop ? 'Quản trị TripMate' : undefined}
             onClick={isMobile ? onCloseMobile : undefined}
           >
             <BrandLogo
@@ -154,7 +154,7 @@ export function AdminSidebar({
             />
             {!isCollapsedDesktop && (
               <span className="inline-flex shrink-0 items-center rounded-md border border-[#5B6E69]/40 bg-[#174B4A] px-1.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider leading-none text-[#E8F0EA]">
-                Admin
+                Quản trị
               </span>
             )}
           </Link>
@@ -163,7 +163,7 @@ export function AdminSidebar({
             <button
               type="button"
               onClick={onCloseMobile}
-              aria-label="Close navigation drawer"
+              aria-label="Đóng ngăn điều hướng"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#103B39] text-[#F7F5EF] transition hover:bg-[#174B4A]"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -176,7 +176,7 @@ export function AdminSidebar({
         {/* Navigation Sections */}
         <nav
           className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-5 [scrollbar-width:thin] [scrollbar-color:#2D4A47_transparent]"
-          aria-label={isMobile ? 'Mobile Administration Navigation' : 'Administration Sidebar Navigation'}
+          aria-label={isMobile ? 'Điều hướng quản trị trên điện thoại' : 'Thanh điều hướng quản trị'}
         >
           {sections.map((section) => (
             <div key={section.title} className="space-y-1">
@@ -244,7 +244,7 @@ export function AdminSidebar({
           <Link
             href={ROUTES.admin.accountSecurity}
             onClick={isMobile ? onCloseMobile : undefined}
-            title={isCollapsedDesktop ? 'Security & Password' : undefined}
+            title={isCollapsedDesktop ? 'Bảo mật & mật khẩu' : undefined}
             className={`flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-[#C2D4CE] hover:bg-[#103B39] hover:text-[#FFFFFF] transition ${
               isCollapsedDesktop ? 'justify-center' : ''
             }`}
@@ -252,7 +252,7 @@ export function AdminSidebar({
             <span className="material-symbols-outlined text-[18px] text-[#8FA8A0]" aria-hidden="true">
               lock_reset
             </span>
-            {!isCollapsedDesktop && <span>Security & Password</span>}
+            {!isCollapsedDesktop && <span>Bảo mật & mật khẩu</span>}
           </Link>
 
           <div className={`flex items-center gap-2 ${isCollapsedDesktop ? 'justify-center flex-col' : 'justify-between'}`}>
@@ -264,7 +264,7 @@ export function AdminSidebar({
               <button
                 type="button"
                 onClick={onToggleCollapse}
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
                 className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg border border-[#244744] bg-[#103B39] text-[#C2D4CE] hover:bg-[#174B4A] hover:text-[#FFFFFF] transition"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -285,7 +285,7 @@ export function AdminSidebar({
         className={`hidden md:flex flex-col border-r border-[#103B39] transition-all duration-300 ease-in-out shrink-0 sticky top-0 h-screen z-30 overflow-x-hidden ${
           collapsed ? 'w-[72px]' : 'w-[260px]'
         }`}
-        aria-label="Administration Sidebar"
+        aria-label="Thanh bên quản trị"
       >
         {renderNav(false)}
       </aside>
@@ -303,7 +303,7 @@ export function AdminSidebar({
       {mobileOpen && (
         <div
           className="fixed inset-y-0 left-0 z-50 w-[280px] bg-[#1C2928] shadow-2xl transition-transform duration-300 ease-in-out md:hidden translate-x-0"
-          aria-label="Mobile Navigation Menu"
+          aria-label="Menu điều hướng trên điện thoại"
           role="dialog"
           aria-modal="true"
         >

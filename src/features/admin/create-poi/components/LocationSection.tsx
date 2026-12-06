@@ -24,7 +24,7 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
       <div className="flex items-center justify-between pb-3 border-b border-[#F7F5EF] mb-4">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-[#174B4A] text-xl">location_on</span>
-          <h2 className="text-sm sm:text-base text-[#1C2928] font-bold">2. Location & Coordinates</h2>
+          <h2 className="text-sm sm:text-base text-[#1C2928] font-bold">2. Vị trí và tọa độ</h2>
         </div>
         <span className="text-[11px] text-[#174B4A] font-semibold flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#E8F0EA]">
           <span className="w-1.5 h-1.5 rounded-full bg-[#174B4A]"></span>
@@ -44,7 +44,7 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
             />
 
             <p className="text-[11px] text-[#5B6E69]">
-              Click on the map, drag the pin, or search a place above. Latitude and longitude inputs sync automatically.
+              Nhấp vào bản đồ, kéo ghim hoặc tìm địa điểm ở trên. Vĩ độ và kinh độ sẽ tự động cập nhật.
             </p>
           </>
         ) : null}
@@ -53,7 +53,7 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
           <div>
             <label className="text-xs font-semibold text-[#1C2928] block mb-1.5" htmlFor="poi-lat">
-              Latitude <span className="text-red-600">*</span>
+              Vĩ độ <span className="text-red-600">*</span>
             </label>
             <div className="relative">
               <input
@@ -69,9 +69,9 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
                   errors.latitude ? 'border-red-500 bg-red-50/50' : 'border-[#DCE2DD]'
                 }`}
               />
-              <span className="absolute right-3 top-2.5 text-xs text-[#5B6E69] font-medium">deg N</span>
+              <span className="absolute right-3 top-2.5 text-xs text-[#5B6E69] font-medium">độ Bắc</span>
             </div>
-            <p className="text-[11px] text-[#5B6E69] mt-1">Accepts -90.0 to 90.0 with 6 decimals</p>
+            <p className="text-[11px] text-[#5B6E69] mt-1">Giá trị từ -90,0 đến 90,0, tối đa 6 chữ số thập phân</p>
             {errors.latitude ? (
               <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium">
                 <span className="material-symbols-outlined text-[16px]">error</span>
@@ -82,7 +82,7 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
 
           <div>
             <label className="text-xs font-semibold text-[#1C2928] block mb-1.5" htmlFor="poi-lng">
-              Longitude <span className="text-red-600">*</span>
+              Kinh độ <span className="text-red-600">*</span>
             </label>
             <div className="relative">
               <input
@@ -98,9 +98,9 @@ export function LocationSection({ formData, errors, onChange, disabled, showMap 
                   errors.longitude ? 'border-red-500 bg-red-50/50' : 'border-[#DCE2DD]'
                 }`}
               />
-              <span className="absolute right-3 top-2.5 text-xs text-[#5B6E69] font-medium">deg E</span>
+              <span className="absolute right-3 top-2.5 text-xs text-[#5B6E69] font-medium">độ Đông</span>
             </div>
-            <p className="text-[11px] text-[#5B6E69] mt-1">Accepts -180.0 to 180.0 with 6 decimals</p>
+            <p className="text-[11px] text-[#5B6E69] mt-1">Giá trị từ -180,0 đến 180,0, tối đa 6 chữ số thập phân</p>
             {errors.longitude ? (
               <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium">
                 <span className="material-symbols-outlined text-[16px]">error</span>

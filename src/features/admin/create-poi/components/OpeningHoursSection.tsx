@@ -1,5 +1,7 @@
 import type { OperatingScheduleDay, PoiFormData, ValidationErrors } from '../types/poi';
 
+const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
 interface OpeningHoursSectionProps {
   formData: PoiFormData;
   errors: ValidationErrors;
@@ -30,7 +32,7 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
       <div className="flex items-center justify-between pb-3 border-b border-[#F7F5EF] mb-4">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-[#174B4A] text-xl">schedule</span>
-          <h2 className="text-sm sm:text-base text-[#1C2928] font-bold">5. Opening Hours</h2>
+          <h2 className="text-sm sm:text-base text-[#1C2928] font-bold">5. Giờ mở cửa</h2>
         </div>
         <button
           type="button"
@@ -38,7 +40,7 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
           onClick={handleApplyMonToAll}
           className="text-[11px] font-semibold text-[#174B4A] hover:underline disabled:opacity-50"
         >
-          Apply to all
+          Áp dụng cho tất cả
         </button>
       </div>
 
@@ -50,7 +52,7 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
           onChange={event => onChange('operating_schedule', event.target.checked ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name, index) => ({ day_name: name, day_of_week: (index + 1) % 7, is_open: true, open_time: '07:00', close_time: '17:30' })) : [])}
           className="rounded border-[#DCE2DD] text-[#174B4A] focus:ring-[#174B4A]"
         />
-        <span>Include opening hours (optional)</span>
+        <span>Thêm giờ mở cửa (không bắt buộc)</span>
       </label>
       {errors.operating_schedule ? <p className="text-xs text-red-600 mb-3">{errors.operating_schedule}</p> : null}
 
@@ -64,14 +66,14 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
             }`}
           >
             <span className="font-semibold text-[#1C2928] text-xs w-10 sm:w-12">
-              {day.day_name.slice(0, 3)}
+              {day.day_of_week === 0 ? 'CN' : `T${day.day_of_week + 1}`}
             </span>
 
             <div className="flex items-center gap-1.5 flex-1 justify-center max-w-[200px] sm:max-w-none">
               <input
                 type="time"
                 step="1"
-                aria-label={`${day.day_name} opening time`}
+                aria-label={`${WEEKDAYS[day.day_of_week] ?? day.day_name} giờ mở cửa`}
                 aria-invalid={Boolean(errors[`operating_schedule.${day.day_of_week}`])}
                 aria-describedby={errors[`operating_schedule.${day.day_of_week}`] ? `poi-hours-${idx}-error` : undefined}
                 disabled={disabled || !day.is_open}
@@ -83,7 +85,7 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
               <input
                 type="time"
                 step="1"
-                aria-label={`${day.day_name} closing time`}
+                aria-label={`${WEEKDAYS[day.day_of_week] ?? day.day_name} giờ đóng cửa`}
                 aria-invalid={Boolean(errors[`operating_schedule.${day.day_of_week}`])}
                 aria-describedby={errors[`operating_schedule.${day.day_of_week}`] ? `poi-hours-${idx}-error` : undefined}
                 disabled={disabled || !day.is_open}
@@ -103,7 +105,7 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
                   : 'bg-[#DCE2DD] text-[#5B6E69] hover:bg-[#DCE2DD]'
               }`}
             >
-              {day.is_open ? 'Open' : 'Closed'}
+              {day.is_open ? 'Mở cửa' : 'Đóng cửa'}
             </button>
             {errors[`operating_schedule.${day.day_of_week}`] ? (
               <p id={`poi-hours-${idx}-error`} className="w-full text-xs text-red-600 mt-1">{errors[`operating_schedule.${day.day_of_week}`]}</p>
@@ -111,7 +113,7 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
           </div>
         ))}
       </div>
-      <p className="text-[10px] text-[#5B6E69] mt-3">Overnight hours are not supported. Times must be within 00:00 - 23:59.</p>
+      <p className="text-[10px] text-[#5B6E69] mt-3">Không hỗ trợ giờ qua đêm. Thời gian phải nằm trong khoảng 00:00–23:59.</p>
     </section>
   );
 }

@@ -117,7 +117,7 @@ describe('PoiLocationMapPicker', () => {
       <PoiLocationMapPicker latitude="" longitude="" onSelectCoordinates={vi.fn()} />,
     );
 
-    expect(screen.getByRole('note').textContent).toMatch(/Mapbox is not configured/i);
+    expect(screen.getByRole('note').textContent).toMatch(/chưa cấu hình Mapbox/i);
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(mocks.mapOptions).toBeNull();
   });
@@ -135,6 +135,11 @@ describe('PoiLocationMapPicker', () => {
     expect(mocks.mapOptions).toMatchObject({
       center: [108.202167, 16.054407],
       zoom: 15,
+      language: 'vi',
+      locale: expect.objectContaining({
+        'NavigationControl.ZoomIn': 'Phóng to',
+        'NavigationControl.ZoomOut': 'Thu nhỏ',
+      }),
     });
     expect(mocks.markerSetLngLat).toHaveBeenCalledWith([108.202167, 16.054407]);
     expect(mocks.markerAddTo).toHaveBeenCalledTimes(1);
@@ -210,7 +215,7 @@ describe('PoiLocationMapPicker', () => {
       />,
     );
 
-    const searchInput = screen.getByRole('combobox', { name: /Search place or address/i });
+    const searchInput = screen.getByRole('combobox', { name: /Tìm địa điểm hoặc địa chỉ/i });
     fireEvent.change(searchInput, { target: { value: 'Cau Rong' } });
 
     await waitFor(() =>
@@ -250,7 +255,7 @@ describe('PoiLocationMapPicker', () => {
     );
 
     await waitFor(() => expect(mocks.mapListeners.click?.length).toBeGreaterThan(0));
-    const searchInput = screen.getByRole('combobox', { name: /Search place or address/i }) as HTMLInputElement;
+    const searchInput = screen.getByRole('combobox', { name: /Tìm địa điểm hoặc địa chỉ/i }) as HTMLInputElement;
     expect(searchInput.disabled).toBe(true);
 
     act(() => {
@@ -274,6 +279,6 @@ describe('PoiLocationMapPicker', () => {
     });
 
     expect(await screen.findByRole('note')).toBeTruthy();
-    expect(screen.getByRole('note').textContent).toMatch(/could not be loaded/i);
+    expect(screen.getByRole('note').textContent).toMatch(/Không thể tải bản đồ tương tác/i);
   });
 });

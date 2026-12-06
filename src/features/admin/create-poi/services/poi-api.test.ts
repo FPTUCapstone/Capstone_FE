@@ -40,8 +40,20 @@ describe('Create POI photos and commercial reference', () => {
   });
 
   it('validates the upload type and requires a source when a reference price is supplied', () => {
-    expect(validatePoiPhotos([new File(['test'], 'test.txt', { type: 'text/plain' })])).not.toBeNull();
+    expect(validatePoiPhotos([new File(['test'], 'test.txt', { type: 'text/plain' })])).toBe('Tải lên tối đa 4 ảnh JPG, PNG hoặc WebP, tổng dung lượng không quá 4 MB.');
     expect(validateCommercialReference('120000', '')).not.toBeNull();
     expect(validateCommercialReference('120000', 'https://example.com/menu')).toBeNull();
+  });
+
+  it('shows Vietnamese fallback messages for invalid photo and commercial metadata responses', async () => {
+    const mock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ errorCode: 'Poi.InvalidPhoto' }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ errorCode: 'Poi.InvalidCommercialMetadata' }, { status: 400 }));
+    vi.stubGlobal('fetch', mock);
+
+    await expect(createPoi(poi, [new File(['photo'], 'photo.png', { type: 'image/png' })]))
+      .rejects.toThrow('Tải lên tối đa 4 ảnh JPG, PNG hoặc WebP, tổng dung lượng không quá 4 MB.');
+    await expect(createPoi(poi))
+      .rejects.toThrow('Nhập giá tham khảo bằng VND (số nguyên) và URL nguồn hợp lệ cho danh mục thương mại.');
   });
 });

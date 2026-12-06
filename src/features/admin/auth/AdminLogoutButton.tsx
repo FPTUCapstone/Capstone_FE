@@ -48,7 +48,7 @@ export default function AdminLogoutButton() {
           setOpen(true);
         }}
         className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-        aria-label="Sign out of administration"
+        aria-label="Đăng xuất khỏi khu vực quản trị"
       >
         <span className="material-symbols-outlined text-[20px]">logout</span>
       </button>

@@ -11,8 +11,8 @@ import { verifyAdminSessionFromCookies } from '@/lib/server/adminSession';
 import '@/features/admin/shared/styles/admin-theme.css';
 
 export const metadata: Metadata = {
-  title: 'Update Point of Interest (POI) | TripMate Admin',
-  description: 'UC-52 (Screen #18): Update metadata, coordinates, tags, and opening hours for an existing Point of Interest.',
+  title: 'Chỉnh sửa địa điểm | Quản trị TripMate',
+  description: 'Chỉnh sửa thông tin, hình ảnh, tọa độ, nhãn và giờ mở cửa của địa điểm.',
 };
 
 interface EditPoiRouteProps {
@@ -38,7 +38,7 @@ export default async function EditPoiPage({ params }: EditPoiRouteProps) {
       <div className="admin-theme min-h-screen bg-[#F7F5EF] text-[#1C2928]">
         <AdminAccessDeniedView
           requiredRoles={['Administrator', 'Staff']}
-          description="Only active Staff and Administrator accounts can update Points of Interest."
+          description="Chỉ nhân viên và quản trị viên đang hoạt động mới được chỉnh sửa địa điểm."
         />
       </div>
     );

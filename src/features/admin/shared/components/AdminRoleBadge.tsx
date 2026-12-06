@@ -19,7 +19,7 @@ export function AdminRoleBadge({ role, size = 'sm', className = '' }: AdminRoleB
       : 'px-3 py-1 text-xs gap-1.5';
 
   const iconName = isStaff ? 'support_agent' : 'shield_person';
-  const roleLabel = isStaff ? 'STAFF OPERATOR' : 'ADMINISTRATOR';
+  const roleLabel = isStaff ? 'NHÂN VIÊN' : 'QUẢN TRỊ VIÊN';
 
   return (
     <span

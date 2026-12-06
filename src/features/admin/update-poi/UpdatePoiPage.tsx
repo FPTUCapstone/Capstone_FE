@@ -9,6 +9,7 @@ import { LocationSection } from '@/features/admin/create-poi/components/Location
 import { VisitAttributesSection } from '@/features/admin/create-poi/components/VisitAttributesSection';
 import { TagsSection } from '@/features/admin/create-poi/components/TagsSection';
 import { OpeningHoursSection } from '@/features/admin/create-poi/components/OpeningHoursSection';
+import { PoiPhotosSection, type PoiPhotoDraft } from './components/PoiPhotosSection';
 import { loadCatalogue, PoiApiError } from '@/features/admin/create-poi/services/poi-api';
 import type { PoiCatalogue, PoiFormData, ValidationErrors } from '@/features/admin/create-poi/types/poi';
 import { DeactivatePoiDialog } from '@/features/admin/catalogue/components/DeactivatePoiDialog';
@@ -64,6 +65,8 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
   const [detail, setDetail] = useState<AdminPoiDetail | null>(null);
   const [catalogue, setCatalogue] = useState<PoiCatalogue | null>(null);
   const [formData, setFormData] = useState<PoiFormData | null>(null);
+  const [photoDraft, setPhotoDraft] = useState<PoiPhotoDraft | null>(null);
+  const [photoResetVersion, setPhotoResetVersion] = useState(0);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
@@ -126,13 +129,14 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
         setLoadError({
           source: 'catalogue',
           error: reason instanceof PoiApiError ? reason : new UpdatePoiApiError('unavailable', 503),
-          message: 'The POI catalogue could not be loaded. Retry before editing this point of interest.',
+          message: 'Không thể tải danh mục địa điểm. Vui lòng thử lại trước khi chỉnh sửa.',
         });
         setLoading(false);
         return;
       }
 
       setDetail(detailRes.value);
+      setPhotoDraft(null);
       setCatalogue(catalogueRes.value);
       setFormData(detailToForm(detailRes.value));
       setErrors({});
@@ -188,6 +192,8 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
   const handleReset = () => {
     if (!detail || inFlight.current) return;
     setFormData(detailToForm(detail));
+    setPhotoDraft(null);
+    setPhotoResetVersion(version => version + 1);
     setErrors({});
     setSubmitFailure(null);
     setSaveBanner(null);
@@ -209,14 +215,18 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
 
     try {
       const request = toUpdatePoiRequest(formData, detail.updatedAtUtc, nextConfirmations);
-      const result = await submitPoiUpdate(poiId, request);
+      if (photoDraft) request.retainedPhotoIds = photoDraft.retained.map(photo => photo.id);
+      const result = photoDraft
+        ? await submitPoiUpdate(poiId, request, photoDraft.files)
+        : await submitPoiUpdate(poiId, request);
+      setPhotoDraft(null);
       setDetail(result.poi);
       setFormData(detailToForm(result.poi));
       setConfirmations(NO_CONFIRMATIONS);
       setSaveBanner(
         result.changedFields.length === 0
-          ? 'No changes were detected. Point of interest remains up to date.'
-          : result.message || 'Point of interest updated successfully.',
+          ? 'Không có thay đổi nào. Thông tin địa điểm vẫn được giữ nguyên.'
+          : 'Cập nhật địa điểm thành công.',
       );
       feedbackRef.current?.focus();
     } catch (error) {
@@ -264,10 +274,10 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
 
     const validation = validateUpdateForm(formData);
     if (!validation.category_id && !catalogue.categories.some((c) => c.id === Number(formData.category_id))) {
-      validation.category_id = 'Select an available catalogue category.';
+      validation.category_id = 'Vui lòng chọn một danh mục địa điểm hiện có.';
     }
     if (!validation.tags && formData.tags.some((id) => !catalogue.tags.some((tag) => tag.id === id))) {
-      validation.tags = 'Remove unavailable tags and select from the current catalogue.';
+      validation.tags = 'Vui lòng bỏ thẻ không còn tồn tại và chọn lại từ danh mục hiện tại.';
     }
 
     if (Object.keys(validation).length > 0) {
@@ -299,11 +309,11 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
           eyebrow={
             <>
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">edit_location_alt</span>
-              <span>Spatial Operations — UC-52</span>
+              <span>Quản lý địa điểm</span>
             </>
           }
-          title={detail ? `Update POI: ${detail.name}` : 'Update Point of Interest'}
-          description="Modify catalog metadata, coordinates, tags, and operating hours for an existing Point of Interest."
+          title={detail ? `Chỉnh sửa địa điểm: ${detail.name}` : 'Chỉnh sửa địa điểm'}
+          description="Cập nhật thông tin, hình ảnh, tọa độ, thẻ và giờ mở cửa của địa điểm."
           actions={
             <>
               <Link
@@ -311,7 +321,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:bg-[#E8F0EA] hover:text-[#103B39]"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
-                <span>Back to Catalog</span>
+                <span>Về danh sách địa điểm</span>
               </Link>
               {canDeactivate ? (
                 <button
@@ -321,7 +331,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">block</span>
-                  <span>Deactivate</span>
+                  <span>Ngừng hoạt động</span>
                 </button>
               ) : null}
             </>
@@ -339,7 +349,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
             role="status"
             className="rounded-2xl border border-[#DCE2DD] bg-white p-6 text-sm text-[#53665D]"
           >
-            Loading point of interest details...
+            Đang tải thông tin địa điểm...
           </div>
         ) : null}
 
@@ -357,7 +367,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                   href={ROUTES.admin.login}
                   className="inline-flex items-center rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A]"
                 >
-                  Sign in
+                  Đăng nhập
                 </Link>
               ) : null}
               {loadError.source === 'catalogue' ||
@@ -369,7 +379,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A]"
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-                  <span>Retry</span>
+                  <span>Thử lại</span>
                 </button>
               ) : null}
             </div>
@@ -400,7 +410,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                         href={ROUTES.admin.login}
                         className="inline-flex items-center rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A]"
                       >
-                        Sign in
+                        Đăng nhập
                       </Link>
                     ) : null}
                     {submitFailure.kind === 'stale' ? (
@@ -410,7 +420,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A]"
                       >
                         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-                        <span>Load latest version</span>
+                        <span>Tải phiên bản mới nhất</span>
                       </button>
                     ) : null}
                     {submitFailure.kind === 'referenceNotFound' ? (
@@ -421,7 +431,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174B4A] disabled:opacity-50"
                       >
                         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-                        <span>{reloadingCatalogue ? 'Reloading...' : 'Reload catalogue'}</span>
+                        <span>{reloadingCatalogue ? 'Đang tải lại...' : 'Tải lại danh mục'}</span>
                       </button>
                     ) : null}
                   </div>
@@ -433,7 +443,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                   role="alert"
                   className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
                 >
-                  <p className="font-semibold">Please review the following fields:</p>
+                  <p className="font-semibold">Vui lòng kiểm tra các thông tin sau:</p>
                   <ul className="mt-1 list-disc space-y-0.5 pl-5">
                     {Object.entries(errors).map(([key, message]) => (
                       <li key={key}>{message}</li>
@@ -446,12 +456,12 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
             {isInactive ? (
               <div
                 role="status"
-                aria-label="Read-only notice"
+                aria-label="Thông báo chỉ xem"
                 className="mb-4 rounded-2xl border border-slate-300 bg-slate-100 p-4 text-sm text-slate-800"
               >
-                <p className="font-semibold">Read-only mode — Inactive POI</p>
+                <p className="font-semibold">Chỉ xem — Địa điểm đã ngừng hoạt động</p>
                 <p className="mt-1 text-xs text-slate-600">
-                  This point of interest is inactive and cannot be edited.
+                  Địa điểm đã ngừng hoạt động và không thể chỉnh sửa.
                 </p>
               </div>
             ) : null}
@@ -461,7 +471,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                 role="note"
                 className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900"
               >
-                Category cannot be changed because this point of interest has linked provider or commercial service records.
+                Không thể đổi danh mục vì địa điểm đã liên kết với nhà cung cấp hoặc dịch vụ thương mại.
               </div>
             ) : null}
 
@@ -501,6 +511,24 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                     onChange={handleFieldChange}
                     disabled={formDisabled}
                   />
+                  <PoiPhotosSection
+                    key={`${detail.id}:${detail.updatedAtUtc}:${photoDraft === null}:${photoResetVersion}`}
+                    maxPhotos={Math.max(4, detail.photos?.length ?? 0)}
+                    retained={photoDraft?.retained ?? detail.photos ?? []}
+                    files={photoDraft?.files ?? []}
+                    replacements={photoDraft?.replacements}
+                    disabled={formDisabled}
+                    onChange={draft => {
+                      if (inFlight.current) return;
+                      setPhotoDraft(draft);
+                      setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== 'photos')));
+                      setSubmitFailure(null);
+                      setSaveBanner(null);
+                      setConfirmations(NO_CONFIRMATIONS);
+                      setDuplicatePrompt(null);
+                      setReferencePrompt(null);
+                    }}
+                  />
                 </div>
 
                 <div className="space-y-6 lg:col-span-4">
@@ -508,7 +536,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                     {!isInactive ? (
                       <section className="rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xs">
                         <div className="mb-3 text-[10px] font-bold uppercase tracking-wider text-[#5B6E69]">
-                          Operations
+                          Thao tác
                         </div>
                         <div className="space-y-3">
                           <button
@@ -517,7 +545,7 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#103B39] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#174B4A] disabled:opacity-50"
                           >
                             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">save</span>
-                            <span>{submitting ? 'Saving Changes...' : 'Save Changes'}</span>
+                            <span>{submitting ? 'Đang lưu thay đổi...' : 'Lưu thay đổi'}</span>
                           </button>
                           <button
                             type="button"
@@ -525,18 +553,18 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                             onClick={handleReset}
                             className="min-h-11 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-4 py-2.5 text-sm font-semibold text-[#1C2928] transition hover:bg-[#DCE2DD] disabled:opacity-50"
                           >
-                            Reset Changes
+                            Hủy thay đổi
                           </button>
                         </div>
                       </section>
                     ) : null}
 
                     <section
-                      aria-label="Current references"
+                      aria-label="Các liên kết hiện tại"
                       className="rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xs"
                     >
                       <div className="mb-3 flex items-center justify-between border-b border-[#F7F5EF] pb-3">
-                        <h2 className="text-sm font-bold text-[#1C2928]">Current References</h2>
+                        <h2 className="text-sm font-bold text-[#1C2928]">Các liên kết hiện tại</h2>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             detail.status === 'Active'
@@ -544,16 +572,16 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                               : 'border border-slate-200 bg-slate-100 text-slate-600'
                           }`}
                         >
-                          {detail.status}
+                          {detail.status === 'Active' ? 'Đang hoạt động' : 'Ngừng hoạt động'}
                         </span>
                       </div>
                       <ul className="space-y-2 text-xs text-[#1C2928]">
-                        <li>Active itineraries: {detail.references.activeItinerariesCount}</li>
-                        <li>Active routes: {detail.references.activeRoutesCount}</li>
-                        <li>Open bookings: {detail.references.openCommercialBookingsCount}</li>
+                        <li>Lịch trình đang hoạt động: {detail.references.activeItinerariesCount}</li>
+                        <li>Tuyến đường đang hoạt động: {detail.references.activeRoutesCount}</li>
+                        <li>Đặt chỗ đang xử lý: {detail.references.openCommercialBookingsCount}</li>
                       </ul>
                       <p className="mt-3 text-[11px] text-[#5B6E69]">
-                        Changes to coordinates, opening hours, or category on a referenced POI require confirmation (MSG194).
+                        Cần xác nhận khi thay đổi tọa độ, giờ mở cửa hoặc danh mục của địa điểm đang được sử dụng.
                       </p>
                     </section>
                   </div>
