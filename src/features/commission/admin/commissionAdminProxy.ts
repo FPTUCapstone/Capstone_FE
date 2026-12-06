@@ -61,7 +61,7 @@ export async function proxyAdminListCommissionStatements(
 
   const incoming = new URL(request.url).searchParams;
   const query = new URLSearchParams();
-  for (const key of ['pageNumber', 'pageSize', 'status', 'tourOperatorUserId']) {
+  for (const key of ['pageNumber', 'pageSize', 'status', 'period', 'tourOperatorUserId', 'tourOperatorName']) {
     const v = incoming.get(key);
     if (v !== null) query.append(key, v);
   }

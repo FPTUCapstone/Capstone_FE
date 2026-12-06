@@ -1,3 +1,4 @@
+import { ROUTES } from '@/lib/routes';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,7 +27,7 @@ function createJwtWithRole(role: string, claimKey = 'role'): string {
 }
 
 describe('Screen #35 StaffDashboardView and Administration Role Foundation', () => {
-  it('renders Screen #35 Staff Operations Dashboard with 100% English resource-backed copy and no Vietnamese characters', () => {
+  it('renders Screen #35 Staff Operations Dashboard with Vietnamese resource-backed copy', () => {
     const { container } = render(
       <>
         <AdminNavigation role="Staff" />
@@ -38,106 +39,46 @@ describe('Screen #35 StaffDashboardView and Administration Role Foundation', () 
       screen.getByRole('heading', { level: 1, name: adminStaffEn.staffDashboard.title }),
     ).toBeTruthy();
     expect(screen.getByText(adminStaffEn.staffDashboard.eyebrow)).toBeTruthy();
-    expect(screen.getByText(adminStaffEn.staffDashboard.readinessBannerTitle)).toBeTruthy();
-    expect(container.textContent ?? '').not.toMatch(VIETNAMESE_DIACRITIC_REGEX);
+    expect(screen.getByText(adminStaffEn.staffDashboard.availableSectionTitle)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Tổng quan vận hành' })).toBeTruthy();
     expect(container.textContent ?? '').not.toMatch(/\b(?:BR-\d+|MSG\d+|StaffOrAdministrator|AdministratorOnly)\b/);
   });
 
-  it('displays only genuinely Staff-accessible modules as active, removes hardcoded application ID links, and marks pending modules as unavailable without fabricated counts', () => {
+  it('links Staff dashboard cards to the current operational screens', () => {
     const { container } = render(<StaffDashboardView />);
 
     const activeSection = screen.getByRole('region', {
       name: adminStaffEn.staffDashboard.availableSectionTitle,
     });
     expect(
-      within(activeSection).getByRole('link', { name: /Open Security Settings/i }).getAttribute('href'),
+      within(activeSection).getByRole('link', { name: /Mở cài đặt bảo mật/i }).getAttribute('href'),
     ).toBe('/admin/account/security');
     expect(within(activeSection).queryByRole('link', { name: /Inspect Application Workspace/i })).toBeNull();
     expect(within(activeSection).queryByRole('link', { name: /Open Review Queue/i })).toBeNull();
     expect(
-      within(activeSection).getByRole('link', { name: /Open POI Creator/i }).getAttribute('href'),
+      within(activeSection).getByRole('link', { name: /Mở trang tạo điểm tham quan/i }).getAttribute('href'),
     ).toBe('/admin/catalogue/points-of-interest/new');
     expect(
-      within(activeSection).getByRole('link', { name: /Open Booking Register/i }).getAttribute('href'),
+      within(activeSection).getByRole('link', { name: /Mở danh sách đặt chỗ/i }).getAttribute('href'),
     ).toBe('/admin/bookings');
     expect(
-      within(activeSection).getByRole('link', { name: /Open Reconciliation Queue/i }).getAttribute('href'),
+      within(activeSection).getByRole('link', { name: /Mở danh sách đối soát/i }).getAttribute('href'),
     ).toBe('/admin/refund-reconciliation');
     expect(container.innerHTML).not.toContain('/admin/tour-operator-applications/1');
 
-    const pendingSection = screen.getByRole('region', {
-      name: adminStaffEn.staffDashboard.pendingSectionTitle,
-    });
-    const disabledButtons = within(pendingSection).getAllByRole('button', {
-      name: adminStaffEn.staffDashboard.unavailableModuleLabel,
-    });
-    expect(disabledButtons.length).toBe(7);
-    for (const button of disabledButtons) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
+    const links = [
+      ['Mở danh sách kiểm duyệt', ROUTES.admin.tourReviews],
+      ['Mở danh sách hồ sơ', ROUTES.admin.tourOperatorApplications],
+      ['Mở danh sách người dùng', ROUTES.admin.users],
+      ['Mở danh mục tuyến đường', ROUTES.admin.routesList],
+      ['Mở danh sách chuyến đi', ROUTES.admin.activeTrips],
+      ['Mở nội dung trang chủ', ROUTES.admin.landingContent],
+    ];
+    for (const [name, href] of links) {
+      expect(within(activeSection).getByRole('link', { name }).getAttribute('href')).toBe(href);
     }
-
-    expect(screen.getAllByText(adminStaffEn.staffDashboard.statusBadges.pendingBackend).length).toBe(6);
-    expect(screen.getAllByText(adminStaffEn.staffDashboard.statusBadges.scheduledBatch).length).toBe(1);
-    expect(screen.getByText(adminStaffEn.staffDashboard.analyticsNoticeStatus)).toBeTruthy();
-
-    // Ensure no synthetic numeric counters or fake revenue figures are rendered in text content
-    expect(container.textContent ?? '').not.toMatch(/\b\d{1,3}(?:,\d{3})+\b/);
-  });
-
-  it('maps pending Staff operational modules to their canonical Report 3 V2 Use Case identifiers and documents the UC-50/51 actor conflict while keeping them non-actionable', () => {
-    render(<StaffDashboardView />);
-
-    const pendingSection = screen.getByRole('region', {
-      name: adminStaffEn.staffDashboard.pendingSectionTitle,
-    });
-
-    const findModuleCard = (headingText: string) => {
-      const heading = within(pendingSection).getByRole('heading', { level: 3, name: headingText });
-      const card = heading.closest('article');
-      expect(card).not.toBeNull();
-      return card as HTMLElement;
-    };
-
-    const tourModerationCard = findModuleCard('Tour Package Moderation');
-    expect(tourModerationCard.textContent ?? '').toContain('UC-60 / UC-61');
-    expect(tourModerationCard.textContent ?? '').not.toContain('UC-50 / UC-51');
-    expect(tourModerationCard.textContent ?? '').toContain(
-      'SRS_INTERNAL_CONFLICT_TOUR_MODERATION_ACTOR',
-    );
-    expect(within(tourModerationCard).queryByRole('link')).toBeNull();
-    expect(
-      (
-        within(tourModerationCard).getByRole('button', {
-          name: adminStaffEn.staffDashboard.unavailableModuleLabel,
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-
-    const operatorReviewCard = findModuleCard('Operator Application Review');
-    expect(operatorReviewCard.textContent ?? '').toContain('UC-50 / UC-51');
-    expect(operatorReviewCard.textContent ?? '').not.toContain('UC-48 / UC-49');
-    expect(operatorReviewCard.textContent ?? '').toContain(
-      'SRS_INTERNAL_CONFLICT_OPERATOR_REVIEW_ACTOR',
-    );
-    expect(within(operatorReviewCard).queryByRole('link')).toBeNull();
-    expect(
-      (
-        within(operatorReviewCard).getByRole('button', {
-          name: adminStaffEn.staffDashboard.unavailableModuleLabel,
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-
-    const userAccountsCard = findModuleCard('User Account Management');
-    expect(userAccountsCard.textContent ?? '').toContain('UC-47 / UC-48 / UC-49');
-    expect(within(userAccountsCard).queryByRole('link')).toBeNull();
-    expect(
-      (
-        within(userAccountsCard).getByRole('button', {
-          name: adminStaffEn.staffDashboard.unavailableModuleLabel,
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    expect(screen.queryByText('Chức năng đang chờ triển khai')).toBeNull();
+    expect(screen.queryByText('Xét duyệt quyết toán')).toBeNull();
   });
 
   it('hides Administrator-only and non-Staff-ready navigation items when rendered for a Staff actor and shows them for an Administrator actor', () => {

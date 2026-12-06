@@ -107,7 +107,7 @@ export function StatisticalReportsView({
         });
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setLiveAnnouncement(error instanceof Error ? error.message : 'Unable to load closed reporting periods.');
+        if (!controller.signal.aborted) setLiveAnnouncement(error instanceof Error ? error.message : copy.states.periodsLoadError);
       });
     return () => controller.abort();
   }, []);
@@ -230,13 +230,13 @@ export function StatisticalReportsView({
     setAppliedCriteria(nextApplied);
     setGeneratedReport(null);
     setResultState('LOADING');
-    setLiveAnnouncement('Generating the closed-period report.');
+    setLiveAnnouncement(copy.states.generatingAnnouncement);
     try {
       const report = await fetchProductionStatisticalReport(nextApplied);
       const hasData = report.breakdownRows.length > 0 && report.hasData !== false;
       setGeneratedReport(report);
       setResultState(hasData ? 'GENERATED' : 'NO_DATA');
-      setLiveAnnouncement(hasData ? 'Statistical report generated.' : copy.states.noDataMessage);
+      setLiveAnnouncement(hasData ? copy.states.generatedAnnouncement : copy.states.noDataMessage);
     } catch (error) {
       setResultState('GENERATION_ERROR');
       setLiveAnnouncement(error instanceof Error ? error.message : copy.states.generationErrorMessage);

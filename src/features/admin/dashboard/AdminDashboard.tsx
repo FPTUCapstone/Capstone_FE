@@ -1,12 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
+import type { AdminDashboardSummary } from './types';
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { adminDashboardEn, type AdminDashboardModule, type AdminModuleStatus } from './resources/en';
-import { AdminAnalyticsTabView } from '@/features/admin/shared/components/analytics/AdminAnalyticsTabView';
-import { DashboardMainTabs, type DashboardTab } from '@/features/admin/shared/components/tabs/DashboardMainTabs';
 
 const statusTone: Record<AdminModuleStatus, string> = {
   available: 'border-[#BCE0CD] bg-[#E7F2EC] text-[#1B5E3C]',
@@ -64,17 +62,44 @@ function ModuleCard({ module }: { module: AdminDashboardModule }) {
   );
 }
 
-export function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('tab') === 'analytics' || params.get('analytics') === '1' || params.get('preview') === '1'
-        ? 'analytics'
-        : 'overview';
-    }
-    return 'overview';
-  });
+const number = new Intl.NumberFormat('vi-VN');
+const date = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' });
 
+function PlatformSummary({ summary }: { summary: AdminDashboardSummary | null }) {
+  const cards = summary && [
+    { label: 'Du khách', value: summary.travelers, detail: `${number.format(summary.newTravelers)} đăng ký mới trong 30 ngày` },
+    { label: 'Tour đang công khai', value: summary.publicTours, detail: `${number.format(summary.totalTours)} tour trong hệ thống` },
+    { label: 'Đơn vị điều hành đang hoạt động', value: summary.activeOperators, detail: `${number.format(summary.pendingOperators)} hồ sơ chờ duyệt` },
+    {
+      label: 'Đơn tour đã thanh toán trong 30 ngày',
+      value: summary.confirmedBookings,
+      detail: `${date.format(new Date(summary.windowStartUtc))} – ${date.format(new Date(summary.asOfUtc))}`,
+    },
+  ];
+
+  return (
+    <section aria-labelledby="platform-summary-title" className="mb-8">
+      <h2 id="platform-summary-title" className="mb-4 text-base font-bold">Tổng quan nền tảng</h2>
+      {cards ? (
+        <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map(({ label, value, detail }) => (
+            <div key={label} className="rounded-2xl border border-brand-border bg-brand-card p-5 shadow-xs">
+              <dt className="text-sm font-semibold text-brand-textSecondary">{label}</dt>
+              <dd className="mt-2 text-3xl font-bold tabular-nums text-brand-teal">{number.format(value)}</dd>
+              <dd className="mt-1 text-xs text-brand-textSecondary">{detail}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="rounded-xl border border-brand-border bg-brand-card p-4 text-sm text-brand-textSecondary">
+          Không tải được số liệu tổng quan.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function AdminDashboard({ summary }: { summary?: AdminDashboardSummary | null }) {
   return (
     <div className="pb-24 text-[#1C2928] md:pb-12">
       <main className="mx-auto max-w-7xl">
@@ -85,50 +110,18 @@ export function AdminDashboard() {
           description={adminDashboardEn.subtitle}
         />
 
-        {/* Dashboard Main Tabs (Overview | Analytics) */}
-        <DashboardMainTabs
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          overviewLabel={adminDashboardEn.tabs.overview}
-          analyticsLabel={adminDashboardEn.tabs.analytics}
-          badgeLabel={adminDashboardEn.analyticsBadge}
-        />
+        {summary !== undefined && <PlatformSummary summary={summary} />}
 
-        {activeTab === 'overview' ? (
-          <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
-            <section
-              aria-labelledby="admin-readiness-title"
-              className="mb-8 flex items-start gap-3 rounded-2xl border border-[#BCE0CD] bg-[#E7F2EC] p-4 text-[#1C2928]"
-            >
-              <span className="material-symbols-outlined text-2xl text-[#1B5E3C]" aria-hidden="true">
-                info
-              </span>
-              <div>
-                <h2 id="admin-readiness-title" className="text-sm font-bold text-[#1C2928]">
-                  {adminDashboardEn.readinessTitle}
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
-                  {adminDashboardEn.readinessBody}
-                </p>
-              </div>
-            </section>
-
-            <section aria-labelledby="admin-modules-title">
-              <h2 id="admin-modules-title" className="mb-4 text-base font-bold text-[#1C2928]">
-                {adminDashboardEn.modulesHeading}
-              </h2>
-              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
-                {adminDashboardEn.modules.map((module) => (
-                  <ModuleCard key={module.id} module={module} />
-                ))}
-              </ul>
-            </section>
-          </div>
-        ) : (
-          <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics">
-            <AdminAnalyticsTabView />
-          </div>
-        )}
+        <section aria-labelledby="admin-modules-title">
+          <h2 id="admin-modules-title" className="mb-4 text-base font-bold text-[#1C2928]">
+            {adminDashboardEn.modulesHeading}
+          </h2>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
+            {adminDashboardEn.modules.map((module) => (
+              <ModuleCard key={module.id} module={module} />
+            ))}
+          </ul>
+        </section>
       </main>
     </div>
   );
