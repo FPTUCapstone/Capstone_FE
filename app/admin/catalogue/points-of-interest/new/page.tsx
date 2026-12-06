@@ -28,6 +28,10 @@ export default async function NewPoiPage() {
     return redirect(ROUTES.admin.login);
   }
 
+  if (session.mustChangePassword) {
+    return redirect('/admin/first-password');
+  }
+
   if (session.role !== 'Staff') {
     return (
       <div className="admin-theme min-h-screen bg-[#F7F5EF] text-[#1C2928]">

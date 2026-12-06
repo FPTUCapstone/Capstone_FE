@@ -33,6 +33,10 @@ export default async function EditPoiPage({ params }: EditPoiRouteProps) {
     return redirect(`${ROUTES.admin.login}?returnUrl=${encodeURIComponent(ROUTES.admin.editPoi(id))}`);
   }
 
+  if (session.mustChangePassword) {
+    return redirect('/admin/first-password');
+  }
+
   if (session.role !== 'Staff' && session.role !== 'Administrator') {
     return (
       <div className="admin-theme min-h-screen bg-[#F7F5EF] text-[#1C2928]">

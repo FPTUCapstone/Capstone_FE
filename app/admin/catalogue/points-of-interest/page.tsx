@@ -26,6 +26,10 @@ export default async function AdminPoiCatalogPage() {
     return redirect(`${ROUTES.admin.login}?returnUrl=${encodeURIComponent(ROUTES.admin.pois)}`);
   }
 
+  if (session.mustChangePassword) {
+    return redirect('/admin/first-password');
+  }
+
   return (
     <div className="admin-theme min-h-screen bg-[#F7F5EF] text-[#1C2928]">
       <AdminConsoleShell role={session.role}>

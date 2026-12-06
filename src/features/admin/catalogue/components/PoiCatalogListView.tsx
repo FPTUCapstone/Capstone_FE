@@ -127,13 +127,15 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
           title="Points of Interest Catalog"
           description="Screen #16: Manage tourist attractions, geo-coordinates, and operating schedules powering the TripMate routing engine."
           actions={
-            <Link
-              href={ROUTES.admin.createPoi}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add_location_alt</span>
-              <span>Create New POI</span>
-            </Link>
+            role === 'Staff' ? (
+              <Link
+                href={ROUTES.admin.createPoi}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add_location_alt</span>
+                <span>Create New POI</span>
+              </Link>
+            ) : undefined
           }
         />
 
@@ -329,7 +331,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                       </td>
                       <td className="px-3.5 py-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
-                          {(role === 'Staff' || role === 'Administrator') && (
+                          {(role === 'Staff' || role === 'Administrator') && poi.status === 'Active' && (
                             <Link
                               href={ROUTES.admin.editPoi(poi.id)}
                               aria-label={`Edit ${poi.name}`}
@@ -409,7 +411,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                           >
                             Reset filters
                           </button>
-                        ) : (
+                        ) : role === 'Staff' ? (
                           <Link
                             href={ROUTES.admin.createPoi}
                             className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40 focus-visible:ring-offset-2"
@@ -417,7 +419,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                             <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add_location_alt</span>
                             <span>Create New POI</span>
                           </Link>
-                        )}
+                        ) : null}
                       </div>
                     </td>
                   </tr>
