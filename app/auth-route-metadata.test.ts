@@ -7,7 +7,7 @@ import { metadata as verifyEmailMetadata } from './verify-email/page';
 describe('public authentication route metadata', () => {
   it('uses route-specific titles without duplicating the root TripMate suffix', () => {
     expect(signInMetadata.title).toBe('Đăng nhập');
-    expect(registerMetadata.title).toBe('Đăng ký Traveler');
+    expect(registerMetadata.title).toBe('Đăng ký Du khách');
     expect(verifyEmailMetadata.title).toBe('Xác minh email');
   });
 });

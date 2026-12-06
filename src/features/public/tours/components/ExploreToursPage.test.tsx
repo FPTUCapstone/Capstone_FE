@@ -344,7 +344,7 @@ describe('ExploreToursPage', () => {
           expect.objectContaining({ allowDemo: true }),
         );
         expect(screen.getByText(/CHẾ ĐỘ MÔ PHỎNG \(DEMO ONLY\)/i)).toBeTruthy();
-        expect(screen.getByText(/Match 92%/)).toBeTruthy();
+        expect(screen.getByText(/Phù hợp 92%/)).toBeTruthy();
       });
     });
   });

@@ -13,6 +13,7 @@ import {
   type CommercialServiceListItem,
 } from './commercialServiceApi';
 import { TravelServicesTabs } from './TravelServicesTabs';
+import { errorText } from '@/lib/vietnameseText';
 
 const SURFACE_CARD =
   'rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]';
@@ -97,7 +98,7 @@ function CommercialServicesCatalogContent({
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted && seq === requestSeq.current) {
-          setError(err.message);
+          setError(errorText(err, 'Không thể tải danh sách dịch vụ. Vui lòng thử lại.'));
           setLoading(false);
         }
       });

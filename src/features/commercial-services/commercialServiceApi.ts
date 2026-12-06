@@ -1,3 +1,4 @@
+import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 
@@ -279,14 +280,14 @@ export async function commercialServiceRequest<T>(path: string, init?: RequestIn
       response.status === 401
         ? 'Vui lòng đăng nhập để tiếp tục.'
         : response.status === 403
-          ? 'Chỉ tài khoản Du khách (Traveler) mới có thể gửi yêu cầu đặt dịch vụ.'
+          ? 'Chỉ tài khoản Du khách mới có thể gửi yêu cầu đặt dịch vụ.'
           : errorCode === 'MSG70' || errorCode === 'MSG71'
             ? 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.'
             : errorCode === 'MSG75'
               ? 'Dịch vụ hiện tạm ngừng nhận yêu cầu đặt mới.'
               : errorCode === 'MSG76'
                 ? 'Khung giờ đã qua. Vui lòng chọn thời gian trong tương lai.'
-                : typeof errorBody?.title === 'string' && response.status < 500
+                : vietnameseText(errorBody?.title) && response.status < 500
                   ? errorBody.title
                   : 'Không thể xử lý yêu cầu dịch vụ. Vui lòng thử lại.';
     throw new CommercialServiceApiError(mappedMessage, response.status, errorCode);

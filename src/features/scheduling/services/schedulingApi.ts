@@ -4,6 +4,7 @@
  * with Idempotency-Key header and Bearer token.
  */
 
+import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 import { bodyRecord, messageForStatus, requestJson } from '@/lib/jsonRequest';
@@ -263,14 +264,14 @@ export async function createSchedulingRequest(
   }
 
   const detail =
-    (body.detail as string) ?? (body.message as string) ?? (body.title as string) ?? undefined;
+    vietnameseText(body.detail) ?? vietnameseText(body.message) ?? vietnameseText(body.title);
   const errorCode = (body.errorCode as string) ?? (body.code as string) ?? undefined;
   const rawErrors = body.errors as Record<string, string | string[]> | undefined;
   let fieldErrors: Record<string, string> | undefined;
 
   if (rawErrors && typeof rawErrors === 'object') {
     fieldErrors = Object.fromEntries(
-      Object.entries(rawErrors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+      Object.entries(rawErrors).map(([k, v]) => [k, vietnameseText(Array.isArray(v) ? v[0] : v) ?? 'Giá trị không hợp lệ.']),
     );
   }
 
@@ -618,11 +619,7 @@ async function mutateItinerary(
 
   const payload = bodyRecord(response.body);
   // The API puts the human-readable reason in `title` (ProblemDetails) and sometimes `detail`.
-  const detail = typeof payload.detail === 'string'
-    ? payload.detail
-    : typeof payload.title === 'string'
-      ? payload.title
-      : undefined;
+  const detail = vietnameseText(payload.detail) ?? vietnameseText(payload.title);
   const code = typeof payload.errorCode === 'string'
     ? payload.errorCode
     : typeof payload.code === 'string'

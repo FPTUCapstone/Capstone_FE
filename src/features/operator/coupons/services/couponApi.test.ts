@@ -136,7 +136,7 @@ describe('couponApi', () => {
       validToUtc: backendCoupon.validToUtc, applicableTourIds: [4],
     })).rejects.toMatchObject({
       status: 400,
-      fieldErrors: { Name: 'Name must not exceed 120 characters.' },
+      fieldErrors: { Name: 'Giá trị không hợp lệ.' },
     });
   });
 

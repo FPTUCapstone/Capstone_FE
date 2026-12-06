@@ -287,7 +287,7 @@ export function webRefresh(): Promise<WebAuthContext> {
 }
 async function restoreWebContext(revision: number): Promise<WebAuthContext> {
   const owner = AuthStorage.getSessionOwner();
-  const changed = () => ({ status: 409, code: 'SESSION_CHANGED', message: 'The account session changed.' } satisfies ApiError);
+  const changed = () => ({ status: 409, code: 'SESSION_CHANGED', message: 'Phiên tài khoản đã thay đổi.' } satisfies ApiError);
   if (AuthStorage.getCredentialRevision() !== revision) throw changed();
   let res: Response;
   try {
@@ -295,7 +295,7 @@ async function restoreWebContext(revision: number): Promise<WebAuthContext> {
   } catch {
     // Network/timeout is recoverable state, not proof of an invalid session:
     // an existing in-memory context must survive; the caller retries later.
-    throw { code: 'NETWORK', message: 'Session restore unavailable.', status: 0 } satisfies ApiError;
+    throw { code: 'NETWORK', message: 'Chưa khôi phục được phiên đăng nhập.', status: 0 } satisfies ApiError;
   }
   if (AuthStorage.getCredentialRevision() !== revision) throw changed();
   if (!res.ok) {
@@ -332,7 +332,7 @@ export async function webLogout(): Promise<void> {
     // restore, where an old scoped refresh cookie can otherwise survive logout.
     res = await fetch('/api/auth/session/logout', { method: 'POST', credentials: 'include' });
   } catch {
-    throw { code: 'NETWORK', message: 'Sign out unavailable.', status: 0 } satisfies ApiError;
+    throw { code: 'NETWORK', message: 'Chưa đăng xuất được.', status: 0 } satisfies ApiError;
   }
   if (!res.ok) return handleResponse<never>(res);
 }
@@ -388,7 +388,7 @@ export async function webChangePassword(data: WebChangePasswordRequest): Promise
       }),
     });
   } catch {
-    throw { code: 'NETWORK', message: 'Change password unavailable.', status: 0 } satisfies ApiError;
+    throw { code: 'NETWORK', message: 'Chưa đổi được mật khẩu.', status: 0 } satisfies ApiError;
   }
 
   if (!res.ok) {

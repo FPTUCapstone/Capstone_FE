@@ -1,5 +1,6 @@
 import type { ItineraryBookedServiceDto } from '../types/schedulingTypes';
 import { formatVietnamTime } from '../types/schedulingTypes';
+import { SERVICE_BOOKING_STATUS_LABELS } from '@/features/commercial-services/commercialServiceApi';
 
 const money = (amount: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(amount);
 
@@ -12,7 +13,7 @@ export function BookedServices({ services }: { services?: ItineraryBookedService
       {services.map(service => <li key={service.id} className="rounded-xl border border-[#DCE2DD] p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h3 className="font-semibold text-[#1C2928]">{service.serviceName}</h3>
-          <span className="rounded-full bg-[#E8F0EA] px-2 py-1 text-xs font-medium text-[#174B4A]">{service.status}</span>
+          <span className="rounded-full bg-[#E8F0EA] px-2 py-1 text-xs font-medium text-[#174B4A]">{SERVICE_BOOKING_STATUS_LABELS[service.status] ?? service.status}</span>
         </div>
         {service.serviceOption && <p className="mt-2 text-sm text-[#5B6E69]">{service.serviceOption}</p>}
         <dl className="mt-3 space-y-2 text-sm text-[#5B6E69]">

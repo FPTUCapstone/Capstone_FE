@@ -126,7 +126,7 @@ describe('TM-77 Web acceptance probes', () => {
     });
     await waitFor(() => expect(postCalls(api)).toHaveLength(1));
     await act(async () => fail(new Error('timeout synthetic')));
-    expect(screen.getByRole('alert').textContent).toContain('timeout synthetic');
+    expect(screen.getByRole('alert').textContent).toContain('Không thể xử lý yêu cầu lưu trú.');
     fireEvent.click(sendButton());
     await screen.findByText(/Yêu cầu #101/i);
     const [first, retry] = postCalls(api);
@@ -143,7 +143,7 @@ describe('TM-77 Web acceptance probes', () => {
     await screen.findByRole('heading', { name: facility.name });
     fillDates();
     fireEvent.click(sendButton());
-    await screen.findByText('timeout synthetic');
+    await screen.findByText('Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.');
     original.unmount();
     render(<StayDetail poiId={facility.poiId} itineraryId={9} />);
     await screen.findByRole('heading', { name: facility.name });
@@ -287,7 +287,7 @@ describe('TM-77 Web acceptance probes', () => {
     const refresh = vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
     try {
       render(<StayRequestList requestId={101} />);
-      expect((await screen.findByRole('link', { name: 'Đăng nhập Traveler' })).getAttribute('href'))
+      expect((await screen.findByRole('link', { name: 'Đăng nhập Du khách' })).getAttribute('href'))
         .toBe('/sign-in?returnUrl=%2Fstays%2Frequests%3FrequestId%3D101');
       expect(api).not.toHaveBeenCalled();
     } finally {
@@ -300,7 +300,7 @@ describe('TM-77 Web acceptance probes', () => {
     render(<StayRequestList requestId={101} />);
     await screen.findByText('traveler-a@example.test');
     act(() => AuthStorage.clear());
-    expect(screen.getByRole('link', { name: 'Đăng nhập Traveler' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Đăng nhập Du khách' })).toBeTruthy();
     expect(screen.queryByText('traveler-a@example.test')).toBeNull();
   });
 

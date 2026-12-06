@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useState, useEffect, useCallback } from 'react';
 import type { EmergencyTourImpactResponse } from '../types';
 import { getEmergencyImpact } from '../operatorEmergencyApi';
@@ -30,7 +31,7 @@ export function EmergencyImpactPanel({
       const data = await getEmergencyImpact(tourId, scheduleId);
       setImpact(data);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể tính toán tác động vận hành';
+      const msg = errorText(err, 'Không thể tính toán tác động vận hành');
       setError(msg);
     } finally {
       setLoading(false);
@@ -48,7 +49,7 @@ export function EmergencyImpactPanel({
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          const msg = err instanceof Error ? err.message : 'Không thể tính toán tác động vận hành';
+          const msg = errorText(err, 'Không thể tính toán tác động vận hành');
           setError(msg);
           setLoading(false);
         }

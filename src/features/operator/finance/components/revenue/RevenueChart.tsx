@@ -51,15 +51,15 @@ export function RevenueChart({ chartData }: RevenueChartProps) {
           <div className="flex items-center gap-3 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-xs bg-emerald-600 inline-block" />
-              Gross
+              Giá trị đặt tour
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-xs bg-[#174B4A] inline-block" />
-              Net
+              Thực nhận
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-xs bg-amber-500 inline-block" />
-              Commission
+              Hoa hồng
             </span>
           </div>
 
@@ -98,9 +98,9 @@ export function RevenueChart({ chartData }: RevenueChartProps) {
                 {/* Tooltip on hover */}
                 <div className="opacity-0 group-hover:opacity-100 pointer-events-none absolute top-2 z-20 transition-opacity bg-slate-900 text-white rounded-md px-2 py-1 text-[10px] whitespace-nowrap shadow-md">
                   <p className="font-bold">{pt.periodLabel}</p>
-                  <p>Gross: {formatVndCurrency(pt.grossRevenue)}</p>
-                  <p>Net: {formatVndCurrency(pt.netAmount)}</p>
-                  <p>Commission: {formatVndCurrency(pt.commission)}</p>
+                  <p>Giá trị đặt tour: {formatVndCurrency(pt.grossRevenue)}</p>
+                  <p>Thực nhận: {formatVndCurrency(pt.netAmount)}</p>
+                  <p>Hoa hồng: {formatVndCurrency(pt.commission)}</p>
                 </div>
 
                 {/* Bars group */}
@@ -109,19 +109,19 @@ export function RevenueChart({ chartData }: RevenueChartProps) {
                   <div
                     style={{ height: `${Math.max(4, grossHeightPct)}%` }}
                     className="w-4 rounded-t-sm bg-emerald-500 transition-all hover:bg-emerald-600"
-                    title={`Gross: ${formatVndCurrency(pt.grossRevenue)}`}
+                    title={`Giá trị đặt tour: ${formatVndCurrency(pt.grossRevenue)}`}
                   />
                   {/* Net Bar */}
                   <div
                     style={{ height: `${Math.max(4, netHeightPct)}%` }}
                     className="w-4 rounded-t-sm bg-[#174B4A] transition-all hover:bg-[#103B39]"
-                    title={`Net: ${formatVndCurrency(pt.netAmount)}`}
+                    title={`Thực nhận: ${formatVndCurrency(pt.netAmount)}`}
                   />
                   {/* Commission Bar */}
                   <div
                     style={{ height: `${Math.max(4, commHeightPct)}%` }}
                     className="w-3 rounded-t-sm bg-amber-400 transition-all hover:bg-amber-500"
-                    title={`Commission: ${formatVndCurrency(pt.commission)}`}
+                    title={`Hoa hồng: ${formatVndCurrency(pt.commission)}`}
                   />
                 </div>
 

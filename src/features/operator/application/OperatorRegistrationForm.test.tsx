@@ -19,14 +19,14 @@ vi.mock('./registerOperator', async (original) => ({
 }));
 
 function complete() {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Email Address' }), { target: { value: 'operator@example.com' } });
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password1!' } });
-  fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'Password1!' } });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Company Name' }), { target: { value: 'Travel Co' } });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Business Licence Number' }), { target: { value: '79-0123/2026/TCDL-GPLHQT' } });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Tax Code' }), { target: { value: '0101234567' } });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Contact Person' }), { target: { value: 'Operator Name' } });
-  fireEvent.change(screen.getByLabelText(/Business Licence \(required/), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Địa chỉ Email' }), { target: { value: 'operator@example.com' } });
+  fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Password1!' } });
+  fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), { target: { value: 'Password1!' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tên doanh nghiệp' }), { target: { value: 'Travel Co' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Số giấy phép kinh doanh' }), { target: { value: '79-0123/2026/TCDL-GPLHQT' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mã số thuế' }), { target: { value: '0101234567' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Người liên hệ' }), { target: { value: 'Operator Name' } });
+  fireEvent.change(screen.getByLabelText(/Giấy phép kinh doanh \(bắt buộc/), {
     target: { files: [new File(['%PDF-1'], 'licence.pdf', { type: 'application/pdf' })] },
   });
   fireEvent.click(screen.getByRole('checkbox'));
@@ -44,7 +44,7 @@ describe('OperatorRegistrationForm', () => {
 
   it('links existing applicants to email verification without submitting a new application', () => {
     render(<OperatorRegistrationForm />);
-    const link = screen.getByRole('link', { name: 'Continue email verification' });
+    const link = screen.getByRole('link', { name: 'Tiếp tục xác minh email' });
     expect(link.getAttribute('href')).toBe('/verify-account?flow=operator');
     expect(api.registerOperator).not.toHaveBeenCalled();
   });
@@ -52,22 +52,22 @@ describe('OperatorRegistrationForm', () => {
   it('blocks invalid files before creating a Firebase account', () => {
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.change(screen.getByLabelText(/Business Licence \(required/), {
+    fireEvent.change(screen.getByLabelText(/Giấy phép kinh doanh \(bắt buộc/), {
       target: { files: [new File(['bad'], 'bad.txt', { type: 'text/plain' })] },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    expect(screen.getByText('The uploaded file type is not supported or the file exceeds the size limit.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    expect(screen.getByText('Loại tệp không được hỗ trợ hoặc tệp vượt quá dung lượng cho phép.')).toBeDefined();
     expect(auth.createUserWithEmailAndPassword).not.toHaveBeenCalled();
   });
 
   it('accepts a valid extension when the browser leaves the file MIME empty', async () => {
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.change(screen.getByLabelText(/Business Licence \(required/), {
+    fireEvent.change(screen.getByLabelText(/Giấy phép kinh doanh \(bắt buộc/), {
       target: { files: [new File(['%PDF-1'], 'licence.PDF')] },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    await screen.findByText('Your application is under review.');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    await screen.findByText('Hồ sơ của bạn đang được xem xét.');
     expect(api.registerOperator).toHaveBeenCalledWith(expect.objectContaining({
       businessLicenseDocument: expect.objectContaining({ name: 'licence.PDF', type: '' }),
     }));
@@ -76,8 +76,8 @@ describe('OperatorRegistrationForm', () => {
   it('registers before emailing and does not auto-login', async () => {
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    await screen.findByText('Your application is under review.');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    await screen.findByText('Hồ sơ của bạn đang được xem xét.');
     expect(api.registerOperator).toHaveBeenCalledWith(expect.objectContaining({
       firebaseIdToken: 'token', email: 'operator@example.com', businessLicenseNo: '79-0123/2026/TCDL-GPLHQT',
       businessAddress: '', contactPhone: '',
@@ -91,21 +91,21 @@ describe('OperatorRegistrationForm', () => {
   it('blocks invalid tax code and travel licence before creating a Firebase identity', () => {
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Tax Code' }), { target: { value: 'TAX-1' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Business Licence Number' }), { target: { value: 'LIC-1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    expect(screen.getByText(/Tax Code must be 10 digits or 10 digits followed by a hyphen and 3 digits/)).toBeDefined();
-    expect(screen.getByText(/Travel Licence Number must follow/)).toBeDefined();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mã số thuế' }), { target: { value: 'TAX-1' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Số giấy phép kinh doanh' }), { target: { value: 'LIC-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    expect(screen.getByText(/Mã số thuế gồm 10 chữ số/)).toBeDefined();
+    expect(screen.getByText(/Số giấy phép lữ hành phải theo mẫu/)).toBeDefined();
     expect(auth.createUserWithEmailAndPassword).not.toHaveBeenCalled();
   });
 
   it('accepts a branch tax code with a domestic travel licence', async () => {
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Tax Code' }), { target: { value: '0315678901-001' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Business Licence Number' }), { target: { value: '01-0456/2025/SDL-GPLHND' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    await screen.findByText('Your application is under review.');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mã số thuế' }), { target: { value: '0315678901-001' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Số giấy phép kinh doanh' }), { target: { value: '01-0456/2025/SDL-GPLHND' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    await screen.findByText('Hồ sơ của bạn đang được xem xét.');
     expect(api.registerOperator).toHaveBeenCalledWith(expect.objectContaining({
       taxCode: '0315678901-001', businessLicenseNo: '01-0456/2025/SDL-GPLHND',
     }));
@@ -115,8 +115,8 @@ describe('OperatorRegistrationForm', () => {
     api.registerOperator.mockRejectedValue(new OperatorRegistrationError(409, 'MSG159', {}));
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    expect(await screen.findByText('This business licence number or tax code is already registered.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    expect(await screen.findByText('Số giấy phép kinh doanh hoặc mã số thuế này đã được đăng ký.')).toBeDefined();
     await waitFor(() => expect(auth.user.delete).toHaveBeenCalledOnce());
   });
 
@@ -124,8 +124,8 @@ describe('OperatorRegistrationForm', () => {
     api.registerOperator.mockRejectedValue(new OperatorRegistrationError(401, 'AUTH_TOKEN_INVALID', {}));
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    expect(await screen.findByText('Your registration session has expired. Please sign in with the same email and try again.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    expect(await screen.findByText('Phiên đăng ký đã hết hạn. Vui lòng đăng nhập bằng đúng email đó rồi thử lại.')).toBeDefined();
     expect(auth.user.delete).not.toHaveBeenCalled();
   });
 
@@ -135,12 +135,12 @@ describe('OperatorRegistrationForm', () => {
     });
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    await screen.findByText('TripMate is temporarily unable to process your request. Please check your connection and try again.');
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    await screen.findByText('TripMate tạm thời chưa xử lý được yêu cầu. Vui lòng kiểm tra kết nối rồi thử lại.');
     expect(auth.user.delete).not.toHaveBeenCalled();
-    expect((screen.getByRole('textbox', { name: 'Company Name' }) as HTMLInputElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    await screen.findByText('Your application is under review.');
+    expect((screen.getByRole('textbox', { name: 'Tên doanh nghiệp' }) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    await screen.findByText('Hồ sơ của bạn đang được xem xét.');
     expect(auth.createUserWithEmailAndPassword).toHaveBeenCalledOnce();
     expect(api.registerOperator).toHaveBeenCalledTimes(2);
   });
@@ -149,9 +149,9 @@ describe('OperatorRegistrationForm', () => {
     auth.sendEmailVerification.mockRejectedValue(new Error('mail unavailable'));
     render(<OperatorRegistrationForm />);
     complete();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
-    expect(await screen.findByText('Your application is under review.')).toBeDefined();
-    expect(await screen.findByText(/application was saved, but the verification email/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ' }));
+    expect(await screen.findByText('Hồ sơ của bạn đang được xem xét.')).toBeDefined();
+    expect(await screen.findByText(/Hồ sơ đã được lưu nhưng chưa gửi được email xác minh/)).toBeDefined();
     expect(api.registerOperator).toHaveBeenCalledOnce();
     expect(auth.user.delete).not.toHaveBeenCalled();
   });

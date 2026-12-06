@@ -6,8 +6,8 @@ import { PartnerWorkspaceLayout } from '@/features/operator/common/components/Pa
 import { OperatorDirectRefundCasePage } from '@/features/refunds/operator/OperatorDirectRefundCasePage';
 
 export const metadata: Metadata = {
-  title: 'Direct Refund | TripMate',
-  description: 'Upload transfer evidence and report bank transfer for a direct refund case.',
+  title: 'Hoàn tiền trực tiếp',
+  description: 'Tải chứng từ chuyển khoản và báo đã chuyển tiền cho hồ sơ hoàn tiền trực tiếp.',
 };
 
 export default async function OperatorDirectRefundPage({
@@ -21,8 +21,8 @@ export default async function OperatorDirectRefundPage({
   if (!Number.isSafeInteger(id) || id <= 0) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 text-center text-[#486581]">
-        <h1 className="text-xl font-bold text-[#8c1030]">Invalid case ID</h1>
-        <p className="mt-2 text-sm">A valid refund case ID is required.</p>
+        <h1 className="text-xl font-bold text-[#8c1030]">Mã hồ sơ không hợp lệ</h1>
+        <p className="mt-2 text-sm">Cần có mã hồ sơ hoàn tiền hợp lệ.</p>
       </main>
     );
   }

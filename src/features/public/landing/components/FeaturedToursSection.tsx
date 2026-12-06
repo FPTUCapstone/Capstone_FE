@@ -620,7 +620,7 @@ export function FeaturedToursSection() {
                 <div className="flex items-center gap-3">
                   <span className="material-symbols-outlined text-3xl text-teal-300">verified_user</span>
                   <div>
-                    <p className="text-xs font-bold text-white">Bảo chứng TripMate Escrow</p>
+                    <p className="text-xs font-bold text-white">Bảo chứng tạm giữ TripMate</p>
                     <p className="text-[11px] text-slate-300">
                       Thanh toán bảo đảm qua cổng đối tác • Hoàn tiền theo chính sách khi hủy chuyến do thời tiết
                     </p>

@@ -9,7 +9,7 @@ import { PageContentContainer } from '@/features/operator/common/components/Page
 const actions = [
   { href: '/partner/tours/new', icon: 'add_circle', title: 'Tạo gói tour', description: 'Tạo và gửi một gói tour mới để xét duyệt.', iconTone: 'bg-[#E8F0EA] text-[#103B39]' },
   { href: '/partner/bookings', icon: 'receipt_long', title: 'Quản lý đơn đặt chỗ', description: 'Theo dõi khách hàng và xử lý các yêu cầu đơn.', iconTone: 'bg-[#E8F0EA] text-[#174B4A]' },
-  { href: '/partner/revenue', icon: 'monitoring', title: 'Xem doanh thu', description: 'Theo dõi thanh toán thành công, hoàn tiền và commission.', iconTone: 'bg-[#F6EDE8] text-[#995436]' },
+  { href: '/partner/revenue', icon: 'monitoring', title: 'Xem doanh thu', description: 'Theo dõi thanh toán thành công, hoàn tiền và hoa hồng.', iconTone: 'bg-[#F6EDE8] text-[#995436]' },
 ];
 
 export function OperatorDashboard() {
@@ -20,7 +20,7 @@ export function OperatorDashboard() {
     <PartnerWorkspaceLayout activeTab="dashboard" operatorName={name}>
       <PageContentContainer>
         <PageHeader
-          eyebrow="TripMate Partner Workspace"
+          eyebrow="Khu vực Đối tác TripMate"
           title={`Chào ${name}`}
           description="Quản lý tour, đơn đặt chỗ và tình hình doanh thu của doanh nghiệp tại một nơi."
           actions={
@@ -63,7 +63,7 @@ export function OperatorDashboard() {
               ['Kết nối payOS', 'Thiết lập kênh nhận thanh toán của doanh nghiệp trước khi gửi tour xét duyệt.', '/partner/payment-settings', 'account_balance'],
               ['Hoa hồng & Thanh toán', 'Xem đối soát tháng và thanh toán hoa hồng cho TripMate.', '/partner/commission-statements', 'payments'],
               ['Gói tour', 'Quản lý danh sách tour, trạng thái xét duyệt và lịch khởi hành.', '/partner/tours', 'tour'],
-              ['Mã giảm giá', 'Tạo và quản lý ưu đãi dành cho khách hàng.', '/partner/coupons', 'confirmation_number'],
+              ['Mã ưu đãi', 'Tạo và quản lý ưu đãi dành cho khách hàng.', '/partner/coupons', 'confirmation_number'],
               ['Hồ sơ doanh nghiệp', 'Cập nhật thông tin hiển thị của doanh nghiệp.', '/partner/profile', 'domain'],
             ].map(([title, desc, href, icon]) => (
               <Link

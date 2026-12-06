@@ -52,7 +52,7 @@ it('is view-only on open even if sharing is enabled on the server; consent and a
   await open();
   expect(screen.getByRole('button', { name: 'Bắt đầu chia sẻ vị trí' }).hasAttribute('disabled')).toBe(true);
   expect(api.locate).not.toHaveBeenCalled(); expect(api.enable).not.toHaveBeenCalled();
-  expect(screen.getByText(/Các thành viên Traveler đang hoạt động/)).toBeTruthy();
+  expect(screen.getByText(/Các du khách đang hoạt động/)).toBeTruthy();
   cleanup(); await flush(); expect(api.clear).not.toHaveBeenCalled();
 });
 it('shows named active members and exact coordinates, omitting old, future and unknown-member fixes', async () => {
@@ -157,7 +157,7 @@ it('stops on a server session conflict instead of silently enabling a new sessio
 });
 it('discards coordinates on read failure and allows a manual refresh', async () => {
   api.locations.mockRejectedValueOnce(new Error('offline')); await open();
-  expect(screen.getByRole('alert').textContent).toContain('offline');
+  expect(screen.getByRole('alert').textContent).toContain('Không thể kết nối máy chủ.');
   fireEvent.click(screen.getByRole('button', { name: 'Làm mới' })); await flush();
   expect(screen.queryByRole('alert')).toBeNull(); expect(screen.getByText('Chưa có vị trí mới được chia sẻ.')).toBeTruthy();
 });

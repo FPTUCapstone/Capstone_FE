@@ -1,3 +1,4 @@
+import { errorText } from '@/lib/vietnameseText';
 import React, { useState } from 'react';
 import type { WeatherSafetyReview } from '../types';
 
@@ -77,7 +78,7 @@ export function AcknowledgeReviewForm({
       const payload = instructions.trim().length > 0 ? instructions.trim() : null;
       await onAcknowledge(payload);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Lỗi khi gửi xác nhận';
+      const msg = errorText(err, 'Lỗi khi gửi xác nhận');
       setError(msg);
     } finally {
       setSubmitting(false);
@@ -118,7 +119,7 @@ export function AcknowledgeReviewForm({
           Ghi chú xác nhận nội bộ
         </label>
         <p id="immediate-instructions-help" className="mb-1.5 text-[11px] text-[#5B6E69]">
-          Ghi chú này chỉ lưu cho đơn vị điều hành, không gửi cho du khách. Chỉ dẫn an toàn cho du khách được nhập khi hủy hoặc dừng tour.
+          Ghi chú này chỉ lưu cho đơn vị tổ chức tour, không gửi cho du khách. Chỉ dẫn an toàn cho du khách được nhập khi hủy hoặc dừng tour.
         </p>
         <textarea
           id="immediate-instructions"

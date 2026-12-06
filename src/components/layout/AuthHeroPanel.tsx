@@ -5,7 +5,7 @@ const featureCards = [
   {
     icon: "route",
     title: "Lịch trình thông minh",
-    desc: "CSP Engine tối ưu giờ đi",
+    desc: "Thuật toán tối ưu giờ đi",
     iconBg: "bg-brand-teal/30",
     position: "top-0 left-0 animate-float-1",
   },
@@ -27,7 +27,7 @@ const featureCards = [
 
 const stats = [
   { value: "120+", label: "Điểm đến nổi bật", color: "text-teal-300" },
-  { value: "15K+", label: "Traveler đang dùng", color: "text-teal-300" },
+  { value: "15K+", label: "Du khách đang dùng", color: "text-teal-300" },
   { value: "4.9★", label: "Đánh giá trung bình", color: "text-brand-coral" },
 ];
 

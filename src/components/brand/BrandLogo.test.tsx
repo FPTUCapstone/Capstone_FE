@@ -14,7 +14,7 @@ describe('BrandLogo component', () => {
 
   it('renders partner context label correctly', () => {
     render(<BrandLogo context="partner" />);
-    expect(screen.getByText('TripMate Partner')).not.toBeNull();
+    expect(screen.getByText('Đối tác TripMate')).not.toBeNull();
   });
 
   it('renders admin context label correctly', () => {

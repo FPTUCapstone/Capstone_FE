@@ -132,7 +132,7 @@ describe('PoiMapboxView', () => {
     render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} />);
 
     expect(screen.getByText('Bản đồ địa lý chưa khả dụng')).toBeTruthy();
-    expect(screen.getByText(/Chưa cấu hình Mapbox Access Token/i)).toBeTruthy();
+    expect(screen.getByText(/Chưa cấu hình khóa bản đồ Mapbox/i)).toBeTruthy();
   });
 
   it('renders selected POI floating preview card with correct information and detail link', () => {

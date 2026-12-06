@@ -10,6 +10,7 @@ import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigat
 import { isBookingDemoAllowedInCurrentEnv } from '@/features/bookings/services/bookingApi';
 import { ROUTES } from '@/lib/routes';
 import { CheckoutResultView } from './CheckoutResultView';
+import { roleLabel } from '@/lib/displayLabels';
 
 function configuredAppOrigin(): string | null {
   const configuredUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -116,15 +117,15 @@ export function CheckoutResultPage() {
               Tài khoản không thuộc phạm vi Giao dịch Du khách
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed mb-6">
-              Kết quả giao dịch tour chỉ áp dụng cho tài khoản Du khách (Traveler). Bạn hiện đang
-              đăng nhập với vai trò <strong className="text-slate-900">{context.role}</strong>.
+              Kết quả giao dịch tour chỉ áp dụng cho tài khoản Du khách. Bạn hiện đang
+              đăng nhập với vai trò <strong className="text-slate-900">{roleLabel(context.role)}</strong>.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
                 href={getRoleWorkspaceDestination(context)}
                 className="rounded-xl bg-[#103B39] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#174B4A] transition"
               >
-                Về Không gian làm việc ({context.role})
+                Về Không gian làm việc ({roleLabel(context.role)})
               </Link>
               <Link
                 href={ROUTES.home}

@@ -11,6 +11,8 @@ import { getTourDetail, isTourDemoAllowedInCurrentEnv } from '@/features/public/
 import type { TourDetailDto } from '@/features/public/tours/types/tour';
 import { ROUTES } from '@/lib/routes';
 import { TourBookingView } from './TourBookingView';
+import { roleLabel } from '@/lib/displayLabels';
+import { errorText } from '@/lib/vietnameseText';
 
 interface TourBookingPageProps {
   id: string;
@@ -72,7 +74,7 @@ function TourBookingContent({ id }: TourBookingPageProps) {
       })
       .catch((err: unknown) => {
         if (!isMounted) return;
-        const msg = err instanceof Error ? err.message : 'Không thể tải chi tiết gói tour.';
+        const msg = errorText(err, 'Không thể tải chi tiết gói tour.');
         setErrorNotice(msg);
       })
       .finally(() => {
@@ -136,15 +138,15 @@ function TourBookingContent({ id }: TourBookingPageProps) {
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed mb-6">
               Tính năng Đặt tour và Vé điện tử (UC-27, UC-28, UC-29) chỉ dành riêng cho tài khoản
-              Du khách (Traveler). Bạn hiện đang đăng nhập với vai trò{' '}
-              <strong className="text-slate-900">{context.role}</strong>.
+              Du khách. Bạn hiện đang đăng nhập với vai trò{' '}
+              <strong className="text-slate-900">{roleLabel(context.role)}</strong>.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
                 href={getRoleWorkspaceDestination(context)}
                 className="rounded-xl bg-[#103B39] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#174B4A] transition"
               >
-                Về Không gian làm việc ({context.role})
+                Về Không gian làm việc ({roleLabel(context.role)})
               </Link>
               <Link
                 href={ROUTES.home}

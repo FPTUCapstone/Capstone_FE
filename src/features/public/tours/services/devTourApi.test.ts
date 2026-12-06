@@ -38,7 +38,7 @@ describe('development search transport contract', () => {
 
   it('does not turn dependency errors into empty results or expose raw details', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ errorCode: 'DevSearch.IndexIncomplete', detail: 'private-secret' }, { status: 503 })));
-    await expect(searchDevTours(new URLSearchParams())).rejects.toThrow(/missing|stale/i);
+    await expect(searchDevTours(new URLSearchParams())).rejects.toThrow(/bị thiếu|đã cũ/i);
     await expect(searchDevTours(new URLSearchParams())).rejects.not.toThrow(/private-secret/);
   });
 

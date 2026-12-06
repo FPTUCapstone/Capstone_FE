@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React from 'react';
 import {
   evaluateItineraryWarningsPreview,
@@ -173,9 +174,7 @@ export function useTourItineraryWarnings(
           forRetryToken: retryToken,
           warnings: [],
           checkError:
-            error instanceof Error && error.message.trim()
-              ? error.message
-              : 'Chưa thể kiểm tra thời gian di chuyển. Vui lòng thử lại.',
+            errorText(error, 'Chưa thể kiểm tra thời gian di chuyển. Vui lòng thử lại.'),
         });
       }
     }, 350);

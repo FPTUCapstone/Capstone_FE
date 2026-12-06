@@ -11,6 +11,7 @@ import { ROUTES } from '@/lib/routes';
 
 import type { TicketKey } from '../services/ticketClient';
 import { BookingTicketView } from './BookingTicketView';
+import { roleLabel } from '@/lib/displayLabels';
 
 interface BookingTicketPageProps {
   /** `ticketId` from Trip History, `bookingId` from the payment result (UC-29 W3). */
@@ -69,15 +70,15 @@ export function BookingTicketPage({ ticketKey }: BookingTicketPageProps) {
               Tài khoản không thuộc phạm vi Vé điện tử Du khách
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed mb-6">
-              Vé điện tử QR chỉ hiển thị cho tài khoản Du khách (Traveler). Bạn hiện đang
-              đăng nhập với vai trò <strong className="text-slate-900">{context.role}</strong>.
+              Vé điện tử QR chỉ hiển thị cho tài khoản Du khách. Bạn hiện đang
+              đăng nhập với vai trò <strong className="text-slate-900">{roleLabel(context.role)}</strong>.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
                 href={getRoleWorkspaceDestination(context)}
                 className="rounded-xl bg-[#103B39] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#174B4A] transition"
               >
-                Về Không gian làm việc ({context.role})
+                Về Không gian làm việc ({roleLabel(context.role)})
               </Link>
               <Link
                 href={ROUTES.home}

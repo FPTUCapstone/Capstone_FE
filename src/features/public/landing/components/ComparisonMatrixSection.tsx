@@ -35,7 +35,7 @@ export function ComparisonMatrixSection() {
                   <th className="p-4 sm:p-5 font-black text-sm text-[#103B39] bg-teal-50/70 border-x border-teal-100">
                     <div className="flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-lg">star</span>
-                      <span>TripMate Platform</span>
+                      <span>Nền tảng TripMate</span>
                     </div>
                   </th>
                   <th className="p-4 sm:p-5 font-bold text-slate-500">Google Maps</th>

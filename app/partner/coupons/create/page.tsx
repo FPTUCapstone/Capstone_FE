@@ -5,7 +5,7 @@ import { PageContentContainer } from '@/features/operator/common/components/Page
 import { PartnerWorkspaceLayout } from '@/features/operator/common/components/PartnerWorkspaceLayout';
 import { CreateCouponForm } from '@/features/operator/coupons/components/CreateCouponForm';
 
-export const metadata: Metadata = { title: 'Create coupon' };
+export const metadata: Metadata = { title: 'Tạo mã ưu đãi' };
 
 export default function CreateCouponPage() {
   return (

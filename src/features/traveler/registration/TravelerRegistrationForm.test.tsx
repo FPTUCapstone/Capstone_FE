@@ -118,7 +118,7 @@ describe('TravelerRegistrationForm', () => {
 
     completeForm('A'.repeat(151));
 
-    expect(await screen.findByText('Full name must not exceed 150 characters.')).toBeDefined();
+    expect(await screen.findByText('Họ tên không được vượt quá 150 ký tự.')).toBeDefined();
     expect(authMocks.createUserWithEmailAndPassword).not.toHaveBeenCalled();
   });
 
@@ -282,7 +282,7 @@ describe('TravelerRegistrationForm', () => {
       expect(firebaseUserMocks.delete).toHaveBeenCalledOnce();
     });
     expect(apiMocks.registerTraveler).not.toHaveBeenCalled();
-    expect(await screen.findByText('Registration failed. Please try again.')).toBeDefined();
+    expect(await screen.findByText('Đăng ký không thành công. Vui lòng thử lại.')).toBeDefined();
     expect(screen.queryByText('token acquisition failed')).toBeNull();
   });
 
@@ -292,7 +292,7 @@ describe('TravelerRegistrationForm', () => {
 
     completeForm('Traveler Name');
 
-    expect(await screen.findByText('Registration failed. Please try again.')).toBeDefined();
+    expect(await screen.findByText('Đăng ký không thành công. Vui lòng thử lại.')).toBeDefined();
     expect(firebaseUserMocks.delete).not.toHaveBeenCalled();
     expect(screen.queryByText('Failed to fetch internal endpoint')).toBeNull();
   });
@@ -347,7 +347,7 @@ describe('TravelerRegistrationForm', () => {
 
     completeForm('Traveler Name');
 
-    expect(await screen.findByText('Registration failed. Please try again.')).toBeDefined();
+    expect(await screen.findByText('Đăng ký không thành công. Vui lòng thử lại.')).toBeDefined();
     expect(screen.queryByText('Firebase internal implementation detail')).toBeNull();
   });
 });

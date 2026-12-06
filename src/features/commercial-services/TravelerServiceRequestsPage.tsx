@@ -20,6 +20,7 @@ import {
   type TravelerServiceBookingItem,
 } from './commercialServiceApi';
 import { TravelServicesTabs } from './TravelServicesTabs';
+import { errorText } from '@/lib/vietnameseText';
 
 const SURFACE_CARD =
   'rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]';
@@ -91,7 +92,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted) {
-          setError(err.message);
+          setError(errorText(err, 'Không thể tải danh sách yêu cầu. Vui lòng thử lại.'));
           setLoading(false);
         }
       });
@@ -114,7 +115,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
       });
       setHasMore(next.length === 20);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải thêm yêu cầu.');
+      setError(errorText(err, 'Không thể tải thêm yêu cầu.'));
     } finally {
       setLoadingMore(false);
     }
@@ -130,7 +131,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
         prev.map((row) => (row.id === item.id ? { ...row, status: 'Cancelled' } : row))
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể hủy yêu cầu. Vui lòng tải lại.');
+      setError(errorText(err, 'Không thể hủy yêu cầu. Vui lòng tải lại.'));
     } finally {
       setCancellingId(null);
     }
@@ -195,7 +196,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
               return (
                 <div className="space-y-3 rounded-2xl border border-[#FDE68A] bg-[#FEF3E2] p-5 text-sm font-semibold text-[#92400E]">
                   <p>
-                    Khu vực này dành cho tài khoản Du khách (Traveler). Bạn đang đăng nhập với vai trò{' '}
+                    Khu vực này dành cho tài khoản Du khách. Bạn đang đăng nhập với vai trò{' '}
                     <strong>{getRoleDisplayLabel(context.role)}</strong>.
                   </p>
                   {workspaceAction && (

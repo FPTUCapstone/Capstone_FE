@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -56,7 +57,7 @@ function EditTourContent() {
             return;
           }
           setErrorMessage(
-            err instanceof Error ? err.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE
+            errorText(err, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE)
           );
         }
       } finally {

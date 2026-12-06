@@ -30,7 +30,7 @@ export function DevTourFilterBar({ filters, categories, onApply, onReset }: Prop
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Development tour filters" className="mb-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
+    <form onSubmit={submit} noValidate aria-label="Bộ lọc tour (môi trường phát triển)" className="mb-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {FIELDS.map(([key, type]) => (
           <label key={key} className="text-sm font-semibold text-slate-700">

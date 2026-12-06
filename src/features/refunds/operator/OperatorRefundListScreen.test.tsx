@@ -36,8 +36,8 @@ describe('OperatorRefundListScreen', () => {
   it('opens a direct refund case using its case ID', async () => {
     render(<OperatorRefundListScreen />);
     await screen.findByRole('link', { name: 'BK-20261022-00042' });
-    fireEvent.change(screen.getByPlaceholderText('Case ID'), { target: { value: '42' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.change(screen.getByPlaceholderText('Mã hồ sơ'), { target: { value: '42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mở' }));
     expect(routerPush).toHaveBeenCalledWith('/partner/refunds/direct/42');
   });
 
@@ -45,25 +45,25 @@ describe('OperatorRefundListScreen', () => {
     render(<OperatorRefundListScreen />);
     const link = await screen.findByRole('link', { name: 'BK-20261022-00042' });
     expect(link.getAttribute('href')).toBe('/partner/refunds/501');
-    expect(screen.getByText('Awaiting your confirmation')).toBeTruthy();
+    expect(screen.getByText('Chờ bạn xác nhận')).toBeTruthy();
   });
 
   it('shows the empty state when there are no refund requests', async () => {
     vi.mocked(fetchOperatorRefunds).mockResolvedValue({ pageNumber: 1, pageSize: 20, totalCount: 0, items: [] });
     render(<OperatorRefundListScreen />);
-    expect(await screen.findByText('No refund requests to show.')).toBeTruthy();
+    expect(await screen.findByText('Chưa có yêu cầu hoàn tiền nào.')).toBeTruthy();
   });
 
   it('shows access denied on 403', async () => {
     vi.mocked(fetchOperatorRefunds).mockRejectedValue(new RefundsOperatorError(403, undefined, 'Denied'));
     render(<OperatorRefundListScreen />);
-    expect(await screen.findByText('You do not have permission to access this function.')).toBeTruthy();
+    expect(await screen.findByText('Bạn không có quyền sử dụng chức năng này.')).toBeTruthy();
   });
 
   it('offers a retry that re-fetches after a load failure', async () => {
     vi.mocked(fetchOperatorRefunds).mockRejectedValueOnce(new RefundsOperatorError(503, undefined, 'Down'));
     render(<OperatorRefundListScreen />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(fetchOperatorRefunds).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole('link', { name: 'BK-20261022-00042' })).toBeTruthy();
   });
@@ -71,7 +71,7 @@ describe('OperatorRefundListScreen', () => {
   it('requests the next page', async () => {
     vi.mocked(fetchOperatorRefunds).mockResolvedValue({ pageNumber: 1, pageSize: 20, totalCount: 45, items: [item] });
     render(<OperatorRefundListScreen />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(fetchOperatorRefunds).toHaveBeenLastCalledWith(2, 20, expect.anything()));
   });
 });

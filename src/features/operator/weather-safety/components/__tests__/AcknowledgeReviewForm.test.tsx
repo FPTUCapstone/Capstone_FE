@@ -72,7 +72,7 @@ describe('AcknowledgeReviewForm', () => {
 
     const note = screen.getByLabelText('Ghi chú xác nhận nội bộ');
     expect(document.getElementById(note.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Ghi chú này chỉ lưu cho đơn vị điều hành, không gửi cho du khách. Chỉ dẫn an toàn cho du khách được nhập khi hủy hoặc dừng tour.'
+      'Ghi chú này chỉ lưu cho đơn vị tổ chức tour, không gửi cho du khách. Chỉ dẫn an toàn cho du khách được nhập khi hủy hoặc dừng tour.'
     );
     expect(screen.queryByText(/Chỉ dẫn tức thời/i)).toBeNull();
 

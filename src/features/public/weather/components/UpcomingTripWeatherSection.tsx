@@ -59,9 +59,9 @@ function formatWarningTimeRange(
 function getReviewStatusSentence(reviewStatus: string): string | null {
   switch (reviewStatus) {
     case 'PendingAcknowledgement':
-      return 'Nhà điều hành đang xem xét.';
+      return 'Đơn vị tổ chức tour đang xem xét.';
     case 'Acknowledged':
-      return 'Nhà điều hành đã xác nhận.';
+      return 'Đơn vị tổ chức tour đã xác nhận.';
     case 'Escalated':
       return 'Đội hỗ trợ TripMate đang xử lý.';
     default:
@@ -135,7 +135,7 @@ export function UpcomingTripWeatherSection({
                   href={ROUTES.bookingTicket(trip.bookingId)}
                   className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-4 py-2 text-xs font-bold text-[#103B39] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
                 >
-                  Xem booking →
+                  Xem đơn đặt tour →
                 </Link>
               </div>
             );

@@ -135,6 +135,6 @@ describe('OperatorProfilePage Component (Workspace integration & states)', () =>
       expect(screen.getAllByText(/Han River Travel Co., Ltd/i).length).toBeGreaterThan(0);
     });
 
-    expect(screen.getByText(/DEMO ONLY/i)).toBeDefined();
+    expect(screen.getByText(/CHỈ DÙNG THỬ/i)).toBeDefined();
   });
 });

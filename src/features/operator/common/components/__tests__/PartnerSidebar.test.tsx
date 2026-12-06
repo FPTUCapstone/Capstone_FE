@@ -15,7 +15,7 @@ describe('PartnerSidebar', () => {
 
     expect(screen.getByRole('link', { name: /Bảng điều khiển/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /Gói tour/i })).toBeDefined();
-    expect(screen.getByRole('link', { name: /Mã giảm giá/i })).toBeDefined();
+    expect(screen.getByRole('link', { name: /Mã ưu đãi/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /Đơn đặt chỗ/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /Doanh thu/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /Hoa hồng & Thanh toán/i })).toBeDefined();
@@ -69,7 +69,7 @@ describe('PartnerSidebar', () => {
     render(<PartnerSidebar activeTab="dashboard" isDemo={true} />);
 
     expect(screen.getByRole('link', { name: /Gói tour/i }).getAttribute('href')).toBe('/partner/tours?demo=1');
-    expect(screen.getByRole('link', { name: /Mã giảm giá/i }).getAttribute('href')).toBe('/partner/coupons?demo=1');
+    expect(screen.getByRole('link', { name: /Mã ưu đãi/i }).getAttribute('href')).toBe('/partner/coupons?demo=1');
     expect(screen.getByRole('link', { name: /Đơn đặt chỗ/i }).getAttribute('href')).toBe('/partner/bookings?demo=1');
     expect(screen.getByRole('link', { name: /Doanh thu/i }).getAttribute('href')).toBe('/partner/revenue?demo=1');
     expect(screen.getByRole('link', { name: /Hoa hồng & Thanh toán/i }).getAttribute('href')).toBe('/partner/commission-statements?demo=1');
@@ -79,7 +79,7 @@ describe('PartnerSidebar', () => {
     render(<PartnerSidebar activeTab="dashboard" isDemo={false} />);
 
     expect(screen.getByRole('link', { name: /Gói tour/i }).getAttribute('href')).toBe('/partner/tours');
-    expect(screen.getByRole('link', { name: /Mã giảm giá/i }).getAttribute('href')).toBe('/partner/coupons');
+    expect(screen.getByRole('link', { name: /Mã ưu đãi/i }).getAttribute('href')).toBe('/partner/coupons');
     expect(screen.getByRole('link', { name: /Đơn đặt chỗ/i }).getAttribute('href')).toBe('/partner/bookings');
     expect(screen.getByRole('link', { name: /Doanh thu/i }).getAttribute('href')).toBe('/partner/revenue');
     expect(screen.getByRole('link', { name: /Hoa hồng & Thanh toán/i }).getAttribute('href')).toBe('/partner/commission-statements');

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
+import { errorText } from '@/lib/vietnameseText';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 export interface PoiDetailMapboxViewProps {
@@ -54,7 +55,7 @@ export function PoiDetailMapboxView({
   if (!validCoordinates) {
     staticError = 'Tọa độ địa lý của địa điểm này chưa hợp lệ hoặc đang cập nhật.';
   } else if (!isMapboxConfigured) {
-    staticError = 'Chưa cấu hình Mapbox Access Token. Bản đồ địa lý tạm thời không khả dụng.';
+    staticError = 'Chưa cấu hình khóa bản đồ Mapbox. Bản đồ địa lý tạm thời không khả dụng.';
   } else if (!isSupported) {
     staticError = 'Trình duyệt hoặc môi trường hiện tại không hỗ trợ WebGL.';
   }
@@ -145,7 +146,7 @@ export function PoiDetailMapboxView({
         markerRef.current = null;
       };
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Lỗi khởi tạo bản đồ';
+      const message = errorText(err, 'Lỗi khởi tạo bản đồ');
       queueMicrotask(() => {
         setRuntimeError(`Không thể khởi tạo bản đồ Mapbox: ${message}`);
       });

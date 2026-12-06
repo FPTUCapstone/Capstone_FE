@@ -193,7 +193,7 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
 
     render(<ProviderStays />);
 
-    expect(await screen.findByText('Hotel Operator')).toBeDefined();
+    expect(await screen.findByText('Đối tác lưu trú')).toBeDefined();
     expect(await screen.findByText('Trần Ngọc Mai')).toBeDefined();
 
     fireEvent.change(screen.getByLabelText(/Nội dung phản hồi hoặc lý do từ chối/i), {
@@ -212,6 +212,6 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
     });
 
     fireEvent.click(screen.getByRole('tab', { name: /Hồ sơ cơ sở lưu trú/i }));
-    expect(await screen.findByText('Đã được Staff xác minh')).toBeDefined();
+    expect(await screen.findByText('Đã được nhân viên xác minh')).toBeDefined();
   });
 });

@@ -512,7 +512,7 @@ describe('operatorBookingService', () => {
       const previewEligible = calculateDemoBookingRefundPreview(paidEligible);
       expect(previewEligible.eligible).toBe(true);
       expect(previewEligible.refundableAmount).toBe(5600000);
-      expect(previewEligible.policyApplied).toContain('Demo');
+      expect(previewEligible.policyApplied).toContain('Bản thử');
 
       const unpaid = toDemoDetailView(INITIAL_DEMO_BOOKINGS[2]);
       const previewUnpaid = calculateDemoBookingRefundPreview(unpaid);

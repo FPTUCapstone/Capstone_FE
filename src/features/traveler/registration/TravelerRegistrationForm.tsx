@@ -48,15 +48,15 @@ function validateForm(fields: {
   if (!trimmedName) {
     e.fullName = 'Vui lòng nhập họ tên.';
   } else if (/\d/.test(trimmedName)) {
-    e.fullName = 'Full name cannot contain digits.';
+    e.fullName = 'Họ tên không được chứa chữ số.';
   } else if (/[^\p{L}\p{Zs}]/u.test(trimmedName)) {
-    e.fullName = 'Full name can only contain letters and spaces.';
+    e.fullName = 'Họ tên chỉ được gồm chữ cái và khoảng trắng.';
   } else {
     const normalizedName = trimmedName.replace(/\s+/g, ' ');
     if (normalizedName.length < 2) {
-      e.fullName = 'Full name must be at least 2 characters.';
+      e.fullName = 'Họ tên phải có ít nhất 2 ký tự.';
     } else if (normalizedName.length > 150) {
-      e.fullName = 'Full name must not exceed 150 characters.';
+      e.fullName = 'Họ tên không được vượt quá 150 ký tự.';
     }
   }
 
@@ -236,7 +236,7 @@ export function TravelerRegistrationForm() {
             tone: 'error',
             message: mapFirebaseAuthError(
               firebaseErr,
-              'Registration failed. Please try again.',
+              'Đăng ký không thành công. Vui lòng thử lại.',
             ),
           });
         }
@@ -253,7 +253,7 @@ export function TravelerRegistrationForm() {
           setFeedback({ tone: 'error', message: getApiErrorMessage(err) });
         }
       } else {
-        setFeedback({ tone: 'error', message: 'Registration failed. Please try again.' });
+        setFeedback({ tone: 'error', message: 'Đăng ký không thành công. Vui lòng thử lại.' });
       }
     } finally {
       setLoading(false);
@@ -287,7 +287,7 @@ export function TravelerRegistrationForm() {
         setFeedback(null);
         return;
       }
-      const fallback = 'Google authentication failed. Please try again.';
+      const fallback = 'Xác thực Google không thành công. Vui lòng thử lại.';
       setFeedback({
         tone: 'error',
         message: isApiError(err)
@@ -305,12 +305,12 @@ export function TravelerRegistrationForm() {
     <div>
       {/* Legal modals */}
       {legalModal === 'terms' && (
-        <LegalModal title="Terms of Service" onClose={() => setLegalModal(null)}>
+        <LegalModal title="Điều khoản dịch vụ" onClose={() => setLegalModal(null)}>
           <TermsContent />
         </LegalModal>
       )}
       {legalModal === 'privacy' && (
-        <LegalModal title="Privacy Policy" onClose={() => setLegalModal(null)}>
+        <LegalModal title="Chính sách bảo mật" onClose={() => setLegalModal(null)}>
           <PrivacyContent />
         </LegalModal>
       )}
@@ -320,7 +320,7 @@ export function TravelerRegistrationForm() {
         {/* Header */}
         <div className="mb-6 sm:mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">
-            Tạo tài khoản Traveler
+            Tạo tài khoản Du khách
           </h2>
           <p className="text-sm text-brand-textSecondary leading-relaxed">
             Lên lịch trình thông minh &amp; khám phá trọn vẹn chuyến đi

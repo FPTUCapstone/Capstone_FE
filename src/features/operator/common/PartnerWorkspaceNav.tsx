@@ -45,7 +45,7 @@ const WORKSPACE_NAV_ITEMS: NavItem[] = [
   },
   {
     key: 'coupons',
-    label: 'Mã giảm giá',
+    label: 'Mã ưu đãi',
     icon: 'confirmation_number',
     href: '/partner/coupons',
   },
@@ -133,7 +133,7 @@ export function PartnerWorkspaceNav({
               {mobileOpen ? 'close' : 'menu'}
             </span>
           </button>
-          <Link href={ROUTES.partner.dashboard} aria-label="TripMate Partner Dashboard">
+          <Link href={ROUTES.partner.dashboard} aria-label="Bảng điều khiển Đối tác TripMate">
             <BrandLogo context="partner" size={20} />
           </Link>
         </div>
@@ -166,7 +166,7 @@ export function PartnerWorkspaceNav({
       >
         {/* Brand Header */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-800 px-5">
-          <Link href={ROUTES.partner.dashboard} aria-label="TripMate Partner">
+          <Link href={ROUTES.partner.dashboard} aria-label="Đối tác TripMate">
             <BrandLogo context="partner" inverse size={22} />
           </Link>
           <button
@@ -310,7 +310,7 @@ export function PartnerWorkspaceNav({
                 <p className="truncate text-xs font-bold text-white">
                   {operatorName || 'Đối tác lữ hành'}
                 </p>
-                <p className="truncate text-[10px] text-slate-400">Tour Operator</p>
+                <p className="truncate text-[10px] text-slate-400">Đơn vị tổ chức tour</p>
               </div>
             </div>
             <LogoutButton />

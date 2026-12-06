@@ -91,7 +91,7 @@ describe('PublicSignInForm production sign-in route', () => {
       password: ' unchanged ',
     }));
     expect(await screen.findByText(
-      'A fresh verification link has been sent to your email. Please check your inbox.',
+      'Đã gửi liên kết xác minh mới tới email của bạn. Vui lòng kiểm tra hộp thư.',
     )).toBeDefined();
   });
 });

@@ -366,7 +366,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
       </div>
 
       {/* Slim 3-Step Stepper */}
-      <ol className="relative mb-6 grid grid-cols-3 items-start" aria-label="Password recovery progress">
+      <ol className="relative mb-6 grid grid-cols-3 items-start" aria-label="Tiến trình khôi phục mật khẩu">
         <div
           className="pointer-events-none absolute top-3 right-[16.666%] left-[16.666%] h-px bg-brand-border"
           aria-hidden="true"
@@ -573,7 +573,7 @@ export function PasswordRecoveryFlow({ admin = false }: PasswordRecoveryFlowProp
               onChange={(event) => setPassword(event.target.value)}
             />
 
-            <div className="mt-2 space-y-2" aria-label="Password strength requirements">
+            <div className="mt-2 space-y-2" aria-label="Yêu cầu về độ mạnh của mật khẩu">
               <div className="grid grid-cols-4 gap-1" aria-hidden="true">
                 {[0, 1, 2, 3].map((segment) => (
                   <span

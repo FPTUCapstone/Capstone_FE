@@ -51,11 +51,11 @@ function validate(values: Values, licence: File | null, supporting: File[], agre
   if (values.taxCode.trim() && !/^[0-9]{10}(?:-[0-9]{3})?$/.test(values.taxCode.trim())) errors.taxCode = operatorMessages.OPERATOR_TAX_CODE_INVALID;
   if (values.licenceNumber.trim() && !/^[0-9]{2}-[0-9]+\/[0-9]{4}\/(?:TCDL-GPLHQT|SDL-GPLHND)$/.test(values.licenceNumber.trim())) errors.licenceNumber = operatorMessages.OPERATOR_TRAVEL_LICENSE_INVALID;
   for (const [key, limit] of [['companyName', 200], ['licenceNumber', 100], ['taxCode', 50], ['contactPerson', 150], ['businessAddress', 300]] as const) {
-    if (values[key].trim().length > limit) errors[key] = `This field must not exceed ${limit} characters.`;
+    if (values[key].trim().length > limit) errors[key] = `Thông tin này không được vượt quá ${limit} ký tự.`;
   }
   if (!licence) errors.businessLicenseDocument = operatorMessages.MSG157;
   else if (!validFile(licence)) errors.businessLicenseDocument = operatorMessages.MSG158;
-  if (supporting.length > 5) errors.supportingDocuments = 'No more than five supporting documents are allowed.';
+  if (supporting.length > 5) errors.supportingDocuments = 'Chỉ được tải lên tối đa 5 giấy tờ bổ sung.';
   else if (supporting.some((file) => !validFile(file))) errors.supportingDocuments = operatorMessages.MSG158;
   if (!agreements) errors.agreements = operatorMessages.MSG_TOS;
   return errors;
@@ -90,7 +90,7 @@ export function OperatorRegistrationForm() {
     if (Object.keys(nextErrors).length || !licence) return;
     const email = values.email.trim().toLowerCase();
     if (retryUser.current && retryEmail.current !== email) {
-      setFeedback('Finish or recover the previous registration before using a different email.');
+      setFeedback('Vui lòng hoàn tất hoặc khôi phục lần đăng ký trước rồi mới dùng email khác.');
       return;
     }
     submitting.current = true;
@@ -144,7 +144,7 @@ export function OperatorRegistrationForm() {
         setErrors(fieldErrors);
         setFeedback(operatorMessage(error.code ?? Object.values(error.fields)[0]));
         if (outcomeUnknown.current && error.status === 409) {
-          setFeedback('A prior request may already have registered your account. Keep this Firebase account and use the verification or sign-in recovery flow.');
+          setFeedback('Yêu cầu trước có thể đã đăng ký tài khoản cho bạn. Hãy giữ tài khoản này và dùng bước xác minh hoặc khôi phục đăng nhập.');
         } else if (createdNow && user && !outcomeUnknown.current &&
           !['AUTH_TOKEN_MISSING', 'AUTH_TOKEN_INVALID', 'AUTH_EMAIL_MISMATCH'].includes(error.code ?? '') &&
           !['AUTH_TOKEN_MISSING', 'AUTH_TOKEN_INVALID', 'AUTH_EMAIL_MISMATCH'].includes(error.fields.firebaseIdToken ?? '')) {
@@ -167,64 +167,64 @@ export function OperatorRegistrationForm() {
   }
 
   if (submitted) return (
-    <PartnerShell title="Tour Operator Registration" description="Your application has been submitted for review.">
+    <PartnerShell title="Đăng ký đơn vị tổ chức tour" description="Hồ sơ của bạn đã được gửi để duyệt.">
       <ApplicationSubmitted email={values.email.trim()} deliveryFailed={deliveryFailed} />
     </PartnerShell>
   );
 
   return (
-    <PartnerShell title="Tour Operator Registration" description="Submit your business information and documents for Administrator review.">
+    <PartnerShell title="Đăng ký đơn vị tổ chức tour" description="Gửi thông tin và giấy tờ doanh nghiệp để quản trị viên duyệt.">
       <form className="rounded-3xl border border-[#DCE2DD] bg-white p-5 shadow-[0_16px_45px_rgba(0,21,42,0.08)] sm:p-8" noValidate onSubmit={handleSubmit}>
-        <FeedbackAlert>Approval is required before Tour Operator workspace functions become available.</FeedbackAlert>
+        <FeedbackAlert>Hồ sơ cần được duyệt trước khi bạn dùng được khu vực dành cho đơn vị tổ chức tour.</FeedbackAlert>
         <div className="mt-5 rounded-xl border border-[#9edbd2] bg-[#f0faf8] p-4 text-sm text-[#1C2928]">
-          <p>Already submitted your application but have not verified your email?</p>
+          <p>Đã nộp hồ sơ nhưng chưa xác minh email?</p>
           <Link href={`${ROUTES.verifyAccount}?flow=operator`} className="mt-2 inline-flex min-h-11 items-center font-bold text-[#103B39] underline underline-offset-2 hover:text-[#005f54]">
-            Continue email verification
+            Tiếp tục xác minh email
           </Link>
         </div>
         <fieldset className="mt-8 border-0 p-0">
-          <legend className="text-xl font-extrabold text-[#1C2928]">1. Account Information</legend>
+          <legend className="text-xl font-extrabold text-[#1C2928]">1. Thông tin tài khoản</legend>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <TextField label="Email Address" name="email" type="email" autoComplete="email" value={values.email} disabled={loading || retryLocked} error={errors.email} onChange={(event) => update('email', event.target.value)} />
+            <TextField label="Địa chỉ Email" name="email" type="email" autoComplete="email" value={values.email} disabled={loading || retryLocked} error={errors.email} onChange={(event) => update('email', event.target.value)} />
             <div className="hidden sm:block" />
-            <PasswordField label="Password" name="password" autoComplete="new-password" value={values.password} disabled={loading || retryLocked} error={errors.password} help="At least 8 characters with uppercase, lowercase, number, and special character." onChange={(event) => update('password', event.target.value)} />
-            <PasswordField label="Confirm Password" name="confirmPassword" autoComplete="new-password" value={values.confirmPassword} disabled={loading || retryLocked} error={errors.confirmPassword} onChange={(event) => update('confirmPassword', event.target.value)} />
+            <PasswordField label="Mật khẩu" name="password" autoComplete="new-password" value={values.password} disabled={loading || retryLocked} error={errors.password} help="Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt." onChange={(event) => update('password', event.target.value)} />
+            <PasswordField label="Xác nhận mật khẩu" name="confirmPassword" autoComplete="new-password" value={values.confirmPassword} disabled={loading || retryLocked} error={errors.confirmPassword} onChange={(event) => update('confirmPassword', event.target.value)} />
           </div>
         </fieldset>
         <fieldset className="mt-8 border-0 border-t border-[#DCE2DD] p-0 pt-8">
-          <legend className="text-xl font-extrabold text-[#1C2928]">2. Company Information</legend>
+          <legend className="text-xl font-extrabold text-[#1C2928]">2. Thông tin doanh nghiệp</legend>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <TextField label="Company Name" name="companyName" value={values.companyName} disabled={loading || retryLocked} error={errors.companyName} onChange={(event) => update('companyName', event.target.value)} />
-            <TextField label="Business Licence Number" name="licenceNumber" value={values.licenceNumber} disabled={loading || retryLocked} error={errors.licenceNumber} help="For example: 79-0123/2026/TCDL-GPLHQT or 01-0456/2025/SDL-GPLHND." onChange={(event) => update('licenceNumber', event.target.value)} />
-            <TextField label="Tax Code" name="taxCode" value={values.taxCode} disabled={loading || retryLocked} error={errors.taxCode} help="10 digits, or 10 digits-3 digits for a branch (e.g. 0315678901-001)." onChange={(event) => update('taxCode', event.target.value)} />
-            <TextField label="Business Address" name="businessAddress" optional autoComplete="street-address" value={values.businessAddress} disabled={loading || retryLocked} error={errors.businessAddress} onChange={(event) => update('businessAddress', event.target.value)} />
+            <TextField label="Tên doanh nghiệp" name="companyName" value={values.companyName} disabled={loading || retryLocked} error={errors.companyName} onChange={(event) => update('companyName', event.target.value)} />
+            <TextField label="Số giấy phép kinh doanh" name="licenceNumber" value={values.licenceNumber} disabled={loading || retryLocked} error={errors.licenceNumber} help="Ví dụ: 79-0123/2026/TCDL-GPLHQT hoặc 01-0456/2025/SDL-GPLHND." onChange={(event) => update('licenceNumber', event.target.value)} />
+            <TextField label="Mã số thuế" name="taxCode" value={values.taxCode} disabled={loading || retryLocked} error={errors.taxCode} help="10 chữ số, hoặc 10 chữ số-3 chữ số với chi nhánh (ví dụ: 0315678901-001)." onChange={(event) => update('taxCode', event.target.value)} />
+            <TextField label="Địa chỉ doanh nghiệp" name="businessAddress" optional autoComplete="street-address" value={values.businessAddress} disabled={loading || retryLocked} error={errors.businessAddress} onChange={(event) => update('businessAddress', event.target.value)} />
           </div>
         </fieldset>
         <fieldset className="mt-8 border-0 border-t border-[#DCE2DD] p-0 pt-8">
-          <legend className="text-xl font-extrabold text-[#1C2928]">3. Contact Information</legend>
+          <legend className="text-xl font-extrabold text-[#1C2928]">3. Thông tin liên hệ</legend>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <TextField label="Contact Person" name="contactPerson" autoComplete="name" value={values.contactPerson} disabled={loading || retryLocked} error={errors.contactPerson} onChange={(event) => update('contactPerson', event.target.value)} />
-            <TextField label="Contact Phone Number" name="contactPhone" optional type="tel" autoComplete="tel" value={values.contactPhone} disabled={loading || retryLocked} error={errors.contactPhone} onChange={(event) => update('contactPhone', event.target.value)} />
+            <TextField label="Người liên hệ" name="contactPerson" autoComplete="name" value={values.contactPerson} disabled={loading || retryLocked} error={errors.contactPerson} onChange={(event) => update('contactPerson', event.target.value)} />
+            <TextField label="Số điện thoại liên hệ" name="contactPhone" optional type="tel" autoComplete="tel" value={values.contactPhone} disabled={loading || retryLocked} error={errors.contactPhone} onChange={(event) => update('contactPhone', event.target.value)} />
           </div>
         </fieldset>
         <fieldset className="mt-8 border-0 border-t border-[#DCE2DD] p-0 pt-8">
-          <legend className="text-xl font-extrabold text-[#1C2928]">4. Business Documents</legend>
-          <label htmlFor="businessLicenseDocument" className="mt-5 block text-sm font-bold text-[#103B39]">Business Licence (required; PDF, JPG, PNG; max 5 MB)</label>
+          <legend className="text-xl font-extrabold text-[#1C2928]">4. Giấy tờ doanh nghiệp</legend>
+          <label htmlFor="businessLicenseDocument" className="mt-5 block text-sm font-bold text-[#103B39]">Giấy phép kinh doanh (bắt buộc; PDF, JPG, PNG; tối đa 5 MB)</label>
           <input id="businessLicenseDocument" type="file" name="businessLicenseDocument" accept=".pdf,.jpg,.jpeg,.png" disabled={loading || retryLocked} aria-invalid={Boolean(errors.businessLicenseDocument)} className={fieldClassName} onChange={(event) => setLicence(event.target.files?.[0] ?? null)} />
           {errors.businessLicenseDocument && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{errors.businessLicenseDocument}</p>}
-          <label htmlFor="supportingDocuments" className="mt-5 block text-sm font-bold text-[#103B39]">Supporting documents (optional; up to 5)</label>
+          <label htmlFor="supportingDocuments" className="mt-5 block text-sm font-bold text-[#103B39]">Giấy tờ bổ sung (không bắt buộc; tối đa 5 tệp)</label>
           <input id="supportingDocuments" type="file" name="supportingDocuments" multiple accept=".pdf,.jpg,.jpeg,.png" disabled={loading || retryLocked} aria-invalid={Boolean(errors.supportingDocuments)} className={fieldClassName} onChange={(event) => setSupporting(Array.from(event.target.files ?? []))} />
           {errors.supportingDocuments && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{errors.supportingDocuments}</p>}
         </fieldset>
         <div className="mt-8 border-t border-[#DCE2DD] pt-8">
           <CheckboxField name="agreements" checked={agreements} disabled={loading || retryLocked} error={errors.agreements} onChange={(event) => setAgreements(event.target.checked)}>
-            I accept the Terms of Service, Privacy Policy, and Partner Agreement.
+            Tôi đồng ý với Điều khoản dịch vụ, Chính sách bảo mật và Thỏa thuận đối tác.
           </CheckboxField>
           {feedback && <div className="mt-5"><FeedbackAlert tone="error">{feedback}</FeedbackAlert></div>}
-          {retryLocked && <p className="mt-3 text-sm text-[#5B6E69]">Your previous request may have been saved. Retry with the same details; the fields are locked to prevent a second account with different data.</p>}
+          {retryLocked && <p className="mt-3 text-sm text-[#5B6E69]">Yêu cầu trước có thể đã được lưu. Hãy thử lại với đúng thông tin đó; các trường đang bị khóa để tránh tạo thêm tài khoản với dữ liệu khác.</p>}
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <Link href={ROUTES.signIn} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#9aa1aa] px-5 py-3 text-sm font-bold text-[#1C2928] hover:bg-[#F7F5EF]">Back to Sign In</Link>
-            <ActionButton type="submit" loading={loading}>Submit Application</ActionButton>
+            <Link href={ROUTES.signIn} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#9aa1aa] px-5 py-3 text-sm font-bold text-[#1C2928] hover:bg-[#F7F5EF]">Quay lại đăng nhập</Link>
+            <ActionButton type="submit" loading={loading}>Gửi hồ sơ</ActionButton>
           </div>
         </div>
       </form>

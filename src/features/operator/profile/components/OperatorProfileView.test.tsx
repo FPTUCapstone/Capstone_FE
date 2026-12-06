@@ -173,6 +173,6 @@ describe('OperatorProfileView Component (UC-34 Real Integration)', () => {
 
   it('displays DEMO ONLY badge in demo mode', () => {
     render(<OperatorProfileView initialProfile={mockDemoProfile} isDemo={true} />);
-    expect(screen.getByText(/DEMO ONLY/i)).toBeDefined();
+    expect(screen.getByText(/CHỈ DÙNG THỬ/i)).toBeDefined();
   });
 });

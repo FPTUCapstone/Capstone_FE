@@ -28,6 +28,7 @@ import {
 } from './stayApi';
 import { ClaimStay } from './StayOwnership';
 import { useStayPages } from './useStayPages';
+import { errorText } from '@/lib/vietnameseText';
 
 const SURFACE_CARD =
   'rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]';
@@ -166,7 +167,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
       })
       .catch((reason: Error) => {
         if (!controller.signal.aborted) {
-          setError(reason.message);
+          setError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
           setLoading(false);
         }
       });
@@ -192,7 +193,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
       setItems((current) => [...current, ...result]);
       setNextId(result.length === 30 ? result.at(-1)?.poiId : undefined);
     } catch (reason) {
-      if (version === searchVersion.current && reason instanceof Error) setError(reason.message);
+      if (version === searchVersion.current && reason instanceof Error) setError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
     } finally {
       if (version === searchVersion.current) setLoading(false);
     }
@@ -444,7 +445,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
     stayRequest<StayFacility>(`/stays/${poiId}`, { signal: controller.signal })
       .then((value) => { if (!controller.signal.aborted) setFacility(value); })
       .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
+        if (!controller.signal.aborted) setError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
       });
     return () => {
       controller.abort();
@@ -515,7 +516,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
         if (reason instanceof StayRequestError && reason.code === 'Stay.FacilityClosed') {
           setFacility({ ...facility, acceptingRequests: false });
         }
-        setError(reason.message);
+        setError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -527,7 +528,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[#5B6E69]">
+        <nav aria-label="Đường dẫn điều hướng" className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[#5B6E69]">
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/stays${itineraryId ? `?itineraryId=${itineraryId}` : ''}`}
@@ -697,7 +698,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                             Đã gửi yêu cầu lưu trú tới cơ sở
                           </h3>
                           <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
-                            Yêu cầu của bạn đã được chuyển tới Hotel Operator của <strong>{facility.name}</strong>.
+                            Yêu cầu của bạn đã được chuyển tới đối tác lưu trú của <strong>{facility.name}</strong>.
                           </p>
                         </div>
 
@@ -851,7 +852,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                       <div className="space-y-4">
                         <DirectExchangeNotice />
                         <p className="text-xs leading-relaxed text-[#5B6E69]">
-                          Đăng nhập tài khoản Traveler để gửi yêu cầu lưu trú tới <strong>{facility.name}</strong> và theo dõi phản hồi trực tiếp trên TripMate Web.
+                          Đăng nhập tài khoản Du khách để gửi yêu cầu lưu trú tới <strong>{facility.name}</strong> và theo dõi phản hồi trực tiếp trên TripMate Web.
                         </p>
                         <Link
                           className={`${BTN_PRIMARY} w-full`}
@@ -859,7 +860,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                             `/stays/${poiId}${itineraryId ? `?itineraryId=${itineraryId}` : ''}`,
                           )}`}
                         >
-                          Đăng nhập Traveler để gửi yêu cầu
+                          Đăng nhập Du khách để gửi yêu cầu
                         </Link>
                       </div>
                     )}
@@ -929,7 +930,7 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
         {session.status === 'unauthenticated' && (
           <div className={`${SURFACE_CARD} space-y-3 p-6 text-center`}>
             <p className="text-sm font-semibold text-[#1C2928]">
-              Vui lòng đăng nhập tài khoản Traveler để xem danh sách và phản hồi yêu cầu lưu trú.
+              Vui lòng đăng nhập tài khoản Du khách để xem danh sách và phản hồi yêu cầu lưu trú.
             </p>
             <Link
               className={BTN_PRIMARY}
@@ -937,7 +938,7 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
                 stayRequestsHref(itineraryId, requestId),
               )}`}
             >
-              Đăng nhập Traveler
+              Đăng nhập Du khách
             </Link>
           </div>
         )}

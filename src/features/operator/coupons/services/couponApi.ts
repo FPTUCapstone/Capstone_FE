@@ -1,6 +1,7 @@
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 import { webRefresh } from '@/lib/authApi';
+import { vietnameseText } from '@/lib/vietnameseText';
 
 export interface EligibleCouponTour {
   id: number;
@@ -99,7 +100,7 @@ async function fetchWithCouponAuth(
 
   if (!accessToken) {
     if (!owner) {
-      throw new CouponApiError(401, 'AUTH_REQUIRED', 'Please sign in again to manage coupons.');
+      throw new CouponApiError(401, 'AUTH_REQUIRED', 'Vui lòng đăng nhập lại để quản lý mã ưu đãi.');
     }
     try {
       const refreshed = await webRefresh();
@@ -155,16 +156,16 @@ async function fetchWithCouponAuth(
 }
 
 function errorMessageFor(status: number): string {
-  if (status === 401) return 'Your session has expired. Please sign in again.';
-  if (status === 403) return 'Only approved tour operators can manage coupons.';
-  if (status === 409) return 'This coupon code is already in use.';
-  if (status === 422) return 'Review the coupon details and selected tours.';
-  return 'We could not complete that request. Please try again.';
+  if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  if (status === 403) return 'Chỉ đối tác lữ hành đã được duyệt mới quản lý được mã ưu đãi.';
+  if (status === 409) return 'Mã ưu đãi này đã được sử dụng.';
+  if (status === 422) return 'Vui lòng kiểm tra thông tin mã và các tour đã chọn.';
+  return 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
 }
 
 function requireCouponId(id: string): string {
   if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
-    throw new CouponApiError(400, 'INVALID_ID', 'The coupon ID is invalid.');
+    throw new CouponApiError(400, 'INVALID_ID', 'Mã định danh của mã ưu đãi không hợp lệ.');
   }
   return id;
 }
@@ -206,19 +207,19 @@ async function couponRequest(path: string, init: RequestInit = {}): Promise<unkn
   const response = await fetchWithCouponAuth(
     `${getApiBase()}/operator/coupons${path}`,
     init,
-    'Unable to reach coupons. Check your connection and try again.',
+    'Không kết nối được dịch vụ mã ưu đãi. Kiểm tra mạng rồi thử lại.',
   );
   if (!response.ok) return parseError(response);
   try {
     return await response.json() as unknown;
   } catch {
-    throw new CouponApiError(response.status, 'INVALID_RESPONSE', 'The coupon response was incomplete. Refresh and try again.');
+    throw new CouponApiError(response.status, 'INVALID_RESPONSE', 'Dữ liệu mã ưu đãi trả về chưa đầy đủ. Hãy tải lại rồi thử lại.');
   }
 }
 
 function requireCouponRecord(value: unknown): OperatorCouponRecord {
   if (!isOperatorCouponRecord(value)) {
-    throw new CouponApiError(200, 'INVALID_RESPONSE', 'The coupon response was incomplete. Refresh and try again.');
+    throw new CouponApiError(200, 'INVALID_RESPONSE', 'Dữ liệu mã ưu đãi trả về chưa đầy đủ. Hãy tải lại rồi thử lại.');
   }
   return value;
 }
@@ -226,7 +227,7 @@ function requireCouponRecord(value: unknown): OperatorCouponRecord {
 export async function listOperatorCoupons(signal?: AbortSignal): Promise<OperatorCouponRecord[]> {
   const value = await couponRequest('', { signal });
   if (!Array.isArray(value) || !value.every(isOperatorCouponRecord)) {
-    throw new CouponApiError(200, 'INVALID_RESPONSE', 'The coupon list was incomplete. Refresh and try again.');
+    throw new CouponApiError(200, 'INVALID_RESPONSE', 'Danh sách mã ưu đãi trả về chưa đầy đủ. Hãy tải lại rồi thử lại.');
   }
   return value;
 }
@@ -262,12 +263,14 @@ async function parseError(response: Response): Promise<never> {
         code = (candidate.extensions as Record<string, unknown>).errorCode as string;
       }
       // Only surface server text for expected client-validation errors.
-      if (response.status === 400 && typeof candidate.title === 'string') message = candidate.title;
+      if (response.status === 400) message = vietnameseText(candidate.title) ?? message;
       if (candidate.errors && typeof candidate.errors === 'object' && !Array.isArray(candidate.errors)) {
         const parsed = Object.entries(candidate.errors as Record<string, unknown>)
           .flatMap(([field, value]) => {
             const first = Array.isArray(value) ? value.find((item) => typeof item === 'string') : value;
-            return typeof first === 'string' && first.trim() ? [[field, first] as const] : [];
+            return typeof first === 'string' && first.trim()
+              ? [[field, vietnameseText(first) ?? 'Giá trị không hợp lệ.'] as const]
+              : [];
           });
         if (parsed.length > 0) fieldErrors = Object.fromEntries(parsed);
       }
@@ -290,13 +293,13 @@ export async function getEligibleCouponTours(signal?: AbortSignal): Promise<Elig
   const response = await fetchWithCouponAuth(
     `${getApiBase()}/operator/coupons/eligible-tours`,
     { signal },
-    'Unable to load your approved tours. Check your connection and try again.',
+    'Không thể tải các tour đã duyệt. Kiểm tra mạng rồi thử lại.',
   );
   if (!response.ok) return parseError(response);
 
   const body: unknown = await response.json();
   if (!Array.isArray(body) || !body.every(isEligibleTour)) {
-    throw new CouponApiError(response.status, 'INVALID_RESPONSE', 'We could not load your approved tours. Please try again.');
+    throw new CouponApiError(response.status, 'INVALID_RESPONSE', 'Chưa tải được các tour đã duyệt. Vui lòng thử lại.');
   }
 
   return body.map((tour) => ({
@@ -325,7 +328,7 @@ export async function createCoupon(input: CreateCouponInput): Promise<CreateCoup
   const response = await fetchWithCouponAuth(
     `${getApiBase()}/operator/coupons`,
     { method: 'POST', body: JSON.stringify(body) },
-    'Unable to create the coupon. Check your connection and try again.',
+    'Không thể tạo mã ưu đãi. Kiểm tra mạng rồi thử lại.',
   );
   if (!response.ok) return parseError(response);
 
@@ -333,7 +336,7 @@ export async function createCoupon(input: CreateCouponInput): Promise<CreateCoup
   if (!result || typeof result !== 'object'
     || !Number.isSafeInteger((result as { couponId?: unknown }).couponId)
     || typeof (result as { code?: unknown }).code !== 'string') {
-    throw new CouponApiError(response.status, 'INVALID_RESPONSE', 'The coupon was created, but the response was incomplete. Refresh before creating another.');
+    throw new CouponApiError(response.status, 'INVALID_RESPONSE', 'Mã đã được tạo nhưng phản hồi chưa đầy đủ. Hãy tải lại trước khi tạo mã khác.');
   }
 
   return result as CreateCouponResult;

@@ -17,6 +17,7 @@ import type {
 import { PhotoUploadPreview } from './PhotoUploadPreview';
 import { PoiQuickFeedback } from './PoiQuickFeedback';
 import { StarRatingInput } from './StarRatingInput';
+import { errorText } from '@/lib/vietnameseText';
 
 interface TripReviewViewProps {
   trip: TripCardDto;
@@ -112,7 +113,7 @@ export function TripReviewView({ trip }: TripReviewViewProps) {
       setSubmissionResult({
         status: 'ERROR',
         message:
-          err instanceof Error ? err.message : tripReviewEn.errors.systemError,
+          errorText(err, tripReviewEn.errors.systemError),
       });
     } finally {
       setSubmitting(false);

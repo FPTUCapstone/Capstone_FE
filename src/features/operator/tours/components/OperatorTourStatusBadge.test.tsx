@@ -17,9 +17,9 @@ describe('OperatorTourStatusBadge', () => {
     const { rerender } = render(
       <OperatorTourStatusBadge status="Approved" publishedAtUtc="2020-01-01T00:00:00Z" />,
     );
-    expect(screen.getByText('Đã xuất bản')).toBeTruthy();
+    expect(screen.getByText('Đang mở bán')).toBeTruthy();
 
     rerender(<OperatorTourStatusBadge status="Approved" publishedAtUtc="2999-01-01T00:00:00Z" />);
-    expect(screen.getByText('Đã duyệt (chưa xuất bản)')).toBeTruthy();
+    expect(screen.getByText('Đã duyệt (chưa mở bán)')).toBeTruthy();
   });
 });

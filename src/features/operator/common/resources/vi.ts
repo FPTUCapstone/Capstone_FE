@@ -26,7 +26,7 @@ export const operatorVi = {
   navigation: {
     dashboard: 'Bảng điều khiển',
     tours: 'Gói tour',
-    coupons: 'Mã giảm giá',
+    coupons: 'Mã ưu đãi',
     bookings: 'Đơn đặt chỗ',
     revenue: 'Doanh thu',
     payouts: 'Thanh toán & Rút tiền',
@@ -73,9 +73,9 @@ export const operatorVi = {
     deleteConfirmTitle: 'Xóa gói tour?',
   },
   coupons: {
-    title: 'Mã giảm giá',
+    title: 'Mã ưu đãi',
     description: 'Quản lý các chương trình ưu đãi và khuyến mãi dành cho du khách.',
-    createNew: 'Tạo mã giảm giá mới',
+    createNew: 'Tạo mã ưu đãi mới',
     code: 'Mã ưu đãi',
     discount: 'Mức giảm',
     scope: 'Phạm vi áp dụng',

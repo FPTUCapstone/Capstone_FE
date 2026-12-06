@@ -10,7 +10,7 @@ type ListData = { items: CaseRow[]; totalCount: number };
 type State = { phase: 'loading' | 'error' } | { phase: 'ready'; data: ListData };
 const PAGE_SIZE = 20;
 const STATUS_LABELS: Record<DirectRefundStatus, string> = {
-  AwaitingRecipient: 'Chờ thông tin nhận tiền', AwaitingTransfer: 'Chờ TO chuyển tiền',
+  AwaitingRecipient: 'Chờ thông tin nhận tiền', AwaitingTransfer: 'Chờ đối tác chuyển tiền',
   AwaitingTravelerConfirmation: 'Chờ khách xác nhận', Disputed: 'Đang tranh chấp', Completed: 'Đã hoàn tất',
 };
 const STATUS_TONES: Record<DirectRefundStatus, string> = {

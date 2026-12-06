@@ -26,8 +26,8 @@ export function VerificationPageShell({ children }: VerificationPageShellProps) 
           {children}
 
           <p className="mt-6 text-center text-[11px] text-slate-400 leading-relaxed">
-            Need help? Contact TripMate Customer Support.
-            <br />© 2026 TripMate — Your Journey, Powered by Technology.
+            Cần trợ giúp? Hãy liên hệ bộ phận Hỗ trợ khách hàng TripMate.
+            <br />© 2026 TripMate — Hành trình của bạn, công nghệ đồng hành.
           </p>
         </div>
       </main>

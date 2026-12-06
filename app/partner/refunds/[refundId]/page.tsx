@@ -6,8 +6,8 @@ import { PartnerWorkspaceLayout } from '@/features/operator/common/components/Pa
 import { ConfirmBookingRefundScreen } from '@/features/refunds/operator/ConfirmBookingRefundScreen';
 
 export const metadata: Metadata = {
-  title: 'Confirm Booking Refund | TripMate',
-  description: 'Confirm a refund request and report the bank transfer of your return share.',
+  title: 'Xác nhận hoàn tiền đơn đặt tour',
+  description: 'Xác nhận yêu cầu hoàn tiền và báo khoản bạn đã chuyển hoàn.',
 };
 
 export default async function ConfirmBookingRefundPage({ params }: { params: Promise<{ refundId: string }> }) {
@@ -17,8 +17,8 @@ export default async function ConfirmBookingRefundPage({ params }: { params: Pro
   if (!Number.isSafeInteger(refundIdNumber) || refundIdNumber <= 0) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 text-center text-[#486581]">
-        <h1 className="text-xl font-bold text-[#8c1030]">Invalid refund ID</h1>
-        <p className="mt-2 text-sm">A valid refund ID is required.</p>
+        <h1 className="text-xl font-bold text-[#8c1030]">Mã hoàn tiền không hợp lệ</h1>
+        <p className="mt-2 text-sm">Cần có mã hoàn tiền hợp lệ.</p>
       </main>
     );
   }

@@ -8,6 +8,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import type { PoiSummary } from '../types/poi';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { PoiImage } from './PoiImage';
+import { errorText } from '@/lib/vietnameseText';
 
 export interface PoiMapboxViewProps {
   items: PoiSummary[];
@@ -152,7 +153,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
 
   let staticError: string | null = null;
   if (!isMapboxConfigured) {
-    staticError = 'Chưa cấu hình Mapbox Access Token. Bản đồ địa lý tạm thời không khả dụng.';
+    staticError = 'Chưa cấu hình khóa bản đồ Mapbox. Bản đồ địa lý tạm thời không khả dụng.';
   } else if (!isSupported) {
     staticError = 'Trình duyệt hoặc môi trường hiện tại không hỗ trợ WebGL để hiển thị bản đồ địa lý.';
   }
@@ -255,7 +256,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         setMapLoaded(false);
       };
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Lỗi khởi tạo bản đồ';
+      const message = errorText(err, 'Lỗi khởi tạo bản đồ');
       queueMicrotask(() => {
         setRuntimeError(`Không thể khởi tạo bản đồ Mapbox: ${message}`);
       });

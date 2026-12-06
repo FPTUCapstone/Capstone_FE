@@ -142,7 +142,7 @@ describe('OperatorTourListView', () => {
     ];
     render(<OperatorTourListView tours={toursWithLiveApproved} />);
 
-    const publishedTab = screen.getByRole('button', { name: /Đã xuất bản/i });
+    const publishedTab = screen.getByRole('button', { name: /Đang mở bán/i });
     const approvedTab = screen.getByRole('button', { name: /Đã duyệt/i });
     expect(publishedTab.textContent).toContain('2');
     expect(approvedTab.textContent).toContain('1');

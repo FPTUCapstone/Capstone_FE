@@ -35,8 +35,7 @@ export function FinalCtaSection() {
         {/* Headline */}
         <ScrollReveal animation="fade-up" delay={120}>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-tight text-balance">
-            Bắt đầu hành trình Miền Trung{' '}
-            <span className="text-teal-300">được tối ưu riêng cho bạn.</span>
+            Bắt đầu hành trình Miền Trung <span className="text-teal-300">được tối ưu riêng cho bạn.</span>
           </h2>
         </ScrollReveal>
 
@@ -87,11 +86,11 @@ export function FinalCtaSection() {
             </div>
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-sm text-teal-300">qr_code_2</span>
-              <span>Vé điện tử Dynamic QR</span>
+              <span>Vé QR động</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-sm text-teal-300">verified_user</span>
-              <span>Bảo chứng Escrow an toàn</span>
+              <span>Bảo chứng tạm giữ an toàn</span>
             </div>
           </div>
         </ScrollReveal>

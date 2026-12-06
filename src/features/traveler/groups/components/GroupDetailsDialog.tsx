@@ -194,7 +194,7 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
               <p className="text-brand-textSecondary">Thành viên này sẽ mất quyền truy cập trò chuyện của nhóm.</p>
             </div> : <div id="group-management-confirmation" className="space-y-2 break-words text-sm">
               <p>Giải tán nhóm “{title}”?</p>
-              <p className="text-brand-textSecondary">Nhóm sẽ đóng và không thể tiếp tục trò chuyện. Lịch sử trò chuyện vẫn được giữ lại. Thao tác này không hủy bất kỳ booking (đặt chỗ) hay lịch trình nào.</p>
+              <p className="text-brand-textSecondary">Nhóm sẽ đóng và không thể tiếp tục trò chuyện. Lịch sử trò chuyện vẫn được giữ lại. Thao tác này không hủy bất kỳ đơn đặt chỗ hay lịch trình nào.</p>
             </div>}
             {managementError?.key === key && <div className="space-y-2">
               <p role="alert" className="text-sm text-red-700">{managementError.message}</p>
@@ -229,7 +229,7 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
         </section>
         {kind === 'group' && !chatGroup && onLocation && <section className="rounded-xl bg-brand-lightTeal p-3" aria-labelledby="group-location-title">
           <h3 id="group-location-title" className="text-sm font-semibold text-brand-teal">Chia sẻ vị trí trong nhóm</h3>
-          <p className="mt-1 text-xs leading-relaxed text-brand-textSecondary">Thành viên Traveler đang hoạt động trong nhóm này có thể xem vị trí bạn tự nguyện chia sẻ. Tắt chia sẻ hoặc đưa ứng dụng xuống nền để ngừng gửi vị trí.</p>
+          <p className="mt-1 text-xs leading-relaxed text-brand-textSecondary">Thành viên là du khách đang hoạt động trong nhóm này có thể xem vị trí bạn tự nguyện chia sẻ. Tắt chia sẻ hoặc đưa ứng dụng xuống nền để ngừng gửi vị trí.</p>
           <button type="button" className={button} disabled={saving || closed} onClick={() => { if (!leaving.current && !closed) onLocation?.(); }}>Thiết lập và xem vị trí</button>
         </section>}
       </div>

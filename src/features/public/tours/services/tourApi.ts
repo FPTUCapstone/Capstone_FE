@@ -1,3 +1,4 @@
+import { vietnameseText } from '@/lib/vietnameseText';
 import {
   DEMO_RECOMMENDED_TOURS,
   DEMO_TOUR_DETAIL_HOI_AN,
@@ -123,7 +124,7 @@ async function requestJson(path: string, signal?: AbortSignal): Promise<unknown>
   if (!response.ok) {
     const problem = asProblem(body);
     throw new TourApiError(
-      problem?.title ?? 'Không thể tải dữ liệu tour.',
+      vietnameseText(problem?.title) ?? 'Không thể tải dữ liệu tour.',
       response.status,
       problem,
     );

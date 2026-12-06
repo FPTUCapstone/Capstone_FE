@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { TravelerProfilePage } from '@/features/account/profile/TravelerProfilePage';
 
 export const metadata: Metadata = {
-  title: 'Hồ sơ cá nhân | TripMate',
+  title: 'Hồ sơ cá nhân',
   description: 'Cập nhật thông tin hồ sơ du khách cá nhân trên TripMate.',
 };
 

@@ -152,7 +152,7 @@ describe("PartialRefundProposalPage", () => {
       reason: "Mức hoàn 50% chưa bù đủ chi phí vé đã mất.",
       requestedAmount: 750000,
     });
-    expect(screen.getByText("Chờ nhà điều hành xem xét lại")).toBeDefined();
+    expect(screen.getByText("Chờ đơn vị tổ chức tour xem xét lại")).toBeDefined();
     expect(screen.getByText("Phản đề xuất bạn đã gửi (Vòng 1)")).toBeDefined();
     expect(screen.queryByText(partialRefundMessages.MSG165)).toBeNull();
   });
@@ -169,7 +169,7 @@ describe("PartialRefundProposalPage", () => {
 
     await renderLoaded();
 
-    expect(screen.getByText("Chờ nhà điều hành xem xét lại")).toBeDefined();
+    expect(screen.getByText("Chờ đơn vị tổ chức tour xem xét lại")).toBeDefined();
     expect(screen.queryByText("Đã đóng")).toBeNull();
     expect(screen.queryByText(partialRefundMessages.MSG165)).toBeNull();
   });

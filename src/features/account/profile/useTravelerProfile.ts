@@ -6,6 +6,7 @@ import {
   updateTravelerProfile,
   type TravelerProfileDto,
 } from './travelerProfileApi';
+import { errorText } from '@/lib/vietnameseText';
 
 export interface TravelerProfileFormFields {
   fullName: string;
@@ -96,7 +97,7 @@ export function useTravelerProfile(options: UseTravelerProfileOptions = {}) {
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof TravelerProfileApiError && error.status === 401) onUnauthorized?.();
-      setLoadError(error instanceof Error ? error.message : 'Không thể tải hồ sơ. Vui lòng thử lại.');
+      setLoadError(errorText(error, 'Không thể tải hồ sơ. Vui lòng thử lại.'));
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [onUnauthorized, loadAttempt]);
@@ -190,8 +191,7 @@ export function useTravelerProfile(options: UseTravelerProfileOptions = {}) {
       } else if (error instanceof TravelerProfileApiError && error.code === 'MSG_PHONE_DUP') {
         setErrors({ phoneNumber: error.message });
       } else {
-        setErrors({ form: error instanceof Error ? error.message :
-          'Không thể cập nhật hồ sơ lúc này. Vui lòng thử lại.' });
+        setErrors({ form: errorText(error, 'Không thể cập nhật hồ sơ lúc này. Vui lòng thử lại.') });
       }
       return false;
     } finally {

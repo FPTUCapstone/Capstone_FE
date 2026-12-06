@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import { useEffect, useState } from 'react';
 import {
   getCancellationPolicyOptions,
@@ -51,7 +52,7 @@ export function useTourCatalogues(isDemo: boolean): TourCatalogues {
         setState((current) => ({
           ...current,
           loading: false,
-          error: error instanceof Error ? error.message : OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE,
+          error: errorText(error, OPERATOR_TOUR_MESSAGES.SYSTEM_FAILURE),
         }));
       });
     return () => {

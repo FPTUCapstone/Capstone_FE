@@ -243,7 +243,7 @@ function RevenueWorkspace({ actorUserId, isDemo }: {
   };
 
   const lastUpdatedLabel = lastUpdatedAt
-    ? `${financeEn.revenue.lastUpdatedPrefix} ${lastUpdatedAt.toLocaleTimeString()}`
+    ? `${financeEn.revenue.lastUpdatedPrefix} ${lastUpdatedAt.toLocaleTimeString('vi-VN')}`
     : financeEn.revenue.lastUpdatedNever;
 
   // Export report handler (UC-45)

@@ -33,6 +33,6 @@ export function ComplaintEntryAction({ bookingId, disabled }: { bookingId: strin
   if (state.phase === 'error') return <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><p>Chưa thể kiểm tra điều kiện khiếu nại.</p><button type="button" onClick={() => { setState({ phase: 'loading' }); setAttempt(value => value + 1); }} className="mt-2 font-semibold underline">Thử lại</button></div>;
   const context = state.context;
   if (!context.complaint && !context.canSubmit) return <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">{ineligibleMessage(context.ineligibilityReason)}</p>;
-  const label = context.complaint ? 'View complaint' : copy.title;
+  const label = context.complaint ? 'Xem khiếu nại' : copy.title;
   return <Link href={ROUTES.bookingComplaint(bookingId)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#174B4A] py-2 px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-[#103B39] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/40"><span className="material-symbols-outlined text-[16px]" aria-hidden="true">{context.complaint ? 'visibility' : 'report'}</span><span>{label}</span></Link>;
 }

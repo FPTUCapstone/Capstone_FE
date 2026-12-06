@@ -33,11 +33,11 @@ async function request(path: string, init: RequestInit): Promise<unknown> {
     response = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' }, ...init });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new RefundsOperatorError(0, undefined, 'The refund service could not be reached.');
+    throw new RefundsOperatorError(0, undefined, 'Không kết nối được dịch vụ hoàn tiền.');
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const problem = problemOf(body, 'The refund request could not be processed.');
+    const problem = problemOf(body, 'Không thể xử lý yêu cầu hoàn tiền.');
     throw new RefundsOperatorError(response.status, problem.errorCode, problem.title);
   }
   return body;

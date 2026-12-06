@@ -8,32 +8,16 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { ROUTES } from '@/lib/routes';
 import {
-  formatVietnamDateTime,
   formatVnd,
   type OperatorRefundListResponse,
   type RefundStatus,
 } from '../types/refundLifecycle';
 import { fetchOperatorRefunds, RefundsOperatorError } from './refundsOperatorService';
+import { formatOperatorDateTime, OPERATOR_REFUND_STATUS_LABELS } from './refundVi';
 
 type LoadState = 'loading' | 'ready' | 'forbidden' | 'unavailable';
 const PAGE_SIZE = 20;
 
-/** What each status means for the Tour Operator; the first two are the ones it must act on. */
-const STATUS_LABELS: Record<RefundStatus, string> = {
-  PendingOperatorConfirmation: 'Awaiting your confirmation',
-  AwaitingPartnerReturn: 'Awaiting your return transfer',
-  ReturnReported: 'Return reported',
-  ReturnReceived: 'Return received',
-  Reconciliation: 'Under reconciliation',
-  Escalated: 'Escalated',
-  Pending: 'Refund queued',
-  Processing: 'Refund processing',
-  RetryPending: 'Refund retrying',
-  ManualReview: 'Under review',
-  Processed: 'Refunded',
-  Failed: 'Failed',
-  Rejected: 'Rejected',
-};
 const ACTION_REQUIRED: readonly RefundStatus[] = ['PendingOperatorConfirmation', 'AwaitingPartnerReturn'];
 const NEGATIVE_STATUSES: readonly RefundStatus[] = ['Failed', 'Rejected'];
 const WARNING_STATUSES: readonly RefundStatus[] = ['Escalated', 'ManualReview', 'RetryPending'];
@@ -53,10 +37,10 @@ function DirectRefundLookup() {
   const [caseId, setCaseId] = useState('');
   return (
     <div className="mb-8 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">Direct Refund Cases</p>
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">Hồ sơ hoàn tiền trực tiếp</p>
       <p className="mt-1 text-sm text-amber-900">
-        Bookings paid through TripMate&apos;s Direct Payment channel use a separate refund process.
-        Enter a case ID to open it.
+        Đơn đặt tour thanh toán qua kênh Thanh toán trực tiếp của TripMate có quy trình hoàn tiền riêng.
+        Nhập mã hồ sơ để mở.
       </p>
       <form
         className="mt-3 flex items-center gap-2"
@@ -72,7 +56,7 @@ function DirectRefundLookup() {
           min="1"
           value={caseId}
           onChange={(e) => setCaseId(e.target.value)}
-          placeholder="Case ID"
+          placeholder="Mã hồ sơ"
           className="w-32 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
         />
         <button
@@ -80,7 +64,7 @@ function DirectRefundLookup() {
           disabled={!caseId.trim()}
           className="rounded-xl bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-800 disabled:opacity-50"
         >
-          Open
+          Mở
         </button>
       </form>
     </div>
@@ -121,26 +105,26 @@ export function OperatorRefundListScreen() {
     <section className="w-full text-[#1C2928]">
       <PageHeader
         className="mb-6"
-        eyebrow="Bookings"
-        title="Refund Requests"
-        description="Refunds of your cancelled bookings. Open a request to confirm it or to report your return transfer."
+        eyebrow="Đơn đặt tour"
+        title="Yêu cầu hoàn tiền"
+        description="Các khoản hoàn tiền của đơn đặt tour đã hủy. Mở một yêu cầu để xác nhận hoặc báo khoản bạn đã chuyển hoàn."
       />
 
       <DirectRefundLookup />
 
       {state === 'loading' ? (
         <div role="status" className={panel}>
-          Loading refund requests…
+          Đang tải yêu cầu hoàn tiền…
         </div>
       ) : null}
       {state === 'forbidden' ? (
-        <FeedbackAlert tone="error" title="Access denied">
-          You do not have permission to access this function.
+        <FeedbackAlert tone="error" title="Không có quyền truy cập">
+          Bạn không có quyền sử dụng chức năng này.
         </FeedbackAlert>
       ) : null}
       {state === 'unavailable' ? (
-        <FeedbackAlert tone="error" title="Unable to load refund requests">
-          <p>Please check your connection and try again.</p>
+        <FeedbackAlert tone="error" title="Không tải được yêu cầu hoàn tiền">
+          <p>Vui lòng kiểm tra kết nối rồi thử lại.</p>
           <button
             type="button"
             onClick={() => {
@@ -149,20 +133,20 @@ export function OperatorRefundListScreen() {
             }}
             className="mt-2 rounded-lg border border-current px-3 py-1 font-bold"
           >
-            Retry
+            Thử lại
           </button>
         </FeedbackAlert>
       ) : null}
-      {state === 'ready' && items.length === 0 ? <FeedbackAlert>No refund requests to show.</FeedbackAlert> : null}
+      {state === 'ready' && items.length === 0 ? <FeedbackAlert>Chưa có yêu cầu hoàn tiền nào.</FeedbackAlert> : null}
       {state === 'ready' && items.length > 0 ? (
         <>
           <div className="max-w-full overflow-x-auto rounded-2xl border border-[#DCE2DD] bg-white shadow-xs" tabIndex={0}>
             <table className="min-w-[760px] w-full text-left text-sm">
-              <caption className="sr-only">Refund requests</caption>
+              <caption className="sr-only">Danh sách yêu cầu hoàn tiền</caption>
               <thead className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-xs font-bold uppercase tracking-wider text-[#5B6E69]">
                 <tr>
-                  {['Booking', 'Requested', 'Refund Amount', 'Your Share', 'Return Deadline', 'Status'].map((heading) => (
-                    <th key={heading} scope="col" className={`px-4 py-3${heading === 'Refund Amount' || heading === 'Your Share' ? ' text-right' : ''}`}>
+                  {['Đơn đặt tour', 'Ngày yêu cầu', 'Số tiền hoàn', 'Phần của bạn', 'Hạn chuyển hoàn', 'Trạng thái'].map((heading) => (
+                    <th key={heading} scope="col" className={`px-4 py-3${heading === 'Số tiền hoàn' || heading === 'Phần của bạn' ? ' text-right' : ''}`}>
                       {heading}
                     </th>
                   ))}
@@ -176,19 +160,19 @@ export function OperatorRefundListScreen() {
                         {item.bookingCode}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{formatVietnamDateTime(item.requestedAtUtc)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatOperatorDateTime(item.requestedAtUtc)}</td>
                     <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap font-bold">{formatVnd(item.amount)}</td>
                     <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
-                      {item.operatorReturnShare === null ? 'Set on confirmation' : formatVnd(item.operatorReturnShare)}
+                      {item.operatorReturnShare === null ? 'Xác định khi xác nhận' : formatVnd(item.operatorReturnShare)}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      {item.returnDeadlineAtUtc ? formatVietnamDateTime(item.returnDeadlineAtUtc) : 'Not applicable'}
+                      {item.returnDeadlineAtUtc ? formatOperatorDateTime(item.returnDeadlineAtUtc) : 'Không áp dụng'}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${refundStatusBadgeClass(item.status)}`}
                       >
-                        {STATUS_LABELS[item.status]}
+                        {OPERATOR_REFUND_STATUS_LABELS[item.status]}
                       </span>
                     </td>
                   </tr>
@@ -198,14 +182,14 @@ export function OperatorRefundListScreen() {
           </div>
           <footer className="mt-4 flex flex-col gap-3 text-sm text-[#5B6E69] sm:flex-row sm:items-center sm:justify-between">
             <p>
-              {data!.totalCount} request{data!.totalCount === 1 ? '' : 's'} · Page {data!.pageNumber} of {totalPages}
+              {data!.totalCount} yêu cầu · Trang {data!.pageNumber} / {totalPages}
             </p>
             <div className="flex gap-2">
               <PageButton disabled={pageNumber <= 1} onClick={() => setPageNumber((value) => value - 1)}>
-                Previous
+                Trang trước
               </PageButton>
               <PageButton disabled={pageNumber >= totalPages} onClick={() => setPageNumber((value) => value + 1)}>
-                Next
+                Trang sau
               </PageButton>
             </div>
           </footer>

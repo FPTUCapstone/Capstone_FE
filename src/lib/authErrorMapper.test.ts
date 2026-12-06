@@ -57,7 +57,7 @@ describe('auth error mapping', () => {
     });
 
     expect(message).toBe(
-      'The email address does not match the account used for registration. Please try again with the same email address.',
+      'Email không khớp với tài khoản đã đăng ký. Vui lòng thử lại với đúng email đó.',
     );
     expect(message).not.toBe('Đã xảy ra lỗi. Vui lòng thử lại sau.');
   });
@@ -101,9 +101,9 @@ describe('auth error mapping', () => {
     expect(
       mapFirebaseAuthError(
         { code: 'auth/internal-error', message: 'Firebase internal implementation detail' },
-        'Registration failed. Please try again.',
+        'Đăng ký không thành công. Vui lòng thử lại.',
       ),
-    ).toBe('Registration failed. Please try again.');
+    ).toBe('Đăng ký không thành công. Vui lòng thử lại.');
   });
 });
 
@@ -156,7 +156,7 @@ describe('UC-06 password reset error mapping', () => {
 
   it('preserves non-reset MSG14 behavior for email verification flows', () => {
     expect(mapWebRecoveryError({ code: 'MSG14', status: 400 })).toBe(
-      'Your verification session is invalid or has expired. Please sign in and try again.',
+      'Phiên xác minh không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập và thử lại.',
     );
   });
 

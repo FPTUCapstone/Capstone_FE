@@ -15,6 +15,7 @@ import {
 import type { TripCardDto } from '@/features/trips/legacyReviewContext';
 import { ROUTES } from '@/lib/routes';
 import { TripReviewView } from './TripReviewView';
+import { errorText } from '@/lib/vietnameseText';
 
 interface TripReviewPageProps {
   tripId: string;
@@ -82,9 +83,7 @@ export function TripReviewPage({ tripId }: TripReviewPageProps) {
           setFetchError({
             type: 'PENDING_BE_INTEGRATION',
             message:
-              err instanceof Error && err.message.trim().length > 0
-                ? err.message
-                : tripReviewEn.reviewPage.pendingDetail,
+              errorText(err, tripReviewEn.reviewPage.pendingDetail),
           });
         } else if (statusCode === 401 || statusCode === 403) {
           setFetchError({
@@ -129,8 +128,8 @@ export function TripReviewPage({ tripId }: TripReviewPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]" lang="en">
-      <PublicNavigation locale="en" />
+    <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]" lang="vi">
+      <PublicNavigation />
 
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         {/* Breadcrumb Navigation */}

@@ -241,7 +241,7 @@ export const OPERATOR_TOUR_MESSAGES = {
   UPDATE_SUCCESS: 'Cập nhật thông tin gói tour thành công.',
   ADD_DEPARTURE_SUCCESS: 'Đã mở bán đợt khởi hành mới thành công.',
   PREVIEW_TITLE: 'Xem trước hiển thị trên trang Du khách',
-  SUBMIT_SUCCESS: 'Gói tour đã được gửi để nhân viên TripMate (Staff) kiểm duyệt thành công.',
+  SUBMIT_SUCCESS: 'Gói tour đã được gửi để nhân viên TripMate kiểm duyệt thành công.',
   SYSTEM_FAILURE: 'TripMate tạm thời không thể xử lý yêu cầu. Vui lòng kiểm tra kết nối và thử lại.',
   PENDING_BE_INTEGRATION: 'Tính năng quản lý gói tour hiện chưa thể kết nối máy chủ.',
 } as const;

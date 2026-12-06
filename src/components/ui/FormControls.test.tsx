@@ -15,7 +15,7 @@ describe('PasswordField end control', () => {
     );
 
     const input = screen.getByLabelText('Mật khẩu mới');
-    const visibilityButton = screen.getByRole('button', { name: 'Show Mật khẩu mới' });
+    const visibilityButton = screen.getByRole('button', { name: 'Hiện Mật khẩu mới' });
 
     expect(visibilityButton.parentElement).toBe(input.parentElement);
   });

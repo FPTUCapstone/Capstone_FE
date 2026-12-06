@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
 import { PostTripComplaintPage } from '@/features/complaints/submit/components/PostTripComplaintPage';
 
-export const metadata: Metadata = { title: 'Submit post-trip complaint | TripMate', description: 'Submit a complaint about a completed TripMate tour booking.' };
+export const metadata: Metadata = { title: 'Gửi khiếu nại sau chuyến đi', description: 'Gửi khiếu nại về đơn đặt tour TripMate đã hoàn thành.' };
 export default async function ComplaintPage({ params }: { params: Promise<{ id: string }> }) { return <PostTripComplaintPage bookingId={(await params).id} />; }

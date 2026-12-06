@@ -6,7 +6,7 @@
 
 export const hotelProviderVi = {
   common: {
-    appName: 'TripMate Partner',
+    appName: 'Đối tác TripMate',
     hotelTagline: 'Quản lý Dịch vụ Lưu trú & Đối tác Khách sạn',
     loading: 'Đang tải dữ liệu...',
     processing: 'Đang xử lý...',
@@ -135,7 +135,7 @@ export const hotelProviderVi = {
       },
       {
         title: 'Quy trình Kích hoạt Tài khoản',
-        desc: 'Sau khi khởi tạo thành công, đối tác sẽ nhận được email hướng dẫn đăng nhập vào Cổng Quản lý Đối tác TripMate Partner.',
+        desc: 'Sau khi khởi tạo thành công, đối tác sẽ nhận được email hướng dẫn đăng nhập vào Cổng Quản lý Đối tác TripMate.',
       },
     ],
     securityCardTitle: 'Bảo mật Mật khẩu Tuyệt đối',

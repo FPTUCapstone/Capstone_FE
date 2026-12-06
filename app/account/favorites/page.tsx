@@ -4,7 +4,7 @@ import { FavoritePoisPage } from '@/features/account/favorites/FavoritePoisPage'
 
 export const metadata: Metadata = {
   title: 'Địa điểm yêu thích',
-  description: 'Danh sách các địa điểm (POI) bạn đã đánh dấu yêu thích trên TripMate.',
+  description: 'Danh sách các địa điểm bạn đã đánh dấu yêu thích trên TripMate.',
 };
 
 export default function AccountFavoritesPage() {

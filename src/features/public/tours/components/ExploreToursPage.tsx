@@ -40,13 +40,13 @@ export function ExploreToursPage({ devSearchEnabled = false }: { devSearchEnable
 }
 
 function PublicExploreToursPage() {
-  const [locale, setLocale] = useState<SearchLocale>('en');
+  const [locale, setLocale] = useState<SearchLocale>('vi');
   const copy = publicSearchCopy(locale);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       let saved: string | null = null;
       try { saved = window.localStorage.getItem(searchLocaleKey); } catch { /* storage unavailable */ }
-      setLocale(resolveSearchLocale(saved, navigator.language));
+      setLocale(resolveSearchLocale(saved));
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -188,7 +188,7 @@ function PublicExploreToursPage() {
                 aria-label={copy.language}
                 className="cursor-pointer border-0 bg-transparent py-1 pr-1 text-xs font-bold leading-5 text-[#1C2928] outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
                 onChange={(event) => {
-                  const selected = event.target.value === 'vi' ? 'vi' : 'en';
+                  const selected = event.target.value === 'en' ? 'en' : 'vi';
                   setLocale(selected);
                   try {
                     window.localStorage.setItem(searchLocaleKey, selected);
@@ -245,7 +245,7 @@ function PublicExploreToursPage() {
         <div id="tours-discovery-workspace" className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* Left Filter Sidebar (Desktop: ~280-300px / Mobile: Drawer Modal) */}
           <aside
-            aria-label="Tour Filters"
+            aria-label="Bộ lọc tour"
             className={`lg:col-span-4 xl:col-span-3 ${
               mobileFilterOpen
                 ? 'fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 sm:p-6 lg:relative lg:inset-auto lg:z-auto lg:bg-transparent lg:p-0'
@@ -259,7 +259,7 @@ function PublicExploreToursPage() {
                     type="button"
                     onClick={() => setMobileFilterOpen(false)}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1D2D2B] shadow-md cursor-pointer"
-                    aria-label="Close filters"
+                    aria-label="Đóng bộ lọc"
                   >
                     <span className="material-symbols-outlined text-lg">close</span>
                   </button>
@@ -303,7 +303,7 @@ function PublicExploreToursPage() {
 
             {/* Active Filter Chips Bar */}
             {activeChips.length > 0 && (
-              <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Active filters">
+              <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Bộ lọc đang áp dụng">
                 <span className="text-xs font-bold text-[#61736F] mr-1">
                   {locale === 'vi' ? 'Đang lọc:' : 'Active filters:'}
                 </span>
@@ -316,7 +316,7 @@ function PublicExploreToursPage() {
                     <button
                       type="button"
                       onClick={chip.onRemove}
-                      aria-label={`Remove filter ${chip.label}`}
+                      aria-label={`Bỏ bộ lọc ${chip.label}`}
                       className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[#0D5754] hover:bg-[#0D5754]/20 transition cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-xs">close</span>

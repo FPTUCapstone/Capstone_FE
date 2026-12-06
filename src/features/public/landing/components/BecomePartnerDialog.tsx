@@ -80,7 +80,7 @@ export function BecomePartnerDialog({ open, onClose }: BecomePartnerDialogProps)
 
         <p className="text-sm leading-relaxed text-[#42524E]">
           Bạn đang đăng nhập bằng tài khoản <strong>Du khách (Traveler)</strong>. Để đăng ký trở
-          thành Đơn vị điều hành tour (Tour Operator), vui lòng đăng xuất tài khoản hiện tại và nộp
+          thành Đơn vị tổ chức tour, vui lòng đăng xuất tài khoản hiện tại và nộp
           hồ sơ bằng email doanh nghiệp riêng.
         </p>
 

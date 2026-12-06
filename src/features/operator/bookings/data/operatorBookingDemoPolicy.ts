@@ -25,7 +25,7 @@ export function calculateDemoBookingRefundPreview(
     return {
       refundableAmount: 0,
       deductionAmount: 0,
-      policyApplied: 'Unpaid — No refund applicable (Demo fixture)',
+      policyApplied: 'Chưa thanh toán — không hoàn tiền (dữ liệu dùng thử)',
       eligible: false,
     };
   }
@@ -34,7 +34,7 @@ export function calculateDemoBookingRefundPreview(
   return {
     refundableAmount: booking.paidAmount,
     deductionAmount: 0,
-    policyApplied: '100% refund for operator cancellation (Demo fixture policy)',
+    policyApplied: 'Bản thử: hoàn 100% khi đơn vị tổ chức tour hủy',
     eligible: true,
   };
 }

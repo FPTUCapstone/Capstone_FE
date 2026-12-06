@@ -50,7 +50,7 @@ describe('PayoutSettlementHistoryScreen', () => {
   it('renders the operator\'s own settlement row', async () => {
     render(<PayoutSettlementHistoryScreen />);
     expect(await screen.findByText('55')).toBeTruthy();
-    expect(screen.getByText('Settled')).toBeTruthy();
+    expect(screen.getByText('Đã chi trả')).toBeTruthy();
     expect(screen.getByText('SIM-TRX-001')).toBeTruthy();
   });
 
@@ -69,7 +69,7 @@ describe('PayoutSettlementHistoryScreen', () => {
   it('shows an empty-state message when there is no history', async () => {
     vi.mocked(fetchOperatorPayoutSettlementHistory).mockResolvedValue(response([]));
     render(<PayoutSettlementHistoryScreen />);
-    expect(await screen.findByText(/no payout settlements/i)).toBeTruthy();
+    expect(await screen.findByText(/chưa có khoản đối soát nào/i)).toBeTruthy();
   });
 
   it('shows a forbidden message on a 403', async () => {
@@ -81,20 +81,20 @@ describe('PayoutSettlementHistoryScreen', () => {
   it('shows a retry affordance on an unavailable (network/5xx) failure, and retrying re-fetches', async () => {
     vi.mocked(fetchOperatorPayoutSettlementHistory).mockRejectedValueOnce(new OperatorPayoutSettlementsError(503, undefined, 'Unavailable.'));
     render(<PayoutSettlementHistoryScreen />);
-    const retryButton = await screen.findByRole('button', { name: 'Retry' });
+    const retryButton = await screen.findByRole('button', { name: 'Thử lại' });
     vi.mocked(fetchOperatorPayoutSettlementHistory).mockResolvedValueOnce(response([ownRow]));
     fireEvent.click(retryButton);
-    expect(await screen.findByText('Settled')).toBeTruthy();
+    expect(await screen.findByText('Đã chi trả')).toBeTruthy();
     expect(fetchOperatorPayoutSettlementHistory).toHaveBeenCalledTimes(2);
   });
 
   it('paginates using totalCount and pageSize', async () => {
     vi.mocked(fetchOperatorPayoutSettlementHistory).mockResolvedValueOnce(response([ownRow], { pageNumber: 1, pageSize: 1, totalCount: 3 }));
     render(<PayoutSettlementHistoryScreen />);
-    await screen.findByText('Settled');
-    expect(screen.getByText(/Page 1 of 3/)).toBeTruthy();
+    await screen.findByText('Đã chi trả');
+    expect(screen.getByText(/Trang 1 \/ 3/)).toBeTruthy();
     vi.mocked(fetchOperatorPayoutSettlementHistory).mockResolvedValueOnce(response([ownRow], { pageNumber: 2, pageSize: 1, totalCount: 3 }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(fetchOperatorPayoutSettlementHistory).toHaveBeenCalledWith(2, 20, expect.anything()));
   });
 });

@@ -31,6 +31,7 @@ import {
   type CommercialServiceSubmission,
 } from './commercialServiceApi';
 import { TravelServicesTabs, type TravelServiceTab } from './TravelServicesTabs';
+import { errorText } from '@/lib/vietnameseText';
 
 const SURFACE_CARD =
   'rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]';
@@ -139,7 +140,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted) {
-          setError(err.message);
+          setError(errorText(err, 'Không thể tải thông tin dịch vụ. Vui lòng thử lại.'));
           setLoading(false);
         }
       });
@@ -245,7 +246,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
       setReceipt(submission);
     } catch (err) {
       const apiErr = err instanceof CommercialServiceApiError ? err : null;
-      setSubmitError(err instanceof Error ? err.message : 'Không thể gửi yêu cầu.');
+      setSubmitError(errorText(err, 'Không thể gửi yêu cầu.'));
       if (apiErr && (apiErr.status === 409 || apiErr.errorCode === 'MSG70' || apiErr.errorCode === 'MSG71' || apiErr.errorCode === 'MSG75')) {
         if (apiErr.errorCode === 'MSG75') setServiceUnavailable(true);
         await loadAvailability(detail.id);
@@ -483,7 +484,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                         return (
                           <div className="space-y-3 rounded-xl border border-[#FDE68A] bg-[#FEF3E2] p-4 text-xs font-semibold text-[#92400E]">
                             <p>
-                              Tài khoản hiện tại ({getRoleDisplayLabel(context.role)}) không thuộc vai trò Du khách (Traveler) nên không thể gửi yêu cầu đặt dịch vụ.
+                              Tài khoản hiện tại ({getRoleDisplayLabel(context.role)}) không thuộc vai trò Du khách nên không thể gửi yêu cầu đặt dịch vụ.
                             </p>
                             {workspaceAction && (
                               <Link href={workspaceAction.href} className={`${BTN_PRIMARY} w-full text-xs`}>

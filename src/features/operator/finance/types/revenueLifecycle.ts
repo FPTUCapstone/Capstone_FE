@@ -133,14 +133,14 @@ export const REVENUE_ERROR_CODES = {
 
 export const REVENUE_MESSAGES = {
   PENDING_BE_INTEGRATION:
-    'Revenue calculation and reporting backend integration is pending. No financial figures are fabricated in production.',
-  MSG126: 'Access denied. You can only view revenue for tour packages you own.',
-  MSG29: 'End date must be on or after start date.',
-  MSG128: 'No revenue records found for the selected period.',
-  MSG115: 'Revenue report generated successfully.',
-  MSG127: 'Unable to generate revenue report due to a system error. Please retry.',
-  MSG01: 'Please select an export format.',
-  MSG116: 'Revenue report exported successfully.',
-  MSG117: 'Failed to generate export file. Please retry.',
-  MSG106: 'Download was interrupted. The file remains available in export history.',
+    'Chức năng tính và báo cáo doanh thu đang chờ tích hợp. Không có số liệu tài chính nào được tạo giả trên môi trường thật.',
+  MSG126: 'Không có quyền truy cập. Bạn chỉ xem và quản lý được dữ liệu tài chính của các gói tour của mình.',
+  MSG29: 'Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.',
+  MSG128: 'Không có dữ liệu tài chính phù hợp điều kiện đã chọn.',
+  MSG115: 'Đã tạo báo cáo doanh thu.',
+  MSG127: 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại.',
+  MSG01: 'Vui lòng chọn định dạng xuất.',
+  MSG116: 'Đã xuất báo cáo doanh thu.',
+  MSG117: 'Không tạo được tệp xuất. Vui lòng thử lại.',
+  MSG106: 'Việc tải xuống bị gián đoạn. Tệp vẫn còn trong lịch sử xuất.',
 } as const;

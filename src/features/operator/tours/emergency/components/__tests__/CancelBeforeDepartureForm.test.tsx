@@ -56,7 +56,7 @@ describe('CancelBeforeDepartureForm', () => {
     await waitFor(() => {
       expect(screen.getByText(/Bạn có chắc chắn muốn hủy lịch khởi hành này\?/i)).toBeDefined();
     });
-    expect(screen.getByText(/Mỗi booking đã thanh toán sẽ được hoàn 100% số tiền đã trả/)).toBeDefined();
+    expect(screen.getByText(/Mỗi đơn đặt tour đã thanh toán sẽ được hoàn 100% số tiền đã trả/)).toBeDefined();
 
     const confirmModalBtn = screen.getByRole('button', { name: /Đồng ý hủy/i });
     fireEvent.click(confirmModalBtn);
@@ -165,7 +165,7 @@ describe('CancelBeforeDepartureForm', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đồng ý hủy/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Server error/i)).toBeDefined();
+      expect(screen.getByText(/Lỗi khi thực hiện hủy lịch tour/i)).toBeDefined();
     });
     const firstKey = cancelSpy.mock.calls[0][3];
 
@@ -287,7 +287,7 @@ describe('CancelBeforeDepartureForm', () => {
       typeLink('https://danang.gov.vn/directive.pdf');
       submit();
       await confirm();
-      await screen.findByText(/Server error/i);
+      await screen.findByText(/Lỗi khi thực hiện hủy lịch tour/i);
       submit();
       await confirm();
 
@@ -307,7 +307,7 @@ describe('CancelBeforeDepartureForm', () => {
       typeLink('https://danang.gov.vn/directive.pdf');
       submit();
       await confirm();
-      await screen.findByText(/Server error/i);
+      await screen.findByText(/Lỗi khi thực hiện hủy lịch tour/i);
       typeLink('https://danang.gov.vn/directive-2.pdf');
       submit();
       await confirm();
@@ -384,12 +384,12 @@ describe('CancelBeforeDepartureForm', () => {
 
       submit();
       await confirm();
-      await screen.findByText(/Server error/i);
+      await screen.findByText(/Lỗi khi thực hiện hủy lịch tour/i);
       typeField(/Cơ quan ban hành/i, 'Da Nang People Committee');
       submit();
       await confirm();
       await waitFor(() => expect(cancelSpy).toHaveBeenCalledTimes(2));
-      await screen.findByText(/Server error/i);
+      await screen.findByText(/Lỗi khi thực hiện hủy lịch tour/i);
       typeField(/Số văn bản/i, '08/CD-PCTT');
       submit();
       await confirm();

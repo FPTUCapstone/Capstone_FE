@@ -9,7 +9,7 @@ import { CreateCouponView } from '@/features/operator/coupons/components/CreateC
 import { isCouponDemoAllowedInCurrentEnv } from '@/features/operator/coupons/data/operatorCouponDemoFixtures';
 import { getEligibleTours } from '@/features/operator/coupons/services/operatorCouponService';
 import type { EligibleTourDto } from '@/features/operator/coupons/types/couponLifecycle';
-import { couponEn } from '@/features/operator/coupons/resources/en';
+import { couponVi as couponEn } from '@/features/operator/coupons/resources/vi';
 
 function CreateCouponContent() {
   const searchParams = useSearchParams();

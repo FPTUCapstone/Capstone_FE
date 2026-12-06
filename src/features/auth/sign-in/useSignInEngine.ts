@@ -88,7 +88,7 @@ export function useSignInEngine({
       if (!unverifiedEmail || email.trim().toLowerCase() !== unverifiedEmail.trim().toLowerCase()) throw { code: 'FIREBASE_SESSION_MISMATCH' };
       await resendWebVerification(unverifiedEmail, password);
       startResendCooldown();
-      setFeedback({ tone: 'success', message: 'A fresh verification link has been sent to your email. Please check your inbox.' });
+      setFeedback({ tone: 'success', message: 'Đã gửi liên kết xác minh mới tới email của bạn. Vui lòng kiểm tra hộp thư.' });
     } catch (error: unknown) {
       const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
       const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;

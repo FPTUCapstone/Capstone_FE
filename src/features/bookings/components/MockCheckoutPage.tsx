@@ -57,7 +57,7 @@ export function MockCheckoutPage() {
               Tài khoản không thuộc phạm vi Giao dịch Du khách
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed mb-6">
-              Cổng thanh toán chỉ áp dụng cho tài khoản Du khách (Traveler).
+              Cổng thanh toán chỉ áp dụng cho tài khoản Du khách.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link

@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
@@ -49,7 +50,7 @@ export function OperatorProfilePage() {
         if (!isMounted) return;
         setProfile(null);
         setLoadError(
-          err instanceof Error ? err.message : OPERATOR_PROFILE_MESSAGES.SYSTEM_FAILURE
+          errorText(err, OPERATOR_PROFILE_MESSAGES.SYSTEM_FAILURE)
         );
       } finally {
         if (isMounted) setLoading(false);
@@ -78,7 +79,7 @@ export function OperatorProfilePage() {
           badge={
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
               <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              Đang hoạt động (Approved)
+              Đang hoạt động
             </span>
           }
         />

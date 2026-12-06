@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { PartialRefundProposalPage } from "@/features/complaints/components/PartialRefundProposalPage";
 
 export const metadata: Metadata = {
-  title: "Partial refund proposal",
-  description: "Accept or decline the partial refund proposed by the Tour Operator.",
+  title: "Đề xuất hoàn tiền một phần",
+  description: "Chấp nhận hoặc từ chối đề xuất hoàn tiền một phần của đơn vị tổ chức tour.",
 };
 
 interface AccountPartialRefundProposalRouteProps {

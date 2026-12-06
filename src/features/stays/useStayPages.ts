@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { stayRequest, StayRequestError } from './stayApi';
+import { errorText } from '@/lib/vietnameseText';
 
 const PAGE_SIZE = 30;
 type StayPageItem = { id: number } | { poiId: number };
@@ -36,7 +37,7 @@ export function useStayPages<T extends StayPageItem>(path?: string, isDetail = f
       })
       .catch((reason: Error) => {
         if (!controller.signal.aborted) {
-          setResult({ path, error: reason.message });
+          setResult({ path, error: errorText(reason, 'Không thể tải dữ liệu lưu trú. Vui lòng thử lại.') });
           setLoadingMore(false);
         }
       });
@@ -66,8 +67,8 @@ export function useStayPages<T extends StayPageItem>(path?: string, isDetail = f
       if (!controller.signal.aborted && reason instanceof Error) {
         const noAccess = reason instanceof StayRequestError && [401, 403, 404].includes(reason.status);
         setResult((current) => current?.path !== path ? current
-          : noAccess ? { path, error: reason.message }
-            : { ...current, error: reason.message });
+          : noAccess ? { path, error: errorText(reason, 'Không thể tải dữ liệu lưu trú. Vui lòng thử lại.') }
+            : { ...current, error: errorText(reason, 'Không thể tải dữ liệu lưu trú. Vui lòng thử lại.') });
       }
     } finally {
       if (!controller.signal.aborted) {

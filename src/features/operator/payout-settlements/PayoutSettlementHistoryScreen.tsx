@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { useWebSession } from '@/features/auth/session/useWebSession';
-import { formatRunDate, formatVnd, type PayoutSettlementsResponse } from './payoutSettlements';
+import { formatRunDate, formatVnd, PAYOUT_KIND_LABELS, PAYOUT_STATUS_LABELS, type PayoutSettlementsResponse } from './payoutSettlements';
 import { fetchOperatorPayoutSettlementHistory, OperatorPayoutSettlementsError } from './payoutSettlementsService';
 
 type LoadState = 'loading' | 'ready' | 'forbidden' | 'unavailable';
@@ -50,24 +50,24 @@ export function PayoutSettlementHistoryScreen() {
     <section className="w-full text-[#1C2928]">
       <PageHeader
         className="mb-6"
-        eyebrow="Payout Management"
-        title="Payout Settlement History"
-        description="Your scheduled and settled payouts, per booking."
+        eyebrow="Đối soát thanh toán"
+        title="Lịch sử đối soát thanh toán"
+        description="Các khoản chi trả đã lên lịch và đã thực hiện, theo từng đơn đặt tour."
       />
 
       {state === 'loading' ? (
         <div role="status" className={panel}>
-          Loading payout settlement history…
+          Đang tải lịch sử đối soát…
         </div>
       ) : null}
       {state === 'forbidden' ? (
-        <FeedbackAlert tone="error" title="Access denied">
-          You do not have permission to access this function.
+        <FeedbackAlert tone="error" title="Không có quyền truy cập">
+          Bạn không có quyền sử dụng chức năng này.
         </FeedbackAlert>
       ) : null}
       {state === 'unavailable' ? (
-        <FeedbackAlert tone="error" title="Unable to load payout settlement history">
-          <p>Please check your connection and try again.</p>
+        <FeedbackAlert tone="error" title="Không tải được lịch sử đối soát">
+          <p>Vui lòng kiểm tra kết nối rồi thử lại.</p>
           <button
             type="button"
             onClick={() => {
@@ -76,20 +76,20 @@ export function PayoutSettlementHistoryScreen() {
             }}
             className="mt-2 rounded-lg border border-current px-3 py-1 font-bold"
           >
-            Retry
+            Thử lại
           </button>
         </FeedbackAlert>
       ) : null}
-      {state === 'ready' && ownItems.length === 0 ? <FeedbackAlert>No payout settlements to show.</FeedbackAlert> : null}
+      {state === 'ready' && ownItems.length === 0 ? <FeedbackAlert>Chưa có khoản đối soát nào.</FeedbackAlert> : null}
       {state === 'ready' && ownItems.length > 0 ? (
         <>
           <div className="max-w-full overflow-x-auto rounded-2xl border border-[#DCE2DD] bg-white shadow-xs" tabIndex={0}>
             <table className="min-w-[800px] w-full text-left text-sm">
-              <caption className="sr-only">Payout settlement history</caption>
+              <caption className="sr-only">Lịch sử đối soát thanh toán</caption>
               <thead className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-xs font-bold uppercase tracking-wider text-[#5B6E69]">
                 <tr>
-                  {['Booking', 'Run Date', 'Kind', 'Payout Amount', 'Status', 'Transfer Reference'].map((heading) => (
-                    <th key={heading} scope="col" className={`px-4 py-3${heading === 'Payout Amount' ? ' text-right' : ''}`}>
+                  {['Đơn đặt tour', 'Ngày chi trả', 'Loại', 'Số tiền chi trả', 'Trạng thái', 'Mã giao dịch'].map((heading) => (
+                    <th key={heading} scope="col" className={`px-4 py-3${heading === 'Số tiền chi trả' ? ' text-right' : ''}`}>
                       {heading}
                     </th>
                   ))}
@@ -99,13 +99,13 @@ export function PayoutSettlementHistoryScreen() {
                 {ownItems.map((item) => (
                   <tr key={item.settlementId ?? `awaiting-${item.bookingId}-${item.kind}`} className="border-t border-[#ECEEEB] transition hover:bg-[#F7F5EF]/50">
                     <td className="px-4 py-3 font-mono font-bold text-[#1C2928]">{item.bookingId}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.runDate ? formatRunDate(item.runDate) : 'Not yet scheduled'}</td>
-                    <td className="px-4 py-3">{item.kind}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{item.runDate ? formatRunDate(item.runDate) : 'Chưa lên lịch'}</td>
+                    <td className="px-4 py-3">{PAYOUT_KIND_LABELS[item.kind]}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap font-bold">{formatVnd(item.payoutAmount)}</td>
                     <td className="px-4 py-3">
-                      <Badge>{item.status}</Badge>
+                      <Badge>{PAYOUT_STATUS_LABELS[item.status]}</Badge>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.transferReference ?? 'Not available'}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{item.transferReference ?? 'Chưa có'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -113,14 +113,14 @@ export function PayoutSettlementHistoryScreen() {
           </div>
           <footer className="mt-4 flex flex-col gap-3 text-sm text-[#5B6E69] sm:flex-row sm:items-center sm:justify-between">
             <p>
-              {data!.totalCount} settlement{data!.totalCount === 1 ? '' : 's'} · Page {data!.pageNumber} of {totalPages}
+              {data!.totalCount} khoản đối soát · Trang {data!.pageNumber} / {totalPages}
             </p>
             <div className="flex gap-2">
               <PageButton disabled={pageNumber <= 1} onClick={() => setPageNumber((value) => value - 1)}>
-                Previous
+                Trang trước
               </PageButton>
               <PageButton disabled={pageNumber >= totalPages} onClick={() => setPageNumber((value) => value + 1)}>
-                Next
+                Trang sau
               </PageButton>
             </div>
           </footer>

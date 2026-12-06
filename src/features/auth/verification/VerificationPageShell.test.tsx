@@ -12,7 +12,7 @@ describe('VerificationPageShell', () => {
     );
 
     expect(screen.getByText('Owned verification handler')).toBeDefined();
-    expect(screen.getByText(/Need help\? Contact TripMate Customer Support/)).toBeDefined();
+    expect(screen.getByText(/Cần trợ giúp\? Hãy liên hệ bộ phận Hỗ trợ khách hàng TripMate/)).toBeDefined();
     expect(screen.getAllByText('TripMate').length).toBeGreaterThan(0);
   });
 });

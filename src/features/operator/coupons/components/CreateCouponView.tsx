@@ -592,7 +592,7 @@ export function CreateCouponView({
           {/* Visual Coupon Card Preview */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-              Coupon Preview
+              Xem trước mã ưu đãi
             </h2>
 
             {/* Gradient Voucher Card */}
@@ -608,25 +608,25 @@ export function CreateCouponView({
                 </span>
                 <p className="mt-1 text-xs font-medium text-emerald-100">
                   {discountType === 'Percentage'
-                    ? `${discountValue || 0}% Off${
+                    ? `Giảm ${discountValue || 0}%${
                         maxDiscountAmount
-                          ? ` (Up to ${formatCurrency(Number(maxDiscountAmount))})`
+                          ? ` (Tối đa ${formatCurrency(Number(maxDiscountAmount))})`
                           : ''
                       }`
-                    : `${formatCurrency(Number(discountValue) || 0)} Off`}
+                    : `Giảm ${formatCurrency(Number(discountValue) || 0)}`}
                 </p>
               </div>
 
               <div className="border-t border-emerald-500/40 pt-2 text-center text-[10px] text-emerald-200">
-                Validity: {formatDate(validFrom) || '--'} to {formatDate(validTo) || '--'}
+                Hiệu lực: {formatDate(validFrom) || '--'} đến {formatDate(validTo) || '--'}
               </div>
             </div>
 
             {/* Simulated Savings Box */}
             <div className="rounded-xl bg-slate-50 p-3.5 text-xs space-y-2 border border-slate-100">
-              <p className="font-bold text-slate-700">Example: 2,000,000 ₫ booking</p>
+              <p className="font-bold text-slate-700">Ví dụ: đơn đặt 2.000.000 ₫</p>
               <div className="flex justify-between text-slate-500">
-                <span>Estimated discount:</span>
+                <span>Giảm dự kiến:</span>
                 <span className="font-bold text-[#174B4A]">
                   {discountType === 'Percentage'
                     ? `-${formatCurrency(
@@ -639,7 +639,7 @@ export function CreateCouponView({
                 </span>
               </div>
               <div className="flex justify-between text-slate-700 font-bold border-t border-slate-200 pt-1.5">
-                <span>Customer pays:</span>
+                <span>Khách thanh toán:</span>
                 <span>
                   {discountType === 'Percentage'
                     ? formatCurrency(

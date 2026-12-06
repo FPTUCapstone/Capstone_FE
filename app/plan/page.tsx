@@ -4,7 +4,7 @@ import { PageTransition } from '@/components/navigation/PageTransition';
 import { positiveId } from '@/features/stays/stayApi';
 
 export const metadata: Metadata = {
-  title: 'Lập lịch trình du lịch thông minh | TripMate',
+  title: 'Lập lịch trình du lịch thông minh',
   description:
     'Lập lịch trình tự động tối ưu hóa theo thời gian thực với thuật toán CSP và sở thích cá nhân trên TripMate.',
 };

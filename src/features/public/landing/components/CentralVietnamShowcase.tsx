@@ -140,7 +140,7 @@ export function CentralVietnamShowcase({ activeCity, onSelectCity }: CentralViet
                               </h3>
                               {isCurrentActive && (
                                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E8F0EA] text-[#174B4A] border border-[#174B4A]/20">
-                                  Active Destination
+                                  Điểm đến nổi bật
                                 </span>
                               )}
                             </div>
@@ -161,7 +161,7 @@ export function CentralVietnamShowcase({ activeCity, onSelectCity }: CentralViet
                                 confirmation_number
                               </span>
                               <strong className="font-bold text-amber-900">{dest.toursCount}</strong>
-                              <span className="text-[11px] text-amber-700/80">Tours</span>
+                              <span className="text-[11px] text-amber-700/80">Tour</span>
                             </span>
                           </div>
                         </div>

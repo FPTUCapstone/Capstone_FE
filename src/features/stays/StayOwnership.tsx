@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { stayRequest } from './stayApi';
 import { useStayPages } from './useStayPages';
+import { errorText } from '@/lib/vietnameseText';
 
 interface Claim {
   id: number;
@@ -47,10 +48,10 @@ export function ClaimStay({ poiId }: { poiId: number }) {
       setSubmitted(result);
       setFeedback({
         ok: true,
-        text: `Đã gửi hồ sơ #${result.id}. Staff TripMate sẽ xác minh thông tin đại diện cơ sở.`,
+        text: `Đã gửi hồ sơ #${result.id}. Nhân viên TripMate sẽ xác minh thông tin đại diện cơ sở.`,
       });
     } catch (reason) {
-      if (reason instanceof Error) setFeedback({ ok: false, text: reason.message });
+      if (reason instanceof Error) setFeedback({ ok: false, text: errorText(reason, 'Không thể gửi hồ sơ. Vui lòng thử lại.') });
     } finally {
       setBusy(false);
     }
@@ -95,7 +96,7 @@ export function ClaimStay({ poiId }: { poiId: number }) {
       {canSubmit && (items || !!error) && (
       <form className="mt-4 space-y-3.5 border-t border-[#EEF1ED] pt-4" onSubmit={submit}>
         <p className="text-xs leading-relaxed text-[#5B6E69]">
-          Dùng tài khoản riêng có email công việc đã xác minh. Sau khi Staff duyệt, tài khoản này sẽ chuyển sang vai trò Hotel Operator (ServiceProvider) để quản lý bài và phản hồi yêu cầu lưu trú.
+          Dùng tài khoản riêng có email công việc đã xác minh. Sau khi nhân viên duyệt, tài khoản này sẽ chuyển sang vai trò Đối tác lưu trú & dịch vụ để quản lý bài và phản hồi yêu cầu lưu trú.
         </p>
         <div>
           <label htmlFor={`claim-evidence-${poiId}`} className="block text-xs font-bold text-[#1C2928]">
@@ -157,7 +158,7 @@ export function StaffStayClaims() {
       remove(id);
       if (hasMore) await loadMore();
     } catch (reason) {
-      if (reason instanceof Error) setReviewError(reason.message);
+      if (reason instanceof Error) setReviewError(errorText(reason, 'Không thể xử lý hồ sơ. Vui lòng thử lại.'));
     } finally {
       reviewing.current = false;
       setBusy(undefined);
@@ -168,7 +169,7 @@ export function StaffStayClaims() {
     <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       <div>
         <span className="inline-flex items-center rounded-full border border-[#C2D6CC] bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-bold text-[#174B4A]">
-          Staff TripMate · Xác minh Hotel Operator
+          Nhân viên TripMate · Xác minh đối tác lưu trú
         </span>
         <h1 className="mt-1.5 font-display text-2xl font-bold text-[#1C2928]">
           Duyệt quyền quản lý khách sạn

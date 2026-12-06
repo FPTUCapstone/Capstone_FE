@@ -77,12 +77,12 @@ describe('OperatorBookingsPage (/partner/bookings)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: /Customer Booking Management/i })
+        screen.getByRole('heading', { name: /Quản lý đơn đặt tour/i })
       ).toBeDefined();
       expect(screen.getAllByText('BK-20261020-0007').length).toBeGreaterThan(0);
     });
     expect(screen.queryByText(OPERATOR_BOOKING_MESSAGES.PENDING_BE_INTEGRATION)).toBeNull();
-    expect(screen.queryByText(/Demo Preview Mode/i)).toBeNull();
+    expect(screen.queryByText(/Đang xem thử/i)).toBeNull();
     expect(screen.queryByText('BK-20260919-0141')).toBeNull();
     vi.unstubAllGlobals();
   });
@@ -93,9 +93,9 @@ describe('OperatorBookingsPage (/partner/bookings)', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: /Customer Booking Management/i })
+        screen.getByRole('heading', { name: /Quản lý đơn đặt tour/i })
       ).toBeDefined();
-      expect(screen.getByText(/Demo Preview Mode/i)).toBeDefined();
+      expect(screen.getByText(/Đang xem thử/i)).toBeDefined();
       expect(screen.getAllByText('BK-20260919-0141').length).toBeGreaterThan(0);
       expect(screen.queryByText('BK-20260925-9999')).toBeNull();
     });

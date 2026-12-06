@@ -16,7 +16,7 @@ it.each([
   await screen.findByText('BK-TEST-7');
   expect(fetchMock.mock.calls[0][0]).toContain(api);
   expect(screen.getByRole('link', { name: 'Chi tiết hồ sơ #7' }).getAttribute('href')).toBe(detail);
-  expect(screen.queryByPlaceholderText('Case ID')).toBeNull();
+  expect(screen.queryByPlaceholderText('Mã hồ sơ')).toBeNull();
   expect(screen.getByText('26/11/2026')).toBeTruthy();
 });
 

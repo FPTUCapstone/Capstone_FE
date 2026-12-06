@@ -42,7 +42,7 @@ describe('CancelBookingDialog (UC-41 Accessibility & Behavior)', () => {
 
     expect(screen.getByText('Ba Na Hills full-day tour')).toBeDefined();
     expect(screen.getByText(/Nguyễn Văn An \(0901234567\)/)).toBeDefined();
-    expect(screen.getByText(/5 passengers/)).toBeDefined();
+    expect(screen.getByText(/5 khách/)).toBeDefined();
   });
 
   it('renders modal dialog with aria-modal="true" and accessible title/description in English', () => {

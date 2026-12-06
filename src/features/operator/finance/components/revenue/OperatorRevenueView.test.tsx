@@ -55,17 +55,17 @@ describe('OperatorRevenueView (Screen #89)', () => {
   it('renders Screen #89 with header, demo banner, summary metrics, chart, and table', async () => {
     render(<OperatorRevenueView />);
 
-    expect(screen.getByRole('heading', { name: /Revenue & Analytics/i })).toBeDefined();
-    expect(screen.getByText(/Demo Finance Mode Active/i)).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Doanh thu & phân tích/i })).toBeDefined();
+    expect(screen.getByText(/Đang bật chế độ tài chính thử nghiệm/i)).toBeDefined();
 
     await waitFor(() => {
-      expect(screen.getAllByText(/Gross Booking Value/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Platform Commission/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Settled Payout/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Total Bookings/i).length).toBeGreaterThan(0);
-      expect(screen.getByText(/Revenue Trend/i)).toBeDefined();
-      expect(screen.getByText(/Settlement Breakdown/i)).toBeDefined();
-      expect(screen.getByText(/Tour Package Breakdown/i)).toBeDefined();
+      expect(screen.getAllByText(/Tổng giá trị đặt tour/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Hoa hồng nền tảng/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Đã chuyển cho bạn/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Tổng đơn đặt/i).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Xu hướng doanh thu/i)).toBeDefined();
+      expect(screen.getByText(/Chi tiết đối soát/i)).toBeDefined();
+      expect(screen.getByText(/Chi tiết theo gói tour/i)).toBeDefined();
     });
   });
 
@@ -95,7 +95,7 @@ describe('OperatorRevenueView (Screen #89)', () => {
         { cache: 'no-store' }
       );
     });
-    expect(screen.queryByText(/Backend Integration Pending/i)).toBeNull();
+    expect(screen.queryByText(/Đang chờ kết nối máy chủ/i)).toBeNull();
   });
 
   function productionFetch(toursResponse: () => Promise<Response>) {
@@ -119,13 +119,13 @@ describe('OperatorRevenueView (Screen #89)', () => {
     const fetchMock = productionFetch(toursResponse);
     vi.stubGlobal('fetch', fetchMock);
     render(<OperatorRevenueView />);
-    expect(await screen.findByText(/Unable to load tour filters/i)).toBeDefined();
+    expect(await screen.findByText(/Không thể tải bộ lọc tour/i)).toBeDefined();
     expect(screen.queryByText(/private backend detail/)).toBeNull();
-    expect(screen.getByText(/Settlement Breakdown/)).toBeDefined();
+    expect(screen.getByText(/Chi tiết đối soát/)).toBeDefined();
     const reportCalls = fetchMock.mock.calls.filter(([url]) => url.includes('/report')).length;
-    fireEvent.click(screen.getByRole('button', { name: /Retry tour filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tải lại bộ lọc tour/i }));
     expect(await screen.findByRole('option', { name: /Recovered tour/ })).toBeDefined();
-    expect(screen.queryByText(/Unable to load tour filters/i)).toBeNull();
+    expect(screen.queryByText(/Không thể tải bộ lọc tour/i)).toBeNull();
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('/report')).length).toBe(reportCalls);
   });
 
@@ -133,8 +133,8 @@ describe('OperatorRevenueView (Screen #89)', () => {
     mockSearchParams = new URLSearchParams('');
     vi.stubGlobal('fetch', productionFetch(() => Promise.resolve(new Response('[]'))));
     render(<OperatorRevenueView />);
-    await waitFor(() => expect(screen.getByTestId('revenue-last-updated').textContent).toMatch(/^Updated /));
-    expect(screen.queryByText(/Unable to load tour filters/i)).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('revenue-last-updated').textContent).toMatch(/^Cập nhật lúc /));
+    expect(screen.queryByText(/Không thể tải bộ lọc tour/i)).toBeNull();
   });
 
   it('hides previous actor tours and ignores late previous-actor completion', async () => {
@@ -164,7 +164,7 @@ describe('OperatorRevenueView (Screen #89)', () => {
     const view = render(<OperatorRevenueView />);
     view.unmount();
     await act(async () => rejectTours(new Error('private network failure')));
-    expect(screen.queryByText(/Unable to load tour filters/i)).toBeNull();
+    expect(screen.queryByText(/Không thể tải bộ lọc tour/i)).toBeNull();
   });
 
   it('enforces CR-02 draft filter behavior: does not re-query until Apply Filters is clicked', async () => {
@@ -174,32 +174,32 @@ describe('OperatorRevenueView (Screen #89)', () => {
       expect(screen.getAllByText(/Ba Na Hills Full-Day Tour/i).length).toBeGreaterThan(0);
     });
 
-    const startDateInput = screen.getByLabelText(/Start Date/i);
+    const startDateInput = screen.getByLabelText(/Từ ngày/i);
     fireEvent.change(startDateInput, { target: { value: '2026-09-15' } });
 
     // While in draft state, table still shows initial data
     expect(screen.getAllByText(/Ba Na Hills Full-Day Tour/i).length).toBeGreaterThan(0);
 
     // Click Apply Filters
-    const applyButton = screen.getByRole('button', { name: /Apply Filters/i });
+    const applyButton = screen.getByRole('button', { name: /Áp dụng/i });
     fireEvent.click(applyButton);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Revenue & Analytics/i })).toBeDefined();
+      expect(screen.getByRole('heading', { name: /Doanh thu & phân tích/i })).toBeDefined();
     });
   });
 
   it('opens the export dialog when Export Report is clicked (UC-45)', async () => {
     render(<OperatorRevenueView />);
 
-    const exportButtons = screen.getAllByRole('button', { name: /Export Report/i });
+    const exportButtons = screen.getAllByRole('button', { name: /Xuất báo cáo/i });
     expect(exportButtons.length).toBeGreaterThan(0);
     exportButtons.forEach((button) => expect(button.hasAttribute('disabled')).toBe(false));
 
     fireEvent.click(exportButtons[0]);
 
     expect(screen.getByRole('dialog')).toBeDefined();
-    expect(screen.getByText(/Excel Spreadsheet \(\.xlsx\)/i)).toBeDefined();
+    expect(screen.getByText(/Bảng tính Excel \(\.xlsx\)/i)).toBeDefined();
   });
 
   // Regression: the default/Reset filter range used to be hardcoded to whatever month this
@@ -209,8 +209,8 @@ describe('OperatorRevenueView (Screen #89)', () => {
     vi.setSystemTime(new Date('2026-11-20T00:00:00Z'));
     render(<OperatorRevenueView />);
 
-    expect((screen.getByLabelText(/Start Date/i) as HTMLInputElement).value).toBe('2026-11-01');
-    expect((screen.getByLabelText(/End Date/i) as HTMLInputElement).value).toBe('2026-11-30');
+    expect((screen.getByLabelText(/Từ ngày/i) as HTMLInputElement).value).toBe('2026-11-01');
+    expect((screen.getByLabelText(/Đến ngày/i) as HTMLInputElement).value).toBe('2026-11-30');
   });
 
   it('Reset recomputes the current calendar month rather than reusing a stale default', async () => {
@@ -218,19 +218,19 @@ describe('OperatorRevenueView (Screen #89)', () => {
     // The Reset button is disabled while isLoading — wait for the initial load to settle first,
     // same as the Refresh test below, or the click is silently ignored.
     await waitFor(() => {
-      expect(screen.getByTestId('revenue-last-updated').textContent).toMatch(/^Updated /);
+      expect(screen.getByTestId('revenue-last-updated').textContent).toMatch(/^Cập nhật lúc /);
     });
 
-    const startDateInput = screen.getByLabelText(/Start Date/i) as HTMLInputElement;
+    const startDateInput = screen.getByLabelText(/Từ ngày/i) as HTMLInputElement;
     fireEvent.change(startDateInput, { target: { value: '2026-01-01' } });
     vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
 
-    fireEvent.click(screen.getByRole('button', { name: /Reset/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại/i }));
 
     await waitFor(() => {
-      expect((screen.getByLabelText(/Start Date/i) as HTMLInputElement).value).toBe('2026-12-01');
+      expect((screen.getByLabelText(/Từ ngày/i) as HTMLInputElement).value).toBe('2026-12-01');
     });
-    expect((screen.getByLabelText(/End Date/i) as HTMLInputElement).value).toBe('2026-12-31');
+    expect((screen.getByLabelText(/Đến ngày/i) as HTMLInputElement).value).toBe('2026-12-31');
   });
 
   it('shows when the report was last loaded and lets the operator force a reload without changing filters', async () => {
@@ -238,11 +238,11 @@ describe('OperatorRevenueView (Screen #89)', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('revenue-last-updated').textContent).toMatch(
-        /^Updated /
+        /^Cập nhật lúc /
       );
     });
 
-    const refreshButton = screen.getByRole('button', { name: /^Refresh$/i });
+    const refreshButton = screen.getByRole('button', { name: /^Làm mới$/i });
     expect(refreshButton.hasAttribute('disabled')).toBe(false);
 
     const updatedAtBeforeClick = screen.getByTestId(
@@ -255,13 +255,13 @@ describe('OperatorRevenueView (Screen #89)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => {
       expect(screen.getByTestId('revenue-last-updated').textContent).toMatch(
-        /^Updated /
+        /^Cập nhật lúc /
       );
     });
     // Still the default September 2026 range (pinned "now" in beforeEach) — Refresh must not
     // perturb the applied filters.
     expect(
-      (screen.getByLabelText(/Start Date/i) as HTMLInputElement).value
+      (screen.getByLabelText(/Từ ngày/i) as HTMLInputElement).value
     ).toBe('2026-09-01');
     void updatedAtBeforeClick;
   });
@@ -271,7 +271,7 @@ describe('OperatorRevenueView (Screen #89)', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('revenue-last-updated').textContent).toMatch(
-        /^Updated /
+        /^Cập nhật lúc /
       );
     });
 
@@ -280,10 +280,10 @@ describe('OperatorRevenueView (Screen #89)', () => {
     // A background/silent refresh must never disable the controls the way an explicit,
     // user-initiated reload does.
     expect(
-      screen.getByRole('button', { name: /^Refresh$/i }).hasAttribute('disabled')
+      screen.getByRole('button', { name: /^Làm mới$/i }).hasAttribute('disabled')
     ).toBe(false);
     expect(
-      screen.getByRole('button', { name: /Apply Filters/i }).hasAttribute('disabled')
+      screen.getByRole('button', { name: /Áp dụng/i }).hasAttribute('disabled')
     ).toBe(false);
   });
 
@@ -291,7 +291,7 @@ describe('OperatorRevenueView (Screen #89)', () => {
     render(<OperatorRevenueView />);
 
     const applyButton = () =>
-      screen.getByRole('button', { name: /Apply Filters/i }) as HTMLButtonElement;
+      screen.getByRole('button', { name: /Áp dụng/i }) as HTMLButtonElement;
 
     await waitFor(() => expect(applyButton().disabled).toBe(false));
 
@@ -329,17 +329,17 @@ describe('OperatorRevenueView (Screen #89)', () => {
     const tours = deferredResponse();
     vi.stubGlobal('fetch', productionFetch(() => tours.promise));
     render(<OperatorRevenueView />);
-    await waitFor(() => expect((screen.getByRole('button', { name: /Apply Filters/i }) as HTMLButtonElement).disabled).toBe(false));
-    const select = screen.getByLabelText(/Tour Package/i) as HTMLSelectElement;
+    await waitFor(() => expect((screen.getByRole('button', { name: /Áp dụng/i }) as HTMLButtonElement).disabled).toBe(false));
+    const select = screen.getByLabelText(/Gói tour/i) as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(select.getAttribute('aria-busy')).toBe('true');
-    expect(screen.getByText('Loading tour filters…').getAttribute('role')).toBe('status');
-    expect(screen.getByText('Loading tour filters…').getAttribute('aria-live')).toBe('polite');
+    expect(screen.getByText('Đang tải bộ lọc tour…').getAttribute('role')).toBe('status');
+    expect(screen.getByText('Đang tải bộ lọc tour…').getAttribute('aria-live')).toBe('polite');
     await act(async () => tours.resolve(new Response('[]')));
     expect(select.disabled).toBe(false);
-    expect(screen.queryByText('Loading tour filters…')).toBeNull();
+    expect(screen.queryByText('Đang tải bộ lọc tour…')).toBeNull();
     expect(select.value).toBe('all');
-    expect(screen.queryByText(/Unable to load tour filters/)).toBeNull();
+    expect(screen.queryByText(/Không thể tải bộ lọc tour/)).toBeNull();
   });
 
   it('announces retry loading while preserving same-actor draft filters and leaving the report alone', async () => {
@@ -349,17 +349,17 @@ describe('OperatorRevenueView (Screen #89)', () => {
     const fetchMock = productionFetch(tours);
     vi.stubGlobal('fetch', fetchMock);
     render(<OperatorRevenueView />);
-    await screen.findByText(/Unable to load tour filters/);
-    fireEvent.change(screen.getByLabelText(/Start Date/), { target: { value: '2026-09-01' } });
-    fireEvent.change(screen.getByLabelText(/Granularity/), { target: { value: 'weekly' } });
+    await screen.findByText(/Không thể tải bộ lọc tour/);
+    fireEvent.change(screen.getByLabelText(/Từ ngày/), { target: { value: '2026-09-01' } });
+    fireEvent.change(screen.getByLabelText(/Chu kỳ/), { target: { value: 'weekly' } });
     const reportCalls = fetchMock.mock.calls.filter(([url]) => url.includes('/report')).length;
-    fireEvent.click(screen.getByRole('button', { name: /Retry tour filters/ }));
-    expect(screen.queryByText(/Unable to load tour filters/)).toBeNull();
-    expect((screen.getByLabelText(/Tour Package/) as HTMLSelectElement).disabled).toBe(true);
-    expect(screen.getByText('Loading tour filters…')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /Tải lại bộ lọc tour/ }));
+    expect(screen.queryByText(/Không thể tải bộ lọc tour/)).toBeNull();
+    expect((screen.getByLabelText(/Gói tour/) as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.getByText('Đang tải bộ lọc tour…')).toBeDefined();
     await act(async () => retry.resolve(ownedTourResponse()));
-    expect((screen.getByLabelText(/Start Date/) as HTMLInputElement).value).toBe('2026-09-01');
-    expect((screen.getByLabelText(/Granularity/) as HTMLSelectElement).value).toBe('weekly');
+    expect((screen.getByLabelText(/Từ ngày/) as HTMLInputElement).value).toBe('2026-09-01');
+    expect((screen.getByLabelText(/Chu kỳ/) as HTMLSelectElement).value).toBe('weekly');
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('/report')).length).toBe(reportCalls);
   });
 
@@ -369,26 +369,26 @@ describe('OperatorRevenueView (Screen #89)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const view = render(<OperatorRevenueView />);
     await screen.findByRole('option', { name: /Owned tour/ });
-    fireEvent.change(screen.getByLabelText(/Tour Package/), { target: { value: '7' } });
-    fireEvent.change(screen.getByLabelText(/Start Date/), { target: { value: '2026-09-01' } });
-    fireEvent.change(screen.getByLabelText(/Granularity/), { target: { value: 'weekly' } });
+    fireEvent.change(screen.getByLabelText(/Gói tour/), { target: { value: '7' } });
+    fireEvent.change(screen.getByLabelText(/Từ ngày/), { target: { value: '2026-09-01' } });
+    fireEvent.change(screen.getByLabelText(/Chu kỳ/), { target: { value: 'weekly' } });
     if (apply) {
-      fireEvent.click(screen.getByRole('button', { name: /Apply Filters/ }));
-      await waitFor(() => expect((screen.getByRole('button', { name: /Apply Filters/ }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(screen.getByRole('button', { name: /Áp dụng/ }));
+      await waitFor(() => expect((screen.getByRole('button', { name: /Áp dụng/ }) as HTMLButtonElement).disabled).toBe(false));
     }
     // Same-actor session rerenders must retain both applied and unapplied edits.
     view.rerender(<OperatorRevenueView />);
-    expect((screen.getByLabelText(/Start Date/) as HTMLInputElement).value).toBe('2026-09-01');
-    expect((screen.getByLabelText(/Granularity/) as HTMLSelectElement).value).toBe('weekly');
-    expect((screen.getByLabelText(/Tour Package/) as HTMLSelectElement).value).toBe('7');
-    fireEvent.click(screen.getAllByRole('button', { name: /Export Report/ })[0]);
+    expect((screen.getByLabelText(/Từ ngày/) as HTMLInputElement).value).toBe('2026-09-01');
+    expect((screen.getByLabelText(/Chu kỳ/) as HTMLSelectElement).value).toBe('weekly');
+    expect((screen.getByLabelText(/Gói tour/) as HTMLSelectElement).value).toBe('7');
+    fireEvent.click(screen.getAllByRole('button', { name: /Xuất báo cáo/ })[0]);
     const callsBeforeSwitch = fetchMock.mock.calls.length;
     mockActorUserId = 202;
     view.rerender(<OperatorRevenueView />);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect((screen.getByLabelText(/Tour Package/) as HTMLSelectElement).value).toBe('all');
-    await waitFor(() => expect((screen.getByRole('button', { name: /Apply Filters/ }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: /Apply Filters/ }));
+    expect((screen.getByLabelText(/Gói tour/) as HTMLSelectElement).value).toBe('all');
+    await waitFor(() => expect((screen.getByRole('button', { name: /Áp dụng/ }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng/ }));
     await waitFor(() => {
       const requests = fetchMock.mock.calls.slice(callsBeforeSwitch).filter(([url]) => url.includes('/report'));
       expect(requests.length).toBeGreaterThanOrEqual(2);
@@ -398,17 +398,17 @@ describe('OperatorRevenueView (Screen #89)', () => {
 
   it('resets the selected tour on demo to production transition for the same actor', async () => {
     const view = render(<OperatorRevenueView />);
-    await waitFor(() => expect((screen.getByRole('button', { name: /Apply Filters/ }) as HTMLButtonElement).disabled).toBe(false));
-    const select = screen.getByLabelText(/Tour Package/) as HTMLSelectElement;
+    await waitFor(() => expect((screen.getByRole('button', { name: /Áp dụng/ }) as HTMLButtonElement).disabled).toBe(false));
+    const select = screen.getByLabelText(/Gói tour/) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: select.options[1].value } });
-    fireEvent.click(screen.getByRole('button', { name: /Apply Filters/ }));
-    await waitFor(() => expect((screen.getByRole('button', { name: /Apply Filters/ }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: /Áp dụng/ }));
+    await waitFor(() => expect((screen.getByRole('button', { name: /Áp dụng/ }) as HTMLButtonElement).disabled).toBe(false));
     const fetchMock = productionFetch(() => Promise.resolve(ownedTourResponse()));
     vi.stubGlobal('fetch', fetchMock);
     mockSearchParams = new URLSearchParams('');
     view.rerender(<OperatorRevenueView />);
     await screen.findByRole('option', { name: /Owned tour/ });
-    expect((screen.getByLabelText(/Tour Package/) as HTMLSelectElement).value).toBe('all');
+    expect((screen.getByLabelText(/Gói tour/) as HTMLSelectElement).value).toBe('all');
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('/report')).every(([url]) => !url.includes('tourId='))).toBe(true);
   });
 
@@ -441,10 +441,10 @@ describe('OperatorRevenueView (Screen #89)', () => {
       return reportCalls === 1 ? Promise.resolve(reportResponse()) : reportCalls === 2 ? foreground.promise : focused.promise;
     }));
     render(<OperatorRevenueView />);
-    const applyButton = () => screen.getByRole('button', { name: /Apply Filters/ }) as HTMLButtonElement;
+    const applyButton = () => screen.getByRole('button', { name: /Áp dụng/ }) as HTMLButtonElement;
     await waitFor(() => expect(applyButton().disabled).toBe(false));
     if (changedFilters) fireEvent(window, new Event('focus'));
-    fireEvent.change(screen.getByLabelText(/Start Date/), { target: { value: '2026-09-01' } });
+    fireEvent.change(screen.getByLabelText(/Từ ngày/), { target: { value: '2026-09-01' } });
     fireEvent.click(applyButton());
     if (!changedFilters) fireEvent(window, new Event('focus'));
     if (oldFirst) {
@@ -468,7 +468,7 @@ describe('OperatorRevenueView (Screen #89)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const view = render(<OperatorRevenueView />);
     await screen.findByRole('option', { name: /Owned tour/ });
-    fireEvent.click(screen.getAllByRole('button', { name: /Export Report/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Xuất báo cáo/ })[0]);
     fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
     mockActorUserId = 202;

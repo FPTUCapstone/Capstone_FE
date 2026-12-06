@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useRef, useState } from 'react';
 import {
   removeTourImage,
@@ -44,7 +45,7 @@ export function TourMediaManager({
       setConfirmDeleteId(null);
       onReadinessChange?.();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Không thể cập nhật hình ảnh lúc này. Vui lòng thử lại sau.');
+      setError(errorText(err, 'Không thể cập nhật hình ảnh lúc này. Vui lòng thử lại sau.'));
     } finally {
       setBusy(false);
     }
@@ -74,7 +75,7 @@ export function TourMediaManager({
         onChange(current);
         onReadinessChange?.();
       } catch (err) {
-        setError(err instanceof Error && err.message ? err.message : 'Không thể tải ảnh lên lúc này. Vui lòng thử lại sau.');
+        setError(errorText(err, 'Không thể tải ảnh lên lúc này. Vui lòng thử lại sau.'));
         setBusy(false);
         return;
       }

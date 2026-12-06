@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import { VerifyAccountPage } from '@/features/auth/verification/VerifyAccountPage';
 
-export const metadata: Metadata = { title: 'Verify Account' };
+export const metadata: Metadata = { title: 'Xác minh tài khoản' };
 
 type PageProps = { searchParams: Promise<{ email?: string; delivery?: string; flow?: string }> };
 

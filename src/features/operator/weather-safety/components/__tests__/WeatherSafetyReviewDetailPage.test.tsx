@@ -263,7 +263,7 @@ describe('WeatherSafetyReviewDetailPage', () => {
     it('says paid bookings went to TripMate for refund review after a stop', async () => {
       await stopWith({ ...stopResult, refundsSubmitted: 0 });
       expect(
-        screen.getByText('Các booking đã thanh toán đã được chuyển cho TripMate xem xét hoàn tiền.')
+        screen.getByText('Các đơn đã thanh toán đã được chuyển cho TripMate xem xét hoàn tiền.')
       ).toBeDefined();
     });
 

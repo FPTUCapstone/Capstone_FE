@@ -63,6 +63,8 @@ import { ItineraryTimeline } from './ItineraryTimeline';
 import { StopRemovalReasonDialog } from './StopRemovalReasonDialog';
 import { BookedServices } from './BookedServices';
 import { ItineraryStays } from '@/features/stays/TravelerStays';
+import { itineraryStatusLabel } from '@/lib/displayLabels';
+import { errorText } from '@/lib/vietnameseText';
 
 /** How long the Undo toast stays after an edit (Review 2, D11-4). */
 const UNDO_VISIBLE_MS = 8000;
@@ -311,9 +313,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         if (isMounted) {
           const httpStatus = err instanceof ItineraryHttpError ? err.status : undefined;
           const msg =
-            err instanceof Error
-              ? err.message
-              : 'Không thể tải chi tiết lịch trình. Vui lòng thử lại sau.';
+            errorText(err, 'Không thể tải chi tiết lịch trình. Vui lòng thử lại sau.');
           setError({ status: httpStatus, message: msg });
           setLoading(false);
         }
@@ -401,9 +401,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         setMutationError(describeStopInfeasible(mutationFailure.details, nameOf));
       } else {
         setMutationError(
-          mutationFailure instanceof Error
-            ? mutationFailure.message
-            : 'Không thể cập nhật lịch trình. Vui lòng thử lại sau.',
+          errorText(mutationFailure, 'Không thể cập nhật lịch trình. Vui lòng thử lại sau.'),
         );
       }
     } finally {
@@ -548,7 +546,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         <div className="mx-auto max-w-7xl">
           {/* Breadcrumb */}
           <nav
-            aria-label="Breadcrumb"
+            aria-label="Đường dẫn điều hướng"
             className="mb-4 flex flex-wrap items-center gap-2 text-xs text-[#5B6E69]"
           >
             <Link href={ROUTES.home} className="transition hover:text-[#174B4A]">
@@ -651,7 +649,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                             : 'bg-[#F7F5EF] text-[#5B6E69]'
                         }`}
                       >
-                        {itinerary.status}
+                        {itineraryStatusLabel(itinerary.status)}
                       </span>
                       <span className="font-medium text-[#5B6E69]">#{itinerary.itineraryId}</span>
                       <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
@@ -898,7 +896,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                         className="flex flex-col items-center justify-center rounded-xl border border-amber-200 bg-[#FEF3E2]/70 p-6 text-center"
                       >
                         <h4 className="text-sm font-bold text-[#1C2928]">
-                          Chưa cấu hình Mapbox Access Token
+                          Chưa cấu hình khóa bản đồ Mapbox
                         </h4>
                         <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#5B6E69]">
                           Bản đồ địa lý tương tác cần biến môi trường{' '}
@@ -1353,7 +1351,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
       <footer className="mt-14 border-t border-[#DCE2DD] bg-[#F7F5EF] py-6 text-center text-xs text-[#5B6E69]">
         <div className="mx-auto max-w-7xl px-4">
-          <p>© 2026 TripMate AI Travel Planner. Nền tảng du lịch thông minh Việt Nam.</p>
+          <p>© 2026 TripMate. Nền tảng du lịch thông minh Việt Nam.</p>
         </div>
       </footer>
     </div>

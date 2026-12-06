@@ -26,7 +26,7 @@ describe('first-password continuation', () => {
     mocks.logout.mockResolvedValue(undefined);
     AuthStorage.accept({ ...context, mustChangePassword: true }, false);
     render(<FirstPasswordView />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/sign-in'));
     expect(AuthStorage.getContext()).toBeNull();
   });
