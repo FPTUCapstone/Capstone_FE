@@ -31,7 +31,9 @@ import {
 import { radiusWarning } from '../utils/itineraryPresentation';
 import { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
 import { LazyRadiusMap } from './maps/LazyMaps';
-import { PickedPlace, PlacePickerDialog } from './PlacePickerDialog';
+import { PickedPlace, PlacePickerDialog, type PlacePickerTab } from './PlacePickerDialog';
+import { TravelServicesQuickDrawer } from '@/features/commercial-services/TravelServicesQuickDrawer';
+import type { TravelServiceTab } from '@/features/commercial-services/TravelServicesTabs';
 
 export { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
 
@@ -104,6 +106,7 @@ export function CreateSchedulingRequestForm({
   // Where: the same choices as the mobile app.
   const [startPoint, setStartPoint] = useState<PickedPlace | null>(null);
   const [hotelStartLabel, setHotelStartLabel] = useState<string | null>(null);
+  const [selectedStayPoiId, setSelectedStayPoiId] = useState<number | null>(null);
   const [unavailableStayId, setUnavailableStayId] = useState<number>();
   useEffect(() => {
     if (!stayPoiId) return;
@@ -116,11 +119,13 @@ export function CreateSchedulingRequestForm({
           return;
         }
         setHotelStartLabel(stay.name);
+        setSelectedStayPoiId(stay.poiId);
         setStartPoint((current) =>
           current ?? {
             label: stay.name,
             latitude: stay.latitude,
             longitude: stay.longitude,
+            stayPoiId: stay.poiId,
           },
         );
       })
@@ -134,6 +139,8 @@ export function CreateSchedulingRequestForm({
   const [mandatoryPois, setMandatoryPois] = useState<SelectablePoi[]>([]);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   const [pickerInitialQuery, setPickerInitialQuery] = useState<string | undefined>(undefined);
+  const [pickerInitialTab, setPickerInitialTab] = useState<PlacePickerTab>('places');
+  const [serviceDrawerTab, setServiceDrawerTab] = useState<TravelServiceTab | null>(null);
   const [isLocating, setIsLocating] = useState(false);
 
   // Time & duration
@@ -249,6 +256,8 @@ export function CreateSchedulingRequestForm({
     setIsLocating(true);
     try {
       const location = await getBrowserLocation();
+      setHotelStartLabel(null);
+      setSelectedStayPoiId(null);
       setStartPoint({ label: 'Vị trí hiện tại', ...location });
       setValidationErrors((prev) => ({ ...prev, startPoint: '' }));
     } catch (error) {
@@ -263,8 +272,13 @@ export function CreateSchedulingRequestForm({
     }
   };
 
-  const openPicker = (target: PickerTarget, initialQuery?: string) => {
+  const openPicker = (
+    target: PickerTarget,
+    initialQuery?: string,
+    initialTab: PlacePickerTab = 'places',
+  ) => {
     setPickerInitialQuery(initialQuery);
+    setPickerInitialTab(target === 'start' ? initialTab : 'places');
     setPickerTarget(target);
   };
 
@@ -272,11 +286,19 @@ export function CreateSchedulingRequestForm({
     const target = pickerTarget;
     setPickerTarget(null);
     setPickerInitialQuery(undefined);
+    setPickerInitialTab('places');
     setFeedback(null);
     setInfeasibilityFix(null);
     switch (target) {
       case 'start':
         setStartPoint(place);
+        if (place.stayPoiId) {
+          setHotelStartLabel(place.label);
+          setSelectedStayPoiId(place.stayPoiId);
+        } else {
+          setHotelStartLabel(null);
+          setSelectedStayPoiId(null);
+        }
         setValidationErrors((prev) => ({ ...prev, startPoint: '' }));
         break;
       case 'exploration': {
@@ -706,18 +728,33 @@ export function CreateSchedulingRequestForm({
                             Đã điền từ khách sạn
                           </span>
                         )}
+                        {hotelStartLabel && startPoint?.label === hotelStartLabel && selectedStayPoiId && (
+                          <Link
+                            href={`/stays/${selectedStayPoiId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#174B4A] hover:underline"
+                          >
+                            Xem chi tiết
+                            <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+                              open_in_new
+                            </span>
+                          </Link>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Link
-                          href="/stays"
-                          className="inline-flex items-center gap-1 rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A] hover:text-[#174B4A]"
-                          title="Tìm nơi ở hoặc chọn khách sạn làm điểm xuất phát"
+                        <button
+                          type="button"
+                          onClick={() => openPicker('start', undefined, 'stays')}
+                          disabled={isSubmitting}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A] hover:bg-[#FBF9F4] hover:text-[#174B4A] disabled:opacity-60"
+                          title="Mở nhanh danh sách cơ sở lưu trú để chọn làm điểm xuất phát"
                         >
                           <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                             hotel
                           </span>
                           Chọn từ lưu trú
-                        </Link>
+                        </button>
                         <button
                           type="button"
                           onClick={() => void locateStartPoint()}
@@ -1172,6 +1209,25 @@ export function CreateSchedulingRequestForm({
                     </button>
                   ))}
                 </div>
+
+                {(transportMode === 'Motorbike' || transportMode === 'Car') && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-3.5 py-2.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-[#5B6E69]">
+                      <span className="material-symbols-outlined text-[16px] text-[#174B4A]" aria-hidden="true">
+                        two_wheeler
+                      </span>
+                      <span>Chưa có phương tiện tại điểm đến?</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setServiceDrawerTab('Vehicle')}
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#C2D6CC] bg-white px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] disabled:opacity-50"
+                    >
+                      Xem nhanh dịch vụ thuê xe
+                    </button>
+                  </div>
+                )}
               </div>
             </section>
 
@@ -1555,8 +1611,16 @@ export function CreateSchedulingRequestForm({
           title={PICKER_TITLES[pickerTarget]}
           initialQuery={pickerInitialQuery}
           allowAddresses={pickerTarget === 'start'}
+          allowStays={pickerTarget === 'start'}
+          initialTab={pickerTarget === 'start' ? pickerInitialTab : 'places'}
           excludeAccommodation={pickerTarget === 'mandatory' || pickerTarget === 'exploration'}
-          near={pickerTarget === 'mandatory' ? explorationPoi ?? startPoint : startPoint}
+          near={
+            pickerTarget === 'start'
+              ? explorationPoi
+              : pickerTarget === 'mandatory'
+                ? explorationPoi ?? startPoint
+                : startPoint
+          }
           radiusKm={
             pickerTarget === 'mandatory'
               ? searchRadiusKm
@@ -1568,7 +1632,28 @@ export function CreateSchedulingRequestForm({
           onClose={() => {
             setPickerTarget(null);
             setPickerInitialQuery(undefined);
+            setPickerInitialTab('places');
           }}
+        />
+      )}
+
+      {serviceDrawerTab && (
+        <TravelServicesQuickDrawer
+          initialTab={serviceDrawerTab}
+          openLinksInNewTab
+          contextSummary="Tham khảo nhanh giá và dịch vụ sẵn có — các trang chi tiết sẽ mở ở tab mới để giữ nguyên lịch trình bạn đang nhập."
+          onSelectStayAsStart={(stay) => {
+            setStartPoint({
+              label: stay.name,
+              latitude: stay.latitude,
+              longitude: stay.longitude,
+              stayPoiId: stay.poiId,
+            });
+            setHotelStartLabel(stay.name);
+            setSelectedStayPoiId(stay.poiId);
+            setValidationErrors((prev) => ({ ...prev, startPoint: '' }));
+          }}
+          onClose={() => setServiceDrawerTab(null)}
         />
       )}
     </div>
