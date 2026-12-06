@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PlacePickerDialog } from '../components/PlacePickerDialog';
 import * as placeSearchApi from '../services/placeSearchApi';
+import * as stayApi from '@/features/stays/stayApi';
 
 vi.mock('../services/placeSearchApi', async () => {
   const actual = await vi.importActual<typeof import('../services/placeSearchApi')>(
@@ -147,5 +148,51 @@ describe('PlacePickerDialog', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens directly to Stays tab, picks a stay as starting point, and links to stay detail in new tab', async () => {
+    vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce([
+      {
+        poiId: 777,
+        name: 'Sala Danang Beach Hotel',
+        address: '36 Lâm Hoành, Sơn Trà, Đà Nẵng',
+        latitude: 16.064,
+        longitude: 108.245,
+        description: 'Gần bãi biển Mỹ Khê',
+        published: true,
+        acceptingRequests: true,
+        imageUrl: null,
+      },
+    ]);
+
+    const onSelect = vi.fn();
+    render(
+      <PlacePickerDialog
+        title="Chọn điểm xuất phát"
+        allowAddresses={false}
+        allowStays
+        initialTab="stays"
+        near={defaultNear}
+        onSelect={onSelect}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: /Cơ sở lưu trú/i }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('Sala Danang Beach Hotel')).toBeDefined();
+
+    const detailLink = screen.getByRole('link', { name: /Xem chi tiết/i });
+    expect(detailLink.getAttribute('href')).toBe('/stays/777');
+    expect(detailLink.getAttribute('target')).toBe('_blank');
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn làm điểm đi/i }));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: 'Sala Danang Beach Hotel',
+        latitude: 16.064,
+        longitude: 108.245,
+        stayPoiId: 777,
+      }),
+    );
   });
 });

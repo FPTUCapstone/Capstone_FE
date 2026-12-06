@@ -1,7 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+import { AuthStorage } from '@/features/auth/session/authSession';
+import {
+  canUseStayStartPoint,
+  stayRequest,
+  type StayFacility,
+  type StayInquiry,
+} from '@/features/stays/stayApi';
+import { errorText } from '@/lib/vietnameseText';
 
 import { calculateDistanceKm } from '../utils/schedulingGeometry';
 import {
@@ -20,7 +30,12 @@ export interface PickedPlace extends GeoPoint {
   label: string;
   /** Present when a catalog place was picked (required for Finish at / Must-see). */
   poi?: SelectablePoi;
+  /** Present when a partner stay facility was picked from the Stays tab. */
+  stayPoiId?: number;
 }
+
+export type PlacePickerTab = 'places' | 'stays';
+type StayQuickFilter = 'all' | 'accepting' | 'inquired';
 
 interface PlacePickerDialogProps {
   title: string;
@@ -28,6 +43,12 @@ interface PlacePickerDialogProps {
   initialQuery?: string;
   /** Addresses (Mapbox) are offered only for the starting point; other fields need catalog places. */
   allowAddresses: boolean;
+  /** Enables the integrated "Cơ sở lưu trú" quick-pick tab (used for Starting Point). */
+  allowStays?: boolean;
+  /** Which tab opens first when allowStays is true. */
+  initialTab?: PlacePickerTab;
+  /** Optional custom loader for stays (defaults to live stayRequest API). */
+  loadStays?: (query: string) => Promise<StayFacility[]>;
   /** Ranks and limits catalog places around this point (e.g. must-see places within the radius). */
   near?: GeoPoint | null;
   radiusKm?: number | null;
@@ -42,6 +63,9 @@ export function PlacePickerDialog({
   title,
   initialQuery,
   allowAddresses,
+  allowStays = false,
+  initialTab = 'places',
+  loadStays,
   near,
   radiusKm,
   excludeFoodAndDrink = false,
@@ -50,6 +74,7 @@ export function PlacePickerDialog({
   onClose,
 }: PlacePickerDialogProps) {
   const showAddresses = allowAddresses && isAddressSearchAvailable();
+  const [activeTab, setActiveTab] = useState<PlacePickerTab>(allowStays ? initialTab : 'places');
   const [query, setQuery] = useState(initialQuery ?? '');
   const [hasSearched, setHasSearched] = useState(false);
   const [places, setPlaces] = useState<SelectablePoi[]>([]);
@@ -58,10 +83,23 @@ export function PlacePickerDialog({
   const [addressesError, setAddressesError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+
+  // Stays quick-pick state
+  const [stayQuery, setStayQuery] = useState('');
+  const [stayFilter, setStayFilter] = useState<StayQuickFilter>('all');
+  const [stays, setStays] = useState<StayFacility[]>([]);
+  const [staysLoaded, setStaysLoaded] = useState(false);
+  const [staysLoading, setStaysLoading] = useState(false);
+  const [staysError, setStaysError] = useState<string | null>(null);
+  const [inquiredPoiIds, setInquiredPoiIds] = useState<Set<number>>(new Set());
+
   const sessionRef = useRef(createAddressSession());
   const searchGeneration = useRef(0);
+  const staySearchGeneration = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const stayInputRef = useRef<HTMLInputElement>(null);
   const isFirstMount = useRef(true);
+  const isFirstStayMount = useRef(true);
 
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
@@ -72,7 +110,14 @@ export function PlacePickerDialog({
   }, []);
 
   useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
+    if (activeTab === 'stays') {
+      stayInputRef.current?.focus({ preventScroll: true });
+    } else {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -115,17 +160,66 @@ export function PlacePickerDialog({
     setIsSearching(false);
   };
 
+  const searchStays = async (overrideQuery?: string) => {
+    const q = (overrideQuery !== undefined ? overrideQuery : stayQuery).trim();
+    const generation = ++staySearchGeneration.current;
+    setStaysLoading(true);
+    setStaysError(null);
+    try {
+      const result = loadStays
+        ? await loadStays(q)
+        : await stayRequest<StayFacility[]>(q ? `/stays?query=${encodeURIComponent(q)}` : '/stays');
+      if (generation !== staySearchGeneration.current) return;
+      setStays(Array.isArray(result) ? result : []);
+      setStaysLoaded(true);
+    } catch (error) {
+      if (generation !== staySearchGeneration.current) return;
+      setStays([]);
+      setStaysError(
+        errorText(error, 'Không thể tải danh sách cơ sở lưu trú lúc này. Vui lòng thử lại.'),
+      );
+    } finally {
+      if (generation === staySearchGeneration.current) {
+        setStaysLoading(false);
+      }
+    }
+  };
+
+  // Load traveler's recent stay inquiries silently when Stays tab is active & user is signed in
   useEffect(() => {
-    if (!showAddresses || Boolean(initialQuery?.trim())) {
+    if (!allowStays || activeTab !== 'stays') return;
+    if (!AuthStorage.getContext()?.accessToken) return;
+    const controller = new AbortController();
+    stayRequest<StayInquiry[]>('/traveler/stay-inquiries', { signal: controller.signal })
+      .then((list) => {
+        if (controller.signal.aborted || !Array.isArray(list)) return;
+        const ids = new Set<number>();
+        for (const item of list) {
+          if (typeof item.poiId === 'number' && item.poiId > 0) ids.add(item.poiId);
+        }
+        setInquiredPoiIds(ids);
+      })
+      .catch(() => {
+        // Inquiry badges are optional; guests or non-traveler roles simply skip them.
+      });
+    return () => controller.abort();
+  }, [allowStays, activeTab]);
+
+  // Initial load for Places tab
+  useEffect(() => {
+    if (activeTab !== 'places') return;
+    if (!hasSearched && (!showAddresses || Boolean(initialQuery?.trim()))) {
       const timer = setTimeout(() => {
         void search(initialQuery ?? '');
       }, 0);
       return () => clearTimeout(timer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showAddresses, initialQuery]);
+  }, [activeTab, showAddresses, initialQuery]);
 
+  // Debounced search for Places tab
   useEffect(() => {
+    if (activeTab !== 'places') return;
     if (isFirstMount.current) {
       isFirstMount.current = false;
       return;
@@ -136,6 +230,48 @@ export function PlacePickerDialog({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
+
+  // Initial load + debounced search for Stays tab
+  useEffect(() => {
+    if (!allowStays || activeTab !== 'stays') return;
+    if (!staysLoaded && isFirstStayMount.current) {
+      isFirstStayMount.current = false;
+      const timer = setTimeout(() => {
+        void searchStays(stayQuery);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+    const timer = setTimeout(() => {
+      void searchStays(stayQuery);
+    }, 280);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowStays, activeTab, stayQuery]);
+
+  const displayedStays = useMemo(() => {
+    const filtered = stays.filter((stay) => {
+      if (stayFilter === 'accepting' && !stay.acceptingRequests) return false;
+      if (stayFilter === 'inquired' && !inquiredPoiIds.has(stay.poiId)) return false;
+      return true;
+    });
+
+    return filtered
+      .map((stay) => ({
+        stay,
+        usable: canUseStayStartPoint(stay),
+        inquired: inquiredPoiIds.has(stay.poiId),
+        distKm:
+          near && canUseStayStartPoint(stay)
+            ? calculateDistanceKm(near.latitude, near.longitude, stay.latitude, stay.longitude)
+            : null,
+      }))
+      .sort((a, b) => {
+        if (a.inquired !== b.inquired) return a.inquired ? -1 : 1;
+        if (a.usable !== b.usable) return a.usable ? -1 : 1;
+        if (a.distKm !== null && b.distKm !== null) return a.distKm - b.distKm;
+        return 0;
+      });
+  }, [stays, stayFilter, inquiredPoiIds, near]);
 
   const pickAddress = async (candidate: AddressCandidate) => {
     setResolvingId(candidate.id);
@@ -153,7 +289,7 @@ export function PlacePickerDialog({
 
   const dialog = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-3 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4"
       data-lenis-prevent
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -164,7 +300,9 @@ export function PlacePickerDialog({
         aria-modal="true"
         aria-labelledby="place-picker-title"
         data-lenis-prevent
-        className="m-auto flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xl"
+        className={`flex max-h-[88vh] w-full flex-col rounded-t-2xl border border-[#DCE2DD] bg-white p-5 shadow-xl sm:m-auto sm:max-h-[85vh] sm:rounded-2xl ${
+          allowStays ? 'max-w-xl' : 'max-w-lg'
+        }`}
       >
         <div className="mb-3 flex items-start justify-between gap-2">
           <div>
@@ -174,6 +312,11 @@ export function PlacePickerDialog({
             {title === 'Chọn khu vực khám phá' && (
               <p className="mt-0.5 text-xs text-[#5B6E69]">
                 Địa điểm bạn chọn sẽ là tâm chính để tìm kiếm và lập lịch trình.
+              </p>
+            )}
+            {allowStays && activeTab === 'stays' && (
+              <p className="mt-0.5 text-xs text-[#5B6E69]">
+                Chọn nhanh khách sạn hoặc homestay làm điểm xuất phát mà không mất dữ liệu đang nhập.
               </p>
             )}
           </div>
@@ -187,154 +330,437 @@ export function PlacePickerDialog({
           </button>
         </div>
 
-        <form
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void search();
-          }}
-          className="flex gap-2"
-        >
-          <input
-            ref={inputRef}
-            type="search"
-            aria-label={showAddresses ? 'Địa chỉ hoặc tên địa điểm' : 'Tên địa điểm'}
-            placeholder={showAddresses ? 'Địa chỉ, khách sạn, trường học hoặc địa điểm…' : 'Tên địa điểm…'}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="w-full rounded-xl border border-[#DCE2DD] px-3.5 py-2.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
-          />
-          <button
-            type="submit"
-            className="rounded-xl bg-[#174B4A] px-4 text-sm font-bold text-white transition hover:bg-[#103B39]"
+        {allowStays && (
+          <div
+            role="tablist"
+            aria-label="Nguồn chọn điểm xuất phát"
+            className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-1"
           >
-            Tìm
-          </button>
-        </form>
-
-        {!showAddresses && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6E69]">
-              Gợi ý:
-            </span>
-            {['Bà Nà Hills', 'Sơn Trà', 'Ngũ Hành Sơn', 'Cầu Rồng', 'Mỹ Khê', 'Hội An'].map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => {
-                  setQuery(suggestion);
-                  void search(suggestion);
-                }}
-                className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-1 text-xs font-medium text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] hover:text-[#174B4A]"
-              >
-                {suggestion}
-              </button>
-            ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'places'}
+              onClick={() => setActiveTab('places')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
+                activeTab === 'places'
+                  ? 'bg-white text-[#174B4A] shadow-2xs'
+                  : 'text-[#5B6E69] hover:text-[#1C2928]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                location_on
+              </span>
+              Địa điểm &amp; Địa chỉ
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'stays'}
+              onClick={() => setActiveTab('stays')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
+                activeTab === 'stays'
+                  ? 'bg-[#174B4A] text-white shadow-2xs'
+                  : 'text-[#5B6E69] hover:text-[#1C2928]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                hotel
+              </span>
+              Cơ sở lưu trú
+            </button>
           </div>
         )}
-        {radiusKm && near ? (
-          <p className="mt-1.5 text-[11px] text-slate-500">
-            Chỉ hiển thị địa điểm trong bán kính {Math.round(radiusKm)} km quanh khu vực khám phá.
-          </p>
-        ) : null}
 
-        <div className="mt-3 min-h-[160px] overflow-y-auto" aria-live="polite">
-          {!hasSearched ? (
-            <p className="py-8 text-center text-xs text-slate-500">
-              {showAddresses
-                ? 'Nhập địa chỉ, khách sạn hoặc tên địa điểm rồi bấm Tìm.'
-                : 'Nhập tên địa điểm rồi bấm Tìm.'}
-            </p>
-          ) : isSearching ? (
-            <p className="py-8 text-center text-xs text-slate-500">Đang tìm…</p>
-          ) : (
-            <>
-              {showAddresses && (
-                <section aria-label="Địa chỉ">
-                  <h3 className="mb-1 mt-1 text-xs font-bold uppercase tracking-wide text-slate-500">
-                    Địa chỉ
-                  </h3>
-                  {addressesError ? (
-                    <p className="py-2 text-xs text-rose-600">{addressesError}</p>
-                  ) : addresses.length === 0 ? (
-                    <p className="py-2 text-xs text-slate-500">Không có địa chỉ phù hợp.</p>
-                  ) : (
-                    <ul>
-                      {addresses.map((candidate) => (
-                        <li key={candidate.id}>
-                          <button
-                            type="button"
-                            disabled={resolvingId !== null}
-                            onClick={() => void pickAddress(candidate)}
-                            className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-slate-50 disabled:opacity-60"
-                          >
-                            <span className="material-symbols-outlined mt-0.5 text-lg text-slate-500">
-                              home_work
-                            </span>
-                            <span>
-                              <span className="block text-sm font-semibold text-slate-800">{candidate.name}</span>
-                              <span className="block text-xs text-slate-500">
-                                {resolvingId === candidate.id ? 'Đang lấy vị trí…' : candidate.fullAddress}
+        {activeTab === 'stays' && allowStays ? (
+          <>
+            <form
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void searchStays();
+              }}
+              className="flex gap-2"
+            >
+              <input
+                ref={stayInputRef}
+                type="search"
+                aria-label="Tìm khách sạn, homestay hoặc khu vực"
+                placeholder="Tìm tên khách sạn, homestay, đường phố…"
+                value={stayQuery}
+                onChange={(event) => setStayQuery(event.target.value)}
+                className="w-full rounded-xl border border-[#DCE2DD] px-3.5 py-2.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#174B4A] px-4 text-sm font-bold text-white transition hover:bg-[#103B39]"
+              >
+                Tìm
+              </button>
+            </form>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'all' as StayQuickFilter, label: 'Tất cả' },
+                  { id: 'accepting' as StayQuickFilter, label: 'Đang nhận yêu cầu' },
+                  ...(inquiredPoiIds.size > 0
+                    ? [{ id: 'inquired' as StayQuickFilter, label: `Đã hỏi phòng (${inquiredPoiIds.size})` }]
+                    : []),
+                ].map((chip) => {
+                  const active = stayFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setStayFilter(chip.id)}
+                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                        active
+                          ? 'border-[#174B4A] bg-[#E8F0EA] text-[#174B4A]'
+                          : 'border-[#DCE2DD] bg-white text-[#5B6E69] hover:border-[#174B4A] hover:text-[#1C2928]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {near && (
+                <span className="text-[11px] font-medium text-[#5B6E69]">
+                  Sắp xếp gần khu vực khám phá
+                </span>
+              )}
+            </div>
+
+            <div
+              className="mt-3 min-h-[220px] flex-1 overflow-y-auto pr-0.5"
+              aria-live="polite"
+            >
+              {staysLoading ? (
+                <div className="space-y-2.5 py-2">
+                  {[0, 1, 2].map((skeleton) => (
+                    <div
+                      key={skeleton}
+                      className="flex animate-pulse items-center gap-3 rounded-xl border border-[#DCE2DD]/70 bg-[#FBF9F4] p-3"
+                    >
+                      <div className="h-16 w-20 shrink-0 rounded-lg bg-[#E8F0EA]" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3.5 w-2/3 rounded bg-[#DCE2DD]" />
+                        <div className="h-3 w-4/5 rounded bg-[#E8F0EA]" />
+                        <div className="h-7 w-40 rounded-lg bg-[#DCE2DD]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : staysError ? (
+                <div className="rounded-xl border border-[#FECDD3] bg-[#FDECEF] p-4 text-center">
+                  <p className="text-xs font-semibold text-[#991B1B]">{staysError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void searchStays()}
+                    className="mt-2.5 rounded-lg border border-[#991B1B]/20 bg-white px-3 py-1.5 text-xs font-bold text-[#991B1B] hover:bg-[#FFF5F6]"
+                  >
+                    Thử tải lại
+                  </button>
+                </div>
+              ) : displayedStays.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#DCE2DD] bg-[#FBF9F4] px-4 py-8 text-center">
+                  <span
+                    className="material-symbols-outlined text-3xl text-[#7C8E89]"
+                    aria-hidden="true"
+                  >
+                    hotel
+                  </span>
+                  <p className="mt-2 text-sm font-bold text-[#1C2928]">
+                    Không tìm thấy cơ sở lưu trú phù hợp
+                  </p>
+                  <p className="mt-1 text-xs text-[#5B6E69]">
+                    Thử từ khóa khác hoặc mở trang Lưu trú để xem toàn bộ danh mục.
+                  </p>
+                </div>
+              ) : (
+                <section aria-label="Danh sách cơ sở lưu trú">
+                  <ul className="space-y-2.5">
+                    {displayedStays.map(({ stay, usable, inquired, distKm }) => (
+                      <li
+                        key={stay.poiId}
+                        className="rounded-xl border border-[#DCE2DD] bg-white p-3 transition hover:border-[#174B4A]/50 hover:shadow-xs"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-[#DCE2DD]/60 bg-[#E8F0EA]">
+                            {stay.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={stay.imageUrl}
+                                alt={stay.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-[#174B4A]">
+                                <span
+                                  className="material-symbols-outlined text-2xl"
+                                  aria-hidden="true"
+                                >
+                                  hotel
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="truncate text-sm font-bold text-[#1C2928]">
+                                {stay.name}
+                              </h3>
+                              {inquired && (
+                                <span className="inline-flex items-center rounded-full border border-[#EECAB7] bg-[#FDF2EC] px-2 py-0.5 text-[10px] font-bold text-[#995436]">
+                                  Đã hỏi phòng
+                                </span>
+                              )}
+                              {stay.acceptingRequests && (
+                                <span className="inline-flex items-center rounded-full border border-[#A7F3D0] bg-[#E6F7F0] px-2 py-0.5 text-[10px] font-bold text-[#065F46]">
+                                  Đang nhận yêu cầu
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[#5B6E69]">
+                              <span className="min-w-0 truncate">
+                                {stay.address || 'Chưa cập nhật địa chỉ'}
                               </span>
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                              {distKm !== null && (
+                                <span className="shrink-0 font-semibold text-[#174B4A]">
+                                  • Cách ~
+                                  {distKm < 1
+                                    ? `${Math.round(distKm * 1000)} m`
+                                    : `${distKm.toFixed(1).replace('.', ',')} km`}
+                                </span>
+                              )}
+                            </div>
+
+                            {stay.description && (
+                              <p className="mt-1 line-clamp-1 text-[11px] text-[#5B6E69]">
+                                {stay.description}
+                              </p>
+                            )}
+
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={!usable}
+                                onClick={() =>
+                                  onSelect({
+                                    label: stay.name,
+                                    latitude: stay.latitude,
+                                    longitude: stay.longitude,
+                                    stayPoiId: stay.poiId,
+                                  })
+                                }
+                                title={
+                                  usable
+                                    ? `Chọn ${stay.name} làm điểm xuất phát`
+                                    : 'Cơ sở lưu trú chưa có tọa độ bản đồ hợp lệ'
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#174B4A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <span
+                                  className="material-symbols-outlined text-[14px]"
+                                  aria-hidden="true"
+                                >
+                                  check_circle
+                                </span>
+                                {usable ? 'Chọn làm điểm đi' : 'Chưa có tọa độ'}
+                              </button>
+                              <Link
+                                href={`/stays/${stay.poiId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#3B4E4A] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+                              >
+                                Xem chi tiết
+                                <span
+                                  className="material-symbols-outlined text-[13px]"
+                                  aria-hidden="true"
+                                >
+                                  open_in_new
+                                </span>
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </section>
               )}
+            </div>
 
-              <section aria-label="Địa điểm tham quan">
-                <h3 className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Địa điểm tham quan
-                </h3>
-                {placesError ? (
-                  <p className="py-2 text-xs text-rose-600">{placesError}</p>
-                ) : places.length === 0 ? (
-                  <p className="py-2 text-xs text-slate-500">Không có địa điểm phù hợp.</p>
-                ) : (
-                  <ul>
-                    {places.map((poi) => {
-                      const distKm = near
-                        ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
-                        : null;
-                      return (
-                        <li key={poi.id}>
-                          <button
-                            type="button"
-                            onClick={() => onSelect({
-                              label: poi.name,
-                              latitude: poi.latitude,
-                              longitude: poi.longitude,
-                              poi,
-                            })}
-                            className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-[#E8F0EA]/45"
-                          >
-                            <span className="material-symbols-outlined mt-0.5 text-lg text-[#174B4A]">
-                              place
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-sm font-semibold text-[#1C2928]">{poi.name}</span>
-                              <span className="block text-xs text-[#5B6E69]">
-                                {poi.address ?? poi.categoryName}
-                                {distKm !== null && (
-                                  <span className="ml-1.5 font-medium text-[#174B4A]">
-                                    • Cách bạn {distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1).replace('.', ',')} km`}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE2DD]/70 pt-3 text-xs">
+              <span className="text-[#5B6E69]">Muốn lọc sâu hoặc hỏi phòng nhiều nơi?</span>
+              <Link
+                href="/stays"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-[#174B4A] hover:text-[#103B39] hover:underline"
+              >
+                Mở trang Lưu trú đầy đủ
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  open_in_new
+                </span>
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <form
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void search();
+              }}
+              className="flex gap-2"
+            >
+              <input
+                ref={inputRef}
+                type="search"
+                aria-label={showAddresses ? 'Địa chỉ hoặc tên địa điểm' : 'Tên địa điểm'}
+                placeholder={showAddresses ? 'Địa chỉ, khách sạn, trường học hoặc địa điểm…' : 'Tên địa điểm…'}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="w-full rounded-xl border border-[#DCE2DD] px-3.5 py-2.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#174B4A] px-4 text-sm font-bold text-white transition hover:bg-[#103B39]"
+              >
+                Tìm
+              </button>
+            </form>
+
+            {!showAddresses && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6E69]">
+                  Gợi ý:
+                </span>
+                {['Bà Nà Hills', 'Sơn Trà', 'Ngũ Hành Sơn', 'Cầu Rồng', 'Mỹ Khê', 'Hội An'].map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onClick={() => {
+                      setQuery(suggestion);
+                      void search(suggestion);
+                    }}
+                    className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-1 text-xs font-medium text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] hover:text-[#174B4A]"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            )}
+            {radiusKm && near ? (
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                Chỉ hiển thị địa điểm trong bán kính {Math.round(radiusKm)} km quanh khu vực khám phá.
+              </p>
+            ) : null}
+
+            <div className="mt-3 min-h-[160px] flex-1 overflow-y-auto" aria-live="polite">
+              {!hasSearched ? (
+                <p className="py-8 text-center text-xs text-slate-500">
+                  {showAddresses
+                    ? 'Nhập địa chỉ, khách sạn hoặc tên địa điểm rồi bấm Tìm.'
+                    : 'Nhập tên địa điểm rồi bấm Tìm.'}
+                </p>
+              ) : isSearching ? (
+                <p className="py-8 text-center text-xs text-slate-500">Đang tìm…</p>
+              ) : (
+                <>
+                  {showAddresses && (
+                    <section aria-label="Địa chỉ">
+                      <h3 className="mb-1 mt-1 text-xs font-bold uppercase tracking-wide text-slate-500">
+                        Địa chỉ
+                      </h3>
+                      {addressesError ? (
+                        <p className="py-2 text-xs text-rose-600">{addressesError}</p>
+                      ) : addresses.length === 0 ? (
+                        <p className="py-2 text-xs text-slate-500">Không có địa chỉ phù hợp.</p>
+                      ) : (
+                        <ul>
+                          {addresses.map((candidate) => (
+                            <li key={candidate.id}>
+                              <button
+                                type="button"
+                                disabled={resolvingId !== null}
+                                onClick={() => void pickAddress(candidate)}
+                                className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-slate-50 disabled:opacity-60"
+                              >
+                                <span className="material-symbols-outlined mt-0.5 text-lg text-slate-500">
+                                  home_work
+                                </span>
+                                <span>
+                                  <span className="block text-sm font-semibold text-slate-800">{candidate.name}</span>
+                                  <span className="block text-xs text-slate-500">
+                                    {resolvingId === candidate.id ? 'Đang lấy vị trí…' : candidate.fullAddress}
                                   </span>
-                                )}
-                              </span>
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            </>
-          )}
-        </div>
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  )}
+
+                  <section aria-label="Địa điểm tham quan">
+                    <h3 className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-slate-500">
+                      Địa điểm tham quan
+                    </h3>
+                    {placesError ? (
+                      <p className="py-2 text-xs text-rose-600">{placesError}</p>
+                    ) : places.length === 0 ? (
+                      <p className="py-2 text-xs text-slate-500">Không có địa điểm phù hợp.</p>
+                    ) : (
+                      <ul>
+                        {places.map((poi) => {
+                          const distKm = near
+                            ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
+                            : null;
+                          return (
+                            <li key={poi.id}>
+                              <button
+                                type="button"
+                                onClick={() => onSelect({
+                                  label: poi.name,
+                                  latitude: poi.latitude,
+                                  longitude: poi.longitude,
+                                  poi,
+                                })}
+                                className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-[#E8F0EA]/45"
+                              >
+                                <span className="material-symbols-outlined mt-0.5 text-lg text-[#174B4A]">
+                                  place
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-semibold text-[#1C2928]">{poi.name}</span>
+                                  <span className="block text-xs text-[#5B6E69]">
+                                    {poi.address ?? poi.categoryName}
+                                    {distKm !== null && (
+                                      <span className="ml-1.5 font-medium text-[#174B4A]">
+                                        • Cách bạn {distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1).replace('.', ',')} km`}
+                                      </span>
+                                    )}
+                                  </span>
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                </>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
