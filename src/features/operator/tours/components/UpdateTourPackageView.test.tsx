@@ -171,8 +171,9 @@ describe('UpdateTourPackageView (UC-36 Screen #42)', () => {
       await waitFor(() => expect(mocks.createOrResumeDraftVersion).toHaveBeenCalledWith(approvedTourBase.id, approvedTourBase));
       await waitFor(() => expect(screen.getByText(/12 chỗ đã xác nhận đặt chỗ/i)).toBeDefined());
       expect(screen.getByText(/Lưu vào bản nháp/i)).toBeDefined();
-      // The live tour's own status never changes to reflect the draft being edited.
-      expect(screen.getAllByText('Approved').length).toBeGreaterThan(0);
+      // The live tour's own status never changes to reflect the draft being edited, and uses Vietnamese labels.
+      expect(screen.getByText('Đã duyệt')).toBeDefined();
+      expect(screen.queryByText('Approved')).toBeNull();
     });
 
     it('edge case 2: resuming an already-open draft calls create-or-resume exactly once, not twice', async () => {
@@ -339,7 +340,7 @@ describe('UpdateTourPackageView (UC-36 Screen #42)', () => {
 
     render(<UpdateTourPackageView initialTour={rejectedTour} isDemo={false} />);
 
-    expect(screen.getByText(/Lý do từ chối từ Quản trị viên:/i)).toBeDefined();
+    expect(screen.getByText(/Lý do từ chối từ Nhân viên kiểm duyệt:/i)).toBeDefined();
     expect(
       screen.getByText(/Thiếu hình ảnh chất lượng cao và thông tin xe đưa đón chưa rõ ràng./i)
     ).toBeDefined();
@@ -567,5 +568,108 @@ describe('UpdateTourPackageView (UC-36 Screen #42)', () => {
       },
       { timeout: 2500 },
     );
+  });
+
+  it('disables TourDepositFields on Approved tours with a Vietnamese helper note (A-05)', async () => {
+    const approvedWithDeposit: TourPackageDto = {
+      ...approvedTourBase,
+      allowDeposit: true,
+      depositPercent: 30,
+      balanceDueDaysBeforeDeparture: 7,
+    };
+    mocks.createOrResumeDraftVersion.mockResolvedValue(draftFor(approvedWithDeposit));
+
+    render(<UpdateTourPackageView initialTour={approvedWithDeposit} isDemo={false} />);
+    await waitFor(() => expect(mocks.createOrResumeDraftVersion).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByText(/Cài đặt đặt cọc giữ nguyên từ phiên bản đang hoạt động/i)).toBeDefined();
+    expect((screen.getByRole('button', { name: /Thu 100% khi đặt chỗ/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Cho phép đặt cọc giữ chỗ/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/Tỉ lệ đặt cọc/i) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/Hạn tất toán trước khởi hành/i) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('syncs transportMode and resets savedSnapshot on draft load so isDirty stays false until edited (A-11)', async () => {
+    const liveWithCar: TourPackageDto = { ...approvedTourBase, transportMode: 'Car' };
+    const loadedDraft = draftFor(liveWithCar, {
+      title: 'Tên đã lưu trước đó trong bản nháp',
+      transportMode: 'Motorbike',
+    });
+    mocks.createOrResumeDraftVersion.mockResolvedValue(loadedDraft);
+    mocks.submitDraftVersion.mockResolvedValue({ status: 'SUCCESS', data: { ...loadedDraft, status: 'PendingReview' } });
+
+    render(<UpdateTourPackageView initialTour={liveWithCar} isDemo={false} />);
+
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Phương tiện di chuyển chính của tour/i) as HTMLSelectElement).value).toBe('Motorbike');
+    });
+
+    // Submitting right after mount must NOT treat the loaded draft differences as unsaved dirty edits.
+    fireEvent.click(screen.getByRole('button', { name: /Gửi xét duyệt/i }));
+    await waitFor(() => expect(mocks.submitDraftVersion).toHaveBeenCalledTimes(1));
+    expect(mocks.saveDraftVersion).not.toHaveBeenCalled();
+  });
+
+  it('shows Vietnamese labels, accurate PendingReview description, Staff wording, and today departure badge (A-12)', async () => {
+    const approvedWithMixedSchedules: TourPackageDto = {
+      ...approvedTourBase,
+      schedules: [
+        {
+          id: 'sch-today',
+          departureDate: '2026-11-01', // matches fake system time today
+          returnDate: '2026-11-01',
+          totalCapacity: 20,
+          reservedCapacity: 5,
+          status: 'Scheduled',
+          isCompleted: false,
+        },
+        {
+          id: 'sch-done',
+          departureDate: '2026-10-10',
+          returnDate: '2026-10-10',
+          totalCapacity: 20,
+          reservedCapacity: 10,
+          status: 'Completed',
+          isCompleted: true,
+        },
+        {
+          id: 'sch-cancelled',
+          departureDate: '2026-10-12',
+          returnDate: '2026-10-12',
+          totalCapacity: 20,
+          reservedCapacity: 0,
+          status: 'Cancelled',
+          isCompleted: false,
+        },
+        {
+          id: 'sch-future',
+          departureDate: '2026-11-20',
+          returnDate: '2026-11-20',
+          totalCapacity: 30,
+          reservedCapacity: 12,
+          status: 'Scheduled',
+          isCompleted: false,
+        },
+      ],
+    };
+    const pendingDraft = draftFor(approvedWithMixedSchedules, { status: 'PendingReview' });
+    mocks.createOrResumeDraftVersion.mockResolvedValue(pendingDraft);
+
+    const { container } = render(<UpdateTourPackageView initialTour={approvedWithMixedSchedules} isDemo={false} />);
+
+    await waitFor(() => expect(screen.getByText('Đang chờ nhân viên kiểm duyệt')).toBeDefined());
+    expect(screen.queryByText('Bản nháp đang chỉnh sửa')).toBeNull();
+    expect(screen.queryByText('Approved')).toBeNull();
+    expect(screen.queryByText('PendingReview')).toBeNull();
+    expect(container.textContent).not.toContain('Quản trị viên');
+    expect(screen.getByText(/gửi tới Nhân viên kiểm duyệt/i)).toBeDefined();
+
+    // Historical schedules section must NOT mislabel today's Scheduled departure as "Đã hủy".
+    expect(screen.getByText('Khởi hành hôm nay')).toBeDefined();
+    expect(screen.getByText('Đã hoàn thành')).toBeDefined();
+    expect(screen.getAllByText('Đã hủy')).toHaveLength(1);
+    // Live bookings banner and schedule badge reflect reconciled reservedCapacity (5 + 10 + 0 + 12 = 27).
+    expect(screen.getByText(/27 chỗ đã xác nhận đặt chỗ/i)).toBeDefined();
+    expect(screen.getByText('Đã bán: 12')).toBeDefined();
   });
 });

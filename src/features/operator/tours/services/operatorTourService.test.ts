@@ -348,6 +348,67 @@ describe('operatorTourService', () => {
       const errors = validateUpdateTourPackage(updatePayload, tourWithPastAndFutureSchedule);
       expect(errors.schedules).toBe(OPERATOR_TOUR_MESSAGES.INVALID_SCHEDULE_DATE);
     });
+
+    it('exempts an existing schedule departing today from BR-22 while rejecting new or edited-to-today schedules (A-04)', () => {
+      // Fake system time is 2026-10-15T00:00:00Z -> Vietnam today is 2026-10-15
+      const tourWithTodaySchedule: TourPackageDto = {
+        ...existingTour,
+        schedules: [
+          {
+            id: 'sch-today',
+            departureDate: '2026-10-15',
+            returnDate: '2026-10-15',
+            totalCapacity: 16,
+            reservedCapacity: 3,
+            status: 'Scheduled',
+          },
+          {
+            id: 'sch-future',
+            departureDate: '2026-12-16',
+            returnDate: '2026-12-16',
+            totalCapacity: 20,
+            reservedCapacity: 2,
+            status: 'Scheduled',
+          },
+        ],
+      };
+
+      const carryOverToday = {
+        ...validPayload,
+        id: 'tour-test-1',
+        schedules: [
+          { id: 'sch-today', departureDate: '2026-10-15', returnDate: '2026-10-15', totalCapacity: 16, reservedCapacity: 3, status: 'Scheduled' as const },
+          { id: 'sch-future', departureDate: '2026-12-16', returnDate: '2026-12-16', totalCapacity: 22, reservedCapacity: 2, status: 'Scheduled' as const },
+        ],
+      };
+      expect(validateUpdateTourPackage(carryOverToday, tourWithTodaySchedule).schedules).toBeUndefined();
+
+      // A brand-new schedule departing today must still be rejected by BR-22.
+      const newScheduleToday = {
+        ...validPayload,
+        id: 'tour-test-1',
+        schedules: [
+          { id: 'sch-future', departureDate: '2026-12-16', returnDate: '2026-12-16', totalCapacity: 20, reservedCapacity: 2, status: 'Scheduled' as const },
+          { id: 'sch-new-today', departureDate: '2026-10-15', returnDate: '2026-10-15', totalCapacity: 10, reservedCapacity: 0, status: 'Scheduled' as const },
+        ],
+      };
+      expect(validateUpdateTourPackage(newScheduleToday, tourWithPastAndFutureSchedule).schedules).toBe(
+        OPERATOR_TOUR_MESSAGES.INVALID_SCHEDULE_DATE,
+      );
+
+      // Moving an existing future schedule onto today must also still be rejected by BR-22.
+      const futureMovedToToday = {
+        ...validPayload,
+        id: 'tour-test-1',
+        schedules: [
+          { id: 'sch-past', departureDate: '2026-09-01', returnDate: '2026-09-01', totalCapacity: 16, reservedCapacity: 3, status: 'Completed' as const },
+          { id: 'sch-future', departureDate: '2026-10-15', returnDate: '2026-10-15', totalCapacity: 20, reservedCapacity: 2, status: 'Scheduled' as const },
+        ],
+      };
+      expect(validateUpdateTourPackage(futureMovedToToday, tourWithPastAndFutureSchedule).schedules).toBe(
+        OPERATOR_TOUR_MESSAGES.INVALID_SCHEDULE_DATE,
+      );
+    });
   });
 
   describe('evaluateTourCompleteness (UC-37 Screen #43)', () => {

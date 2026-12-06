@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AddDepartureModal } from './AddDepartureModal';
-import { OperatorTourStatusBadge } from './OperatorTourStatusBadge';
+import { isLivePublishedTour, OperatorTourStatusBadge } from './OperatorTourStatusBadge';
 import {
   CancellationPolicySelect,
   CategorySelect,
@@ -46,6 +46,7 @@ import {
   type TourDepartureSchedule,
   type TourItineraryActivity,
   type TourItineraryDay,
+  type TourLifecycleStatus,
   type TourMediaItem,
   type TourPackageDto,
   type TourTransportMode,
@@ -112,6 +113,67 @@ function formatVersionTimestamp(value: string): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(parsed);
+}
+
+function formatTourStatusLabel(status: TourLifecycleStatus, publishedAtUtc?: string | null): string {
+  switch (status) {
+    case 'Draft':
+      return 'Bản nháp';
+    case 'Pending':
+      return 'Chờ duyệt';
+    case 'PendingReview':
+      return 'Bản nháp chờ duyệt';
+    case 'Approved':
+      return isLivePublishedTour(status, publishedAtUtc) ? 'Đã xuất bản' : 'Đã duyệt';
+    case 'Published':
+      return 'Đã xuất bản';
+    case 'Rejected':
+      return 'Bị từ chối';
+    case 'Inactive':
+    default:
+      return 'Ngừng hoạt động';
+  }
+}
+
+function draftStatusDescription(status: TourLifecycleStatus): string {
+  if (status === 'PendingReview') return 'Đang chờ nhân viên kiểm duyệt';
+  if (status === 'Rejected') return 'Bản nháp bị từ chối — vui lòng chỉnh sửa và gửi lại';
+  return 'Bản nháp đang chỉnh sửa';
+}
+
+function historicalScheduleStatusLabel(sch: TourDepartureSchedule, todayYmd: string): string {
+  if (sch.isCompleted || sch.status === 'Completed') return 'Đã hoàn thành';
+  if (sch.status === 'Cancelled') return 'Đã hủy';
+  if (sch.departureDate === todayYmd) return 'Khởi hành hôm nay';
+  if (sch.returnDate >= todayYmd) return 'Đang diễn ra';
+  return 'Đã qua ngày khởi hành';
+}
+
+interface TourFormSnapshotInput {
+  title: string;
+  destination: string;
+  destinationIds: number[];
+  category: string;
+  durationDays: number;
+  basePrice: number;
+  childPrice: number | undefined;
+  maxCapacity: number;
+  description: string;
+  inclusions: string;
+  exclusions: string;
+  highlights: string;
+  travellerRequirements: string;
+  transportMode: TourTransportMode | null;
+  allowDeposit: boolean;
+  depositPercent: number | null;
+  balanceDueDaysBeforeDeparture: number | null;
+  cancellationPolicy: string;
+  itinerary: TourItineraryDay[];
+  schedules: TourDepartureSchedule[];
+}
+
+function createFormSnapshot(input: TourFormSnapshotInput): string {
+  return JSON.stringify(input);
 }
 
 export function UpdateTourPackageView({
@@ -215,7 +277,7 @@ export function UpdateTourPackageView({
   const scheduleSequence = useRef(0);
 
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
-    JSON.stringify({
+    createFormSnapshot({
       title: initialTour.title,
       destination: initialTour.destination,
       destinationIds: initialTour.destinationIds ?? [],
@@ -229,6 +291,7 @@ export function UpdateTourPackageView({
       exclusions: initialTour.exclusions || '',
       highlights: initialTour.highlights ?? '',
       travellerRequirements: initialTour.travellerRequirements ?? '',
+      transportMode: initialTour.transportMode ?? null,
       allowDeposit: Boolean(initialTour.allowDeposit),
       depositPercent: initialTour.depositPercent ?? null,
       balanceDueDaysBeforeDeparture: initialTour.balanceDueDaysBeforeDeparture ?? null,
@@ -241,7 +304,7 @@ export function UpdateTourPackageView({
     }),
   );
 
-  const currentSnapshot = JSON.stringify({
+  const currentSnapshot = createFormSnapshot({
     title,
     destination,
     destinationIds,
@@ -255,6 +318,7 @@ export function UpdateTourPackageView({
     exclusions,
     highlights,
     travellerRequirements,
+    transportMode,
     allowDeposit,
     depositPercent,
     balanceDueDaysBeforeDeparture,
@@ -288,6 +352,13 @@ export function UpdateTourPackageView({
     Promise.resolve(createOrResumeDraftVersion(tour.id, tour))
       .then((loaded) => {
         if (cancelled || !loaded) return;
+        const loadedCategory = loaded.category || (isDemo ? 'Di sản & Thiên nhiên' : '');
+        const loadedTransportMode = loaded.transportMode ?? null;
+        const loadedItinerary = normalizeItineraryDays(
+          JSON.parse(JSON.stringify(loaded.itinerary || [])),
+          loaded.durationDays,
+        );
+        const loadedSchedules: TourDepartureSchedule[] = JSON.parse(JSON.stringify(loaded.schedules || []));
         setDraft(loaded);
         setDestinationIds(loaded.destinationIds ?? []);
         setHighlights(loaded.highlights ?? '');
@@ -295,9 +366,10 @@ export function UpdateTourPackageView({
         setAllowDeposit(Boolean(loaded.allowDeposit));
         setDepositPercent(loaded.depositPercent ?? null);
         setBalanceDueDaysBeforeDeparture(loaded.balanceDueDaysBeforeDeparture ?? null);
+        setTransportMode(loadedTransportMode);
         setTitle(loaded.title);
         setDestination(loaded.destination);
-        setCategory(loaded.category || (isDemo ? 'Di sản & Thiên nhiên' : ''));
+        setCategory(loadedCategory);
         setDurationDays(loaded.durationDays);
         setBasePrice(loaded.basePrice);
         setChildPrice(loaded.childPrice);
@@ -306,8 +378,32 @@ export function UpdateTourPackageView({
         setInclusions(loaded.inclusions || '');
         setExclusions(loaded.exclusions || '');
         setCancellationPolicy(loaded.cancellationPolicy);
-        setItinerary(normalizeItineraryDays(JSON.parse(JSON.stringify(loaded.itinerary || [])), loaded.durationDays));
-        setSchedules(JSON.parse(JSON.stringify(loaded.schedules || [])));
+        setItinerary(loadedItinerary);
+        setSchedules(loadedSchedules);
+        setSavedSnapshot(
+          createFormSnapshot({
+            title: loaded.title,
+            destination: loaded.destination,
+            destinationIds: loaded.destinationIds ?? [],
+            category: loadedCategory,
+            durationDays: loaded.durationDays,
+            basePrice: loaded.basePrice,
+            childPrice: loaded.childPrice,
+            maxCapacity: loaded.maxCapacity,
+            description: loaded.description,
+            inclusions: loaded.inclusions || '',
+            exclusions: loaded.exclusions || '',
+            highlights: loaded.highlights ?? '',
+            travellerRequirements: loaded.travellerRequirements ?? '',
+            transportMode: loadedTransportMode,
+            allowDeposit: Boolean(loaded.allowDeposit),
+            depositPercent: loaded.depositPercent ?? null,
+            balanceDueDaysBeforeDeparture: loaded.balanceDueDaysBeforeDeparture ?? null,
+            cancellationPolicy: loaded.cancellationPolicy,
+            itinerary: loadedItinerary,
+            schedules: loadedSchedules,
+          }),
+        );
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -673,8 +769,10 @@ export function UpdateTourPackageView({
     }
   };
 
-  const upcomingSchedules = schedules.filter((s) => !s.isCompleted && s.status === 'Scheduled' && s.departureDate >= defaultFutureYmd(1));
-  const historicalSchedules = schedules.filter((s) => s.isCompleted || s.status !== 'Scheduled' || s.departureDate < defaultFutureYmd(1));
+  const todayYmd = defaultFutureYmd(0);
+  const tomorrowYmd = defaultFutureYmd(1);
+  const upcomingSchedules = schedules.filter((s) => !s.isCompleted && s.status === 'Scheduled' && s.departureDate >= tomorrowYmd);
+  const historicalSchedules = schedules.filter((s) => s.isCompleted || s.status !== 'Scheduled' || s.departureDate < tomorrowYmd);
 
   return (
     <div className="space-y-6 pb-20">
@@ -738,7 +836,7 @@ export function UpdateTourPackageView({
             <div>
               <p className="font-extrabold text-sm">{OPERATOR_TOUR_MESSAGES.PENDING_READ_ONLY}</p>
               <p className="mt-0.5 font-normal text-amber-800">
-                Gói tour đã được gửi tới Quản trị viên để xét duyệt. Tất cả các trường thông tin đang ở chế độ chỉ đọc.
+                Gói tour đã được gửi tới Nhân viên kiểm duyệt để xét duyệt. Tất cả các trường thông tin đang ở chế độ chỉ đọc.
               </p>
             </div>
           </div>
@@ -808,7 +906,7 @@ export function UpdateTourPackageView({
               error
             </span>
             <div>
-              <p className="font-bold">Lý do từ chối từ Quản trị viên:</p>
+              <p className="font-bold">Lý do từ chối từ Nhân viên kiểm duyệt:</p>
               <p className="mt-1 text-rose-800 leading-relaxed">{editTarget.rejectionReason}</p>
               <p className="mt-2 text-[11px] text-rose-700">
                 Vui lòng chỉnh sửa các thông tin chưa đạt yêu cầu và gửi lại để được xét duyệt.
@@ -1016,7 +1114,12 @@ export function UpdateTourPackageView({
                 depositPercent={depositPercent}
                 balanceDueDaysBeforeDeparture={balanceDueDaysBeforeDeparture}
                 basePrice={basePrice}
-                disabled={isReadOnly}
+                disabled={isReadOnly || isApproved}
+                disabledNotice={
+                  isApproved
+                    ? 'Cài đặt đặt cọc giữ nguyên từ phiên bản đang hoạt động và không thể chỉnh sửa trong bản nháp đề xuất. Nếu cần thay đổi, hãy tạo phiên bản mới (Lưu thành bản nháp mới).'
+                    : undefined
+                }
                 depositPercentError={errors.depositPercent}
                 balanceDueDaysError={errors.balanceDueDaysBeforeDeparture}
                 onChange={(patch) => {
@@ -1315,20 +1418,29 @@ export function UpdateTourPackageView({
               {isApproved && historicalSchedules.length > 0 && (
                 <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
                   <summary className="cursor-pointer font-bold text-slate-700">
-                    Lịch sử các đợt đã hoàn thành / đã dừng ({historicalSchedules.length})
+                    Các đợt hôm nay / đã hoàn thành / đã dừng ({historicalSchedules.length})
                   </summary>
                   <ul className="mt-2 space-y-2">
-                    {historicalSchedules.map((sch) => (
-                      <li key={sch.id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600">
-                        <div className="flex items-center justify-between font-bold text-slate-800">
-                          <span>{sch.departureDate} → {sch.returnDate}</span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] text-slate-700">
-                            {sch.isCompleted || sch.status === 'Completed' ? 'Đã hoàn thành' : 'Đã hủy'}
-                          </span>
-                        </div>
-                        <p className="mt-0.5">Đã bán: {sch.reservedCapacity}/{sch.totalCapacity} chỗ</p>
-                      </li>
-                    ))}
+                    {historicalSchedules.map((sch) => {
+                      const badgeLabel = historicalScheduleStatusLabel(sch, todayYmd);
+                      const badgeClass =
+                        sch.status === 'Cancelled'
+                          ? 'bg-rose-50 text-rose-700'
+                          : !sch.isCompleted && sch.status === 'Scheduled' && sch.returnDate >= todayYmd
+                            ? 'bg-teal-50 text-teal-800'
+                            : 'bg-slate-100 text-slate-700';
+                      return (
+                        <li key={sch.id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-600">
+                          <div className="flex items-center justify-between font-bold text-slate-800">
+                            <span>{sch.departureDate} → {sch.returnDate}</span>
+                            <span className={`rounded px-2 py-0.5 text-[10px] ${badgeClass}`}>
+                              {badgeLabel}
+                            </span>
+                          </div>
+                          <p className="mt-0.5">Đã bán: {sch.reservedCapacity}/{sch.totalCapacity} chỗ</p>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </details>
               )}
@@ -1373,7 +1485,7 @@ export function UpdateTourPackageView({
               {isApproved && (
                 <div className="flex items-center justify-between rounded-xl bg-slate-50 p-2.5 border border-slate-200">
                   <div>
-                    <p className="font-bold text-slate-900">{tour.status}</p>
+                    <p className="font-bold text-slate-900">{formatTourStatusLabel(tour.status, tour.publishedAtUtc)}</p>
                     <p className="text-[10px] text-slate-500">Gói tour đang hoạt động, không đổi cho tới khi bản nháp được duyệt</p>
                   </div>
                   <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
@@ -1384,8 +1496,8 @@ export function UpdateTourPackageView({
               {isApproved && draft && (
                 <div className="flex items-center justify-between rounded-xl p-2.5 border border-dashed border-blue-200 bg-blue-50/50 text-blue-900">
                   <div>
-                    <p className="font-medium">{draft.status}</p>
-                    <p className="text-[10px] text-blue-700">Bản nháp đang chỉnh sửa</p>
+                    <p className="font-medium">{formatTourStatusLabel(draft.status)}</p>
+                    <p className="text-[10px] text-blue-700">{draftStatusDescription(draft.status)}</p>
                   </div>
                 </div>
               )}

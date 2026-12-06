@@ -216,7 +216,9 @@ export const tourModerationEn = {
     unchangedScheduleLabel: 'Unchanged schedule',
     omittedScheduleLabel: 'Omitted from proposal',
     capacityLabel: 'Capacity',
+    minCapacityLabel: 'Min capacity',
     reservedLabel: 'Booked',
+    registrationDeadlineLabel: 'Registration deadline',
     scheduleInconsistencyWarning: 'This live schedule is missing from the proposal. Review before deciding.',
     noSchedules: 'No departure schedules in this draft.',
     itineraryTitle: 'Itinerary',
@@ -224,11 +226,19 @@ export const tourModerationEn = {
     noItinerary: 'No itinerary stops.',
     newItineraryStopLabel: 'New stop (not yet live)',
     removedItineraryStopLabel: 'Removed in this proposal',
+    itineraryTransportLabel: 'Next leg',
+    itineraryNotesLabel: 'Notes',
     dayLabel: (dayNo: number) => `Day ${dayNo}`,
     noneLabel: 'None',
     categoryIdPrefix: 'Category #',
     policyIdPrefix: 'Policy #',
     poiIdPrefix: 'POI #',
+    transportModes: {
+      Walking: 'Walking',
+      Motorbike: 'Motorbike',
+      Car: 'Car / Tour bus',
+      PublicTransit: 'Public transit',
+    },
     summary: {
       title: 'Review summary',
       totalChangesLabel: 'Total changes',
@@ -269,6 +279,7 @@ export const tourModerationEn = {
       highlights: 'Highlights',
       travellerRequirements: 'Traveller requirements',
       destinations: 'Destinations',
+      transportMode: 'Transport mode',
     },
     decision: {
       title: 'Decision',
@@ -281,6 +292,8 @@ export const tourModerationEn = {
       rejectedResult: 'Draft version rejected. The reason was recorded.',
       submitting: 'Saving your decision…',
       staleDecision: 'This draft version was already decided or withdrawn. Refresh the queue to continue.',
+      activeBookingsConflict:
+        'Cannot apply this draft because a proposed departure capacity is below its active bookings. Reject this draft so the operator can adjust the schedule.',
     },
   },
 } as const;

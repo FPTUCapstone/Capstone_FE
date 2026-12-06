@@ -1118,7 +1118,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                 warning
               </span>
               <p className="leading-relaxed">
-                Gói tour mới được lưu ở trạng thái <strong>Bản nháp</strong>. Gói tour không thể mở bán cho du khách cho đến khi Quản trị viên phê duyệt.
+                Gói tour mới được lưu ở trạng thái <strong>Bản nháp</strong>. Gói tour không thể mở bán cho du khách cho đến khi Nhân viên kiểm duyệt phê duyệt.
               </p>
             </div>
           </div>

@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from 'react';
 
-import type { ApiPendingChange, ApiTourDetail } from '@/features/operator/tours/services/operatorTourApi';
+import type {
+  ApiDeparture,
+  ApiItineraryItem,
+  ApiPendingChange,
+  ApiPendingChangeScheduleItem,
+  ApiTourDetail,
+} from '@/features/operator/tours/services/operatorTourApi';
+import type { TourTransportMode } from '@/features/operator/tours/types/tourLifecycle';
 
 import { focusRing } from './components/ModerationNotices';
 import { DraftVersionDecisionPanel } from './DraftVersionDecisionPanel';
@@ -35,6 +42,7 @@ interface FieldDiffItem {
 interface ItineraryDiffItem {
   readonly key: string;
   readonly dayNo: number;
+  readonly sequenceNo: number;
   readonly live: string;
   readonly proposed: string;
   readonly changed: boolean;
@@ -86,16 +94,34 @@ function policyDisplay(policyTemplateId: number | null): string {
   return policyTemplateId === null ? copy.noneLabel : `${copy.policyIdPrefix}${policyTemplateId}`;
 }
 
+function transportModeDisplay(mode: TourTransportMode | string | null | undefined): string {
+  if (!mode) return '';
+  return copy.transportModes[mode as TourTransportMode] ?? mode;
+}
+
 function itineraryKey(item: { dayNo: number; sequenceNo: number }): string {
   return `${item.dayNo}-${item.sequenceNo}`;
 }
 
-function byDayNo(left: { dayNo: number }, right: { dayNo: number }): number {
-  return left.dayNo - right.dayNo;
+function byDayAndSequence(
+  left: { dayNo: number; sequenceNo: number },
+  right: { dayNo: number; sequenceNo: number },
+): number {
+  return left.dayNo - right.dayNo || left.sequenceNo - right.sequenceNo;
 }
 
-function itineraryStopLabel(item: { poiId: number; plannedTime: string | null; stayDurationMinutes: number }): string {
-  return `${copy.poiIdPrefix}${item.poiId} · ${item.plannedTime ?? copy.noneLabel} · ${item.stayDurationMinutes}min`;
+function itineraryStopLabel(item: ApiItineraryItem, poiNameById: ReadonlyMap<number, string>): string {
+  const poiLabel = item.poiName?.trim() || poiNameById.get(item.poiId) || `${copy.poiIdPrefix}${item.poiId}`;
+  const parts = [poiLabel, item.plannedTime ?? copy.noneLabel, `${item.stayDurationMinutes}min`];
+  const nextTransport = transportModeDisplay(item.transportModeToNext);
+  if (nextTransport) {
+    parts.push(`${copy.itineraryTransportLabel}: ${nextTransport}`);
+  }
+  const notes = item.notes?.trim();
+  if (notes) {
+    parts.push(`${copy.itineraryNotesLabel}: ${notes}`);
+  }
+  return parts.join(' · ');
 }
 
 function buildFieldDiffs(draft: ApiPendingChange, liveTour: ApiTourDetail): FieldDiffItem[] {
@@ -110,6 +136,12 @@ function buildFieldDiffs(draft: ApiPendingChange, liveTour: ApiTourDetail): Fiel
       label: copy.fields.cancellationPolicy,
       live: policyDisplay(liveTour.cancellationPolicyTemplateId),
       proposed: policyDisplay(draft.cancellationPolicyTemplateId),
+    },
+    {
+      key: 'transportMode',
+      label: copy.fields.transportMode,
+      live: transportModeDisplay(liveTour.transportMode),
+      proposed: transportModeDisplay(draft.transportMode),
     },
     { key: 'inclusions', label: copy.fields.inclusions, live: liveTour.inclusions ?? '', proposed: draft.inclusions ?? '' },
     { key: 'exclusions', label: copy.fields.exclusions, live: liveTour.exclusions ?? '', proposed: draft.exclusions ?? '' },
@@ -132,6 +164,14 @@ function buildFieldDiffs(draft: ApiPendingChange, liveTour: ApiTourDetail): Fiel
 }
 
 function buildItineraryDiffs(draft: ApiPendingChange, liveTour: ApiTourDetail): ItineraryDiffItem[] {
+  const poiNameById = new Map<number, string>();
+  for (const item of [...liveTour.itineraryItems, ...draft.itineraryItems]) {
+    const trimmed = item.poiName?.trim();
+    if (trimmed && !poiNameById.has(item.poiId)) {
+      poiNameById.set(item.poiId, trimmed);
+    }
+  }
+
   const liveByKey = new Map(liveTour.itineraryItems.map((item) => [itineraryKey(item), item]));
   const draftKeys = new Set(draft.itineraryItems.map(itineraryKey));
 
@@ -139,23 +179,31 @@ function buildItineraryDiffs(draft: ApiPendingChange, liveTour: ApiTourDetail): 
     ...draft.itineraryItems.map((item) => {
       const key = itineraryKey(item);
       const live = liveByKey.get(key);
-      const liveText = live ? itineraryStopLabel(live) : copy.newItineraryStopLabel;
-      const proposedText = itineraryStopLabel(item);
-      return { key, dayNo: item.dayNo, live: liveText, proposed: proposedText, changed: liveText !== proposedText };
+      const liveText = live ? itineraryStopLabel(live, poiNameById) : copy.newItineraryStopLabel;
+      const proposedText = itineraryStopLabel(item, poiNameById);
+      return {
+        key,
+        dayNo: item.dayNo,
+        sequenceNo: item.sequenceNo,
+        live: liveText,
+        proposed: proposedText,
+        changed: liveText !== proposedText,
+      };
     }),
     ...liveTour.itineraryItems
       .filter((item) => !draftKeys.has(itineraryKey(item)))
       .map((item) => {
-        const liveText = itineraryStopLabel(item);
+        const liveText = itineraryStopLabel(item, poiNameById);
         return {
           key: itineraryKey(item),
           dayNo: item.dayNo,
+          sequenceNo: item.sequenceNo,
           live: liveText,
           proposed: copy.removedItineraryStopLabel,
           changed: true,
         };
       }),
-  ].sort(byDayNo);
+  ].sort(byDayAndSequence);
 }
 
 function matchedLiveScheduleIds(draft: ApiPendingChange): Set<number> {
@@ -164,6 +212,53 @@ function matchedLiveScheduleIds(draft: ApiPendingChange): Set<number> {
     if (schedule.scheduleId !== null) ids.add(schedule.scheduleId);
   }
   return ids;
+}
+
+function normalizeOptionalText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function formatNullableVnd(value: number | null | undefined): string {
+  return value !== null && value !== undefined ? formatVnd(value) : copy.notSetLabel;
+}
+
+function formatNullableDateTime(value: string | null | undefined): string {
+  return value ? formatDisplayDateTime(value) : copy.notSetLabel;
+}
+
+function formatNullableText(value: string | null | undefined): string {
+  return normalizeOptionalText(value) ?? copy.notSetLabel;
+}
+
+function scheduleChangeFlags(live: ApiDeparture, schedule: ApiPendingChangeScheduleItem) {
+  const timeChanged = live.startAtUtc !== schedule.startAtUtc || live.endAtUtc !== schedule.endAtUtc;
+  const capacityChanged = live.totalCapacity !== schedule.totalCapacity;
+  const minCapacityChanged = live.minimumCapacity !== schedule.minimumCapacity;
+  const adultPriceChanged = (live.adultPrice ?? null) !== (schedule.adultPrice ?? null);
+  const childPriceChanged = (live.childPrice ?? null) !== (schedule.childPrice ?? null);
+  const infantPriceChanged = (live.infantPrice ?? null) !== (schedule.infantPrice ?? null);
+  const meetingPointChanged = normalizeOptionalText(live.meetingPoint) !== normalizeOptionalText(schedule.meetingPoint);
+  const deadlineChanged = (live.registrationDeadlineAtUtc ?? null) !== (schedule.registrationDeadlineAtUtc ?? null);
+  return {
+    timeChanged,
+    capacityChanged,
+    minCapacityChanged,
+    adultPriceChanged,
+    childPriceChanged,
+    infantPriceChanged,
+    meetingPointChanged,
+    deadlineChanged,
+    changed:
+      timeChanged ||
+      capacityChanged ||
+      minCapacityChanged ||
+      adultPriceChanged ||
+      childPriceChanged ||
+      infantPriceChanged ||
+      meetingPointChanged ||
+      deadlineChanged,
+  };
 }
 
 function countScheduleChanges(draft: ApiPendingChange, liveTour: ApiTourDetail): { changed: number; omitted: number } {
@@ -177,11 +272,7 @@ function countScheduleChanges(draft: ApiPendingChange, liveTour: ApiTourDetail):
       changed += 1;
       continue;
     }
-    if (
-      live.totalCapacity !== schedule.totalCapacity ||
-      live.startAtUtc !== schedule.startAtUtc ||
-      live.endAtUtc !== schedule.endAtUtc
-    ) {
+    if (scheduleChangeFlags(live, schedule).changed) {
       changed += 1;
     }
   }
@@ -275,6 +366,32 @@ function ItineraryDiff({ rows }: { rows: ItineraryDiffItem[] }) {
   );
 }
 
+function ScheduleFieldDiff({
+  label,
+  live,
+  proposed,
+  changed,
+}: {
+  label: string;
+  live: string;
+  proposed: string;
+  changed: boolean;
+}) {
+  return (
+    <span>
+      {label}:{' '}
+      {changed ? (
+        <>
+          <span className="line-through">{live}</span> →{' '}
+          <strong className="text-[#174B4A]">{proposed}</strong>
+        </>
+      ) : (
+        <strong className="text-[#1C2928]">{proposed}</strong>
+      )}
+    </span>
+  );
+}
+
 function ScheduleDiff({ draft, liveTour }: { draft: ApiPendingChange; liveTour: ApiTourDetail }) {
   const liveById = new Map(liveTour.departures.map((departure) => [departure.id, departure]));
   const matchedLiveIds = matchedLiveScheduleIds(draft);
@@ -308,26 +425,49 @@ function ScheduleDiff({ draft, liveTour }: { draft: ApiPendingChange; liveTour: 
               <p className="mt-1.5 font-mono text-xs text-[#1C2928]">
                 {formatDisplayDateTime(schedule.startAtUtc)} → {formatDisplayDateTime(schedule.endAtUtc)}
               </p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5B6E69]">
+                <span>
+                  {copy.minCapacityLabel}: <strong className="text-[#1C2928]">{schedule.minimumCapacity}</strong>
+                </span>
+                <span>
+                  {tourModerationEn.detailLive.adultPrice}:{' '}
+                  <strong className="text-[#1C2928]">{formatNullableVnd(schedule.adultPrice)}</strong>
+                </span>
+                <span>
+                  {tourModerationEn.detailLive.childPrice}:{' '}
+                  <strong className="text-[#1C2928]">{formatNullableVnd(schedule.childPrice)}</strong>
+                </span>
+                <span>
+                  {tourModerationEn.detailLive.infantPrice}:{' '}
+                  <strong className="text-[#1C2928]">{formatNullableVnd(schedule.infantPrice)}</strong>
+                </span>
+                <span>
+                  {tourModerationEn.detailLive.meetingPoint}:{' '}
+                  <strong className="text-[#1C2928]">{formatNullableText(schedule.meetingPoint)}</strong>
+                </span>
+                <span>
+                  {copy.registrationDeadlineLabel}:{' '}
+                  <strong className="text-[#1C2928]">{formatNullableDateTime(schedule.registrationDeadlineAtUtc)}</strong>
+                </span>
+              </div>
             </div>
           );
         }
 
-        const timeChanged = live.startAtUtc !== schedule.startAtUtc || live.endAtUtc !== schedule.endAtUtc;
-        const capacityChanged = live.totalCapacity !== schedule.totalCapacity;
-        const changed = timeChanged || capacityChanged;
+        const flags = scheduleChangeFlags(live, schedule);
 
         return (
           <div
             key={key}
             className={`rounded-xl border p-4 text-sm ${
-              changed
+              flags.changed
                 ? 'border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/70'
                 : 'border-[#ECEFE9] bg-[#FAF9F5]'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-mono text-xs font-bold text-[#1C2928]">
-                {timeChanged ? (
+                {flags.timeChanged ? (
                   <>
                     <span className="font-normal text-[#5B6E69] line-through">
                       {formatDisplayDateTime(live.startAtUtc)} → {formatDisplayDateTime(live.endAtUtc)}
@@ -345,33 +485,58 @@ function ScheduleDiff({ draft, liveTour }: { draft: ApiPendingChange; liveTour: 
               </p>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  changed ? 'bg-amber-100 text-amber-800' : 'bg-[#E7ECE8] text-[#5B6E69]'
+                  flags.changed ? 'bg-amber-100 text-amber-800' : 'bg-[#E7ECE8] text-[#5B6E69]'
                 }`}
               >
-                {changed ? copy.modifiedScheduleLabel : copy.unchangedScheduleLabel}
+                {flags.changed ? copy.modifiedScheduleLabel : copy.unchangedScheduleLabel}
               </span>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5B6E69]">
-              <span>
-                {copy.capacityLabel}:{' '}
-                {capacityChanged ? (
-                  <>
-                    <span className="line-through">{live.totalCapacity}</span> →{' '}
-                    <strong className="text-[#174B4A]">{schedule.totalCapacity}</strong>
-                  </>
-                ) : (
-                  <strong className="text-[#1C2928]">{live.totalCapacity}</strong>
-                )}
-              </span>
+              <ScheduleFieldDiff
+                label={copy.capacityLabel}
+                live={String(live.totalCapacity)}
+                proposed={String(schedule.totalCapacity)}
+                changed={flags.capacityChanged}
+              />
               <span>
                 {copy.reservedLabel}: <strong className="text-[#1C2928]">{live.reservedCapacity}</strong>
               </span>
-              {schedule.adultPrice !== null ? (
-                <span>
-                  {tourModerationEn.detailLive.adultPrice}:{' '}
-                  <strong className="text-[#1C2928]">{formatVnd(schedule.adultPrice)}</strong>
-                </span>
-              ) : null}
+              <ScheduleFieldDiff
+                label={copy.minCapacityLabel}
+                live={String(live.minimumCapacity)}
+                proposed={String(schedule.minimumCapacity)}
+                changed={flags.minCapacityChanged}
+              />
+              <ScheduleFieldDiff
+                label={tourModerationEn.detailLive.adultPrice}
+                live={formatNullableVnd(live.adultPrice)}
+                proposed={formatNullableVnd(schedule.adultPrice)}
+                changed={flags.adultPriceChanged}
+              />
+              <ScheduleFieldDiff
+                label={tourModerationEn.detailLive.childPrice}
+                live={formatNullableVnd(live.childPrice)}
+                proposed={formatNullableVnd(schedule.childPrice)}
+                changed={flags.childPriceChanged}
+              />
+              <ScheduleFieldDiff
+                label={tourModerationEn.detailLive.infantPrice}
+                live={formatNullableVnd(live.infantPrice)}
+                proposed={formatNullableVnd(schedule.infantPrice)}
+                changed={flags.infantPriceChanged}
+              />
+              <ScheduleFieldDiff
+                label={tourModerationEn.detailLive.meetingPoint}
+                live={formatNullableText(live.meetingPoint)}
+                proposed={formatNullableText(schedule.meetingPoint)}
+                changed={flags.meetingPointChanged}
+              />
+              <ScheduleFieldDiff
+                label={copy.registrationDeadlineLabel}
+                live={formatNullableDateTime(live.registrationDeadlineAtUtc)}
+                proposed={formatNullableDateTime(schedule.registrationDeadlineAtUtc)}
+                changed={flags.deadlineChanged}
+              />
             </div>
           </div>
         );
