@@ -110,6 +110,11 @@ function identity(value: unknown): string {
   return isPositiveInt64(value.value) ? value.value : invalid();
 }
 
+function tourIdentity(value: unknown): string {
+  if (typeof value !== 'string' || !/^[1-9][0-9]{0,18}$/.test(value)) return invalid();
+  return value;
+}
+
 function nullableIdentity(value: unknown): string | null {
   return value === null || value === undefined ? null : identity(value);
 }
@@ -246,7 +251,11 @@ export function parseTripHistoryPage(body: string): TripHistoryPage {
 
 function tour(value: unknown): TripTourInfo {
   const source = fields(value);
-  return { title: text(source.title), destinationSummary: text(source.destinationSummary) };
+  return {
+    title: text(source.title),
+    destinationSummary: text(source.destinationSummary),
+    ...(source.tourId == null ? {} : { tourId: tourIdentity(source.tourId) }),
+  };
 }
 
 function schedule(value: unknown): TripScheduleInfo {
