@@ -34,8 +34,55 @@ const primaryControl = 'rounded-xl border border-brand-navy bg-brand-navy px-3 p
 export function GroupChatHub({ dock = false, onOpenChange }: { dock?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
   const { context, status } = useWebSession();
   if (dock && (status === 'restoring' || !context)) return null;
-  if (status === 'restoring') return <div role="status" className="p-8 text-center">Đang khôi phục phiên đăng nhập…</div>;
-  if (!context) return <main className="mx-auto max-w-lg space-y-4 p-8 text-center"><h1 className="text-2xl font-bold">Trò chuyện TripMate</h1><p>Đăng nhập để xem nhóm của bạn và gửi tin nhắn riêng.</p><Link className={control} href={`${ROUTES.signIn}?returnTo=${encodeURIComponent(ROUTES.messages)}`}>Đăng nhập để trò chuyện</Link></main>;
+  if (status === 'restoring') {
+    return (
+      <main className="flex min-h-[calc(100dvh-6rem)] items-center justify-center bg-[#F7F5EF] px-4 py-12 text-[#1C2928]">
+        <div role="status" className="flex flex-col items-center gap-3 rounded-2xl border border-[#DCE2DD] bg-white px-8 py-8 text-center shadow-soft">
+          <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#174B4A] border-t-transparent" aria-hidden="true" />
+          <p className="text-sm font-semibold text-[#5B6E69]">Đang khôi phục phiên đăng nhập…</p>
+        </div>
+      </main>
+    );
+  }
+  if (!context) {
+    return (
+      <main className="flex min-h-[calc(100dvh-6rem)] items-center justify-center bg-[#F7F5EF] px-4 py-12 text-[#1C2928]">
+        <section className="w-full max-w-md space-y-6 rounded-3xl border border-[#DCE2DD] bg-white p-8 text-center shadow-soft">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8F0EA] text-[#174B4A]">
+            <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              <line x1="8" y1="9" x2="16" y2="9" />
+              <line x1="8" y1="13" x2="13" y2="13" />
+            </svg>
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#1C2928]">Trò chuyện TripMate</h1>
+            <p className="text-sm leading-relaxed text-[#5B6E69]">
+              Đăng nhập để xem nhóm du lịch của bạn, chia sẻ lịch trình, bình chọn, chia tiền VietQR và nhắn tin riêng.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:justify-center">
+            <Link
+              className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#174B4A] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#103B39]"
+              href={`${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.messages)}`}
+            >
+              <span>Đăng nhập để trò chuyện</span>
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </Link>
+            <Link
+              className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-[#DCE2DD] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C2928] transition hover:bg-[#F7F5EF]"
+              href={ROUTES.pois}
+            >
+              Khám phá điểm đến
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
   return <Messenger key={`${context.userId}:${context.role}`} userId={context.userId} role={context.role} backHref={context.role === 'Traveler' ? ROUTES.myItineraries : getRoleWorkspaceDestination(context)} name={context.fullName} dock={dock} onOpenChange={onOpenChange} />;
 }
 
@@ -260,7 +307,7 @@ function Messenger({ userId, role, backHref, name, dock = false, onOpenChange }:
       {chat.selected ? <>
         <header className={`flex items-center border-b border-brand-border bg-white ${dock ? 'gap-1 px-2 py-1.5' : 'gap-3 p-4'}`}><button className={`${control} md:hidden`} aria-label="Quay lại danh sách" onClick={() => { setDetail(false); if (dock) { setListOpen(true); setDockView('closed'); } }}>←</button><button type="button" aria-label={chat.selected.kind === 'group' ? 'Thông tin nhóm và thành viên' : 'Thông tin cuộc trò chuyện'} disabled={chat.selected.kind !== 'group'} onClick={() => { setLeaveRequested(false); setGroupDetailsOpen(true); }} className="min-w-0 flex-1 rounded-lg py-1 text-left hover:bg-brand-lightTeal disabled:hover:bg-transparent"><h2 className={`truncate font-semibold ${dock ? 'text-[13px]' : ''}`}>{chat.selected.title}</h2><p className="text-[11px] text-brand-textSecondary">{chat.selected.kind === 'group' ? `${chat.selected.group?.memberCount} thành viên · Xem nhóm` : 'Tin nhắn riêng 1–1'}</p></button>{dock && <><button className={headerControl} aria-label="Thu nhỏ cuộc trò chuyện" onClick={minimize}>−</button><button className={headerControl} aria-label="Đóng cuộc trò chuyện" onClick={() => { setMinimized(old => old.filter(t => t.key !== chat.selected?.key)); setDockView('closed'); }}>×</button></>}<button className={headerControl} onClick={() => setShowSearch(s => !s)} aria-label="Tìm trong tin nhắn đã tải">{dock ? <span className="material-symbols-outlined !text-[16px] leading-none" aria-hidden="true">search</span> : 'Tìm'}</button></header>
         {showSearch && <div className="flex gap-2 border-b border-brand-border p-3"><input className="min-w-0 flex-1 rounded-xl border border-brand-border bg-white p-2 text-sm" placeholder="Tìm trong các tin đã tải…" value={messageSearch} onChange={e => setMessageSearch(e.target.value)} /><button className={control} onClick={() => { setMessageSearch(''); setShowSearch(false); }} aria-label="Đóng tìm kiếm">×</button></div>}
-        {chat.error && <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-red-200 bg-red-50 p-3 text-sm text-red-800"><p className="min-w-0 flex-1">{chat.error}</p><button className={control} onClick={() => chat.select(chat.selected!)}>Tải lại tin nhắn</button>{chat.needsSignIn && <Link className="underline" href={`${ROUTES.signIn}?returnTo=${encodeURIComponent(ROUTES.messages)}`}>Đăng nhập lại</Link>}</div>}
+        {chat.error && <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-red-200 bg-red-50 p-3 text-sm text-red-800"><p className="min-w-0 flex-1">{chat.error}</p><button className={control} onClick={() => chat.select(chat.selected!)}>Tải lại tin nhắn</button>{chat.needsSignIn && <Link className="underline" href={`${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.messages)}`}>Đăng nhập lại</Link>}</div>}
         {closed && <p className="border-b border-brand-border bg-brand-lightTeal p-3 text-sm">Nhóm đã đóng. Bạn chỉ có thể xem lịch sử.</p>}
         {(!dock || dockView === 'chat') && chat.selected.kind === 'group' && !chat.selected.chatGroup && <GroupHighlights key={chat.selected.key} thread={chat.selected} userId={userId} messages={chat.messages} busy={chat.busy} actionError={chat.error} onInteract={chat.interact} onQr={(data, message) => setQr({ data, message })} onEdit={setEditing} onVoters={setVoters} />}
         <div ref={stream} role="log" aria-label="Tin nhắn" aria-live="polite" className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto ${dock ? 'space-y-1.5 p-2' : 'space-y-4 p-4'}`} onScroll={() => { const el = stream.current; if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }}>

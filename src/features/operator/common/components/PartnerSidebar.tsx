@@ -98,12 +98,6 @@ const ACCOUNT_NAV_ITEMS: NavItem[] = [
     icon: 'domain',
     baseHref: ROUTES.partner.profile,
   },
-  {
-    key: 'settings',
-    label: 'Cài đặt tài khoản',
-    icon: 'settings',
-    disabled: true,
-  },
 ];
 
 function buildHref(baseHref: string | undefined, isDemo: boolean): string | undefined {

@@ -348,7 +348,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
   return (
     <section
       data-lenis-prevent="true"
-      className="relative h-[560px] w-full overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#EDEAE1] shadow-[0_10px_32px_rgba(16,59,57,.08)] lg:h-[720px] xl:h-[760px]"
+      className="relative h-[520px] w-full overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#EDEAE1] shadow-[0_10px_32px_rgba(16,59,57,.08)] lg:h-[min(640px,calc(100dvh-16rem))] xl:h-[min(680px,calc(100dvh-14.5rem))]"
       aria-label="Bản đồ địa lý khám phá địa điểm"
     >
       {/* Fallback state when token is missing, WebGL fails or map error occurs */}

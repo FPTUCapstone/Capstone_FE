@@ -232,13 +232,6 @@ function PublicExploreToursPage() {
               </span>
             )}
           </button>
-          {displayed && !loading && (
-            <span className="text-xs text-[#61736F]">
-              {displayed.data.totalCount > 0
-                ? copy.count(displayed.data.items.length, displayed.data.totalCount)
-                : copy.none}
-            </span>
-          )}
         </div>
 
         {/* 2-Column Travel Marketplace Layout */}
