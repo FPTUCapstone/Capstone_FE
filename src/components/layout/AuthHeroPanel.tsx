@@ -27,7 +27,7 @@ const featureCards = [
 
 const stats = [
   { value: "120+", label: "Điểm đến nổi bật", color: "text-teal-300" },
-  { value: "15K+", label: "Traveler đang dùng", color: "text-teal-300" },
+  { value: "15K+", label: "Du khách đang dùng", color: "text-teal-300" },
   { value: "4.9★", label: "Đánh giá trung bình", color: "text-brand-coral" },
 ];
 

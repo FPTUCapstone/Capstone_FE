@@ -79,7 +79,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
     <article aria-labelledby="tour-detail-title" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       {/* Top Breadcrumb & Back action (aligned with Itinerary Detail) */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[#5B6E69]">
+        <nav aria-label="Đường dẫn điều hướng" className="flex flex-wrap items-center gap-2 text-xs text-[#5B6E69]">
           <Link href={ROUTES.home} className="transition hover:text-[#174B4A]">
             Trang chủ
           </Link>
@@ -180,7 +180,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
           <span className="flex items-center gap-1.5 font-medium">
             <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">verified</span>
             <span>
-              Nhà tổ chức: <strong className="text-[#1C2928]">{tour.operatorName}</strong>
+              Đơn vị tổ chức tour: <strong className="text-[#1C2928]">{tour.operatorName}</strong>
             </span>
           </span>
           {tour.operatorContact && (
@@ -491,7 +491,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-[#5B6E69]">Nhà tổ chức chưa cung cấp thông tin này.</p>
+                  <p className="text-xs text-[#5B6E69]">Đơn vị tổ chức tour chưa cung cấp thông tin này.</p>
                 )}
               </div>
 
@@ -513,7 +513,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-[#5B6E69]">Nhà tổ chức chưa cung cấp thông tin này.</p>
+                  <p className="text-xs text-[#5B6E69]">Đơn vị tổ chức tour chưa cung cấp thông tin này.</p>
                 )}
               </div>
             </div>
@@ -739,7 +739,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                   return (
                     <div className="space-y-2.5 rounded-xl border border-amber-200 bg-[#FEF3E2] p-3.5 text-left">
                       <p className="text-xs font-semibold leading-relaxed text-[#995436]">
-                        Đặt tour chỉ áp dụng cho tài khoản Du khách (Traveler). Bạn đang xem ở chế độ{' '}
+                        Đặt tour chỉ áp dụng cho tài khoản Du khách. Bạn đang xem ở chế độ{' '}
                         <strong>{getRoleDisplayLabel(userContext.role)}</strong>.
                       </p>
                       {workspaceAction && (

@@ -36,14 +36,14 @@ export function AuthShell({
   heroPanels,
 }: AuthShellProps) {
   const returnHref = backHref ?? (admin ? ROUTES.admin.login : ROUTES.signIn);
-  const returnLabel = backLabel ?? (admin ? 'Back to Admin Login' : 'Back to Sign In');
+  const returnLabel = backLabel ?? (admin ? 'Back to Admin Login' : 'Quay lại đăng nhập');
 
   return (
     <main className={`min-h-screen font-sans ${admin ? 'bg-[#F7F5EF]' : 'bg-brand-surface'}`}>
 
       <header className={`border-b px-4 py-3 sm:px-8 sm:py-4 ${admin ? 'border-[#103B39] bg-[#1C2928] text-white' : 'border-brand-border bg-white text-brand-textPrimary'}`}>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:gap-4">
-          <Link href={ROUTES.home} aria-label="TripMate home">
+          <Link href={ROUTES.home} aria-label="Trang chủ TripMate">
             <BrandLogo context={admin ? 'admin' : 'main'} inverse={admin} size={24} />
           </Link>
           <Link
@@ -60,7 +60,7 @@ export function AuthShell({
         {!admin && !singlePanel ? (
           <aside
             className="relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between p-12 xl:p-16 text-white"
-            aria-label="TripMate travel context"
+            aria-label="Giới thiệu du lịch TripMate"
             style={{
               backgroundImage: [
                 'radial-gradient(circle at 20% 20%, rgba(23, 75, 74, 0.45) 0%, transparent 45%)',

@@ -14,7 +14,7 @@ type State = { kind: 'loading' } | { kind: 'ready'; complaints: readonly MyPostT
 function formatDate(value: string): string { return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value)); }
 
 function responseActionCopy(status: string): string {
-  if (status === 'AwaitingStaffReview') return 'Xem kết quả Staff xem xét';
+  if (status === 'AwaitingStaffReview') return 'Xem kết quả nhân viên xem xét';
   if (status === 'AwaitingStaffEvidence') return 'Xem yêu cầu bổ sung bằng chứng';
   return status === 'AwaitingTravelerResponse' ? 'Xem đề xuất hoàn tiền' : 'Xem phản hồi của đơn vị điều hành';
 }

@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { ROUTES } from '@/lib/routes';
 import { PartyStaffReviewPanel } from '@/features/complaints/staff-review/PartyStaffReviewPanel';
-import { formatDateTime, formatVnd, type OperatorComplaintAction, type OperatorComplaintDetail } from './operatorPostTripComplaints';
+import { complaintStatusLabel, formatDateTime, formatVnd, type OperatorComplaintAction, type OperatorComplaintDetail } from './operatorPostTripComplaints';
 import { fetchOperatorComplaint, OperatorComplaintError, respondToOperatorComplaint } from './operatorPostTripComplaintsService';
 
 export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: number }) {
@@ -26,7 +26,7 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
       if (!active) return;
       setComplaint(value); setAction(value.availableActions[0] ?? 'AcceptFullRefund'); setError(null);
     }).catch((value: unknown) => {
-      if (active) setError(value instanceof OperatorComplaintError ? value.message : 'Unable to load complaint.');
+      if (active) setError(value instanceof OperatorComplaintError ? value.message : 'Không tải được khiếu nại.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [complaintId, requestVersion]);
@@ -40,33 +40,33 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
   const submit = async () => {
     if (!complaint) return;
     const proposed = action === 'ProposePartialRefund' ? Number(amount) : undefined;
-    if (action === 'ProposePartialRefund' && (!Number.isFinite(proposed) || proposed! <= 0 || proposed! > complaint.refundableAmount)) return setError(`Enter an amount from 1 to ${formatVnd(complaint.refundableAmount)}.`);
-    if (action === 'ProposePartialRefund' && !proposalReason.trim()) return setError('A reason is required for a partial-refund proposal.');
-    if (action === 'Reject' && !reason.trim()) return setError('A reason is required when rejecting a complaint.');
+    if (action === 'ProposePartialRefund' && (!Number.isFinite(proposed) || proposed! <= 0 || proposed! > complaint.refundableAmount)) return setError(`Nhập số tiền từ 1 đến ${formatVnd(complaint.refundableAmount)}.`);
+    if (action === 'ProposePartialRefund' && !proposalReason.trim()) return setError('Vui lòng nhập lý do đề xuất hoàn tiền một phần.');
+    if (action === 'Reject' && !reason.trim()) return setError('Vui lòng nhập lý do khi từ chối khiếu nại.');
     setSaving(true); setError(null);
     try {
       await respondToOperatorComplaint(complaintId, { action, proposedRefundAmount: proposed,
         proposalReason: action === 'ProposePartialRefund' ? proposalReason.trim() : undefined,
         rejectionReason: action === 'Reject' ? reason.trim() : undefined });
       refresh();
-    } catch (value) { setError(value instanceof OperatorComplaintError ? value.message : 'Unable to submit the response.'); }
+    } catch (value) { setError(value instanceof OperatorComplaintError ? value.message : 'Không gửi được phản hồi.'); }
     finally { setSaving(false); }
   };
 
-  if (loading) return <main className="mx-auto max-w-5xl px-4 py-8 text-sm text-[#5B6E69]" role="status">Loading complaint…</main>;
-  if (!complaint) return <main className="mx-auto max-w-5xl px-4 py-8"><FeedbackAlert tone="error" title="Unable to load complaint"><p>{error ?? 'The complaint was not found.'}</p></FeedbackAlert></main>;
+  if (loading) return <main className="mx-auto max-w-5xl px-4 py-8 text-sm text-[#5B6E69]" role="status">Đang tải khiếu nại…</main>;
+  if (!complaint) return <main className="mx-auto max-w-5xl px-4 py-8"><FeedbackAlert tone="error" title="Không tải được khiếu nại"><p>{error ?? 'Không tìm thấy khiếu nại.'}</p></FeedbackAlert></main>;
   const canRespond = complaint.availableActions.length > 0;
   const fieldClass = 'mt-1.5 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/60 px-3 py-2 text-sm text-[#1C2928] outline-none transition focus:border-[#174B4A] focus:bg-white focus:ring-2 focus:ring-[#174B4A]/20';
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 text-[#1C2928] sm:px-6 sm:py-6">
       <PageHeader
         className="mb-6"
-        backLink={{ href: ROUTES.partner.postTripComplaints, label: 'Back to complaints' }}
-        eyebrow="Post-trip complaint"
+        backLink={{ href: ROUTES.partner.postTripComplaints, label: 'Quay lại danh sách khiếu nại' }}
+        eyebrow="Khiếu nại sau chuyến đi"
         title={complaint.bookingCode}
         badge={
           <span className="inline-flex rounded-full border border-[#F2D8B3] bg-[#FBF3E8] px-2.5 py-0.5 text-xs font-bold text-[#8F5419]">
-            {complaint.status}
+            {complaintStatusLabel(complaint.status)}
           </span>
         }
       />
@@ -76,39 +76,39 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
       <div className="grid gap-5 lg:grid-cols-3">
         <section className="space-y-5 lg:col-span-2">
           <article className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#5B6E69]">Complaint summary</h2>
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#5B6E69]">Tóm tắt khiếu nại</h2>
             <dl className="mt-3 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[#ECEEEB] bg-[#F7F5EF]/60 px-4 py-3">
-                <dt className="text-xs font-semibold text-[#5B6E69]">Status</dt>
-                <dd className="mt-1 text-sm font-bold text-[#1C2928]">{complaint.status}</dd>
+                <dt className="text-xs font-semibold text-[#5B6E69]">Trạng thái</dt>
+                <dd className="mt-1 text-sm font-bold text-[#1C2928]">{complaintStatusLabel(complaint.status)}</dd>
               </div>
               <div className="rounded-xl border border-[#ECEEEB] bg-[#F7F5EF]/60 px-4 py-3">
-                <dt className="text-xs font-semibold text-[#5B6E69]">Refundable amount</dt>
+                <dt className="text-xs font-semibold text-[#5B6E69]">Số tiền có thể hoàn</dt>
                 <dd className="mt-1 text-sm font-bold text-[#103B39]">{formatVnd(complaint.refundableAmount)}</dd>
               </div>
             </dl>
             <div className="mt-5 border-t border-[#ECEEEB] pt-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">Traveler statement</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">Trình bày của du khách</p>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#1C2928]">{complaint.reasonDetail}</p>
             </div>
             {complaint.status === 'AwaitingOperatorReconsideration' ? (
               <div className="mt-4 rounded-xl border border-[#F2D8B3] bg-[#FBF3E8] p-4">
                 <p className="text-sm font-bold text-[#8F5419]">
-                  Traveler counter-offer: {complaint.counterOfferAmount === null ? '—' : formatVnd(complaint.counterOfferAmount)}
+                  Du khách đề nghị mức khác: {complaint.counterOfferAmount === null ? '—' : formatVnd(complaint.counterOfferAmount)}
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-sm text-[#1C2928]">{complaint.counterOfferReason}</p>
                 <p className="mt-2 text-xs font-medium text-[#8F5419]">
-                  Respond by {formatDateTime(complaint.operatorReconsiderationDeadlineUtc)}. This is the one final revised offer.
+                  Phản hồi trước {formatDateTime(complaint.operatorReconsiderationDeadlineUtc)}. Đây là lần đề xuất điều chỉnh cuối cùng.
                 </p>
               </div>
             ) : null}
           </article>
 
           <article className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
-            <h2 className="text-sm font-extrabold text-[#1C2928]">Evidence</h2>
+            <h2 className="text-sm font-extrabold text-[#1C2928]">Bằng chứng</h2>
             {complaint.evidence.length === 0 ? (
               <p className="mt-3 rounded-xl border border-dashed border-[#DCE2DD] bg-[#F7F5EF]/60 p-4 text-center text-xs text-[#5B6E69]">
-                No evidence files attached.
+                Không có tệp bằng chứng đính kèm.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[#ECEEEB]">
@@ -121,12 +121,12 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
                         href={item.temporaryDownloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Open ${item.fileName} in a new tab`}
+                        aria-label={`Mở ${item.fileName} trong thẻ mới`}
                       >
-                        Open
+                        Mở
                       </a>
                     ) : (
-                      <span className="shrink-0 text-xs text-[#5B6E69]">Unavailable</span>
+                      <span className="shrink-0 text-xs text-[#5B6E69]">Không khả dụng</span>
                     )}
                   </li>
                 ))}
@@ -136,12 +136,12 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
         </section>
 
         <aside className="h-fit rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
-          <h2 className="text-sm font-extrabold text-[#1C2928]">Respond to complaint</h2>
+          <h2 className="text-sm font-extrabold text-[#1C2928]">Phản hồi khiếu nại</h2>
           {canRespond ? (
             <div className="mt-4 space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6E69]" htmlFor="complaint-action">
-                  Decision
+                  Quyết định
                 </label>
                 <select
                   id="complaint-action"
@@ -149,26 +149,26 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
                   value={action}
                   onChange={(event) => setAction(event.target.value as OperatorComplaintAction)}
                 >
-                  {complaint.availableActions.includes('AcceptFullRefund') ? <option value="AcceptFullRefund">Accept full refund</option> : null}
-                  {complaint.availableActions.includes('ProposePartialRefund') ? <option value="ProposePartialRefund">Propose partial refund</option> : null}
-                  {complaint.availableActions.includes('Reject') ? <option value="Reject">Reject complaint</option> : null}
+                  {complaint.availableActions.includes('AcceptFullRefund') ? <option value="AcceptFullRefund">Chấp nhận hoàn toàn bộ</option> : null}
+                  {complaint.availableActions.includes('ProposePartialRefund') ? <option value="ProposePartialRefund">Đề xuất hoàn tiền một phần</option> : null}
+                  {complaint.availableActions.includes('Reject') ? <option value="Reject">Từ chối khiếu nại</option> : null}
                 </select>
               </div>
               {action === 'ProposePartialRefund' ? (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-[#1C2928]" htmlFor="partial-amount">Amount</label>
+                    <label className="block text-xs font-bold text-[#1C2928]" htmlFor="partial-amount">Số tiền</label>
                     <input id="partial-amount" className={fieldClass} value={amount} onChange={(event) => setAmount(event.target.value)} />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-[#1C2928]" htmlFor="partial-reason">Reason for this offer</label>
+                    <label className="block text-xs font-bold text-[#1C2928]" htmlFor="partial-reason">Lý do đề xuất</label>
                     <textarea id="partial-reason" rows={4} className={fieldClass} value={proposalReason} onChange={(event) => setProposalReason(event.target.value)} maxLength={1000} />
                   </div>
                 </>
               ) : null}
               {action === 'Reject' ? (
                 <div>
-                  <label className="block text-xs font-bold text-[#1C2928]" htmlFor="rejection-reason">Reason</label>
+                  <label className="block text-xs font-bold text-[#1C2928]" htmlFor="rejection-reason">Lý do</label>
                   <textarea id="rejection-reason" rows={4} className={fieldClass} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} />
                 </div>
               ) : null}
@@ -178,7 +178,7 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
                 onClick={submit}
                 className="w-full rounded-xl bg-[#103B39] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#174B4A] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {saving ? 'Submitting…' : 'Submit response'}
+                {saving ? 'Đang gửi…' : 'Gửi phản hồi'}
               </button>
             </div>
           ) : (
@@ -188,10 +188,10 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
                   href={ROUTES.partner.refundDetail(complaint.refundId)}
                   className="inline-flex w-full items-center justify-center rounded-xl bg-[#103B39] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#174B4A]"
                 >
-                  Continue to refund confirmation
+                  Tiếp tục xác nhận hoàn tiền
                 </Link>
               ) : (
-                <p className="rounded-xl bg-[#F7F5EF] p-3.5 text-xs text-[#5B6E69]">This complaint has already been handled.</p>
+                <p className="rounded-xl bg-[#F7F5EF] p-3.5 text-xs text-[#5B6E69]">Khiếu nại này đã được xử lý.</p>
               )}
             </div>
           )}

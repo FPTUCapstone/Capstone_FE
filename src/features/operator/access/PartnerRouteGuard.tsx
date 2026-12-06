@@ -29,7 +29,7 @@ export function PartnerRouteGuard({ route, children }: { route: PartnerRoute; ch
   }, [redirectHref, router]);
 
   if (!decision || decision.action === 'redirect') {
-    return <div role="status" aria-label="Checking access" className="h-10 w-48 animate-pulse rounded-xl bg-gray-200"><span className="sr-only">Checking access…</span></div>;
+    return <div role="status" aria-label="Đang kiểm tra quyền truy cập" className="h-10 w-48 animate-pulse rounded-xl bg-gray-200"><span className="sr-only">Đang kiểm tra quyền truy cập…</span></div>;
   }
   return <>{children}</>;
 }

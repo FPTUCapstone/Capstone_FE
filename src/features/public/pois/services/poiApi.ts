@@ -1,3 +1,4 @@
+import { vietnameseText } from '@/lib/vietnameseText';
 import type {
   ApiProblem,
   PagedPois,
@@ -183,7 +184,7 @@ async function requestJson(path: string, signal?: AbortSignal): Promise<unknown>
   if (!response.ok) {
     const problem = asProblem(body);
     throw new PoiApiError(
-      problem?.title ?? 'Không thể tải dữ liệu địa điểm.',
+      vietnameseText(problem?.title) ?? 'Không thể tải dữ liệu địa điểm.',
       response.status,
       problem,
     );

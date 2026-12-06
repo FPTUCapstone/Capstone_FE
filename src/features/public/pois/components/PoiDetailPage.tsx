@@ -188,7 +188,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
           <InfoCard eyebrow="Không gian" value={detail.indoorOutdoor === 'Outdoor' ? 'Ngoài trời' : detail.indoorOutdoor === 'Indoor' ? 'Trong nhà' : 'Hỗn hợp'} detail="Theo thông tin catalogue" />
           <InfoCard eyebrow="Mái che" value={detail.hasShelter ? 'Có mái che' : 'Không có mái che'} detail="Cân nhắc thời tiết khi tham quan" />
           {detail.scenicScore !== null || detail.photoRating !== null ? (
-            <InfoCard eyebrow="Điểm cảnh quan" value={[detail.scenicScore !== null ? `Scenic ${detail.scenicScore}` : '', detail.photoRating !== null ? `Photo ${detail.photoRating}` : ''].filter(Boolean).join(' / ')} detail="Điểm đánh giá trong catalogue" />
+            <InfoCard eyebrow="Điểm cảnh quan" value={[detail.scenicScore !== null ? `Cảnh quan ${detail.scenicScore}` : '', detail.photoRating !== null ? `Chụp ảnh ${detail.photoRating}` : ''].filter(Boolean).join(' / ')} detail="Điểm đánh giá trong catalogue" />
           ) : null}
         </section>
 

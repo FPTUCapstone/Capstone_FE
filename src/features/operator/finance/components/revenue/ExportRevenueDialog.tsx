@@ -10,6 +10,12 @@ import type {
   RevenueFilterInput,
 } from '../../types/revenueLifecycle';
 
+const GRANULARITY_LABELS: Readonly<Record<string, string>> = {
+  daily: financeEn.revenue.filters.granularityDaily,
+  weekly: financeEn.revenue.filters.granularityWeekly,
+  monthly: financeEn.revenue.filters.granularityMonthly,
+};
+
 interface ExportRevenueDialogProps {
   isOpen: boolean;
   appliedFilters: RevenueFilterInput;
@@ -128,7 +134,7 @@ export function ExportRevenueDialog({
                   {financeEn.exportDialog.filterGranularity}:{' '}
                 </span>
                 <span className="text-[#1C2928] capitalize">
-                  {appliedFilters.granularity}
+                  {GRANULARITY_LABELS[appliedFilters.granularity] ?? appliedFilters.granularity}
                 </span>
               </div>
               <div className="col-span-2">

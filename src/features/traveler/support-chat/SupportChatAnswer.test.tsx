@@ -4,12 +4,12 @@ import { SupportChatAnswer } from './SupportChatAnswer';
 
 describe('SupportChatAnswer', () => {
   it('formats case labels supplied inline with their bullet', () => {
-    render(<SupportChatAnswer text={'• Bạn tự hủy: Trên 14 ngày hoàn 100%.\n• Nhà điều hành hủy booking: Hoàn 100% sau xác nhận.'} />);
+    render(<SupportChatAnswer text={'• Bạn tự hủy: Trên 14 ngày hoàn 100%.\n• Đơn vị tổ chức tour hủy booking: Hoàn 100% sau xác nhận.'} />);
     expect(screen.getByRole('heading', { name: 'Bạn tự hủy' })).toBeDefined();
     expect(screen.getByText('Trên 14 ngày hoàn 100%.')).toBeDefined();
   });
   it('renders short case headings and real bullet lists', () => {
-    render(<SupportChatAnswer text={'Bạn tự hủy\n• Trên 14 ngày — hoàn 100%.\n• 10–14 ngày — hoàn 50%.\n\nNhà điều hành hủy booking\n• Hoàn 100% sau xác nhận.'} />);
+    render(<SupportChatAnswer text={'Bạn tự hủy\n• Trên 14 ngày — hoàn 100%.\n• 10–14 ngày — hoàn 50%.\n\nĐơn vị tổ chức tour hủy booking\n• Hoàn 100% sau xác nhận.'} />);
     expect(screen.getByText('Bạn tự hủy').tagName).toBe('H3');
     expect(screen.getAllByRole('list')).toHaveLength(2);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);

@@ -80,8 +80,8 @@ describe('/account/preferences production route', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Sở thích du lịch' })).toBeDefined();
     });
-    expect(screen.getByRole('tab', { name: /Travel Preferences/ })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Beach' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('tab', { name: /Sở thích du lịch/ })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Biển' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /Lưu sở thích/ })).toBeDefined();
     expect(mocks.getOptions).toHaveBeenCalledTimes(1);
     expect(mocks.getPreferences).toHaveBeenCalledTimes(1);

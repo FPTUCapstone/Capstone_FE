@@ -89,7 +89,7 @@ export function EditorialSectionNav({ activeSection, onNavigate }: EditorialSect
         </nav>
 
         <div className="mt-6 pt-3 border-t border-[#DCE2DD] text-[9px] text-[#5B6E69]">
-          <p className="font-semibold text-[#1C2928] uppercase tracking-wider text-[8.5px] mb-0.5">TripMate Central</p>
+          <p className="font-semibold text-[#1C2928] uppercase tracking-wider text-[8.5px] mb-0.5">TripMate Miền Trung</p>
           <p className="leading-tight">Khám phá di sản Miền Trung</p>
         </div>
       </div>

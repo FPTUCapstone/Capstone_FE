@@ -195,7 +195,7 @@ export function FavoritePoisPage() {
     <div className="space-y-6">
       {!isInsideShell && (
         <nav
-          aria-label="Breadcrumb"
+          aria-label="Đường dẫn điều hướng"
           className="mb-5 flex items-center gap-2 text-xs font-semibold text-[#5B6E69]"
         >
           <Link href={ROUTES.home} className="hover:text-[#174B4A] hover:underline">
@@ -237,7 +237,7 @@ export function FavoritePoisPage() {
               Địa điểm yêu thích
             </h1>
             <p className="mt-1 text-sm text-[#5B6E69]">
-              Theo dõi các điểm tham quan (POI) bạn đã thả tim để xem lại chi tiết và giúp TripMate AI Atlas ưu tiên khi lập lịch trình.
+              Theo dõi các địa điểm bạn đã thả tim để xem lại chi tiết và giúp TripMate AI Atlas ưu tiên khi lập lịch trình.
             </p>
           </div>
 

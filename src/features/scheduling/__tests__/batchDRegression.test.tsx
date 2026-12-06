@@ -147,7 +147,7 @@ describe('Batch D Regression Coverage', () => {
       // Assert Journey Header metadata
       expect(screen.getAllByText(/789/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/v2/)).toBeDefined();
-      expect(screen.getByText('Active')).toBeDefined();
+      expect(screen.getByText('Đang hoạt động')).toBeDefined();
 
       // Assert Day Navigation container and day tabs
       expect(screen.getByText(/Lộ trình theo ngày/i)).toBeDefined();
@@ -258,10 +258,10 @@ describe('Batch D Regression Coverage', () => {
       expect(screen.getByText('v3')).toBeDefined();
 
       // Status badges matching backend status contract
-      expect(screen.getByText('Active')).toBeDefined();
-      expect(screen.getByText('Accepted')).toBeDefined();
-      expect(screen.getByText('Draft')).toBeDefined();
-      expect(screen.getByText('Expired')).toBeDefined();
+      expect(screen.getByText('Đang hoạt động')).toBeDefined();
+      expect(screen.getByText('Đã chốt')).toBeDefined();
+      expect(screen.getByText('Bản nháp')).toBeDefined();
+      expect(screen.getByText('Đã hết hạn')).toBeDefined();
 
       // Navigation session indicator
       expect(screen.getByText('Đang diễn ra trên app')).toBeDefined();

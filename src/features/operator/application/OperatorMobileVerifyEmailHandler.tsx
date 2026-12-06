@@ -29,7 +29,7 @@ export function OperatorMobileVerifyEmailHandler({ mode, oobCode }: Props) {
         if (!mounted) return;
         setErrorMessage(mapFirebaseAuthError(
           error,
-          'The verification link is invalid, expired, or has already been used.',
+          'Liên kết xác minh không hợp lệ, đã hết hạn hoặc đã được sử dụng.',
         ));
         setStatus('error');
       }
@@ -44,23 +44,23 @@ export function OperatorMobileVerifyEmailHandler({ mode, oobCode }: Props) {
       {status === 'verifying' ? (
         <>
           <div className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-brand-teal border-t-transparent" />
-          <h2 className="text-3xl font-bold text-brand-navy tracking-tight mb-2">Verifying Email...</h2>
-          <p className="text-sm text-brand-textSecondary">Please wait while we check your verification link.</p>
+          <h2 className="text-3xl font-bold text-brand-navy tracking-tight mb-2">Đang xác minh email…</h2>
+          <p className="text-sm text-brand-textSecondary">Vui lòng chờ trong khi chúng tôi kiểm tra liên kết xác minh.</p>
         </>
       ) : status === 'error' ? (
         <>
-          <h2 className="text-3xl font-bold text-brand-navy tracking-tight mb-2">Verification Failed</h2>
+          <h2 className="text-3xl font-bold text-brand-navy tracking-tight mb-2">Xác minh không thành công</h2>
           <p className="text-sm text-brand-textSecondary">{errorMessage}</p>
-          <p className="mt-4 text-sm text-brand-textSecondary">Return to the TripMate app to request another email.</p>
+          <p className="mt-4 text-sm text-brand-textSecondary">Hãy quay lại ứng dụng TripMate để yêu cầu gửi email khác.</p>
         </>
       ) : (
         <>
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-lightTeal text-brand-teal border border-brand-teal/20">
             <span className="material-symbols-outlined text-3xl" aria-hidden="true">mark_email_read</span>
           </div>
-          <h2 className="text-3xl font-bold text-brand-navy tracking-tight mb-2">Return to the TripMate app</h2>
+          <h2 className="text-3xl font-bold text-brand-navy tracking-tight mb-2">Quay lại ứng dụng TripMate</h2>
           <p className="text-sm text-brand-textSecondary leading-relaxed">
-            Open the app and select “I verified my email — submit application”. The app will check your Firebase email status before sending the Tour Operator application.
+            Mở ứng dụng và chọn “Tôi đã xác minh email — Gửi hồ sơ”. Ứng dụng sẽ kiểm tra trạng thái email trước khi gửi hồ sơ đơn vị tổ chức tour.
           </p>
         </>
       )}

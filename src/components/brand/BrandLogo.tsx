@@ -15,7 +15,7 @@ export type BrandLogoProps = {
 
 const labels = {
   main: 'TripMate',
-  partner: 'TripMate Partner',
+  partner: 'Đối tác TripMate',
   admin: 'TripMate Admin',
 };
 

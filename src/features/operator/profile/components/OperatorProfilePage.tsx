@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
@@ -49,7 +50,7 @@ export function OperatorProfilePage() {
         if (!isMounted) return;
         setProfile(null);
         setLoadError(
-          err instanceof Error ? err.message : OPERATOR_PROFILE_MESSAGES.SYSTEM_FAILURE
+          errorText(err, OPERATOR_PROFILE_MESSAGES.SYSTEM_FAILURE)
         );
       } finally {
         if (isMounted) setLoading(false);

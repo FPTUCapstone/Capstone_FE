@@ -19,10 +19,10 @@ function login(userId = 1, role = 'Traveler') {
   AuthStorage.accept({ userId, role, fullName: 'Traveler', email: 'user@example.test', status: 'Active',
     accessToken: `token-${userId}`, accessTokenExpiresAtUtc: '2099-01-01T00:00:00Z' }, false);
 }
-function openChat() { fireEvent.click(screen.getByRole('button', { name: 'Support chat' })); }
+function openChat() { fireEvent.click(screen.getByRole('button', { name: 'Chat hỗ trợ' })); }
 function send(message = 'How do refunds work?') {
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: message } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: message } });
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
 }
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ describe('SupportChat', () => {
     await screen.findByText('Refund guidance');
     view.rerender(<SupportChat avoidMessenger />);
     expect(screen.getByText('Refund guidance')).toBeDefined();
-    expect(screen.getByLabelText('Support conversation').parentElement?.getAttribute('data-support-position')).toBe('right');
+    expect(screen.getByLabelText('Cuộc trò chuyện hỗ trợ').parentElement?.getAttribute('data-support-position')).toBe('right');
   });
   it('keeps a complete Unicode character when bounding assistant history', async () => {
     const answer = `${'a'.repeat(1999)}🌴 more`;
@@ -68,19 +68,19 @@ describe('SupportChat', () => {
   it('excludes itinerary context for operators', () => {
     route.pathname = '/itinerary/12';
     login(1, 'TourOperator'); render(<SupportChat />); openChat();
-    expect(screen.queryByRole('button', { name: 'Clear context' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bỏ ngữ cảnh' })).toBeNull();
     act(() => openSupportChat({ kind: 'itinerary', id: '12' }));
     expect(screen.queryByLabelText('Context ID')).toBeNull();
   });
   it.each(['Traveler', 'TourOperator'])('provides an entry point for %s', (role) => {
     login(1, role);
     render(<SupportChat />);
-    expect(screen.getByRole('button', { name: 'Support chat' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Chat hỗ trợ' })).toBeDefined();
   });
   it.each(['Administrator', 'Staff', 'Guest'])('hides chat for %s', (role) => {
     if (role === 'Guest') AuthStorage.clear(); else login(1, role);
     render(<SupportChat />);
-    expect(screen.queryByRole('button', { name: 'Support chat' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Chat hỗ trợ' })).toBeNull();
   });
 
   it('sends explicit context and renders answer as text with safe sources', async () => {
@@ -95,7 +95,7 @@ describe('SupportChat', () => {
     expect(await screen.findByText('<b>Guidance</b>')).toBeDefined();
     expect(container.querySelector('b')).toBeNull();
     expect(screen.getByRole('link', { name: 'Refund policy' }).closest('details')?.hasAttribute('open')).toBe(false);
-    fireEvent.click(screen.getByText('Sources (2)'));
+    fireEvent.click(screen.getByText('Nguồn tham khảo (2)'));
     expect(screen.getByRole('link', { name: 'Refund policy' }).getAttribute('href')).toBe('/account/trips');
     expect(screen.queryByRole('link', { name: 'Unsafe source' })).toBeNull();
     expect(sendSupportMessage).toHaveBeenCalledWith({ message: 'How do refunds work?', history: [],
@@ -106,7 +106,7 @@ describe('SupportChat', () => {
     vi.mocked(sendSupportMessage).mockRejectedValueOnce(new SupportChatError(503));
     render(<SupportChat />);
     openChat(); send();
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('Refund guidance')).toBeDefined();
     expect(vi.mocked(sendSupportMessage).mock.calls[0][0]).toEqual(vi.mocked(sendSupportMessage).mock.calls[1][0]);
   });
@@ -115,17 +115,17 @@ describe('SupportChat', () => {
     vi.mocked(sendSupportMessage).mockRejectedValueOnce(new SupportChatError(status));
     render(<SupportChat />);
     openChat(); send();
-    await screen.findByRole('button', { name: 'Retry' });
+    await screen.findByRole('button', { name: 'Thử lại' });
 
-    const input = screen.getByLabelText('Message') as HTMLTextAreaElement;
+    const input = screen.getByLabelText('Tin nhắn') as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: 'My updated question' } });
 
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(input.value).toBe('My updated question');
     expect(sendSupportMessage).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     await screen.findByText('Refund guidance');
     expect(sendSupportMessage).toHaveBeenCalledTimes(2);
     expect(vi.mocked(sendSupportMessage).mock.calls[1][0]).toEqual({ message: 'My updated question', history: [] });
@@ -138,7 +138,7 @@ describe('SupportChat', () => {
     render(<SupportChat />); openChat();
     for (let index = 0; index < 7; index++) {
       send(`Question ${index}`);
-      await waitFor(() => expect(screen.getByLabelText('Message').hasAttribute('disabled')).toBe(false));
+      await waitFor(() => expect(screen.getByLabelText('Tin nhắn').hasAttribute('disabled')).toBe(false));
     }
     const request = vi.mocked(sendSupportMessage).mock.calls[6][0];
     expect(request.history).toHaveLength(10);
@@ -147,30 +147,30 @@ describe('SupportChat', () => {
 
   it('handles keyboard send, multiline input and Escape focus restoration', async () => {
     render(<SupportChat />); openChat();
-    const input = screen.getByLabelText('Message');
+    const input = screen.getByLabelText('Tin nhắn');
     fireEvent.change(input, { target: { value: 'Hello' } });
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
     expect(sendSupportMessage).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: 'Enter' });
     await screen.findByText('Refund guidance');
     fireEvent.keyDown(input, { key: 'Escape' });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Support chat' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Chat hỗ trợ' }));
   });
 
   it('offers relogin on 401 without allowing retry', async () => {
     vi.mocked(sendSupportMessage).mockRejectedValueOnce(new SupportChatError(401));
     render(<SupportChat />); openChat(); send();
-    expect(await screen.findByRole('link', { name: 'Sign in again' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-    const input = screen.getByLabelText('Message');
+    expect(await screen.findByRole('link', { name: 'Đăng nhập lại' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
+    const input = screen.getByLabelText('Tin nhắn');
     expect(input.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Gửi' }).hasAttribute('disabled')).toBe(true);
     fireEvent.change(input, { target: { value: 'My updated question' } });
     expect(screen.getByRole('alert')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Sign in again' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Đăng nhập lại' })).toBeDefined();
     expect(input.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.submit(screen.getByRole('button', { name: 'Send' }).closest('form')!);
+    expect(screen.getByRole('button', { name: 'Gửi' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.submit(screen.getByRole('button', { name: 'Gửi' }).closest('form')!);
     expect(sendSupportMessage).toHaveBeenCalledTimes(1);
   });
 
@@ -230,7 +230,7 @@ describe('SupportChat', () => {
     const signal = vi.mocked(sendSupportMessage).mock.calls[0][2];
     AuthStorage.clear(); view.rerender(<SupportChat />);
     expect(signal?.aborted).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Support chat' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Chat hỗ trợ' })).toBeNull();
     login(); view.rerender(<SupportChat />); openChat();
     expect(screen.getByRole('log').textContent).toBe('');
     send();
@@ -275,10 +275,10 @@ describe('unified support conversation', () => {
   it('keeps messages on close/reopen and clears transient memory with Clear chat', async () => {
     render(<SupportChat />); openChat(); send();
     await screen.findByText('Refund guidance');
-    fireEvent.click(screen.getByRole('button', { name: 'Close support chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng chat hỗ trợ' }));
     openChat();
     expect(screen.getByText('Refund guidance')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa trò chuyện' }));
     expect(screen.getByRole('log').textContent).toBe('');
     send('Fresh question');
     await screen.findByText('Refund guidance');
@@ -301,7 +301,7 @@ describe('unified support conversation', () => {
       history: [{ role: 'user', content: 'Show my trips' }, { role: 'assistant', content: 'Choose your trip' }],
     });
     expect(screen.getByText('Choose your trip')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear context' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ ngữ cảnh' }));
     send('General question');
     await waitFor(() => expect(sendSupportMessage).toHaveBeenCalledTimes(3));
     expect(vi.mocked(sendSupportMessage).mock.calls[2][0].context).toBeUndefined();
@@ -313,7 +313,7 @@ describe('unified support conversation', () => {
     vi.mocked(sendSupportMessage).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     render(<SupportChat />); openChat(); send();
     const signal = vi.mocked(sendSupportMessage).mock.calls[0][2];
-    fireEvent.click(screen.getByRole('button', { name: 'Clear chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa trò chuyện' }));
     expect(signal?.aborted).toBe(true);
     await act(async () => resolve({ answer: 'Discard me', sources: [] }));
     expect(screen.queryByText('Discard me')).toBeNull();
@@ -325,8 +325,8 @@ describe('unified support conversation', () => {
     const scrollers = container.querySelectorAll('.overflow-y-auto');
     expect(scrollers).toHaveLength(1);
     expect(scrollers[0].contains(screen.getByRole('log'))).toBe(true);
-    expect(scrollers[0].contains(screen.getByLabelText('Message'))).toBe(false);
-    expect(scrollers[0].contains(screen.getByRole('heading', { name: 'TripMate support' }))).toBe(false);
+    expect(scrollers[0].contains(screen.getByLabelText('Tin nhắn'))).toBe(false);
+    expect(scrollers[0].contains(screen.getByRole('heading', { name: 'Hỗ trợ TripMate' }))).toBe(false);
   });
 });
 
@@ -339,7 +339,7 @@ it('closes the panel on a navigation handoff and retains the transcript on reope
   const link = await screen.findByRole('link', { name: 'Book tour' });
   link.addEventListener('click', event => event.preventDefault());
   fireEvent.click(link);
-  expect(screen.queryByRole('region', { name: 'Support conversation' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Cuộc trò chuyện hỗ trợ' })).toBeNull();
   openChat();
   expect(screen.getByText('Review your booking')).toBeDefined();
 });
@@ -347,12 +347,12 @@ it('closes the panel on a navigation handoff and retains the transcript on reope
 
 it('keeps canSend guards for blank and oversized keyboard submissions', () => {
   render(<SupportChat />); openChat();
-  const input = screen.getByLabelText('Message');
+  const input = screen.getByLabelText('Tin nhắn');
   for (const message of ['   ', 'a'.repeat(2001)]) {
     fireEvent.change(input, { target: { value: message } });
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Gửi' }).hasAttribute('disabled')).toBe(true);
     fireEvent.keyDown(input, { key: 'Enter' });
-    fireEvent.submit(screen.getByRole('button', { name: 'Send' }).closest('form')!);
+    fireEvent.submit(screen.getByRole('button', { name: 'Gửi' }).closest('form')!);
   }
   expect(sendSupportMessage).not.toHaveBeenCalled();
 });
@@ -367,19 +367,19 @@ it('ignores foreign-user and malformed explicit context events', async () => {
     act(() => window.dispatchEvent(new CustomEvent('tripmate:support-chat-open', { detail })));
   }
   expect(screen.getByText('Refund guidance')).toBeDefined();
-  expect(screen.queryByRole('button', { name: 'Clear context' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Bỏ ngữ cảnh' })).toBeNull();
 });
 
 it('keeps sign-in recovery after clearing context, clearing chat and page navigation', async () => {
   route.pathname = '/tours/12';
   vi.mocked(sendSupportMessage).mockRejectedValueOnce(new SupportChatError(401));
   const view = render(<SupportChat />); openChat(); send();
-  await screen.findByRole('link', { name: 'Sign in again' });
-  fireEvent.click(screen.getByRole('button', { name: 'Clear context' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Clear chat' }));
+  await screen.findByRole('link', { name: 'Đăng nhập lại' });
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ ngữ cảnh' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa trò chuyện' }));
   route.pathname = '/tours/13'; view.rerender(<SupportChat />);
-  expect(screen.getByRole('link', { name: 'Sign in again' })).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+  expect(screen.getByRole('link', { name: 'Đăng nhập lại' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Gửi' }).hasAttribute('disabled')).toBe(true);
   expect(sendSupportMessage).toHaveBeenCalledTimes(1);
 });
 
@@ -392,13 +392,13 @@ it('retains a failed suggested prompt for editing and invalidates its retry on e
     .mockRejectedValueOnce(new SupportChatError(503));
   render(<SupportChat />); openChat(); send();
   await screen.findByRole('button', { name: 'This tour' });
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Show this departure' } });
+  fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Show this departure' } });
   fireEvent.click(screen.getByRole('button', { name: 'This tour' }));
-  await screen.findByRole('button', { name: 'Retry' });
-  expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Show this departure');
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Show a different departure' } });
-  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await screen.findByRole('button', { name: 'Thử lại' });
+  expect((screen.getByLabelText('Tin nhắn') as HTMLTextAreaElement).value).toBe('Show this departure');
+  fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Show a different departure' } });
+  expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
   await screen.findByText('Refund guidance');
   expect(vi.mocked(sendSupportMessage).mock.calls[2][0]).toEqual({
     message: 'Show a different departure', context: { kind: 'tour', id: '12' },
@@ -413,10 +413,10 @@ it('preserves an unrelated typed draft when selecting a suggested record', async
   ] });
   render(<SupportChat />); openChat(); send();
   await screen.findByRole('button', { name: 'This record' });
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'My unsent question' } });
+  fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'My unsent question' } });
   fireEvent.click(screen.getByRole('button', { name: 'This record' }));
   await screen.findByText('Refund guidance');
-  expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('My unsent question');
+  expect((screen.getByLabelText('Tin nhắn') as HTMLTextAreaElement).value).toBe('My unsent question');
 });
 
 it('preserves the transcript and cancels a pending reply for an explicit refund handoff', async () => {
@@ -441,7 +441,7 @@ it('preserves the transcript and cancels a pending reply for an explicit refund 
 it('clears an expired-session error across batched logout and same-user login', async () => {
   vi.mocked(sendSupportMessage).mockRejectedValueOnce(new SupportChatError(401));
   render(<SupportChat />); openChat(); send();
-  await screen.findByRole('link', { name: 'Sign in again' });
+  await screen.findByRole('link', { name: 'Đăng nhập lại' });
   act(() => { AuthStorage.clear(); login(); });
   openChat();
   expect(screen.queryByRole('alert')).toBeNull();

@@ -391,7 +391,7 @@ export function OperatorBookingListView({
             type="button"
             onClick={() => setFeedback(null)}
             className="text-slate-400 hover:text-slate-600 transition"
-            aria-label="Close notification"
+            aria-label="Đóng thông báo"
           >
             <span className="material-symbols-outlined text-[18px]">close</span>
           </button>

@@ -35,30 +35,30 @@ describe('development tour discovery', () => {
     query = 'page=3&mode=semantic';
     render(<DevExploreToursPage />);
     await screen.findByText('Quiet beach');
-    expect(screen.getByText('Not yet rated')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('What experience are you looking for?'), { target: { value: 'quiet sea' } });
-    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'SEA' } });
-    fireEvent.change(screen.getByLabelText('Search mode'), { target: { value: 'hybrid' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search tours' }));
+    expect(screen.getByText('Chưa có đánh giá')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Bạn đang tìm trải nghiệm nào?'), { target: { value: 'quiet sea' } });
+    fireEvent.change(screen.getByLabelText('Danh mục'), { target: { value: 'SEA' } });
+    fireEvent.change(screen.getByLabelText('Chế độ tìm kiếm'), { target: { value: 'hybrid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm tour' }));
     expect(push).toHaveBeenCalledWith('/tours?keyword=quiet+sea&category=SEA&page=1&pageSize=20&mode=hybrid');
-    expect(screen.getByLabelText('End date')).toBeTruthy();
-    expect(screen.getByLabelText('Duration (days)')).toBeTruthy();
-    expect(screen.getByLabelText('Minimum rating')).toBeTruthy();
-    expect(screen.queryByLabelText('Results per page')).toBeNull();
+    expect(screen.getByLabelText('Đến ngày')).toBeTruthy();
+    expect(screen.getByLabelText('Thời lượng (ngày)')).toBeTruthy();
+    expect(screen.getByLabelText('Đánh giá tối thiểu')).toBeTruthy();
+    expect(screen.queryByLabelText('Số kết quả mỗi trang')).toBeNull();
   });
 
   it('clear filters preserves keyword and mode while restoring the approved defaults', async () => {
     query = 'keyword=quiet+sea&destination=Hoi+An&startDate=2027-01-02&endDate=2027-01-05&minPrice=100&maxPrice=500&durationDays=3&category=SEA&minimumRating=4&sort=priceDesc&mode=semantic&page=3&pageSize=99';
     render(<DevExploreToursPage />);
     await screen.findByText('Quiet beach');
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
     expect(push).toHaveBeenLastCalledWith('/tours?keyword=quiet+sea&sort=relevance&page=1&pageSize=20&mode=semantic');
   });
 
   it('validates copied invalid URL and never requests search data', async () => {
     query = 'startDate=2027-02-30';
     render(<DevExploreToursPage />);
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Enter valid calendar dates.');
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Vui lòng nhập ngày hợp lệ.');
     expect(searchDevTours).not.toHaveBeenCalled();
   });
 
@@ -73,20 +73,20 @@ describe('development tour discovery', () => {
     expect(screen.getByText('Quiet beach')).toBeTruthy();
     await screen.findByText(/Vectors are missing or stale/);
     expect(screen.getByText(/MSG127/)).toBeTruthy();
-    const criteria = screen.getByRole('region', { name: 'Displayed search criteria' });
+    const criteria = screen.getByRole('region', { name: 'Tiêu chí đang hiển thị' });
     expect(within(criteria).getByText('beach')).toBeTruthy();
     expect(within(criteria).getByText('lexical')).toBeTruthy();
     expect(within(criteria).queryByText('mountain')).toBeNull();
-    expect(screen.getByText('Showing 1 of 3 tours')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /View details/ }).getAttribute('href')).toContain('keyword=beach');
-    fireEvent.click(screen.getByRole('button', { name: /^Page 3$/ }));
+    expect(screen.getByText('Hiển thị 1 trong tổng số 3 tour')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Xem chi tiết tour/ }).getAttribute('href')).toContain('keyword=beach');
+    fireEvent.click(screen.getByRole('button', { name: /^Trang 3$/ }));
     expect(push).toHaveBeenLastCalledWith('/tours?keyword=beach&page=3&pageSize=20&mode=lexical');
     vi.mocked(searchDevTours).mockResolvedValueOnce({ ...response, items: [], totalCount: 0, totalPages: 0 });
-    fireEvent.click(screen.getByRole('button', { name: 'Retry search' }));
-    await screen.findByText('No matching tours.');
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm lại' }));
+    await screen.findByText('Không có tour phù hợp.');
     expect(vi.mocked(searchDevTours).mock.calls.at(-1)?.[0].get('keyword')).toBe('mountain');
     expect(screen.queryByText('Quiet beach')).toBeNull();
-    expect(within(screen.getByRole('region', { name: 'Displayed search criteria' })).getByText('mountain')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Tiêu chí đang hiển thị' })).getByText('mountain')).toBeTruthy();
   });
 
   it('keeps the snapshot during pending work and ignores both late success and late rejection', async () => {
@@ -98,7 +98,7 @@ describe('development tour discovery', () => {
     rerender(<DevExploreToursPage />);
     const oldSignal = vi.mocked(searchDevTours).mock.calls.at(-1)?.[1];
     expect(screen.getByText('Quiet beach')).toBeTruthy();
-    expect(screen.getByText('Searching tours…')).toBeTruthy();
+    expect(screen.getByText('Đang tìm tour…')).toBeTruthy();
     vi.mocked(searchDevTours).mockRejectedValueOnce(new Error('Current request failed'));
     query = 'keyword=current';
     rerender(<DevExploreToursPage />);
@@ -128,24 +128,24 @@ describe('development tour discovery', () => {
     const calls = vi.mocked(searchDevTours).mock.calls.length;
     query = 'startDate=2027-02-30';
     rerender(<DevExploreToursPage />);
-    expect(screen.getByText('Enter valid calendar dates.')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập ngày hợp lệ.')).toBeTruthy();
     expect(screen.getByText('Quiet beach')).toBeTruthy();
     expect(vi.mocked(searchDevTours).mock.calls.length).toBe(calls);
     query = 'keyword=beach&mode=hybrid';
     rerender(<DevExploreToursPage />);
     await waitFor(() => expect(vi.mocked(searchDevTours).mock.calls.length).toBe(calls + 1));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
     expect(push).toHaveBeenLastCalledWith('/tours?keyword=beach&sort=relevance&page=1&pageSize=20&mode=hybrid');
     query = '';
     rerender(<DevExploreToursPage />);
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Displayed search criteria' })).getByText('lexical')).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Tiêu chí đang hiển thị' })).getByText('lexical')).toBeTruthy());
   });
 
   it('does not invent previous data on initial failure or treat an abort as an error', async () => {
     vi.mocked(searchDevTours).mockRejectedValueOnce(new Error('Initial failure'));
     const { rerender } = render(<DevExploreToursPage />);
     await screen.findByText('Initial failure');
-    expect(screen.queryByRole('region', { name: 'Displayed search criteria' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Tiêu chí đang hiển thị' })).toBeNull();
     expect(screen.queryByText(/Showing/)).toBeNull();
     vi.mocked(searchDevTours).mockRejectedValueOnce(new DOMException('Cancelled', 'AbortError'));
     query = 'keyword=cancelled';
@@ -172,8 +172,8 @@ describe('development tour discovery', () => {
     vi.mocked(searchDevTours).mockResolvedValue({ ...response, items: [], totalCount: 0, totalPages: 0 });
     vi.mocked(getDevTourCategories).mockRejectedValue(new Error('secret internal error'));
     render(<DevExploreToursPage />);
-    await screen.findByText('No matching tours.');
-    expect(screen.getByText(/Categories could not be loaded/)).toBeTruthy();
+    await screen.findByText('Không có tour phù hợp.');
+    expect(screen.getByText(/Không thể tải danh mục/)).toBeTruthy();
     expect(screen.queryByText('secret internal error')).toBeNull();
   });
 });

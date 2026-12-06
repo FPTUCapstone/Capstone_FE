@@ -31,12 +31,12 @@ describe('ExportRevenueDialog (Screen #90)', () => {
     );
 
     expect(screen.getByRole('dialog')).toBeDefined();
-    expect(screen.getByText(/Applied Filter Summary/i)).toBeDefined();
-    expect(screen.getByText(/Monthly/i)).toBeDefined();
-    expect(screen.getByText(/All Tour Packages/i)).toBeDefined();
-    expect(screen.getByText(/Export File Format/i)).toBeDefined();
-    expect(screen.getByText(/Excel Spreadsheet \(\.xlsx\)/i)).toBeDefined();
-    expect(screen.getByText(/Content Scope/i)).toBeDefined();
+    expect(screen.getByText(/Bộ lọc đang áp dụng/i)).toBeDefined();
+    expect(screen.getByText(/Theo tháng/i)).toBeDefined();
+    expect(screen.getByText(/Tất cả gói tour/i)).toBeDefined();
+    expect(screen.getByText(/Định dạng tệp xuất/i)).toBeDefined();
+    expect(screen.getByText(/Bảng tính Excel \(\.xlsx\)/i)).toBeDefined();
+    expect(screen.getByText(/Phạm vi nội dung/i)).toBeDefined();
     // No format selector: xlsx is the only supported format (CSV/PDF deferred by product decision).
     expect(screen.queryByText(/\.csv/i)).toBeNull();
     expect(screen.queryByText(/\.pdf/i)).toBeNull();
@@ -52,10 +52,10 @@ describe('ExportRevenueDialog (Screen #90)', () => {
       />
     );
 
-    const summaryOnlyRadio = screen.getByRole('radio', { name: /Summary metrics only/i });
+    const summaryOnlyRadio = screen.getByRole('radio', { name: /Chỉ số liệu tổng hợp/i });
     fireEvent.click(summaryOnlyRadio);
 
-    const exportBtn = screen.getByRole('button', { name: /Export File/i });
+    const exportBtn = screen.getByRole('button', { name: /Xuất tệp/i });
     fireEvent.click(exportBtn);
 
     expect(mockOnExport).toHaveBeenCalledWith({
@@ -75,7 +75,7 @@ describe('ExportRevenueDialog (Screen #90)', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Export File/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xuất tệp/i }));
 
     await waitFor(() => expect(mockOnClose).toHaveBeenCalledTimes(1));
   });
@@ -95,18 +95,18 @@ describe('ExportRevenueDialog (Screen #90)', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Export File/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xuất tệp/i }));
 
-    expect(await screen.findByText('Export Queued')).toBeDefined();
+    expect(await screen.findByText('Đã đưa vào hàng đợi')).toBeDefined();
     expect(mockOnClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /^Close$/i })).toBeDefined();
-    expect(screen.queryByRole('button', { name: /Export File/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Đóng$/i })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Xuất tệp/i })).toBeNull();
   });
 
   it('shows the backend error message and keeps the dialog open on MSG128 (no records)', async () => {
     const failedExport = vi.fn().mockResolvedValue({
       success: false,
-      message: 'No revenue records found for the selected period.',
+      message: 'Không có dữ liệu doanh thu trong khoảng thời gian đã chọn.',
       messageCode: 'MSG128',
     });
 
@@ -119,10 +119,10 @@ describe('ExportRevenueDialog (Screen #90)', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Export File/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xuất tệp/i }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('No revenue records found for the selected period.');
+    expect(alert.textContent).toContain('Không có dữ liệu doanh thu trong khoảng thời gian đã chọn.');
     expect(mockOnClose).not.toHaveBeenCalled();
   });
 
@@ -138,7 +138,7 @@ describe('ExportRevenueDialog (Screen #90)', () => {
     );
 
     expect(
-      screen.getByText(/unavailable while previewing with Demo mode data/i)
+      screen.getByText(/Xuất báo cáo cần kết nối máy chủ thật, không dùng được khi đang xem dữ liệu mẫu\./i)
     ).toBeDefined();
   });
 
@@ -152,7 +152,7 @@ describe('ExportRevenueDialog (Screen #90)', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Hủy/i }));
     expect(mockOnClose).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(document, { key: 'Escape' });

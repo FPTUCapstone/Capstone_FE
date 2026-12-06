@@ -8,6 +8,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import type { PoiSummary } from '../types/poi';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { PoiImage } from './PoiImage';
+import { errorText } from '@/lib/vietnameseText';
 
 export interface PoiMapboxViewProps {
   items: PoiSummary[];
@@ -255,7 +256,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         setMapLoaded(false);
       };
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Lỗi khởi tạo bản đồ';
+      const message = errorText(err, 'Lỗi khởi tạo bản đồ');
       queueMicrotask(() => {
         setRuntimeError(`Không thể khởi tạo bản đồ Mapbox: ${message}`);
       });

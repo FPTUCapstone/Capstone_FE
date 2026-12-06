@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { errorText } from '@/lib/vietnameseText';
 import { useState, type FormEvent } from 'react';
 import {
   countStayNights,
@@ -77,7 +78,7 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
       });
       setFeedback({ ok: true, text: 'Đã lưu cập nhật bài cơ sở lưu trú.' });
     } catch (reason) {
-      if (reason instanceof Error) setFeedback({ ok: false, text: reason.message });
+      setFeedback({ ok: false, text: errorText(reason, 'Không lưu được thay đổi. Vui lòng thử lại.') });
     } finally {
       setBusy(false);
     }
@@ -92,9 +93,9 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 verified
               </span>
-              Đã được Staff xác minh
+              Đã được nhân viên xác minh
             </span>
-            <span className="font-mono text-xs text-[#5B6E69]">POI #{facility.poiId}</span>
+            <span className="font-mono text-xs text-[#5B6E69]">Địa điểm #{facility.poiId}</span>
           </div>
           <h3 className="mt-2 font-display text-lg font-bold text-[#1C2928]">{facility.name}</h3>
           {facility.address && (
@@ -133,7 +134,7 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
             <span className="block text-sm font-bold text-[#1C2928]">Mở nhận yêu cầu lưu trú</span>
             <span className="mt-0.5 block text-xs text-[#5B6E69]">
               {accepting
-                ? 'Traveler có thể gửi yêu cầu trực tiếp trên Web.'
+                ? 'Du khách có thể gửi yêu cầu trực tiếp trên Web.'
                 : 'Hiển thị nhãn "Chưa mở nhận yêu cầu".'}
             </span>
           </div>
@@ -244,7 +245,7 @@ function InquiryReply({
       setReplyText('');
       onUpdated?.(updated);
     } catch (reason) {
-      if (reason instanceof Error) setError(reason.message);
+      setError(errorText(reason, 'Không gửi được phản hồi. Vui lòng thử lại.'));
     } finally {
       setBusyAction(null);
     }
@@ -383,7 +384,7 @@ function ProviderStaysContent({ requestId }: { requestId?: number }) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-md border border-[#EECAB7] bg-[#FDF2EC] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#995436]">
-              Hotel Operator
+              Đối tác lưu trú
             </span>
             <span className="text-xs font-semibold text-[#5B6E69]">
               Quản lý cơ sở lưu trú &amp; phản hồi khách hàng
@@ -493,7 +494,7 @@ function ProviderStaysContent({ requestId }: { requestId?: number }) {
             <div className={`${CARD_CLASS} py-10 text-center`}>
               <p className="text-base font-bold text-[#1C2928]">Chưa có yêu cầu lưu trú phù hợp.</p>
               <p className="mt-1 text-xs text-[#5B6E69]">
-                Yêu cầu mới từ Traveler sẽ xuất hiện tại đây và qua chuông thông báo.
+                Yêu cầu mới từ du khách sẽ xuất hiện tại đây và qua chuông thông báo.
               </p>
             </div>
           )}
@@ -540,10 +541,10 @@ function ProviderStaysContent({ requestId }: { requestId?: number }) {
           {listings.items?.length === 0 && (
             <div className={`${CARD_CLASS} py-10 text-center`}>
               <p className="text-base font-bold text-[#1C2928]">
-                Tài khoản chưa được Staff giao quản lý cơ sở lưu trú nào.
+                Tài khoản chưa được nhân viên TripMate giao quản lý cơ sở lưu trú nào.
               </p>
               <p className="mt-1 text-xs text-[#5B6E69]">
-                Sau khi Staff xác minh quyền đại diện, cơ sở của bạn sẽ xuất hiện tại đây để bật/tắt nhận yêu cầu.
+                Sau khi nhân viên xác minh quyền đại diện, cơ sở của bạn sẽ xuất hiện tại đây để bật/tắt nhận yêu cầu.
               </p>
             </div>
           )}

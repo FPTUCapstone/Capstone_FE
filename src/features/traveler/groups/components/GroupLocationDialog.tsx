@@ -9,13 +9,14 @@ import {
 } from '../services/groupLocationApi';
 import { useChatDialog } from './useChatDialog';
 import type { Thread } from './useMessenger';
+import { errorText } from '@/lib/vietnameseText';
 
 export interface GroupLocationDialogProps { thread: Thread; onClose: () => void }
 const intervalMs = 15_000;
 const freshnessMs = 120_000;
 const button = 'min-h-11 rounded-xl border border-brand-border px-3 py-2 text-sm font-semibold text-brand-teal hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-brand-teal';
 type Phase = 'idle' | 'starting' | 'sharing' | 'stopping';
-const message = (error: unknown) => error instanceof Error ? error.message : 'Không thể kết nối máy chủ. Vui lòng thử lại.';
+const message = (error: unknown) => errorText(error, 'Không thể kết nối máy chủ. Vui lòng thử lại.');
 
 // A group switch tears down the old sender and starts with fresh, unchecked consent.
 export function GroupLocationDialog(props: GroupLocationDialogProps) {
@@ -32,7 +33,7 @@ function UnavailableDialog({ onClose }: { onClose: () => void }) {
   return <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="gps-unavailable-title" className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 text-brand-textPrimary">
     <div className="w-full max-w-sm space-y-3 rounded-2xl border border-brand-border bg-white p-4 shadow-xl">
       <h2 id="gps-unavailable-title" className="text-base font-bold">Vị trí nhóm</h2>
-      <p role="alert" className="text-sm">Vị trí chỉ dành cho tài khoản Traveler đang hoạt động và là thành viên của nhóm du lịch theo lịch trình đang hoạt động. Trưởng nhóm cũng phải đáp ứng điều kiện này.</p>
+      <p role="alert" className="text-sm">Vị trí chỉ dành cho tài khoản Du khách đang hoạt động và là thành viên của nhóm du lịch theo lịch trình đang hoạt động. Trưởng nhóm cũng phải đáp ứng điều kiện này.</p>
       <button type="button" className={button} onClick={onClose}>Đóng</button>
     </div>
   </div>;
@@ -205,7 +206,7 @@ function LocationDialog({ groupId, groupName, onClose }: { groupId: number; grou
       <div className="min-h-0 space-y-4 overflow-y-auto p-4">
         <section aria-labelledby="gps-consent-title" className="space-y-3 rounded-xl bg-brand-lightTeal p-3">
           <h3 id="gps-consent-title" className="text-sm font-semibold">Chia sẻ GPS từ Web</h3>
-          <p id="gps-consent-description" className="text-sm text-brand-textSecondary">Các thành viên Traveler đang hoạt động trong cùng nhóm du lịch theo lịch trình đang hoạt động, bao gồm trưởng nhóm đủ điều kiện, sẽ thấy tọa độ của bạn. Cập nhật mỗi 15 giây khi hộp thoại và trang đang mở. Đóng hộp thoại hoặc ẩn trang sẽ dừng và gửi yêu cầu xóa vị trí. Không tự tiếp tục khi quay lại.</p>
+          <p id="gps-consent-description" className="text-sm text-brand-textSecondary">Các du khách đang hoạt động trong cùng nhóm du lịch theo lịch trình đang hoạt động, bao gồm trưởng nhóm đủ điều kiện, sẽ thấy tọa độ của bạn. Cập nhật mỗi 15 giây khi hộp thoại và trang đang mở. Đóng hộp thoại hoặc ẩn trang sẽ dừng và gửi yêu cầu xóa vị trí. Không tự tiếp tục khi quay lại.</p>
           <label className="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-brand-teal focus-visible:outline-2 focus-visible:outline-brand-teal" checked={consent} disabled={phase !== 'idle'} aria-describedby="gps-consent-description" onChange={event => setConsent(event.target.checked)} />Tôi đồng ý chia sẻ vị trí với nhóm này.</label>
           <p role="status" className="text-sm">{phase === 'sharing' ? 'Đang chia sẻ vị trí.' : phase === 'starting' ? 'Đang lấy và gửi vị trí mới…' : phase === 'stopping' ? 'Đang dừng và xóa vị trí…' : 'Web chưa chia sẻ vị trí.'}</p>
           {sharing ? <button type="button" className={`${button} w-full`} onClick={() => actions.current?.stop()}>Dừng và xóa vị trí</button>

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { TourRouteGuard } from '@/features/operator/tours/guards/TourRouteGuard';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Gói Tour | Tour Operator Workspace | TripMate',
+  title: 'Quản lý Gói Tour | Khu vực đơn vị tổ chức tour | TripMate',
   description: 'Quản lý gói tour, lịch trình và trạng thái xét duyệt cho đối tác lữ hành.',
 };
 

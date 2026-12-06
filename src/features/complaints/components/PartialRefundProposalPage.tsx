@@ -123,18 +123,18 @@ function statusCopy(proposal: PartialRefundProposal): StatusPresentation {
         bannerClass: "border-amber-400 bg-[#FFFBF2]",
         description:
           round === 2
-            ? "Nhà điều hành đã gửi đề xuất hoàn tiền cuối cùng. Bạn có thể chấp nhận hoặc từ chối để chuyển nhân viên TripMate xem xét."
-            : "Nhà điều hành đề xuất hoàn một phần chi phí cho khiếu nại của bạn. Hãy chấp nhận hoặc gửi 1 lần đề xuất mức khác trước hạn phản hồi.",
+            ? "Đơn vị tổ chức tour đã gửi đề xuất hoàn tiền cuối cùng. Bạn có thể chấp nhận hoặc từ chối để chuyển nhân viên TripMate xem xét."
+            : "Đơn vị tổ chức tour đề xuất hoàn một phần chi phí cho khiếu nại của bạn. Hãy chấp nhận hoặc gửi 1 lần đề xuất mức khác trước hạn phản hồi.",
         showClosedAlert: false,
         stepIndex: round === 2 ? 2 : 0,
       };
     case "AwaitingOperatorReconsideration":
       return {
-        label: "Chờ nhà điều hành xem xét lại",
+        label: "Chờ đơn vị tổ chức tour xem xét lại",
         badgeClass: "bg-sky-100 text-sky-800",
         bannerClass: "border-sky-400 bg-sky-50/70",
         description:
-          "Đề xuất mức hoàn tiền khác của bạn đã được gửi. Nhà điều hành có 72 giờ để xem xét và phản hồi đề xuất cuối cùng (Vòng 2).",
+          "Đề xuất mức hoàn tiền khác của bạn đã được gửi. Đơn vị tổ chức tour có 72 giờ để xem xét và phản hồi đề xuất cuối cùng (Vòng 2).",
         showClosedAlert: false,
         stepIndex: 1,
       };
@@ -143,7 +143,7 @@ function statusCopy(proposal: PartialRefundProposal): StatusPresentation {
         label: "Đã duyệt hoàn tiền",
         badgeClass: "bg-[#E6F7F0] text-[#047857]",
         bannerClass: "border-[#0E9F6E] bg-[#ECFDF5]",
-        description: `Bạn đã chấp nhận khoản hoàn tiền ${formatVnd(proposal.proposedAmount)}. Khoản tiền sẽ được chi trả sau khi nhà điều hành tour xác nhận yêu cầu hoàn tiền.`,
+        description: `Bạn đã chấp nhận khoản hoàn tiền ${formatVnd(proposal.proposedAmount)}. Khoản tiền sẽ được chi trả sau khi đơn vị tổ chức tour xác nhận yêu cầu hoàn tiền.`,
         showClosedAlert: false,
         stepIndex: 3,
       };
@@ -190,16 +190,16 @@ function statusCopy(proposal: PartialRefundProposal): StatusPresentation {
         label: "Bị từ chối",
         badgeClass: "bg-slate-200 text-slate-700",
         bannerClass: "border-slate-300 bg-slate-50",
-        description: "Nhà điều hành tour đã từ chối khiếu nại này. Khiếu nại được xử lý theo hợp đồng hợp tác.",
+        description: "Đơn vị tổ chức tour đã từ chối khiếu nại này. Khiếu nại được xử lý theo hợp đồng hợp tác.",
         showClosedAlert: true,
         stepIndex: 3,
       };
     case "AwaitingOperatorResponse":
       return {
-        label: "Chờ nhà điều hành",
+        label: "Chờ đơn vị tổ chức tour",
         badgeClass: "bg-sky-100 text-sky-800",
         bannerClass: "border-sky-300 bg-sky-50/70",
-        description: "Nhà điều hành tour chưa phản hồi khiếu nại này.",
+        description: "Đơn vị tổ chức tour chưa phản hồi khiếu nại này.",
         showClosedAlert: false,
         stepIndex: 0,
       };
@@ -218,9 +218,9 @@ function statusCopy(proposal: PartialRefundProposal): StatusPresentation {
 function nextStepDescription(proposal: PartialRefundProposal): string {
   switch (proposal.status) {
     case "Approved":
-      return "Yêu cầu hoàn tiền đã được tạo và gửi tới nhà điều hành. Theo dõi tiến trình chuyển khoản thực tế tại mục Chi tiết hoàn tiền.";
+      return "Yêu cầu hoàn tiền đã được tạo và gửi tới đơn vị tổ chức tour. Theo dõi tiến trình chuyển khoản thực tế tại mục Chi tiết hoàn tiền.";
     case "AwaitingOperatorReconsideration":
-      return "Hệ thống sẽ thông báo ngay khi nhà điều hành phản hồi đề xuất cuối cùng (Vòng 2) trong vòng 72 giờ.";
+      return "Hệ thống sẽ thông báo ngay khi đơn vị tổ chức tour phản hồi đề xuất cuối cùng (Vòng 2) trong vòng 72 giờ.";
     case "AwaitingStaffReview":
       return "Nhân viên TripMate sẽ xem xét toàn bộ lịch sử thương lượng và căn cứ hợp đồng trước khi đưa ra quyết định.";
     case "AwaitingStaffEvidence":
@@ -531,7 +531,7 @@ function ProposalDetails({
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-[#5B6E69]">
-                  Số tiền nhà điều hành đề xuất hoàn
+                  Số tiền đơn vị tổ chức tour đề xuất hoàn
                 </p>
                 <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#174B4A] sm:text-3xl">
                   {formatVnd(proposal.proposedAmount)}
@@ -579,7 +579,7 @@ function ProposalDetails({
 
             {proposal.proposalReason ? (
               <div className="rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-3.5 text-xs leading-relaxed">
-                <p className="font-bold text-[#5B6E69]">Lý do đề xuất từ nhà điều hành</p>
+                <p className="font-bold text-[#5B6E69]">Lý do đề xuất từ đơn vị tổ chức tour</p>
                 <p className="mt-1 whitespace-pre-wrap text-[#1C2928]">{proposal.proposalReason}</p>
               </div>
             ) : null}
@@ -695,7 +695,7 @@ function CounterOfferForm({
       <div>
         <h3 className="text-xs font-bold text-[#1C2928]">Chưa hài lòng với mức đề xuất?</h3>
         <p className="mt-0.5 text-xs text-[#5B6E69]">
-          Bạn có 1 lần gửi đề xuất mức khác (tối đa {formatVnd(maxAmount)}). Nhà điều hành có 1 lần
+          Bạn có 1 lần gửi đề xuất mức khác (tối đa {formatVnd(maxAmount)}). Đơn vị tổ chức tour có 1 lần
           cuối điều chỉnh.
         </p>
       </div>
@@ -751,7 +751,7 @@ function CounterOfferForm({
           onChange={(event) => setReason(event.target.value)}
           maxLength={1000}
           disabled={submitting}
-          placeholder="Giải thích chi phí bị ảnh hưởng để nhà điều hành xem xét..."
+          placeholder="Giải thích chi phí bị ảnh hưởng để đơn vị tổ chức tour xem xét..."
           className="mt-1 min-h-20 w-full rounded-xl border border-[#DCE2DD] bg-white p-3 text-xs text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
         />
         <p className="mt-0.5 text-right text-[11px] tabular-nums text-[#5B6E69]">
@@ -888,7 +888,7 @@ function ConfirmDecisionDialog({
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[#5B6E69]">
           {accept
-            ? `Bạn đồng ý nhận khoản hoàn tiền ${formatVnd(amount)} cho đơn ${bookingCode}. Khoản tiền sẽ được chi trả sau khi nhà điều hành tour xác nhận.`
+            ? `Bạn đồng ý nhận khoản hoàn tiền ${formatVnd(amount)} cho đơn ${bookingCode}. Khoản tiền sẽ được chi trả sau khi đơn vị tổ chức tour xác nhận.`
             : "Đề xuất sẽ kết thúc và nhân viên TripMate sẽ xem xét khiếu nại theo hợp đồng hợp tác."}{" "}
           Bạn không thể thay đổi lựa chọn sau khi xác nhận.
         </p>

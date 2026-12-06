@@ -11,6 +11,6 @@ describe('PublicPasswordRecoveryPage auth layout', () => {
     expect(page?.className).toContain('min-h-screen');
     expect(page?.className).toContain('grid');
     expect(screen.queryByRole('banner')).toBeNull();
-    expect(screen.getByLabelText('TripMate brand')).toBeDefined();
+    expect(screen.getByLabelText('Thương hiệu TripMate')).toBeDefined();
   });
 });

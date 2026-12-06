@@ -130,7 +130,7 @@ export function TourRecommendationsSection({
                     </div>
                   )}
                   <span className="absolute top-2 left-2 rounded-md bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
-                    Match {rec.matchingScore.toFixed(2).replace(/\.00$/, '')}%
+                    Phù hợp {rec.matchingScore.toFixed(2).replace(/\.00$/, '')}%
                   </span>
                 </div>
 

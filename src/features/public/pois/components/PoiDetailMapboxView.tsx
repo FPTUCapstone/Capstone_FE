@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
+import { errorText } from '@/lib/vietnameseText';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 export interface PoiDetailMapboxViewProps {
@@ -145,7 +146,7 @@ export function PoiDetailMapboxView({
         markerRef.current = null;
       };
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Lỗi khởi tạo bản đồ';
+      const message = errorText(err, 'Lỗi khởi tạo bản đồ');
       queueMicrotask(() => {
         setRuntimeError(`Không thể khởi tạo bản đồ Mapbox: ${message}`);
       });

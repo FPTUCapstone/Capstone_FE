@@ -115,14 +115,14 @@ describe('Role-aware PublicFooter & PartnerEcosystemSection', () => {
   it('opens Become Partner dialog in PartnerEcosystemSection for authenticated Traveler and routes management roles to workspace', () => {
     makeContext({ role: 'Traveler' });
     const { unmount } = render(<PartnerEcosystemSection />);
-    fireEvent.click(screen.getByRole('button', { name: /Đăng ký Trở thành Tour Operator/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đăng ký trở thành đơn vị tổ chức tour/i }));
     expect(screen.getByRole('dialog')).toBeDefined();
     expect(screen.queryByRole('link', { name: /Tra cứu Hồ sơ Đăng ký/i })).toBeNull();
     unmount();
 
     makeContext({ role: 'Staff' });
     render(<PartnerEcosystemSection />);
-    expect(screen.queryByRole('link', { name: /Đăng ký Trở thành Tour Operator/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Đăng ký trở thành đơn vị tổ chức tour/i })).toBeNull();
     expect(screen.getByRole('link', { name: /Vào Cổng nhân viên/i }).getAttribute('href')).toBe(
       ROUTES.admin.staffDashboard,
     );

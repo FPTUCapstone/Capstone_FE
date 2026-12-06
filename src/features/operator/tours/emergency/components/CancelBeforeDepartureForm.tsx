@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useState } from 'react';
 import type {
   EmergencyTourImpactResponse,
@@ -93,7 +94,7 @@ export function CancelBeforeDepartureForm({
       setCurrentImpact(freshImpact);
       setShowConfirm(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể xác thực lại tác động vận hành trước khi xác nhận.';
+      const msg = errorText(err, 'Không thể xác thực lại tác động vận hành trước khi xác nhận.');
       setError(msg);
     } finally {
       setSubmitting(false);
@@ -127,7 +128,7 @@ export function CancelBeforeDepartureForm({
       );
       onSuccess(result);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Lỗi khi thực hiện hủy lịch tour';
+      const msg = errorText(err, 'Lỗi khi thực hiện hủy lịch tour');
       setError(msg);
     } finally {
       setSubmitting(false);

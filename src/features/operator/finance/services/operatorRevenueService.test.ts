@@ -34,7 +34,7 @@ describe('operatorRevenueService (UC-44 & UC-45)', () => {
       expect(financeEn.revenue.formulaDecisionStatus).toBe(
         'SETTLED_PAYOUT_MODEL_APPROVED_2026_11_14'
       );
-      expect(financeEn.revenue.demoNoticeDesc).toMatch(/non-authoritative fixtures/i);
+      expect(financeEn.revenue.demoNoticeDesc).toMatch(/dữ liệu mẫu để kiểm thử giao diện/i);
     });
 
     it('preserves backend-settled payout instead of deriving it from gross value and commission', async () => {

@@ -29,11 +29,11 @@ export function TourRouteGuard({ children }: { children: ReactNode }) {
     return (
       <div
         role="status"
-        aria-label="Checking access"
+        aria-label="Đang kiểm tra quyền truy cập"
         className="flex min-h-[50vh] items-center justify-center p-8"
       >
         <div className="h-10 w-48 animate-pulse rounded-xl bg-gray-200" />
-        <span className="sr-only">Checking access…</span>
+        <span className="sr-only">Đang kiểm tra quyền truy cập…</span>
       </div>
     );
   }

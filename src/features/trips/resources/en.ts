@@ -117,7 +117,7 @@ export const tripReviewEn = {
       RetryPending: 'Đang xử lý',
       ManualReview: 'Đang xem xét',
       AwaitingRecipient: 'Chờ cung cấp tài khoản nhận',
-      AwaitingTransfer: 'Chờ nhà điều hành chuyển khoản',
+      AwaitingTransfer: 'Chờ đơn vị tổ chức tour chuyển khoản',
       AwaitingTravelerConfirmation: 'Chờ xác nhận nhận tiền',
       Disputed: 'Đang tranh chấp',
       Completed: 'Đã hoàn tiền',

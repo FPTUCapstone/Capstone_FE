@@ -1,3 +1,4 @@
+import { errorText } from '@/lib/vietnameseText';
 import React, { useState } from 'react';
 import type { WeatherSafetyReview } from '../types';
 
@@ -77,7 +78,7 @@ export function AcknowledgeReviewForm({
       const payload = instructions.trim().length > 0 ? instructions.trim() : null;
       await onAcknowledge(payload);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Lỗi khi gửi xác nhận';
+      const msg = errorText(err, 'Lỗi khi gửi xác nhận');
       setError(msg);
     } finally {
       setSubmitting(false);

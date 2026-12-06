@@ -91,7 +91,20 @@ export const formatVnd = (value: number): string =>
 /** RunDate is a calendar date (no time-of-day), so this formats it as-is rather than converting
  * a timezone, which would risk shifting it to a different day. */
 export function formatRunDate(value: string): string {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(
+  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }).format(
     new Date(`${value}T00:00:00Z`),
   );
 }
+
+export const PAYOUT_STATUS_LABELS: Readonly<Record<PayoutSettlementStatus, string>> = {
+  'Awaiting Window': 'Đang chờ hết thời gian giữ',
+  Scheduled: 'Đã lên lịch',
+  Processing: 'Đang xử lý',
+  Settled: 'Đã chi trả',
+  SettlementFailed: 'Chi trả thất bại',
+  Resolved: 'Đã xử lý',
+};
+export const PAYOUT_KIND_LABELS: Readonly<Record<PayoutSettlementKind, string>> = {
+  Advance: 'Tạm ứng',
+  Final: 'Quyết toán',
+};

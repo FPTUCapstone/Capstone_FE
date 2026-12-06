@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { ROUTES } from '@/lib/routes';
-import { formatDepartureDate, formatVietnamDateTime, formatVnd, validateReturnReference, type RefundDetail } from '../types/refundLifecycle';
+import { formatVnd, validateReturnReference, type RefundDetail } from '../types/refundLifecycle';
 import { confirmOperatorRefund, fetchOperatorRefundDetail, reportOperatorRefundReturn, RefundsOperatorError } from './refundsOperatorService';
+import { formatOperatorDate, formatOperatorDateTime, OPERATOR_REFUND_STATUS_LABELS } from './refundVi';
 
 type LoadState = 'loading' | 'ready' | 'forbidden' | 'unavailable';
 
@@ -54,12 +55,12 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
 
   function messageFor(error: unknown): string {
     if (error instanceof RefundsOperatorError) {
-      if (error.errorCode === 'refund.request_not_pending') return 'This refund request is no longer pending your confirmation.';
-      if (error.errorCode === 'refund.operator_not_owner') return 'You do not have permission to access this function.';
-      if (error.errorCode === 'refund.return_reference_required') return 'A bank transfer reference is required.';
-      if (error.errorCode === 'refund.payment_not_verified') return 'This refund is being reconciled by our team; no action is needed from you right now.';
+      if (error.errorCode === 'refund.request_not_pending') return 'Yêu cầu hoàn tiền này không còn chờ bạn xác nhận.';
+      if (error.errorCode === 'refund.operator_not_owner') return 'Bạn không có quyền sử dụng chức năng này.';
+      if (error.errorCode === 'refund.return_reference_required') return 'Vui lòng nhập mã tham chiếu chuyển khoản.';
+      if (error.errorCode === 'refund.payment_not_verified') return 'Khoản hoàn tiền này đang được đội ngũ TripMate đối chiếu; hiện bạn chưa cần thao tác gì.';
     }
-    return 'The request could not be completed. Please try again.';
+    return 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
   }
 
   async function handleConfirmRefund() {
@@ -69,7 +70,7 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
     setActionError(null);
     try {
       await confirmOperatorRefund(refundId);
-      reload('Refund confirmed. Submit the bank transfer reference after you have transferred the required amount to TripMate.');
+      reload('Đã xác nhận hoàn tiền. Sau khi chuyển đủ số tiền yêu cầu cho TripMate, hãy gửi mã tham chiếu chuyển khoản.');
     } catch (error) {
       setActionError(messageFor(error));
     } finally {
@@ -94,7 +95,7 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
     setActionError(null);
     try {
       await reportOperatorRefundReturn(refundId, validated.value);
-      reload('Bank transfer reference submitted successfully.');
+      reload('Đã gửi mã tham chiếu chuyển khoản.');
     } catch (error) {
       setActionError(messageFor(error));
     } finally {
@@ -107,22 +108,22 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
     <main className="mx-auto w-full max-w-3xl px-4 py-5 text-[#1C2928] md:px-8">
       <PageHeader
         className="mb-6"
-        eyebrow="Booking Management"
-        title="Confirm Booking Refund"
-        description="Confirm the refund, then — if your return share is non-zero — report the bank transfer once you have paid TripMate back."
+        eyebrow="Quản lý đơn đặt tour"
+        title="Xác nhận hoàn tiền đơn đặt tour"
+        description="Xác nhận hoàn tiền; nếu phần bạn phải chuyển hoàn lớn hơn 0, hãy báo giao dịch sau khi đã chuyển cho TripMate."
       />
 
-      {state === 'loading' ? <div role="status" className={panel}>Loading refund details…</div> : null}
+      {state === 'loading' ? <div role="status" className={panel}>Đang tải chi tiết hoàn tiền…</div> : null}
       {state === 'forbidden' ? (
-        <FeedbackAlert tone="error" title="Access denied">
-          You do not have permission to access this function.
+        <FeedbackAlert tone="error" title="Không có quyền truy cập">
+          Bạn không có quyền sử dụng chức năng này.
         </FeedbackAlert>
       ) : null}
       {state === 'unavailable' ? (
-        <FeedbackAlert tone="error" title="Unable to load this refund request">
-          <p>Please check your connection and try again.</p>
+        <FeedbackAlert tone="error" title="Không tải được yêu cầu hoàn tiền này">
+          <p>Vui lòng kiểm tra kết nối rồi thử lại.</p>
           <button type="button" onClick={() => reload()} className="mt-2 rounded-lg border border-current px-3 py-1 font-bold">
-            Retry
+            Thử lại
           </button>
         </FeedbackAlert>
       ) : null}
@@ -143,7 +144,7 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
       {state === 'ready' && detail && detail.status === 'PendingOperatorConfirmation' ? (
         <div className="mt-6 flex flex-wrap gap-3">
           <button type="button" disabled={confirming} onClick={() => void handleConfirmRefund()} className={actionButton}>
-            {confirming ? 'Confirming…' : 'Confirm Refund'}
+            {confirming ? 'Đang xác nhận…' : 'Xác nhận hoàn tiền'}
           </button>
         </div>
       ) : null}
@@ -162,7 +163,7 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
 
       <div className="mt-8 border-t border-[#DCE2DD] pt-4">
         <a href={ROUTES.partner.bookings} className="text-sm font-bold text-[#174B4A] hover:text-[#103B39] hover:underline">
-          ← Back
+          ← Quay lại
         </a>
       </div>
     </main>
@@ -173,24 +174,24 @@ function RefundDetailView({ detail }: { detail: RefundDetail }) {
   return (
     <>
       <section className="mb-5 grid gap-3 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:grid-cols-3">
-        <SummaryField label="Booking Code" value={detail.bookingCode} />
-        <SummaryField label="Tour Name" value={detail.tourName} />
-        <SummaryField label="Departure Date" value={formatDepartureDate(detail.departureDate)} />
-        <SummaryField label="Paid Amount" value={formatVnd(detail.paidAmount)} />
-        <SummaryField label="Cancellation / Complaint Reference" value={detail.referenceCode ?? 'Not available'} />
+        <SummaryField label="Mã đặt tour" value={detail.bookingCode} />
+        <SummaryField label="Tên tour" value={detail.tourName} />
+        <SummaryField label="Ngày khởi hành" value={formatOperatorDate(detail.departureDate)} />
+        <SummaryField label="Số tiền đã thanh toán" value={formatVnd(detail.paidAmount)} />
+        <SummaryField label="Mã hủy / khiếu nại" value={detail.referenceCode ?? 'Chưa có'} />
       </section>
 
       <section className="mb-5 grid gap-3 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:grid-cols-3">
-        <SummaryField label="Refund Amount" value={formatVnd(detail.refundAmount)} />
-        <SummaryField label="Tour Operator Share" value={formatVnd(detail.operatorReturnShare)} />
-        <SummaryField label="Return Deadline" value={detail.returnDeadlineAtUtc ? formatVietnamDateTime(detail.returnDeadlineAtUtc) : 'Not applicable'} />
-        <SummaryField label="Return Reference" value={detail.returnReference ?? 'Not reported yet'} />
-        <SummaryField label="Status" value={<Badge status={detail.status} />} />
+        <SummaryField label="Số tiền hoàn" value={formatVnd(detail.refundAmount)} />
+        <SummaryField label="Phần của đơn vị tổ chức tour" value={formatVnd(detail.operatorReturnShare)} />
+        <SummaryField label="Hạn chuyển hoàn" value={detail.returnDeadlineAtUtc ? formatOperatorDateTime(detail.returnDeadlineAtUtc) : 'Không áp dụng'} />
+        <SummaryField label="Mã chuyển hoàn" value={detail.returnReference ?? 'Chưa báo'} />
+        <SummaryField label="Trạng thái" value={<Badge status={detail.status} />} />
       </section>
 
       {detail.status === 'Reconciliation' ? (
-        <FeedbackAlert tone="warning" title="Being reconciled">
-          This refund is being reconciled by our team; no action is needed from you right now.
+        <FeedbackAlert tone="warning" title="Đang đối chiếu">
+          Khoản hoàn tiền này đang được đội ngũ TripMate đối chiếu; hiện bạn chưa cần thao tác gì.
         </FeedbackAlert>
       ) : null}
     </>
@@ -218,10 +219,10 @@ function ReturnArea({
   if (!editable) {
     return (
       <section className="mt-6 rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xs">
-        <p className="text-xs font-bold uppercase tracking-wide text-[#5B6E69]">Bank Transfer Reference</p>
-        <p className="mt-1 text-sm font-bold text-[#1C2928]">{detail.returnReference ?? 'Not reported yet'}</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-[#5B6E69]">Mã tham chiếu chuyển khoản</p>
+        <p className="mt-1 text-sm font-bold text-[#1C2928]">{detail.returnReference ?? 'Chưa báo'}</p>
         {detail.returnReportedAtUtc ? (
-          <p className="mt-1 text-xs text-[#5B6E69]">Reported {formatVietnamDateTime(detail.returnReportedAtUtc)}</p>
+          <p className="mt-1 text-xs text-[#5B6E69]">Đã báo lúc {formatOperatorDateTime(detail.returnReportedAtUtc)}</p>
         ) : null}
       </section>
     );
@@ -230,7 +231,7 @@ function ReturnArea({
   return (
     <form onSubmit={onSubmit} noValidate className="mt-6 rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xs">
       <label htmlFor="return-reference" className="block text-xs font-bold uppercase tracking-wide text-[#5B6E69]">
-        Bank Transfer Reference
+        Mã tham chiếu chuyển khoản
       </label>
       <input
         id="return-reference"
@@ -246,7 +247,7 @@ function ReturnArea({
       />
       {referenceInvalid ? (
         <p id="return-reference-error" role="alert" className="mt-2 text-xs font-semibold text-[#8c1030]">
-          A bank transfer reference is required.
+          Vui lòng nhập mã tham chiếu chuyển khoản.
         </p>
       ) : null}
       <button
@@ -254,7 +255,7 @@ function ReturnArea({
         disabled={submitting}
         className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-[#103B39] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {submitting ? 'Submitting…' : 'Confirm Return'}
+        {submitting ? 'Đang gửi…' : 'Xác nhận đã chuyển hoàn'}
       </button>
     </form>
   );
@@ -272,5 +273,5 @@ function SummaryField({ label, value }: { label: string; value: React.ReactNode 
 }
 
 function Badge({ status }: { status: RefundDetail['status'] }) {
-  return <span className="inline-flex rounded-full border border-[#CBE0D4] bg-[#E8F0EA] px-2.5 py-0.5 text-xs font-bold text-[#103B39]">{status}</span>;
+  return <span className="inline-flex rounded-full border border-[#CBE0D4] bg-[#E8F0EA] px-2.5 py-0.5 text-xs font-bold text-[#103B39]">{OPERATOR_REFUND_STATUS_LABELS[status]}</span>;
 }

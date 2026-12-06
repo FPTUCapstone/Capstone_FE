@@ -65,7 +65,7 @@ export const postTripComplaintVi = {
   statuses: {
     AwaitingOperatorResponse: 'Chờ đơn vị điều hành phản hồi',
     AwaitingTravelerResponse: 'Chờ phản hồi của bạn',
-    AwaitingOperatorReconsideration: 'Chờ nhà điều hành xem xét lại',
+    AwaitingOperatorReconsideration: 'Chờ đơn vị tổ chức tour xem xét lại',
     Approved: 'Đã duyệt hoàn tiền',
     Declined: 'Đã từ chối',
     Expired: 'Đã hết hạn',

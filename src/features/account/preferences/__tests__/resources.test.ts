@@ -19,8 +19,8 @@ describe('UC-09 labels', () => {
   });
 
   it('labels known interests and falls back to the key for unknown ones', () => {
-    expect(interestLabel('beach')).toBe('Beach');
-    expect(interestLabel('culinary')).toBe('Culinary');
+    expect(interestLabel('beach')).toBe('Biển');
+    expect(interestLabel('culinary')).toBe('Ẩm thực');
     expect(interestLabel('unknown-key')).toBe('unknown-key');
   });
 });
@@ -28,12 +28,12 @@ describe('UC-09 labels', () => {
 describe('UC-09 message catalog', () => {
   it('keeps the locked SRS §5.3 texts verbatim', () => {
     expect(preferenceMessages.locked).toEqual({
-      MSG21: 'Your travel preferences have been saved. TripMate will personalize your recommendations!',
-      MSG23: 'You have unsaved changes. Are you sure you want to leave without saving?',
-      MSG125: 'Your session has expired. Please sign in again to continue.',
-      MSG126: 'You do not have permission to access this function.',
+      MSG21: 'Đã lưu sở thích du lịch. TripMate sẽ cá nhân hóa gợi ý cho bạn!',
+      MSG23: 'Bạn có thay đổi chưa lưu. Bạn có chắc muốn rời trang mà không lưu?',
+      MSG125: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+      MSG126: 'Bạn không có quyền sử dụng chức năng này.',
       MSG127:
-        'TripMate is temporarily unable to process your request. Please check your connection and try again.',
+        'TripMate tạm thời không thể xử lý yêu cầu của bạn. Vui lòng kiểm tra kết nối và thử lại.',
     });
   });
 

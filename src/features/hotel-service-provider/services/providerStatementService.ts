@@ -152,7 +152,7 @@ export const ProviderStatementService = {
         success: false,
         updatedStatus: 'Issued',
         reportedAt: '',
-        error: 'Bank transfer reference cannot be empty (§3.6.6).',
+        error: 'Vui lòng nhập mã tham chiếu chuyển khoản.',
       };
     }
 
@@ -188,7 +188,7 @@ export const ProviderStatementService = {
         success: false,
         updatedStatus: 'Issued',
         reportedAt: '',
-        error: 'Statement not found.',
+        error: 'Không tìm thấy bảng kê.',
       };
     }
 

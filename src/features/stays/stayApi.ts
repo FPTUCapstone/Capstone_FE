@@ -1,3 +1,4 @@
+import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 
@@ -106,7 +107,7 @@ export async function stayRequest<T>(path: string, init?: RequestInit): Promise<
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     throw new StayRequestError(response.status === 401 ? 'Vui lòng đăng nhập để tiếp tục.'
-      : typeof error?.title === 'string' && response.status < 500 ? error.title
+      : vietnameseText(error?.title) && response.status < 500 ? error.title
         : 'Không thể tải dữ liệu lưu trú. Vui lòng thử lại.',
     response.status, typeof error?.errorCode === 'string' ? error.errorCode : undefined);
   }

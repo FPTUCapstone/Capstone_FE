@@ -40,7 +40,7 @@ export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCrea
           if (!abort.signal.aborted) setPeople(rows.filter(row => row.userId !== userId));
         } else {
           const data = await chatRequest<{ items: Trip[]; totalCount: number }>(`${getApiBase()}/itineraries?page=${page}&pageSize=20`, 'GET', undefined, abort.signal);
-          if (!Array.isArray(data.items) || !Number.isSafeInteger(data.totalCount)) throw Error('Invalid itinerary response');
+          if (!Array.isArray(data.items) || !Number.isSafeInteger(data.totalCount)) throw Error('Dữ liệu lịch trình trả về không hợp lệ.');
           if (!abort.signal.aborted) { setTrips(old => page === 1 ? data.items.filter(row => row.canManage) : [...old, ...data.items.filter(row => row.canManage)]); setHasMore(page * 20 < data.totalCount); }
         }
       } catch (e) { if (!abort.signal.aborted) setError(chatError(e)); }
@@ -65,7 +65,7 @@ export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCrea
         if (!signal?.aborted) { onChatCreated(group); onClose(); }
       } else {
         const group = await chatRequest<{ groupId: number; groupName: string; itineraryId: number; hostUserId: number }>(`${getApiBase()}/travel-groups`, 'POST', { itineraryId: Number(tripId), groupName: name.trim() }, signal, { 'Idempotency-Key': attempt.current.key });
-        if (!Number.isSafeInteger(group.groupId) || group.groupId <= 0) throw Error('Invalid group response');
+        if (!Number.isSafeInteger(group.groupId) || group.groupId <= 0) throw Error('Dữ liệu nhóm trả về không hợp lệ.');
         if (!signal?.aborted) { onTravelCreated({ ...group, itineraryTitle: trips.find(t => String(t.itineraryId) === tripId)?.title ?? 'Lịch trình', itinerarySourceType: 'Manual', memberCount: 1, status: 'Active', lastMessage: null, lastMessageAtUtc: null, unreadCount: 0 }); onClose(); }
       }
     } catch(e) { if (!signal?.aborted) {

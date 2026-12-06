@@ -190,24 +190,24 @@ export const formatDt = (iso: string | null): string => {
   if (!iso) return '—';
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '—' :
-    new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
+    new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
 };
 
 export function sourceLabel(source: DirectRefundSourceType): string {
   switch (source) {
-    case 'PolicyCancellation': return 'Policy cancellation';
-    case 'ToCancellation': return 'Tour operator cancellation';
-    case 'EmergencyEvent': return 'Emergency event';
-    case 'PostTripComplaint': return 'Post-trip complaint';
-    case 'LatePayment': return 'Payment received after booking expiry';
+    case 'PolicyCancellation': return 'Hủy theo chính sách';
+    case 'ToCancellation': return 'Đơn vị tổ chức tour hủy';
+    case 'EmergencyEvent': return 'Sự cố khẩn cấp';
+    case 'PostTripComplaint': return 'Khiếu nại sau chuyến đi';
+    case 'LatePayment': return 'Thanh toán đến sau khi đơn hết hạn';
   }
 }
 
 export function completionLabel(method: DirectRefundCompletionMethod | null): string {
   switch (method) {
-    case 'TravelerConfirmed': return 'Confirmed by you';
-    case 'AutoExpired': return 'Auto-completed after 72 hours';
-    case 'AdminResolved': return 'Resolved by TripMate';
+    case 'TravelerConfirmed': return 'Bạn đã xác nhận';
+    case 'AutoExpired': return 'Tự động hoàn tất sau 72 giờ';
+    case 'AdminResolved': return 'TripMate đã xử lý';
     default: return '—';
   }
 }

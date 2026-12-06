@@ -31,22 +31,22 @@ function statusBadge(status: DirectRefundCase["status"]): {
 } {
   switch (status) {
     case "AwaitingRecipient":
-      return { label: "Confirm bank account", tone: "bg-sky-100 text-sky-800" };
+      return { label: "Xác nhận tài khoản ngân hàng", tone: "bg-sky-100 text-sky-800" };
     case "AwaitingTransfer":
       return {
-        label: "Awaiting transfer",
+        label: "Chờ chuyển khoản",
         tone: "bg-amber-100 text-amber-800",
       };
     case "AwaitingTravelerConfirmation":
       return {
-        label: "Confirm receipt",
+        label: "Xác nhận đã nhận tiền",
         tone: "bg-blue-100 text-blue-800",
       };
     case "Disputed":
-      return { label: "Under review", tone: "bg-orange-100 text-orange-800" };
+      return { label: "Đang xem xét", tone: "bg-orange-100 text-orange-800" };
     case "Completed":
       return {
-        label: "Completed",
+        label: "Hoàn tất",
         tone: "bg-emerald-100 text-emerald-800",
       };
   }
@@ -55,15 +55,15 @@ function statusBadge(status: DirectRefundCase["status"]): {
 function statusDescription(status: DirectRefundCase["status"]): string {
   switch (status) {
     case "AwaitingRecipient":
-      return "Please confirm the bank account where you would like to receive your refund.";
+      return "Vui lòng xác nhận tài khoản ngân hàng bạn muốn nhận tiền hoàn.";
     case "AwaitingTransfer":
-      return "The tour operator will transfer the refund to your registered account.";
+      return "Đơn vị tổ chức tour sẽ chuyển tiền hoàn vào tài khoản bạn đã đăng ký.";
     case "AwaitingTravelerConfirmation":
-      return "The tour operator has reported a transfer. Please confirm whether you have received the full amount.";
+      return "Đơn vị tổ chức tour báo đã chuyển tiền. Vui lòng xác nhận bạn đã nhận đủ hay chưa.";
     case "Disputed":
-      return "Your dispute has been received. TripMate is reviewing the case.";
+      return "TripMate đã nhận phản ánh của bạn và đang xem xét hồ sơ.";
     case "Completed":
-      return "The refund process has been completed.";
+      return "Quá trình hoàn tiền đã hoàn tất.";
   }
 }
 
@@ -81,7 +81,7 @@ function useCountdown(deadlineIso: string | null, serverNowIso: string): string 
     function calc() {
       const deadline = new Date(deadlineIso!).getTime();
       const remaining = deadline - (Date.now() - skew);
-      if (remaining <= 0) { setDisplay("Expired"); return; }
+      if (remaining <= 0) { setDisplay("Đã hết hạn"); return; }
       const h = Math.floor(remaining / 3_600_000);
       const m = Math.floor((remaining % 3_600_000) / 60_000);
       const s = Math.floor((remaining % 60_000) / 1_000);
@@ -139,8 +139,8 @@ export function DirectRefundCasePage({
           phase: "error",
           message:
             res.status === 404
-              ? "Refund case not found."
-              : "Could not load refund details. Please try again.",
+              ? "Không tìm thấy hồ sơ hoàn tiền."
+              : "Không thể tải thông tin hoàn tiền. Vui lòng thử lại.",
         });
         return;
       }
@@ -163,7 +163,7 @@ export function DirectRefundCasePage({
     } catch {
       setState({
         phase: "error",
-        message: "Could not load refund details. Please check your connection.",
+        message: "Không thể tải thông tin hoàn tiền. Vui lòng kiểm tra kết nối.",
       });
     }
   }, [bookingId, caseId, router]);
@@ -185,7 +185,7 @@ export function DirectRefundCasePage({
   async function confirmRecipient() {
     if (state.phase !== "ready") return;
     if (!bankCode.trim() || !accountNumber.trim() || !accountHolder.trim()) {
-      setMutationError("All bank account fields are required.");
+      setMutationError("Vui lòng nhập đầy đủ thông tin tài khoản ngân hàng.");
       return;
     }
     setMutation("submitting");
@@ -212,12 +212,12 @@ export function DirectRefundCasePage({
             ? String((err as { errorCode: unknown }).errorCode)
             : "ERROR";
         if (res.status === 409)
-          setMutationError("The case was updated by someone else. Reloading…");
+          setMutationError("Hồ sơ vừa được người khác cập nhật. Đang tải lại…");
         else
           setMutationError(
             code === "VERSION_CONFLICT"
-              ? "The case was updated concurrently. Reloading…"
-              : "Could not confirm recipient. Please try again.",
+              ? "Hồ sơ vừa được cập nhật cùng lúc. Đang tải lại…"
+              : "Không thể xác nhận tài khoản nhận tiền. Vui lòng thử lại.",
           );
         setMutation("error");
         if (res.status === 409) setTimeout(() => void load(), 1500);
@@ -227,7 +227,7 @@ export function DirectRefundCasePage({
       await load();
     } catch {
       setMutation("error");
-      setMutationError("Network error. Please try again.");
+      setMutationError("Lỗi kết nối mạng. Vui lòng thử lại.");
     }
   }
 
@@ -262,10 +262,10 @@ export function DirectRefundCasePage({
             ? String((err as { errorCode: unknown }).errorCode)
             : "ERROR";
         if (res.status === 409 || code === "VERSION_CONFLICT") {
-          setMutationError("The case was updated. Reloading…");
+          setMutationError("Hồ sơ vừa được cập nhật. Đang tải lại…");
           setTimeout(() => void load(), 1500);
         } else {
-          setMutationError("Could not submit response. Please try again.");
+          setMutationError("Không thể gửi phản hồi. Vui lòng thử lại.");
         }
         setMutation("error");
         return;
@@ -274,7 +274,7 @@ export function DirectRefundCasePage({
       await load();
     } catch {
       setMutation("error");
-      setMutationError("Network error. Please try again.");
+      setMutationError("Lỗi kết nối mạng. Vui lòng thử lại.");
     }
   }
 
@@ -288,17 +288,17 @@ export function DirectRefundCasePage({
       {!embedded && <PublicNavigation />}
       <Container className={embedded ? '' : 'mx-auto max-w-xl px-4 py-8'}>
         {!embedded && <Link href={ROUTES.home} className="text-sm font-semibold text-[#174B4A]">
-          ← Back to TripMate
+          ← Quay lại TripMate
         </Link>}
         <section className={embedded ? '' : 'mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'}>
-          {!embedded && <Heading className="text-xl font-bold text-[#1C2928]">Refund progress</Heading>}
+          {!embedded && <Heading className="text-xl font-bold text-[#1C2928]">Tiến trình hoàn tiền</Heading>}
           {!embedded && <p className="mt-1 text-sm text-slate-600">
-            Direct bank transfer for booking {bookingId}.
+            Chuyển khoản trực tiếp cho đơn đặt tour {bookingId}.
           </p>}
 
           {isLoading && (
             <p className="py-14 text-center text-sm text-slate-600">
-              Loading refund details…
+              Đang tải thông tin hoàn tiền…
             </p>
           )}
 
@@ -310,7 +310,7 @@ export function DirectRefundCasePage({
                 onClick={() => void load()}
                 className="mt-4 rounded-xl bg-[#174B4A] px-4 py-2 text-sm font-bold text-white"
               >
-                Try again
+                Thử lại
               </button>
             </div>
           )}
@@ -390,7 +390,7 @@ function DirectRefundDetails({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Booking
+              Đơn đặt tour
             </p>
             <p className="mt-1 font-mono font-bold text-[#1C2928]">
               {c.bookingCode}
@@ -406,33 +406,33 @@ function DirectRefundDetails({
 
       {/* Core details */}
       <dl className={`divide-y divide-slate-100 rounded-xl border border-slate-200 ${compact ? 'md:row-span-4' : ''}`}>
-        <Row label="Reason" value={sourceLabel(c.sourceType)} />
-        <Row label="Opened" value={formatDt(c.createdAtUtc)} />
+        <Row label="Lý do" value={sourceLabel(c.sourceType)} />
+        <Row label="Ngày mở" value={formatDt(c.createdAtUtc)} />
         {c.completedAtUtc && (
-          <Row label="Completed" value={formatDt(c.completedAtUtc)} />
+          <Row label="Hoàn tất" value={formatDt(c.completedAtUtc)} />
         )}
         {c.completionMethod && (
-          <Row label="Closed by" value={completionLabel(c.completionMethod)} />
+          <Row label="Cách đóng hồ sơ" value={completionLabel(c.completionMethod)} />
         )}
         {c.recipientBankCode && (
-          <Row label="Bank" value={c.recipientBankCode} />
+          <Row label="Ngân hàng" value={c.recipientBankCode} />
         )}
         {c.recipientAccountNumberMasked && (
-          <Row label="Account" value={c.recipientAccountNumberMasked} mono />
+          <Row label="Số tài khoản" value={c.recipientAccountNumberMasked} mono />
         )}
         {c.recipientAccountHolder && (
-          <Row label="Account holder" value={c.recipientAccountHolder} />
+          <Row label="Chủ tài khoản" value={c.recipientAccountHolder} />
         )}
       </dl>
 
       {/* Transfer info + countdown */}
       {c.pendingTransfer && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
-          <p className="font-semibold text-blue-900">Transfer reported</p>
+          <p className="font-semibold text-blue-900">Đã báo chuyển khoản</p>
           <dl className="space-y-1">
-            <Row label="Amount reported" value={formatVnd(c.pendingTransfer.reportedAmountVnd)} />
-            <Row label="Bank reference" value={c.pendingTransfer.bankReference} mono />
-            <Row label="Transferred at" value={formatDt(c.pendingTransfer.actualTransferredAtUtc)} />
+            <Row label="Số tiền đã báo" value={formatVnd(c.pendingTransfer.reportedAmountVnd)} />
+            <Row label="Mã giao dịch ngân hàng" value={c.pendingTransfer.bankReference} mono />
+            <Row label="Thời điểm chuyển" value={formatDt(c.pendingTransfer.actualTransferredAtUtc)} />
           </dl>
           {countdown && c.status === 'AwaitingTravelerConfirmation' && (
             <p className="mt-2 text-xs text-blue-800">
@@ -441,7 +441,7 @@ function DirectRefundDetails({
           )}
           {c.pendingTransfer.evidence.length > 0 && (
             <p className="text-xs text-slate-500">
-              {c.pendingTransfer.evidence.length} evidence file(s) attached by operator.
+              {c.pendingTransfer.evidence.length} tệp bằng chứng do đơn vị tổ chức tour đính kèm.
             </p>
           )}
         </div>
@@ -457,10 +457,10 @@ function DirectRefundDetails({
       {/* AwaitingRecipient — bank account form */}
       {c.allowedActions.includes("ConfirmRecipient") && (
         <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-          <p className="font-semibold text-[#1C2928]">Enter your bank account</p>
+          <p className="font-semibold text-[#1C2928]">Nhập tài khoản ngân hàng của bạn</p>
           <p className="text-xs text-slate-500">Sau khi xác nhận, tài khoản này sẽ được lưu để dùng cho các lần hoàn tiền tiếp theo. Bạn có thể quản lý trong mục Tài khoản nhận hoàn tiền.</p>
           <label className="block">
-            <span className="text-xs text-slate-500">Bank code (e.g. VCB)</span>
+            <span className="text-xs text-slate-500">Mã ngân hàng (ví dụ: VCB)</span>
             <input
               type="text"
               value={bankCode}
@@ -471,7 +471,7 @@ function DirectRefundDetails({
             />
           </label>
           <label className="block">
-            <span className="text-xs text-slate-500">Account number</span>
+            <span className="text-xs text-slate-500">Số tài khoản</span>
             <input
               type="text"
               value={accountNumber}
@@ -482,7 +482,7 @@ function DirectRefundDetails({
             />
           </label>
           <label className="block">
-            <span className="text-xs text-slate-500">Account holder name</span>
+            <span className="text-xs text-slate-500">Tên chủ tài khoản</span>
             <input
               type="text"
               value={accountHolder}
@@ -498,7 +498,7 @@ function DirectRefundDetails({
             disabled={mutation === "submitting"}
             onClick={onConfirmRecipient}
           >
-            {mutation === "submitting" ? "Saving…" : "Confirm account"}
+            {mutation === "submitting" ? "Đang lưu…" : "Xác nhận tài khoản"}
           </ActionButton>
         </div>
       )}
@@ -506,7 +506,7 @@ function DirectRefundDetails({
       {/* AwaitingTravelerConfirmation — response buttons */}
       {c.allowedActions.includes("RespondToTransfer") && (
         <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-          <p className="font-semibold text-[#1C2928]">Did you receive the refund?</p>
+          <p className="font-semibold text-[#1C2928]">Bạn đã nhận được tiền hoàn chưa?</p>
           {!showPartialForm ? (
             <div className="flex flex-wrap gap-2">
               <ActionButton
@@ -570,7 +570,7 @@ function DirectRefundDetails({
             </div>
           )}
           {mutation === "submitting" && (
-            <p className="text-xs text-slate-500">Submitting…</p>
+            <p className="text-xs text-slate-500">Đang gửi…</p>
           )}
         </div>
       )}
@@ -578,7 +578,7 @@ function DirectRefundDetails({
       {/* Disputed — info only */}
       {c.status === "Disputed" && (
         <p className="rounded-xl bg-orange-50 p-3 text-xs text-orange-900">
-          Your dispute has been forwarded to TripMate. No further action is required from you at this time.
+          Phản ánh của bạn đã được chuyển tới TripMate. Hiện bạn không cần làm gì thêm.
         </p>
       )}
     </div>

@@ -20,7 +20,7 @@ export function OperatorDashboard() {
     <PartnerWorkspaceLayout activeTab="dashboard" operatorName={name}>
       <PageContentContainer>
         <PageHeader
-          eyebrow="TripMate Partner Workspace"
+          eyebrow="Khu vực Đối tác TripMate"
           title={`Chào ${name}`}
           description="Quản lý tour, đơn đặt chỗ và tình hình doanh thu của doanh nghiệp tại một nơi."
           actions={
@@ -63,7 +63,7 @@ export function OperatorDashboard() {
               ['Kết nối payOS', 'Thiết lập kênh nhận thanh toán của doanh nghiệp trước khi gửi tour xét duyệt.', '/partner/payment-settings', 'account_balance'],
               ['Hoa hồng & Thanh toán', 'Xem đối soát tháng và thanh toán hoa hồng cho TripMate.', '/partner/commission-statements', 'payments'],
               ['Gói tour', 'Quản lý danh sách tour, trạng thái xét duyệt và lịch khởi hành.', '/partner/tours', 'tour'],
-              ['Mã giảm giá', 'Tạo và quản lý ưu đãi dành cho khách hàng.', '/partner/coupons', 'confirmation_number'],
+              ['Mã ưu đãi', 'Tạo và quản lý ưu đãi dành cho khách hàng.', '/partner/coupons', 'confirmation_number'],
               ['Hồ sơ doanh nghiệp', 'Cập nhật thông tin hiển thị của doanh nghiệp.', '/partner/profile', 'domain'],
             ].map(([title, desc, href, icon]) => (
               <Link

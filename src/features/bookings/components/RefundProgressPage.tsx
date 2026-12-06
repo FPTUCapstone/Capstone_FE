@@ -49,7 +49,7 @@ function formatDate(iso?: string | null) {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
+    : new Intl.DateTimeFormat("vi-VN", {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "Asia/Ho_Chi_Minh",
@@ -60,81 +60,81 @@ function statusCopy(status: RefundProgress["status"]) {
   switch (status) {
     case "Processed":
       return {
-        label: "Refund completed",
+        label: "Đã hoàn tiền",
         tone: "bg-emerald-100 text-emerald-800",
         description:
-          "The refund has been completed through the original payment channel.",
+          "Tiền đã được hoàn qua kênh thanh toán ban đầu.",
       };
     case "ManualReview":
       return {
-        label: "Under manual review",
+        label: "Đang kiểm tra thủ công",
         tone: "bg-amber-100 text-amber-800",
         description:
-          "Our team is verifying this refund with the payment provider.",
+          "TripMate đang đối chiếu khoản hoàn tiền này với đơn vị thanh toán.",
       };
     case "Failed":
       return {
-        label: "Needs attention",
+        label: "Cần xử lý",
         tone: "bg-rose-100 text-rose-800",
         description:
-          "We could not complete the refund automatically. Support will follow up.",
+          "Không thể hoàn tiền tự động. Bộ phận hỗ trợ sẽ liên hệ xử lý.",
       };
     case "Rejected":
       return {
-        label: "Refund not approved",
+        label: "Yêu cầu hoàn tiền không được duyệt",
         tone: "bg-slate-200 text-slate-700",
         description:
-          "This refund was not approved under the applicable policy.",
+          "Yêu cầu hoàn tiền này không được duyệt theo chính sách áp dụng.",
       };
     case "RetryPending":
       return {
-        label: "Retry scheduled",
+        label: "Đã lên lịch thử lại",
         tone: "bg-sky-100 text-sky-800",
-        description: "We will retry the refund shortly.",
+        description: "Hệ thống sẽ sớm thử hoàn tiền lại.",
       };
     case "Processing":
       return {
-        label: "Processing refund",
+        label: "Đang xử lý hoàn tiền",
         tone: "bg-blue-100 text-blue-800",
-        description: "The payment provider is processing your refund.",
+        description: "Đơn vị thanh toán đang xử lý khoản hoàn tiền của bạn.",
       };
     // UC-42 pre-settlement bookkeeping (SRS alignment spec, Screen 4): collapsed into one
-    // "Refund requested" label — the operator-share mechanics are TripMate/operator-internal
+    // "Đã yêu cầu hoàn tiền" label — the operator-share mechanics are TripMate/operator-internal
     // state the traveler was never shown a breakdown of (SRS 3.10.2 Figure 99's own four-step
     // timeline begins only once UC-67 actually starts).
     case "PendingOperatorConfirmation":
     case "AwaitingPartnerReturn":
     case "ReturnReported":
       return {
-        label: "Refund requested",
+        label: "Đã yêu cầu hoàn tiền",
         tone: "bg-blue-100 text-blue-800",
         description:
-          "Your refund request has been received and is awaiting the tour operator's confirmation.",
+          "Yêu cầu hoàn tiền đã được tiếp nhận và đang chờ đơn vị tổ chức tour xác nhận.",
       };
     case "ReturnReceived":
       return {
-        label: "Processing refund",
+        label: "Đang xử lý hoàn tiền",
         tone: "bg-blue-100 text-blue-800",
-        description: "Your refund is being sent.",
+        description: "Tiền hoàn đang được chuyển.",
       };
     case "Reconciliation":
       return {
-        label: "Under review",
+        label: "Đang xem xét",
         tone: "bg-amber-100 text-amber-800",
-        description: "We're verifying the payment details for this refund.",
+        description: "TripMate đang kiểm tra thông tin thanh toán của khoản hoàn tiền này.",
       };
     case "Escalated":
       return {
-        label: "Needs attention",
+        label: "Cần xử lý",
         tone: "bg-rose-100 text-rose-800",
         description:
-          "We could not complete the refund automatically. Support will follow up.",
+          "Không thể hoàn tiền tự động. Bộ phận hỗ trợ sẽ liên hệ xử lý.",
       };
     default:
       return {
-        label: "Refund requested",
+        label: "Đã yêu cầu hoàn tiền",
         tone: "bg-blue-100 text-blue-800",
-        description: "Your refund request has been received.",
+        description: "Yêu cầu hoàn tiền của bạn đã được tiếp nhận.",
       };
   }
 }
@@ -164,15 +164,15 @@ export function RefundProgressPage({ bookingId, embedded = false }: { bookingId:
       if (!response.ok || !payload || typeof payload !== "object") {
         setError(
           response.status === 404
-            ? "No refund record was found for this booking."
-            : "We could not load refund progress. Please try again.",
+            ? "Đơn đặt tour này không có hồ sơ hoàn tiền."
+            : "Không thể tải tiến trình hoàn tiền. Vui lòng thử lại.",
         );
         return;
       }
       setProgress(payload as RefundProgress);
     } catch {
       setError(
-        "We could not load refund progress. Please check your connection and try again.",
+        "Không thể tải tiến trình hoàn tiền. Vui lòng kiểm tra kết nối và thử lại.",
       );
     } finally {
       setLoading(false);
@@ -198,7 +198,7 @@ export function RefundProgressPage({ bookingId, embedded = false }: { bookingId:
   const content =
     loading || sessionStatus === "restoring" ? (
       <p className="py-14 text-center text-sm text-slate-600">
-        Loading refund progress…
+        Đang tải tiến trình hoàn tiền…
       </p>
     ) : error ? (
       <div className="py-10 text-center">
@@ -208,7 +208,7 @@ export function RefundProgressPage({ bookingId, embedded = false }: { bookingId:
           onClick={() => void load()}
           className="mt-4 rounded-xl bg-[#174B4A] px-4 py-2 text-sm font-bold text-white"
         >
-          Try again
+          Thử lại
         </button>
       </div>
     ) : progress ? (
@@ -225,18 +225,18 @@ export function RefundProgressPage({ bookingId, embedded = false }: { bookingId:
           href={ROUTES.home}
           className="text-sm font-semibold text-[#174B4A]"
         >
-          ← Back to TripMate
+          ← Quay lại TripMate
         </Link>}
         <section className={embedded ? 'space-y-4 rounded-xl bg-slate-50/50 p-4' : 'mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'}>
-          <Heading className="text-xl font-bold text-[#1C2928]">Refund progress</Heading>
+          <Heading className="text-xl font-bold text-[#1C2928]">Tiến trình hoàn tiền</Heading>
           <p className="mt-1 text-sm text-slate-600">
-            Track the refund for booking {bookingId}.
+            Theo dõi hoàn tiền cho đơn đặt tour {bookingId}.
           </p>
           {content}
           {!loading && !error && progress && sessionStatus === 'authenticated' ? (
             <ActionButton type="button" variant="outline" className="mt-4"
               onClick={() => openSupportChat({ kind: 'refund', id: bookingId })}>
-              Ask about this refund
+              Hỏi về khoản hoàn tiền này
             </ActionButton>
           ) : null}
         </section>
@@ -253,7 +253,7 @@ function RefundDetails({ progress }: { progress: RefundProgress }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Booking
+              Đơn đặt tour
             </p>
             <p className="mt-1 font-mono font-bold text-[#1C2928]">
               {progress.bookingCode}
@@ -269,28 +269,27 @@ function RefundDetails({ progress }: { progress: RefundProgress }) {
       </div>
       <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200">
         <Detail
-          label="Refund amount"
+          label="Số tiền hoàn"
           value={formatVnd(progress.refundAmount)}
         />
-        <Detail label="Requested" value={formatDate(progress.requestedAtUtc)} />
-        <Detail label="Completed" value={formatDate(progress.processedAtUtc)} />
+        <Detail label="Ngày yêu cầu" value={formatDate(progress.requestedAtUtc)} />
+        <Detail label="Ngày hoàn tất" value={formatDate(progress.processedAtUtc)} />
         {progress.nextAttemptAtUtc && (
           <Detail
-            label="Next attempt"
+            label="Lần thử tiếp theo"
             value={formatDate(progress.nextAttemptAtUtc)}
           />
         )}
         {progress.gatewayReference && (
-          <Detail label="Reference" value={progress.gatewayReference} mono />
+          <Detail label="Mã tham chiếu" value={progress.gatewayReference} mono />
         )}
         {progress.attemptCount > 0 && (
-          <Detail label="Attempts" value={String(progress.attemptCount)} />
+          <Detail label="Số lần thử" value={String(progress.attemptCount)} />
         )}
       </dl>
       {(progress.status === "Failed" || progress.status === "Escalated") && (
         <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-          No action is needed from you. Our support team will contact you if
-          more information is required.
+          Bạn không cần làm gì thêm. Bộ phận hỗ trợ sẽ liên hệ nếu cần thêm thông tin.
         </p>
       )}
     </div>

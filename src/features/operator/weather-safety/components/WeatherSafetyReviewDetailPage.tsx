@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/vietnameseText';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import type { WeatherSafetyReview } from '../types';
@@ -63,7 +64,7 @@ export function WeatherSafetyReviewDetailPage({
       if (err instanceof WeatherSafetyApiError && (err.status === 404 || err.status === 403)) {
         setIsNotFound(true);
       } else if (!isBackground) {
-        const msg = err instanceof Error ? err.message : 'Không thể tải chi tiết cảnh báo';
+        const msg = errorText(err, 'Không thể tải chi tiết cảnh báo');
         setError(msg);
       }
     } finally {
@@ -95,7 +96,7 @@ export function WeatherSafetyReviewDetailPage({
           if (err instanceof WeatherSafetyApiError && (err.status === 404 || err.status === 403)) {
             setIsNotFound(true);
           } else {
-            const msg = err instanceof Error ? err.message : 'Không thể tải chi tiết cảnh báo';
+            const msg = errorText(err, 'Không thể tải chi tiết cảnh báo');
             setError(msg);
           }
           setLoading(false);

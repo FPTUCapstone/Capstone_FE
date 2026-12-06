@@ -1,3 +1,4 @@
+import { vietnameseText } from '@/lib/vietnameseText';
 import { requestJson, bodyRecord } from '@/lib/jsonRequest';
 import { getApiBase } from '@/lib/authApi';
 import { AuthStorage } from '@/features/auth/session/authSession';
@@ -42,7 +43,7 @@ function getAuthToken(): string {
 function handleFailure(status: number, body: unknown): never {
   const record = bodyRecord(body);
   const code = typeof record.code === 'string' ? record.code : (typeof record.detail === 'string' ? record.detail : undefined);
-  const title = typeof record.title === 'string' ? record.title : 'Không thể thực hiện thao tác khẩn cấp. Vui lòng thử lại.';
+  const title = vietnameseText(record.title) ?? 'Không thể thực hiện thao tác khẩn cấp. Vui lòng thử lại.';
 
   if (status === 401) {
     AuthStorage.clear();

@@ -46,7 +46,7 @@ describe('MockCheckoutView (UC-28 Mock Payment Gateway UI)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Cổng Thanh Toán Thử Nghiệm')).toBeTruthy();
-      expect(screen.getByText('TripMate Mock Gateway')).toBeTruthy();
+      expect(screen.getByText('Cổng thanh toán giả lập TripMate')).toBeTruthy();
       expect(screen.getByText('BK-20261018-0042')).toBeTruthy();
       expect(screen.getByText('1729221234567')).toBeTruthy();
       expect(screen.getByRole('button', { name: /Thanh toán thành công/i })).toBeTruthy();

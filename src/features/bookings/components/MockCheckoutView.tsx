@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { completeMockPayment, getBookingPaymentStatus } from '../services/paymentApi';
 import type { BookingPaymentStatusDto, MockOutcomeType } from '../types/payment';
+import { errorText } from '@/lib/vietnameseText';
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('vi-VN', {
@@ -58,7 +59,7 @@ export function MockCheckoutView() {
       .catch((err: unknown) => {
         if (!isMounted) return;
         const msg =
-          err instanceof Error ? err.message : 'Không thể tải thông tin thanh toán.';
+          errorText(err, 'Không thể tải thông tin thanh toán.');
         setErrorMessage(msg);
       })
       .finally(() => {
@@ -81,9 +82,7 @@ export function MockCheckoutView() {
     } catch (err: unknown) {
       setSubmitting(false);
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'Không thể xử lý kết quả thanh toán thử nghiệm.';
+        errorText(err, 'Không thể xử lý kết quả thanh toán thử nghiệm.');
       setErrorMessage(msg);
     }
   };
@@ -122,7 +121,7 @@ export function MockCheckoutView() {
             <span className="material-symbols-outlined text-3xl">developer_mode</span>
           </div>
           <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold tracking-wide uppercase">
-            TripMate Mock Gateway
+            Cổng thanh toán giả lập TripMate
           </span>
           <h1 className="mt-2 text-xl font-bold">Cổng Thanh Toán Thử Nghiệm</h1>
           <p className="mt-1 text-xs text-teal-100">

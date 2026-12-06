@@ -116,7 +116,7 @@ describe('AccountWorkspaceShell', () => {
     expect(screen.getByText('Du khách TripMate')).toBeDefined();
 
     // Check Breadcrumb
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeDefined();
+    expect(screen.getByRole('navigation', { name: 'Đường dẫn điều hướng' })).toBeDefined();
     expect(screen.getByText('Trang chủ')).toBeDefined();
     expect(screen.getByText('Tài khoản cá nhân')).toBeDefined();
 
@@ -236,8 +236,8 @@ describe('AccountWorkspaceShell', () => {
       </AccountWorkspaceShell>
     );
 
-    expect(screen.getByText('Địa điểm yêu thích')).toBeDefined();
-    const favoriteTabs = screen.getAllByRole('tab', { name: /Favorite Places/i });
+    expect(screen.getAllByText('Địa điểm yêu thích').length).toBeGreaterThan(0);
+    const favoriteTabs = screen.getAllByRole('tab', { name: /Địa điểm yêu thích/i });
     expect(favoriteTabs.length).toBeGreaterThan(0);
     favoriteTabs.forEach((tab) => {
       expect(tab.getAttribute('aria-selected')).toBe('true');

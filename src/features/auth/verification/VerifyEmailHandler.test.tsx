@@ -38,7 +38,7 @@ describe('VerifyEmailHandler', () => {
   it('syncs traveler verification through the Web verify-only endpoint without creating a session', async () => {
     render(<VerifyEmailHandler mode="verifyEmail" oobCode="valid-code" />);
 
-    expect(await screen.findByText('Email Verified!')).toBeDefined();
+    expect(await screen.findByText('Đã xác minh email!')).toBeDefined();
     expect(apiMocks.webVerifyEmail).toHaveBeenCalledWith('verified-token');
     expect(apiMocks.verifyEmail).not.toHaveBeenCalled();
     expect(apiMocks.saveTokens).not.toHaveBeenCalled();
@@ -48,15 +48,15 @@ describe('VerifyEmailHandler', () => {
     authState.currentUser = null;
     render(<VerifyEmailHandler mode="verifyEmail" oobCode="valid-code" />);
 
-    expect(await screen.findByText('Verification Incomplete')).toBeDefined();
-    expect(screen.queryByText('Email Verified!')).toBeNull();
+    expect(await screen.findByText('Xác minh chưa hoàn tất')).toBeDefined();
+    expect(screen.queryByText('Đã xác minh email!')).toBeNull();
     expect(apiMocks.webVerifyEmail).not.toHaveBeenCalled();
     expect(apiMocks.verifyEmail).not.toHaveBeenCalled();
   });
 
   it('syncs an operator with web verification without issuing traveler tokens', async () => {
     render(<VerifyEmailHandler mode="verifyEmail" oobCode="valid-code" flow="operator" />);
-    expect(await screen.findByText('Email Verified!')).toBeDefined();
+    expect(await screen.findByText('Đã xác minh email!')).toBeDefined();
     expect(apiMocks.webVerifyEmail).toHaveBeenCalledWith('verified-token');
     expect(apiMocks.verifyEmail).not.toHaveBeenCalled();
     expect(apiMocks.saveTokens).not.toHaveBeenCalled();
@@ -70,8 +70,8 @@ describe('VerifyEmailHandler', () => {
     });
     render(<VerifyEmailHandler mode="verifyEmail" oobCode="valid-code" />);
 
-    expect(await screen.findByText('Verification Incomplete')).toBeDefined();
-    expect(screen.queryByText('Email Verified!')).toBeNull();
+    expect(await screen.findByText('Xác minh chưa hoàn tất')).toBeDefined();
+    expect(screen.queryByText('Đã xác minh email!')).toBeNull();
     expect(screen.queryByText(/db-prod-01/)).toBeNull();
     expect(apiMocks.saveTokens).not.toHaveBeenCalled();
   });
@@ -82,8 +82,8 @@ describe('VerifyEmailHandler', () => {
     }
     render(<VerifyEmailHandler mode="verifyEmail" oobCode="valid-code" />);
 
-    expect(await screen.findByText('Verification Incomplete')).toBeDefined();
-    expect(screen.queryByText('Email Verified!')).toBeNull();
+    expect(await screen.findByText('Xác minh chưa hoàn tất')).toBeDefined();
+    expect(screen.queryByText('Đã xác minh email!')).toBeNull();
     expect(apiMocks.webVerifyEmail).not.toHaveBeenCalled();
     expect(apiMocks.verifyEmail).not.toHaveBeenCalled();
   });

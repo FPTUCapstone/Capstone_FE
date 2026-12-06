@@ -10,6 +10,7 @@ import {
   TranslatedReviewDto,
 } from '../services/externalReviewsApi';
 import { formatTripadvisorScore, TripadvisorAttribution } from './TripadvisorAttribution';
+import { errorText } from '@/lib/vietnameseText';
 
 interface TripadvisorReviewsProps {
   poiId: number;
@@ -37,7 +38,7 @@ export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
         setState({
           status: 'error',
-          message: error instanceof Error ? error.message : 'Không tải được đánh giá Tripadvisor lúc này.',
+          message: errorText(error, 'Không tải được đánh giá Tripadvisor lúc này.'),
         });
       });
     return () => controller.abort();
@@ -105,7 +106,7 @@ function ReviewItem({
       setTranslation(await translateExternalReview(poiId, review.id));
       setShowTranslation(true);
     } catch (error) {
-      setTranslateError(error instanceof Error ? error.message : 'Không dịch được đánh giá này lúc này.');
+      setTranslateError(errorText(error, 'Không dịch được đánh giá này lúc này.'));
     } finally {
       setTranslating(false);
     }

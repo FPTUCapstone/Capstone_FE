@@ -165,7 +165,7 @@ export function PublicFooter() {
                       </h4>
                     </div>
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      Dành cho doanh nghiệp lữ hành và nhà tổ chức trải nghiệm bản địa tại Đà Nẵng, Hội An, Huế.
+                      Dành cho doanh nghiệp lữ hành và đơn vị tổ chức tour trải nghiệm bản địa tại Đà Nẵng, Hội An, Huế.
                     </p>
                   </div>
 

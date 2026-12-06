@@ -53,12 +53,12 @@ export async function fetchOperatorPayoutSettlementHistory(
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new OperatorPayoutSettlementsError(0, undefined, 'The payout settlement history could not be reached.');
+    throw new OperatorPayoutSettlementsError(0, undefined, 'Không kết nối được lịch sử đối soát.');
   }
 
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const problem = problemOf(body, 'The payout settlement history could not be loaded.');
+    const problem = problemOf(body, 'Không tải được lịch sử đối soát.');
     throw new OperatorPayoutSettlementsError(response.status, problem.errorCode, problem.title);
   }
   return parsePayoutSettlementsResponse(body);

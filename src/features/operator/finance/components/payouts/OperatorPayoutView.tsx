@@ -124,7 +124,7 @@ export function OperatorPayoutView() {
         <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex items-center justify-between gap-3">
           <span>{bankError}</span>
           <button type="button" onClick={() => void loadBank()} className="font-semibold underline">
-            Retry
+            Thử lại
           </button>
         </div>
       ) : (

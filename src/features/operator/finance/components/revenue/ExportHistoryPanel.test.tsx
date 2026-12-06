@@ -20,7 +20,7 @@ describe('ExportHistoryPanel (UC-45)', () => {
 
     render(<ExportHistoryPanel isDemo={false} refreshToken={0} />);
 
-    expect(await screen.findByText(/No exports yet/i)).toBeDefined();
+    expect(await screen.findByText(/Chưa có tệp nào/i)).toBeDefined();
   });
 
   it('renders a Ready export with a working Download action and a Failed export without one', async () => {
@@ -43,11 +43,11 @@ describe('ExportHistoryPanel (UC-45)', () => {
     render(<ExportHistoryPanel isDemo={false} refreshToken={0} />);
 
     await waitFor(() => {
-      expect(screen.getByText('Ready')).toBeDefined();
-      expect(screen.getByText('Failed')).toBeDefined();
+      expect(screen.getByText('Sẵn sàng')).toBeDefined();
+      expect(screen.getByText('Thất bại')).toBeDefined();
     });
 
-    const downloadButtons = screen.getAllByRole('button', { name: /^Download$/i });
+    const downloadButtons = screen.getAllByRole('button', { name: /^Tải xuống$/i });
     expect(downloadButtons.length).toBe(1);
   });
 
@@ -59,7 +59,7 @@ describe('ExportHistoryPanel (UC-45)', () => {
     render(<ExportHistoryPanel isDemo={false} refreshToken={0} />);
 
     expect(await screen.findByRole('alert')).toBeDefined();
-    expect(screen.queryByText(/No exports yet/i)).toBeNull();
+    expect(screen.queryByText(/Chưa có tệp nào/i)).toBeNull();
   });
 
   it('polls while an export is Queued and stops once it becomes Ready', async () => {
@@ -79,11 +79,11 @@ describe('ExportHistoryPanel (UC-45)', () => {
 
     render(<ExportHistoryPanel isDemo={false} refreshToken={0} />);
 
-    await waitFor(() => expect(screen.getByText('Queued')).toBeDefined());
+    await waitFor(() => expect(screen.getByText('Đang chờ')).toBeDefined());
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(10_000);
-    await waitFor(() => expect(screen.getByText('Ready')).toBeDefined());
+    await waitFor(() => expect(screen.getByText('Sẵn sàng')).toBeDefined());
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     // No pending items remain, so a further interval must not trigger another request.

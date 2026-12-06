@@ -49,7 +49,7 @@ export function TravelerProfilePage() {
   const content = (
     <>
       {!isInsideShell && (
-        <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs font-semibold text-[#5B6E69]">
+        <nav aria-label="Đường dẫn điều hướng" className="mb-6 flex items-center gap-2 text-xs font-semibold text-[#5B6E69]">
           <Link href={ROUTES.home} className="hover:text-[#174B4A] hover:underline">
             Trang chủ
           </Link>

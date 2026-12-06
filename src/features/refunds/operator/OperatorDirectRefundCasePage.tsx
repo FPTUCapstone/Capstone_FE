@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ActionButton } from '@/components/ui/ActionButton';
+import { vietnameseText } from '@/lib/vietnameseText';
 import {
   type DirectRefundCase,
   type DirectRefundCaseEnvelope,
@@ -30,30 +31,30 @@ function localDateTime(iso: string): string {
 function statusBadge(status: DirectRefundCase['status']): { label: string; tone: string } {
   switch (status) {
     case 'AwaitingRecipient':
-      return { label: 'Awaiting traveler bank account', tone: 'bg-slate-100 text-slate-700' };
+      return { label: 'Chờ du khách xác nhận tài khoản', tone: 'bg-slate-100 text-slate-700' };
     case 'AwaitingTransfer':
-      return { label: 'Upload evidence & report transfer', tone: 'bg-amber-100 text-amber-800' };
+      return { label: 'Tải bằng chứng & báo chuyển khoản', tone: 'bg-amber-100 text-amber-800' };
     case 'AwaitingTravelerConfirmation':
-      return { label: 'Awaiting traveler confirmation', tone: 'bg-blue-100 text-blue-800' };
+      return { label: 'Chờ du khách xác nhận', tone: 'bg-blue-100 text-blue-800' };
     case 'Disputed':
-      return { label: 'Disputed — under review', tone: 'bg-orange-100 text-orange-800' };
+      return { label: 'Đang tranh chấp — chờ xem xét', tone: 'bg-orange-100 text-orange-800' };
     case 'Completed':
-      return { label: 'Completed', tone: 'bg-emerald-100 text-emerald-800' };
+      return { label: 'Hoàn tất', tone: 'bg-emerald-100 text-emerald-800' };
   }
 }
 
 function statusDescription(status: DirectRefundCase['status']): string {
   switch (status) {
     case 'AwaitingRecipient':
-      return 'The traveler has not yet confirmed their bank account. No action required from you at this stage.';
+      return 'Du khách chưa xác nhận tài khoản ngân hàng. Bạn chưa cần làm gì ở bước này.';
     case 'AwaitingTransfer':
-      return 'Please upload proof of transfer and report the bank transfer details below.';
+      return 'Vui lòng tải bằng chứng chuyển khoản và khai báo thông tin chuyển tiền bên dưới.';
     case 'AwaitingTravelerConfirmation':
-      return 'You have reported the transfer. Waiting for the traveler to confirm receipt (72-hour window).';
+      return 'Bạn đã báo chuyển khoản. Đang chờ du khách xác nhận đã nhận tiền (trong 72 giờ).';
     case 'Disputed':
-      return 'The traveler has disputed the transfer. TripMate is reviewing the case.';
+      return 'Du khách đã phản đối khoản chuyển. TripMate đang xem xét hồ sơ.';
     case 'Completed':
-      return 'The refund process is complete.';
+      return 'Quy trình hoàn tiền đã hoàn tất.';
   }
 }
 
@@ -95,7 +96,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
       if (!res.ok || !payload) {
         setState({
           phase: 'error',
-          message: res.status === 404 ? 'Refund case not found.' : 'Could not load case. Please try again.',
+          message: res.status === 404 ? 'Không tìm thấy hồ sơ hoàn tiền.' : 'Không thể tải hồ sơ. Vui lòng thử lại.',
         });
         return;
       }
@@ -113,7 +114,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
       }
       setState({ phase: 'ready', envelope });
     } catch {
-      setState({ phase: 'error', message: 'Could not load case. Please check your connection.' });
+      setState({ phase: 'error', message: 'Không thể tải hồ sơ. Vui lòng kiểm tra kết nối mạng.' });
     }
   }, [caseId]);
 
@@ -125,7 +126,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
   async function uploadEvidence() {
     if (!selectedFile) return;
     if (uploadedEvidenceIds.length >= 3) {
-      setMutationError('Maximum 3 evidence files allowed.');
+      setMutationError('Chỉ được tải tối đa 3 tệp bằng chứng.');
       return;
     }
     setMutation('submitting');
@@ -141,14 +142,14 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) {
         const raw422 = body as Record<string, unknown> | null;
-        const detail = raw422?.['detail'] ?? raw422?.['title'];
+        const detail = vietnameseText(raw422?.['detail']) ?? vietnameseText(raw422?.['title']);
         setMutation('error');
         setMutationError(
-          typeof detail === 'string'
+          detail !== undefined
             ? detail
             : res.status === 422
-              ? 'File rejected by server (check format or size: max 5 MB, PDF/JPG/PNG).'
-              : 'Could not upload evidence. Please try again.',
+              ? 'Máy chủ từ chối tệp (kiểm tra định dạng và dung lượng: tối đa 5 MB, PDF/JPG/PNG).'
+              : 'Không thể tải bằng chứng lên. Vui lòng thử lại.',
         );
         return;
       }
@@ -161,37 +162,37 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
       }
       setSelectedFile(null);
       setMutation('idle');
-      setMutationSuccess('Evidence uploaded. Review the transfer details and submit your report.');
+      setMutationSuccess('Đã tải bằng chứng. Kiểm tra thông tin chuyển khoản rồi gửi báo cáo.');
     } catch {
       setMutation('error');
-      setMutationError('Network error. Please try again.');
+      setMutationError('Lỗi kết nối mạng. Vui lòng thử lại.');
     }
   }
 
   async function reportTransfer(refundAmountVnd: number) {
     const amount = Number(reportedAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
-      setMutationError('Please enter a valid transfer amount.');
+      setMutationError('Vui lòng nhập số tiền chuyển hợp lệ.');
       return;
     }
     if (amount > refundAmountVnd) {
-      setMutationError(`Amount cannot exceed the refund amount (${formatVnd(refundAmountVnd)}).`);
+      setMutationError(`Số tiền không được vượt quá khoản cần hoàn (${formatVnd(refundAmountVnd)}).`);
       return;
     }
     if (!bankReference.trim()) {
-      setMutationError('Bank reference is required.');
+      setMutationError('Vui lòng nhập mã giao dịch ngân hàng.');
       return;
     }
     if (!transferDate) {
-      setMutationError('Transfer date/time is required.');
+      setMutationError('Vui lòng nhập thời điểm chuyển khoản.');
       return;
     }
     if (new Date(transferDate) > new Date()) {
-      setMutationError('Transfer date cannot be in the future.');
+      setMutationError('Thời điểm chuyển khoản không được ở tương lai.');
       return;
     }
     if (uploadedEvidenceIds.length === 0) {
-      setMutationError('Please upload at least one evidence file first.');
+      setMutationError('Vui lòng tải lên ít nhất một tệp bằng chứng trước.');
       return;
     }
     setMutation('submitting');
@@ -222,14 +223,14 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
         setMutation('error');
         setMutationError(
           code === 'VERSION_CONFLICT'
-            ? 'Case was updated concurrently. Reloading…'
-            : 'Could not report transfer. Please try again.',
+            ? 'Hồ sơ vừa được cập nhật. Đang tải lại…'
+            : 'Không thể báo chuyển khoản. Vui lòng thử lại.',
         );
         if (code === 'VERSION_CONFLICT') setTimeout(() => void load(), 1500);
         return;
       }
       setMutation('idle');
-      setMutationSuccess('Transfer reported successfully. Waiting for traveler confirmation.');
+      setMutationSuccess('Đã báo chuyển khoản. Đang chờ du khách xác nhận.');
       setUploadedEvidenceIds([]);
       setReportedAmount('');
       setBankReference('');
@@ -237,7 +238,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
       await load();
     } catch {
       setMutation('error');
-      setMutationError('Network error. Please try again.');
+      setMutationError('Lỗi kết nối mạng. Vui lòng thử lại.');
     }
   }
 
@@ -248,14 +249,14 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
           href={ROUTES.partner.refunds}
           className="text-sm font-semibold text-[#174B4A]"
         >
-          ← Back to refunds
+          ← Quay lại danh sách hoàn tiền
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-[#1C2928]">Direct Refund Case</h1>
-        <p className="text-sm text-slate-500">Case #{caseId}</p>
+        <h1 className="mt-2 text-2xl font-bold text-[#1C2928]">Hồ sơ hoàn tiền trực tiếp</h1>
+        <p className="text-sm text-slate-500">Hồ sơ #{caseId}</p>
       </div>
 
       {state.phase === 'loading' && (
-        <p className="py-12 text-center text-sm text-slate-500">Loading…</p>
+        <p className="py-12 text-center text-sm text-slate-500">Đang tải…</p>
       )}
 
       {state.phase === 'error' && (
@@ -266,7 +267,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
             onClick={() => void load()}
             className="mt-4 rounded-xl bg-[#174B4A] px-4 py-2 text-sm font-bold text-white"
           >
-            Try again
+            Thử lại
           </button>
         </div>
       )}
@@ -280,7 +281,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Booking</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Đơn đặt tour</p>
                   <p className="mt-1 font-mono text-lg font-bold text-[#1C2928]">{c.bookingCode}</p>
                 </div>
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${badge.tone}`}>
@@ -293,17 +294,17 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
             {/* Core details */}
             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <dl className="divide-y divide-slate-100 text-sm">
-                <Row label="Refund amount" value={formatVnd(c.refundAmountVnd)} />
-                <Row label="Reason" value={sourceLabel(c.sourceType)} />
-                <Row label="Opened" value={formatDt(c.createdAtUtc)} />
+                <Row label="Số tiền hoàn" value={formatVnd(c.refundAmountVnd)} />
+                <Row label="Lý do" value={sourceLabel(c.sourceType)} />
+                <Row label="Mở lúc" value={formatDt(c.createdAtUtc)} />
                 {c.transferDeadlineAtUtc && (
-                  <Row label="Transfer deadline" value={formatDt(c.transferDeadlineAtUtc)} />
+                  <Row label="Hạn chuyển khoản" value={formatDt(c.transferDeadlineAtUtc)} />
                 )}
                 {c.completedAtUtc && (
-                  <Row label="Completed" value={formatDt(c.completedAtUtc)} />
+                  <Row label="Hoàn tất lúc" value={formatDt(c.completedAtUtc)} />
                 )}
                 {c.completionMethod && (
-                  <Row label="Closed by" value={completionLabel(c.completionMethod)} />
+                  <Row label="Cách đóng hồ sơ" value={completionLabel(c.completionMethod)} />
                 )}
               </dl>
             </div>
@@ -311,14 +312,14 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
             {/* Traveler bank account (shown once confirmed) */}
             {c.recipientBankCode && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
-                <p className="font-semibold text-emerald-900">Traveler bank account</p>
+                <p className="font-semibold text-emerald-900">Tài khoản ngân hàng của du khách</p>
                 <dl className="mt-2 space-y-1">
-                  <Row label="Bank" value={c.recipientBankCode} />
+                  <Row label="Ngân hàng" value={c.recipientBankCode} />
                   {c.recipientAccountNumberMasked && (
-                    <Row label="Account" value={c.recipientAccountNumberMasked} mono />
+                    <Row label="Số tài khoản" value={c.recipientAccountNumberMasked} mono />
                   )}
                   {c.recipientAccountHolder && (
-                    <Row label="Account holder" value={c.recipientAccountHolder} />
+                    <Row label="Chủ tài khoản" value={c.recipientAccountHolder} />
                   )}
                 </dl>
               </div>
@@ -327,16 +328,16 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
             {/* Pending transfer info */}
             {c.pendingTransfer && (
               <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm space-y-2">
-                <p className="font-semibold text-blue-900">Transfer reported</p>
+                <p className="font-semibold text-blue-900">Đã báo chuyển khoản</p>
                 <dl className="space-y-1">
-                  <Row label="Amount" value={formatVnd(c.pendingTransfer.reportedAmountVnd)} />
-                  <Row label="Bank reference" value={c.pendingTransfer.bankReference} mono />
-                  <Row label="Transferred at" value={formatDt(c.pendingTransfer.actualTransferredAtUtc)} />
-                  <Row label="Confirmation deadline" value={formatDt(c.pendingTransfer.confirmationDeadlineAtUtc)} />
+                  <Row label="Số tiền" value={formatVnd(c.pendingTransfer.reportedAmountVnd)} />
+                  <Row label="Mã giao dịch" value={c.pendingTransfer.bankReference} mono />
+                  <Row label="Chuyển lúc" value={formatDt(c.pendingTransfer.actualTransferredAtUtc)} />
+                  <Row label="Hạn xác nhận" value={formatDt(c.pendingTransfer.confirmationDeadlineAtUtc)} />
                 </dl>
                 {c.pendingTransfer.evidence.length > 0 && (
                   <p className="text-xs text-blue-700">
-                    {c.pendingTransfer.evidence.length} evidence file(s) attached.
+                    Đính kèm {c.pendingTransfer.evidence.length} tệp bằng chứng.
                   </p>
                 )}
               </div>
@@ -353,14 +354,14 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
             {/* AwaitingTransfer: upload evidence + report transfer */}
             {c.allowedActions.includes('UploadEvidence') && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-                <h2 className="font-semibold text-[#1C2928]">1. Upload transfer evidence</h2>
+                <h2 className="font-semibold text-[#1C2928]">1. Tải bằng chứng chuyển khoản</h2>
                 <p className="text-sm text-slate-500">
-                  Upload a screenshot or PDF of your bank transfer confirmation (max 5 MB, PDF/JPG/PNG).
+                  Tải ảnh chụp hoặc PDF xác nhận chuyển khoản (tối đa 5 MB, PDF/JPG/PNG).
                 </p>
 
                 {uploadedEvidenceIds.length > 0 && (
                   <div className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-                    {uploadedEvidenceIds.length} file(s) uploaded for this report.
+                    Đã tải {uploadedEvidenceIds.length} tệp cho báo cáo này.
                   </div>
                 )}
 
@@ -377,7 +378,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
                     disabled={!selectedFile || mutation === 'submitting'}
                     onClick={() => void uploadEvidence()}
                   >
-                    {mutation === 'submitting' ? 'Uploading…' : 'Upload'}
+                    {mutation === 'submitting' ? 'Đang tải lên…' : 'Tải lên'}
                   </ActionButton>
                 </div>
               </div>
@@ -385,11 +386,11 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
 
             {c.allowedActions.includes('ReportTransfer') && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-                <h2 className="font-semibold text-[#1C2928]">2. Report the transfer</h2>
+                <h2 className="font-semibold text-[#1C2928]">2. Báo chuyển khoản</h2>
 
                 <label className="block">
                   <span className="text-xs text-slate-500">
-                    Amount transferred (VND) — max {formatVnd(c.refundAmountVnd)}
+                    Số tiền đã chuyển (VNĐ) — tối đa {formatVnd(c.refundAmountVnd)}
                   </span>
                   <input
                     type="number"
@@ -401,12 +402,12 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
                     placeholder={String(c.refundAmountVnd)}
                   />
                   {reportedAmount && Number(reportedAmount) > c.refundAmountVnd && (
-                    <p className="mt-1 text-xs text-rose-600">Cannot exceed {formatVnd(c.refundAmountVnd)}</p>
+                    <p className="mt-1 text-xs text-rose-600">Không được vượt quá {formatVnd(c.refundAmountVnd)}</p>
                   )}
                 </label>
 
                 <label className="block">
-                  <span className="text-xs text-slate-500">Bank reference / transaction ID</span>
+                  <span className="text-xs text-slate-500">Mã giao dịch ngân hàng</span>
                   <input
                     type="text"
                     value={bankReference}
@@ -418,7 +419,7 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
                 </label>
 
                 <label className="block">
-                  <span className="text-xs text-slate-500">Date &amp; time of transfer (cannot be future)</span>
+                  <span className="text-xs text-slate-500">Ngày giờ chuyển khoản (không được ở tương lai)</span>
                   <input
                     type="datetime-local"
                     value={transferDate}
@@ -434,11 +435,11 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
                   disabled={mutation === 'submitting' || uploadedEvidenceIds.length === 0}
                   onClick={() => void reportTransfer(c.refundAmountVnd)}
                 >
-                  {mutation === 'submitting' ? 'Submitting…' : 'Report transfer'}
+                  {mutation === 'submitting' ? 'Đang gửi…' : 'Báo chuyển khoản'}
                 </ActionButton>
 
                 {uploadedEvidenceIds.length === 0 && (
-                  <p className="text-xs text-amber-700">Upload at least one evidence file before reporting.</p>
+                  <p className="text-xs text-amber-700">Tải lên ít nhất một tệp bằng chứng trước khi báo.</p>
                 )}
               </div>
             )}

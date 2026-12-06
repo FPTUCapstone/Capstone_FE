@@ -13,12 +13,11 @@ describe('public Search locale', () => {
     expect(vi).toEqual({ title: 'Tìm tour' });
     expect(en).toEqual({ title: 'Search tours', retry: 'Retry' });
   });
-  it('uses browser language only when there is no valid saved selection', () => {
-    expect(resolveSearchLocale(null, 'vi-VN')).toBe('vi');
-    expect(resolveSearchLocale(null, 'en-US')).toBe('en');
-    expect(resolveSearchLocale(null, 'fr-FR')).toBe('en');
-    expect(resolveSearchLocale('en', 'vi-VN')).toBe('en');
-    expect(resolveSearchLocale('vi', 'en-US')).toBe('vi');
+  it('defaults to Vietnamese unless English was explicitly saved', () => {
+    expect(resolveSearchLocale(null)).toBe('vi');
+    expect(resolveSearchLocale('fr')).toBe('vi');
+    expect(resolveSearchLocale('vi')).toBe('vi');
+    expect(resolveSearchLocale('en')).toBe('en');
   });
 
   it('renders matching resource shapes with a value for every key', () => {

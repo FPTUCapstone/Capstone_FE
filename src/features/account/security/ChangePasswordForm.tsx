@@ -12,6 +12,7 @@ import {
   type ChangePasswordCapability,
 } from './changePasswordCapability';
 import { useChangePassword } from './useChangePassword';
+import { roleLabel } from '@/lib/displayLabels';
 
 export interface UserDisplayInfo {
   name?: string;
@@ -111,7 +112,7 @@ export function ChangePasswordForm({
           </div>
           {userDisplay.role ? (
             <StatusBadge tone={roleBadgeTone(userDisplay.role)}>
-              {userDisplay.role}
+              {roleLabel(userDisplay.role)}
             </StatusBadge>
           ) : null}
         </div>

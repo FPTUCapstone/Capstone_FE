@@ -224,7 +224,7 @@ describe('TripCard — e-ticket, refund and details actions', () => {
     expect(screen.getByText('Inline refund 123')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Chi tiết hoàn tiền' })).toBeTruthy();
     expect(button(tripReviewEn.actions.refundDetails)?.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByText('Inline refund 123')).toBeNull();
     expect(onOpenDetail).not.toHaveBeenCalled();
   });

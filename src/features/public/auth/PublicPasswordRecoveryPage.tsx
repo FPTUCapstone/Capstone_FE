@@ -49,7 +49,7 @@ export function PublicPasswordRecoveryPage() {
       {/* Recovery Form Canvas */}
       <main className="relative flex flex-col items-center justify-center bg-brand-surface px-5 py-10 sm:px-10 lg:px-14">
         <div
-          aria-label="TripMate brand"
+          aria-label="Thương hiệu TripMate"
           className="absolute top-6 left-6 flex items-center gap-2 lg:hidden"
         >
           <BrandLogo size={22} className="text-brand-teal" />

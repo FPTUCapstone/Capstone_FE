@@ -141,7 +141,7 @@ describe('Resend Verification Email uses the Backend contract', () => {
     render(<PublicSignInForm />); enterPassword(); fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập/ }));
     const resend = await screen.findByRole('button', { name: 'Gửi lại email xác minh' });
     fireEvent.click(resend);
-    await screen.findByText('A fresh verification link has been sent to your email. Please check your inbox.');
+    await screen.findByText('Đã gửi liên kết xác minh mới tới email của bạn. Vui lòng kiểm tra hộp thư.');
     expect(mocks.webResendVerification).toHaveBeenCalledWith({ email: 'user@example.com', password: ' unchanged ' });
     expect(mocks.firebaseSignIn).not.toHaveBeenCalled();
     expect(mocks.resend).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe('Resend Verification Email uses the Backend contract', () => {
     const resend = await screen.findByRole('button', { name: 'Gửi lại email xác minh' });
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'other@example.com' } });
     fireEvent.click(resend);
-    await screen.findByText('Please sign in with the email you want to verify before requesting a new link.');
+    await screen.findByText('Vui lòng đăng nhập bằng email cần xác minh trước khi yêu cầu liên kết mới.');
     expect(mocks.firebaseSignIn).not.toHaveBeenCalled();
     expect(mocks.resend).not.toHaveBeenCalled();
   });
@@ -175,7 +175,7 @@ describe('Web Google consent', () => {
   it('offers legal content and Partner registration without starting Google', () => {
     render(<PublicSignInForm />); fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
     expect(screen.getByRole('link', { name: 'Đăng ký làm Đơn vị điều hành tour' }).getAttribute('href')).toBe('/partner/register');
-    fireEvent.click(screen.getByRole('link', { name: 'Điều khoản dịch vụ' })); expect(screen.getByText('1. Acceptance of Terms')).toBeDefined();
+    fireEvent.click(screen.getByRole('link', { name: 'Điều khoản dịch vụ' })); expect(screen.getByText('1. Chấp nhận điều khoản')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại' })); fireEvent.click(screen.getByRole('link', { name: 'Chính sách bảo mật' }));
     expect(screen.getByRole('dialog')).toBeDefined(); expect(mocks.popup).not.toHaveBeenCalled();
   });
@@ -277,7 +277,7 @@ describe('Resend Verification Email cooldown', () => {
     mocks.webResendVerification.mockResolvedValue({ messageCode: 'MSG_RESEND_SUCCESS' });
     const resend = await showGuidance();
     fireEvent.click(resend);
-    await screen.findByText('A fresh verification link has been sent to your email. Please check your inbox.');
+    await screen.findByText('Đã gửi liên kết xác minh mới tới email của bạn. Vui lòng kiểm tra hộp thư.');
     expect(mocks.firebaseSignIn).not.toHaveBeenCalled();
     expect(mocks.resend).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /Gửi lại \(\d+s\)/ })).toBeDefined();

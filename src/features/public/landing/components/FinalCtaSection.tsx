@@ -91,7 +91,7 @@ export function FinalCtaSection() {
             </div>
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-sm text-teal-300">verified_user</span>
-              <span>Bảo chứng Escrow an toàn</span>
+              <span>Bảo chứng tạm giữ an toàn</span>
             </div>
           </div>
         </ScrollReveal>

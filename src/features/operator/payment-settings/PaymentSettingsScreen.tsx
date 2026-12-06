@@ -1,4 +1,5 @@
 'use client';
+import { errorText } from '@/lib/vietnameseText';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { TextField } from '@/components/ui/FormControls';
@@ -24,7 +25,7 @@ export function PaymentSettingsScreen() {
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const controller = new AbortController();
-    getChannel(controller.signal).then((result) => { if (!controller.signal.aborted) setChannel(result); }).catch((reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Chưa thể tải kênh.'); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    getChannel(controller.signal).then((result) => { if (!controller.signal.aborted) setChannel(result); }).catch((reason: unknown) => { if (!controller.signal.aborted) setError(errorText(reason, 'Chưa thể tải kênh.')); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [retry]);
   async function mutate(kind: 'save' | 'verify') {
@@ -36,7 +37,7 @@ export function PaymentSettingsScreen() {
       if (kind === 'save') setForm({ ...EMPTY_CREDENTIALS });
       setNotice(kind === 'save' ? 'Đã lưu thông tin. Tiếp tục kiểm tra kết nối.' : next.status === 'Ready' ? 'Kênh đã sẵn sàng nhận thanh toán.' : 'Đã gửi kiểm tra kết nối. Kênh chưa sẵn sàng cho tới khi hoàn tất xác minh.');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Chưa thể xử lý yêu cầu.');
+      setError(errorText(reason, 'Chưa thể xử lý yêu cầu.'));
       // Verification can persist ConnectionError even when the API returns failure.
       try { setChannel(await getChannel()); } catch { /* Preserve last known status; show original failure. */ }
     } finally { setBusy(false); }

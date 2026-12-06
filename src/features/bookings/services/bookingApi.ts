@@ -66,10 +66,10 @@ const BOOKING_ERROR_MESSAGES: Record<string, string> = {
   'tour_booking.schedule_not_found': 'Lịch khởi hành đã chọn không còn khả dụng.',
   'tour_booking.schedule_not_open': 'Lịch khởi hành này đã đóng nhận đặt tour.',
   'tour_booking.insufficient_capacity': 'Không còn đủ chỗ trống cho số lượng khách đã chọn.',
-  'tour_booking.voucher_not_found': 'Mã giảm giá không tồn tại.',
-  'tour_booking.voucher_not_eligible': 'Mã giảm giá không áp dụng cho tour này hoặc đã hết hiệu lực.',
-  'tour_booking.voucher_minimum_not_met': 'Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã giảm giá.',
-  'tour_booking.voucher_usage_limit_reached': 'Mã giảm giá đã hết lượt sử dụng.',
+  'tour_booking.voucher_not_found': 'Mã ưu đãi không tồn tại.',
+  'tour_booking.voucher_not_eligible': 'Mã ưu đãi không áp dụng cho tour này hoặc đã hết hiệu lực.',
+  'tour_booking.voucher_minimum_not_met': 'Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã ưu đãi.',
+  'tour_booking.voucher_usage_limit_reached': 'Mã ưu đãi đã hết lượt sử dụng.',
   'tour_booking.participants_required': 'Cần ít nhất 1 khách tham gia.',
   'tour_booking.idempotency_key_required': 'Yêu cầu không hợp lệ, vui lòng tải lại trang và thử lại.',
   'tour_booking.idempotency_key_payload_mismatch': 'Yêu cầu đặt tour trước đó chưa hoàn tất, vui lòng thử lại.',
@@ -83,7 +83,7 @@ const BOOKING_ERROR_MESSAGES: Record<string, string> = {
     'Đã qua hạn đặt cọc cho chuyến khởi hành này; vui lòng chọn thanh toán toàn bộ 100%.',
   'tour_booking.invalid_request': 'Thông tin đặt tour không hợp lệ.',
   UNAUTHENTICATED: 'Vui lòng đăng nhập lại để tiếp tục.',
-  FORBIDDEN: 'Tính năng này chỉ dành cho tài khoản Du khách (Traveler).',
+  FORBIDDEN: 'Tính năng này chỉ dành cho tài khoản Du khách.',
   MSG127: 'Dịch vụ tạm thời không khả dụng, vui lòng thử lại sau.',
 };
 

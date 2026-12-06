@@ -42,7 +42,7 @@ describe('EmergencyImpactPanel', () => {
       expect(screen.getByText('30')).toBeDefined(); // Affected passengers
       expect(
         screen.getByText(
-          'Mỗi booking đã thanh toán sẽ được hoàn 100% số tiền đã trả. Booking chưa thanh toán không phát sinh hoàn tiền.'
+          'Mỗi đơn đặt tour đã thanh toán sẽ được hoàn 100% số tiền đã trả. Đơn chưa thanh toán không phát sinh hoàn tiền.'
         )
       ).toBeDefined();
       expect(screen.queryByText(/chính sách hủy booking/i)).toBeNull();
@@ -73,7 +73,7 @@ describe('EmergencyImpactPanel', () => {
     render(<EmergencyImpactPanel tourId={200} scheduleId={50} onProceed={vi.fn()} />);
 
     expect(
-      await screen.findByText('Booking đã thanh toán sẽ được TripMate xem xét hoàn phần dịch vụ chưa thực hiện.')
+      await screen.findByText('Đơn đã thanh toán sẽ được TripMate xem xét hoàn phần dịch vụ chưa thực hiện.')
     ).toBeDefined();
     expect(screen.queryByText(/hoàn 100%/i)).toBeNull();
   });

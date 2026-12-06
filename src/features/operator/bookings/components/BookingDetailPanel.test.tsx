@@ -47,7 +47,7 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
     expect(screen.getAllByText('Nguyễn Văn An').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/5\.600\.000/).length).toBeGreaterThan(0);
     // Payment is read-only
-    expect(screen.getByText(/Payment Information/i)).toBeDefined();
+    expect(screen.getByText(/Thông tin thanh toán/i)).toBeDefined();
   });
 
   it('enables Cancel button for cancellable demo booking and triggers callback', () => {
@@ -55,7 +55,7 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
     render(<TestDrawerHarness booking={cancellableBooking} onOpenCancel={handleCancel} />);
 
     const cancelBtn = screen.getByRole('button', {
-      name: /Cancel Booking/i,
+      name: /Hủy đơn đặt/i,
     });
     expect(cancelBtn.getAttribute('disabled')).toBeNull();
 
@@ -66,7 +66,7 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
   it('disables Cancel button with the CheckedIn tooltip when canCancel is false because the customer checked in (MSG95)', () => {
     render(<TestDrawerHarness booking={checkedInBooking} />);
 
-    const cancelBtn = screen.getByRole('button', { name: /Cancel Booking/i }) as HTMLButtonElement;
+    const cancelBtn = screen.getByRole('button', { name: /Hủy đơn đặt/i }) as HTMLButtonElement;
     expect(cancelBtn.disabled).toBe(true);
     expect(cancelBtn.getAttribute('title')).toBe(bookingEn.detail.cancelBlockedCheckedInTooltip);
   });
@@ -74,7 +74,7 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
   it('disables Cancel button with the InvalidStatus tooltip for an Expired booking and shows the Expired badge', () => {
     render(<TestDrawerHarness booking={expiredBooking} />);
 
-    const cancelBtn = screen.getByRole('button', { name: /Cancel Booking/i }) as HTMLButtonElement;
+    const cancelBtn = screen.getByRole('button', { name: /Hủy đơn đặt/i }) as HTMLButtonElement;
     expect(cancelBtn.disabled).toBe(true);
     expect(cancelBtn.getAttribute('title')).toBe(bookingEn.detail.cancelBlockedInvalidStatusTooltip);
     expect(screen.getAllByText(bookingEn.statuses.Expired).length).toBeGreaterThan(0);
@@ -88,15 +88,15 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
     };
     render(<TestDrawerHarness booking={forcedBlocked} />);
 
-    expect((screen.getByRole('button', { name: /Cancel Booking/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Hủy đơn đặt/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('renders participants with name and type only (no age, no special notes) and the payment gateway', () => {
     render(<TestDrawerHarness booking={cancellableBooking} />);
 
     expect(screen.getByText('Trần Thị Mai')).toBeDefined();
-    expect(screen.getAllByText('Adult').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Child').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Người lớn').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Trẻ em').length).toBeGreaterThan(0);
     expect(screen.queryByText(/years old/i)).toBeNull();
     expect(screen.queryByText('Dị ứng hải sản')).toBeNull();
     expect(screen.getByText('VNPAY')).toBeDefined();
@@ -122,7 +122,7 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
     render(<TestDrawerHarness booking={cancellableBooking} />);
 
     const cancelBtn = screen.getByRole('button', {
-      name: /Cancel Booking/i,
+      name: /Hủy đơn đặt/i,
     });
 
     expect((cancelBtn as HTMLButtonElement).disabled).toBe(false);
@@ -140,13 +140,13 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
     const unrefundedCancelled: BookingDetailView = {
       ...cancellableBooking,
       status: 'Cancelled',
-      cancelReason: 'Customer requested cancellation',
+      cancelReason: 'Khách yêu cầu hủy',
       cancelledAtUtc: '2026-09-10T08:00:00Z',
       refund: undefined,
     };
     render(<TestDrawerHarness booking={unrefundedCancelled} />);
 
-    expect(screen.getByText(/Refund follow-up: Report 3 V2 contains conflicting requirements/i)).toBeDefined();
+    expect(screen.getByText(/Theo dõi hoàn tiền: bạn có thể chủ động khởi tạo yêu cầu hoàn tiền/i)).toBeDefined();
   });
 
   it('4. Existing cancelled fixture without reason type: BookingDetailPanel renders safely without crashing', () => {
@@ -173,7 +173,7 @@ describe('BookingDetailPanel (UC-40 Drawer & Action Eligibility)', () => {
     };
     render(<TestDrawerHarness booking={typedCancelled} />);
 
-    expect(screen.getByText('Tour itinerary change')).toBeDefined();
+    expect(screen.getByText('Thay đổi lịch trình tour')).toBeDefined();
     expect(screen.getByText('Road landslide forced itinerary adjustment')).toBeDefined();
     expect(screen.queryByText('TOUR_ITINERARY_CHANGE')).toBeNull();
   });
@@ -205,27 +205,27 @@ describe('BookingDetailPanel loading and error states (UC-40 detail endpoint)', 
     expect(screen.getByText('Ba Na Hills full-day tour')).toBeDefined();
     expect(screen.getByRole('status', { name: bookingEn.detail.loading })).toBeDefined();
     // detail-only sections are not shown yet
-    expect(screen.queryByText(/Participant List/i)).toBeNull();
-    expect(screen.queryByText(/Payment Information/i)).toBeNull();
+    expect(screen.queryByText(/Danh sách khách/i)).toBeNull();
+    expect(screen.queryByText(/Thông tin thanh toán/i)).toBeNull();
     expect(screen.queryByText('Trần Thị Mai')).toBeNull();
   });
 
   it('keeps the cancel action disabled while loading', () => {
     renderPanel();
 
-    expect((screen.getByRole('button', { name: /Cancel Booking/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Hủy đơn đặt/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows the failure message with a Retry button that calls onRetry, still without detail sections', () => {
     const onRetry = vi.fn();
-    renderPanel({ loadState: 'error', errorMessage: 'System encountered an error. Please try again later.', onRetry });
+    renderPanel({ loadState: 'error', errorMessage: 'Hệ thống gặp lỗi. Vui lòng thử lại sau.', onRetry });
 
-    expect(screen.getByRole('alert').textContent).toContain('System encountered an error');
+    expect(screen.getByRole('alert').textContent).toContain('Hệ thống gặp lỗi');
     expect(screen.getByText(/BK-20260919-0141/)).toBeDefined();
-    expect(screen.queryByText(/Participant List/i)).toBeNull();
+    expect(screen.queryByText(/Danh sách khách/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: bookingEn.list.retryBtn }));
     expect(onRetry).toHaveBeenCalledTimes(1);
-    expect((screen.getByRole('button', { name: /Cancel Booking/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Hủy đơn đặt/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('does not offer Retry when no handler is given and still closes on the close button', () => {

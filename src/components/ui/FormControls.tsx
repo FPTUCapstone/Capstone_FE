@@ -27,7 +27,7 @@ export function TextField({ endAdornment, error, help, id, label, leading, optio
       <label htmlFor={fieldId} className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
         <span className="flex items-center justify-between gap-2">
           <span>{label}</span>
-          {trailing ? <span>{trailing}</span> : optional ? <span className="font-medium normal-case tracking-normal text-slate-400">Optional</span> : null}
+          {trailing ? <span>{trailing}</span> : optional ? <span className="font-medium normal-case tracking-normal text-slate-400">Không bắt buộc</span> : null}
         </span>
       </label>
       <div className="relative mt-1.5">
@@ -77,7 +77,7 @@ export function PasswordField(props: PasswordFieldProps) {
         <button
           type="button"
           className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none"
-          aria-label={visible ? `Hide ${props.label}` : `Show ${props.label}`}
+          aria-label={visible ? `Ẩn ${props.label}` : `Hiện ${props.label}`}
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
           disabled={props.disabled}

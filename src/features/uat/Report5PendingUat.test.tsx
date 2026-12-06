@@ -90,17 +90,17 @@ describe('Report 5 Pending UAT — Web FE Verification', () => {
 
     expect(await screen.findByText('TM-2026-0042')).toBeTruthy();
     expect(screen.getByText('Ba Na Hills Sunset Tour')).toBeTruthy();
-    expect(screen.getByText('2 evidence file(s)')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe(
+    expect(screen.getByText('2 tệp bằng chứng')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Xem' }).getAttribute('href')).toBe(
       '/partner/post-trip-complaints/42',
     );
 
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Resolved' } });
+    fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'Resolved' } });
 
     await waitFor(() => {
       expect(mockedFetch).toHaveBeenLastCalledWith(1, 'Resolved', expect.any(AbortSignal));
     });
-    expect(await screen.findByText('No complaints found.')).toBeTruthy();
+    expect(await screen.findByText('Không có khiếu nại nào.')).toBeTruthy();
   });
 
   it('UC-69 F4-TC9: OperatorComplaintListScreen shows error alert and recovers on Retry', async () => {
@@ -117,9 +117,9 @@ describe('Report 5 Pending UAT — Web FE Verification', () => {
     render(<OperatorComplaintListScreen />);
 
     expect(await screen.findByText('Service temporarily unavailable')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
 
-    expect(await screen.findByText('No complaints found.')).toBeTruthy();
+    expect(await screen.findByText('Không có khiếu nại nào.')).toBeTruthy();
     expect(mockedFetch).toHaveBeenCalledTimes(2);
   });
 

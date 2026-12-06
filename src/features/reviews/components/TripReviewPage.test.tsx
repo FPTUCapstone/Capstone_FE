@@ -128,12 +128,12 @@ describe('TripReviewPage Eligibility (REVIEW-1, CR-09)', () => {
           name: new RegExp(tripReviewEn.actions.submitReview, 'i'),
         })
       ).toBeDefined();
-      expect(screen.getByRole('navigation', { name: 'Public navigation' })).toBeDefined();
-      expect(screen.getByRole('link', { name: 'Explore' })).toBeDefined();
-      expect(screen.getByRole('link', { name: 'Destinations' })).toBeDefined();
-      expect(screen.getByRole('link', { name: 'Smart Itinerary' })).toBeDefined();
-      expect(screen.queryByRole('link', { name: 'Weather Rerouting' })).toBeNull();
-      expect(screen.getByRole('link', { name: 'Local Tours' })).toBeDefined();
+      expect(screen.getByRole('navigation', { name: 'Điều hướng công khai' })).toBeDefined();
+      expect(screen.getByRole('link', { name: 'Khám phá' })).toBeDefined();
+      expect(screen.getByRole('link', { name: 'Điểm đến' })).toBeDefined();
+      expect(screen.getByRole('link', { name: 'Lập lịch trình' })).toBeDefined();
+      expect(screen.queryByRole('link', { name: 'Cứu nguy thời tiết' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Tour du lịch' })).toBeDefined();
     });
   });
 
