@@ -250,3 +250,24 @@ export function formatDateTimeVietnam(isoDateString?: string | null): string {
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
   return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
+
+const TOUR_CATEGORY_VI_LABELS: Record<string, string> = {
+  BEACH_ISLAND: 'Biển & Đảo',
+  'Beach & Island': 'Biển & Đảo',
+  CITY_HIGHLIGHTS: 'Điểm nhấn thành phố',
+  'City Highlights': 'Điểm nhấn thành phố',
+  CULTURE_HERITAGE: 'Văn hóa & Di sản',
+  'Culture & Heritage': 'Văn hóa & Di sản',
+  FAMILY_FUN: 'Gia đình & Giải trí',
+  'Family Fun': 'Gia đình & Giải trí',
+  FOOD_CULINARY: 'Ẩm thực bản địa',
+  'Food & Culinary': 'Ẩm thực bản địa',
+  NATURE_ADVENTURE: 'Thiên nhiên & Khám phá',
+  'Nature & Adventure': 'Thiên nhiên & Khám phá',
+};
+
+export function localizeTourCategory(value: string, locale: 'vi' | 'en' = 'vi'): string {
+  if (locale !== 'vi') return value;
+  const trimmed = value.trim();
+  return TOUR_CATEGORY_VI_LABELS[trimmed] ?? value;
+}

@@ -276,7 +276,7 @@ export function CommissionReconciliationView({ preview = false }: { preview?: bo
           </div>
 
           {/* Status Filter */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-3">
             <AccessibleSelect
               label={hotelProviderVi.w106.filters.statusLabel}
               options={statusOptions}
@@ -286,7 +286,7 @@ export function CommissionReconciliationView({ preview = false }: { preview?: bo
           </div>
 
           {/* Reference Keyword Search */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <label htmlFor="w106-ref-search" className="block text-xs font-semibold text-[#1C2928] mb-1">
               {hotelProviderVi.w106.filters.referenceLabel}
             </label>
@@ -349,29 +349,29 @@ export function CommissionReconciliationView({ preview = false }: { preview?: bo
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#F7F5EF] border-b border-[#DCE2DD] text-[#5B6E69] font-semibold uppercase tracking-wider text-[11px]">
-                  <th scope="col" className="py-3 px-4 min-w-[200px]">
+                <tr className="bg-[#F7F5EF] border-b border-[#DCE2DD] text-[#5B6E69] font-semibold uppercase tracking-wide text-[10.5px]">
+                  <th scope="col" className="py-2.5 px-2.5 xl:px-3 leading-tight min-w-[135px] xl:min-w-[155px]">
                     {hotelProviderVi.w106.tableHeaders.provider}
                   </th>
-                  <th scope="col" className="py-3 px-3.5 w-[90px] whitespace-nowrap">
+                  <th scope="col" className="py-2.5 px-1.5 xl:px-2 leading-tight whitespace-nowrap">
                     {hotelProviderVi.w106.tableHeaders.period}
                   </th>
-                  <th scope="col" className="py-3 px-3.5 w-[140px] text-right whitespace-nowrap">
+                  <th scope="col" className="py-2.5 px-1.5 xl:px-2 leading-tight text-right">
                     {hotelProviderVi.w106.tableHeaders.commissionAmount}
                   </th>
-                  <th scope="col" className="py-3 px-3.5 w-[110px] whitespace-nowrap">
+                  <th scope="col" className="py-2.5 px-1.5 xl:px-2 leading-tight">
                     {hotelProviderVi.w106.tableHeaders.dueDate}
                   </th>
-                  <th scope="col" className="py-3 px-3.5 w-[140px]">
+                  <th scope="col" className="py-2.5 px-1.5 xl:px-2 leading-tight">
                     {hotelProviderVi.w106.tableHeaders.status}
                   </th>
-                  <th scope="col" className="py-3 px-3.5 min-w-[170px]">
+                  <th scope="col" className="py-2.5 px-1.5 xl:px-2 leading-tight">
                     {hotelProviderVi.w106.tableHeaders.bankReference}
                   </th>
-                  <th scope="col" className="py-3 px-3.5 w-[130px] whitespace-nowrap">
+                  <th scope="col" className="py-2.5 px-1.5 xl:px-2 leading-tight">
                     {hotelProviderVi.w106.tableHeaders.reportedAt}
                   </th>
-                  <th scope="col" className="py-3 px-4 w-[160px] text-right">
+                  <th scope="col" className="py-2.5 px-2.5 xl:px-3 leading-tight text-right whitespace-nowrap">
                     {hotelProviderVi.w106.tableHeaders.action}
                   </th>
                 </tr>
@@ -383,45 +383,45 @@ export function CommissionReconciliationView({ preview = false }: { preview?: bo
                   return (
                     <tr key={item.id} className="hover:bg-[#F7F5EF]/70 transition-colors">
                       {/* Provider Name */}
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-[#1C2928]">{item.providerName}</div>
+                      <td className="py-3 px-2.5 xl:px-3">
+                        <div className="font-bold text-[#1C2928] leading-snug">{item.providerName}</div>
                         <div className="text-[10px] font-mono text-[#5B6E69]">{item.statementCode}</div>
                       </td>
 
                       {/* Period */}
-                      <td className="py-3 px-3.5 font-semibold text-[#174B4A] whitespace-nowrap">
+                      <td className="py-3 px-1.5 xl:px-2 font-semibold text-[#174B4A] whitespace-nowrap tabular-nums">
                         {item.period}
                       </td>
 
                       {/* Commission Amount */}
-                      <td className="py-3 px-3.5 text-right tabular-nums font-mono font-bold text-[#174B4A] whitespace-nowrap">
+                      <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums font-mono font-bold text-[#174B4A] whitespace-nowrap">
                         {formatVnd(item.commissionAmount)}
                       </td>
 
                       {/* Due Date */}
-                      <td className="py-3 px-3.5 whitespace-nowrap text-[#5B6E69]">
+                      <td className="py-3 px-1.5 xl:px-2 whitespace-nowrap tabular-nums text-[#5B6E69]">
                         {item.commissionAmount === 0 ? '—' : formatDate(item.dueDate)}
                       </td>
 
                       {/* Status */}
-                      <td className="py-3 px-3.5">
+                      <td className="py-3 px-1.5 xl:px-2 whitespace-nowrap">
                         {item.commissionAmount === 0
                           ? <span className="text-xs font-medium text-brand-textSecondary">{hotelProviderVi.w106.noPaymentDue}</span>
                           : <StatusBadge status={item.status} size="sm" />}
                       </td>
 
                       {/* Bank Reference */}
-                      <td className="py-3 px-3.5 font-mono font-bold">
+                      <td className="py-3 px-1.5 xl:px-2 font-mono font-bold">
                         {item.bankReference ? (
                           <>
                             <span
-                              className="break-all rounded bg-brand-lightTeal px-2 py-0.5 text-brand-textPrimary"
+                              className="inline-block whitespace-nowrap rounded bg-brand-lightTeal px-2 py-0.5 text-[11px] text-brand-textPrimary"
                               title={item.verifiedBankReference ? hotelProviderVi.w106.verifiedReference : undefined}
                             >
                               {item.bankReference}
                             </span>
                             {item.verifiedBankReference && item.reportedBankReference && item.reportedBankReference !== item.verifiedBankReference && (
-                              <span className="mt-1 block break-all font-sans text-xs font-normal text-brand-textSecondary">
+                              <span className="mt-1 block break-all font-sans text-[11px] font-normal text-brand-textSecondary">
                                 {hotelProviderVi.w106.reportedReference}: {item.reportedBankReference}
                               </span>
                             )}
@@ -434,13 +434,13 @@ export function CommissionReconciliationView({ preview = false }: { preview?: bo
                       </td>
 
                       {/* Reported At */}
-                      <td className="py-3 px-3.5 text-[#5B6E69] text-[11px] whitespace-nowrap">
+                      <td className="py-3 px-1.5 xl:px-2 text-[#5B6E69] text-[11px] tabular-nums leading-snug">
                         {formatDateTime(item.reportedAt)}
                       </td>
 
                       {/* Action */}
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="py-3 px-2.5 xl:px-3 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => setInspectStatement(item)}
@@ -455,9 +455,9 @@ export function CommissionReconciliationView({ preview = false }: { preview?: bo
                             <button
                               type="button"
                               onClick={() => handleOpenReceiptModal(item)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0E9F6E] hover:bg-[#065F46] text-white text-xs font-semibold rounded-lg transition-colors shadow-2xs cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0E9F6E] hover:bg-[#065F46] text-white text-[11.5px] font-semibold rounded-lg transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
                             >
-                              <span className="material-symbols-outlined text-[15px]">task_alt</span>
+                              <span className="material-symbols-outlined text-[14px]">task_alt</span>
                               <span>{hotelProviderVi.w106.recordReceiptButton}</span>
                             </button>
                           ) : isPaid ? (

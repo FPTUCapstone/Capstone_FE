@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import type { TourCategoryDto, TourSearchState } from '../types/tour';
-import { validateTourFilters } from '../utils/tourQuery';
+import { localizeTourCategory, validateTourFilters } from '../utils/tourQuery';
 import { publicSearchCopy, searchValidationCopy, type SearchLocale } from '../resources/publicSearch';
 import { TourPriceRangeSlider } from './TourPriceRangeSlider';
 
@@ -15,6 +15,13 @@ interface Props {
   onApply: (state: TourSearchState) => void;
   onReset: (state: TourSearchState) => void;
   className?: string;
+}
+
+function localizedCategoryName(cat: TourCategoryDto, locale: SearchLocale): string {
+  if (locale !== 'vi') return cat.name;
+  const byCode = localizeTourCategory(cat.code, locale);
+  if (byCode !== cat.code) return byCode;
+  return localizeTourCategory(cat.name, locale);
 }
 
 const inputControl =
@@ -276,7 +283,7 @@ export function PublicTourFilterBar({
             <option value="">{copy.allCategories}</option>
             {categories.map((cat) => (
               <option key={cat.categoryId} value={cat.code}>
-                {cat.name}
+                {localizedCategoryName(cat, locale)}
               </option>
             ))}
           </select>

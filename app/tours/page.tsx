@@ -16,7 +16,7 @@ export default function ToursPage() {
     <PageTransition>
       <Suspense
         fallback={
-          <main className="mx-auto min-h-screen max-w-7xl bg-[#f8fafc] px-4 py-12 sm:px-6 lg:px-8" lang="vi">
+          <main className="mx-auto min-h-screen max-w-7xl bg-[#F7F5EF] px-4 py-12 sm:px-6 lg:px-8" lang="vi">
             <div className="mb-8">
               <div className="h-4 w-40 rounded-full bg-slate-200 mb-3" />
               <div className="h-10 w-96 rounded-xl bg-slate-200 mb-2" />

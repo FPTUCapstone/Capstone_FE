@@ -185,37 +185,44 @@ export function OperatorRegistrationForm() {
         <fieldset className="mt-8 border-0 p-0">
           <legend className="text-xl font-extrabold text-[#1C2928]">1. Thông tin tài khoản</legend>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <TextField label="Địa chỉ Email" name="email" type="email" autoComplete="email" value={values.email} disabled={loading || retryLocked} error={errors.email} onChange={(event) => update('email', event.target.value)} />
-            <div className="hidden sm:block" />
+            <div className="sm:col-span-2">
+              <TextField label="Địa chỉ Email" name="email" type="email" autoComplete="email" value={values.email} disabled={loading || retryLocked} error={errors.email} onChange={(event) => update('email', event.target.value)} />
+            </div>
             <PasswordField label="Mật khẩu" name="password" autoComplete="new-password" value={values.password} disabled={loading || retryLocked} error={errors.password} help="Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt." onChange={(event) => update('password', event.target.value)} />
             <PasswordField label="Xác nhận mật khẩu" name="confirmPassword" autoComplete="new-password" value={values.confirmPassword} disabled={loading || retryLocked} error={errors.confirmPassword} onChange={(event) => update('confirmPassword', event.target.value)} />
           </div>
         </fieldset>
-        <fieldset className="mt-8 border-0 border-t border-[#DCE2DD] p-0 pt-8">
-          <legend className="text-xl font-extrabold text-[#1C2928]">2. Thông tin doanh nghiệp</legend>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <TextField label="Tên doanh nghiệp" name="companyName" value={values.companyName} disabled={loading || retryLocked} error={errors.companyName} onChange={(event) => update('companyName', event.target.value)} />
-            <TextField label="Số giấy phép kinh doanh" name="licenceNumber" value={values.licenceNumber} disabled={loading || retryLocked} error={errors.licenceNumber} help="Ví dụ: 79-0123/2026/TCDL-GPLHQT hoặc 01-0456/2025/SDL-GPLHND." onChange={(event) => update('licenceNumber', event.target.value)} />
-            <TextField label="Mã số thuế" name="taxCode" value={values.taxCode} disabled={loading || retryLocked} error={errors.taxCode} help="10 chữ số, hoặc 10 chữ số-3 chữ số với chi nhánh (ví dụ: 0315678901-001)." onChange={(event) => update('taxCode', event.target.value)} />
-            <TextField label="Địa chỉ doanh nghiệp" name="businessAddress" optional autoComplete="street-address" value={values.businessAddress} disabled={loading || retryLocked} error={errors.businessAddress} onChange={(event) => update('businessAddress', event.target.value)} />
-          </div>
-        </fieldset>
-        <fieldset className="mt-8 border-0 border-t border-[#DCE2DD] p-0 pt-8">
-          <legend className="text-xl font-extrabold text-[#1C2928]">3. Thông tin liên hệ</legend>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <TextField label="Người liên hệ" name="contactPerson" autoComplete="name" value={values.contactPerson} disabled={loading || retryLocked} error={errors.contactPerson} onChange={(event) => update('contactPerson', event.target.value)} />
-            <TextField label="Số điện thoại liên hệ" name="contactPhone" optional type="tel" autoComplete="tel" value={values.contactPhone} disabled={loading || retryLocked} error={errors.contactPhone} onChange={(event) => update('contactPhone', event.target.value)} />
-          </div>
-        </fieldset>
-        <fieldset className="mt-8 border-0 border-t border-[#DCE2DD] p-0 pt-8">
-          <legend className="text-xl font-extrabold text-[#1C2928]">4. Giấy tờ doanh nghiệp</legend>
-          <label htmlFor="businessLicenseDocument" className="mt-5 block text-sm font-bold text-[#103B39]">Giấy phép kinh doanh (bắt buộc; PDF, JPG, PNG; tối đa 5 MB)</label>
-          <input id="businessLicenseDocument" type="file" name="businessLicenseDocument" accept=".pdf,.jpg,.jpeg,.png" disabled={loading || retryLocked} aria-invalid={Boolean(errors.businessLicenseDocument)} className={fieldClassName} onChange={(event) => setLicence(event.target.files?.[0] ?? null)} />
-          {errors.businessLicenseDocument && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{errors.businessLicenseDocument}</p>}
-          <label htmlFor="supportingDocuments" className="mt-5 block text-sm font-bold text-[#103B39]">Giấy tờ bổ sung (không bắt buộc; tối đa 5 tệp)</label>
-          <input id="supportingDocuments" type="file" name="supportingDocuments" multiple accept=".pdf,.jpg,.jpeg,.png" disabled={loading || retryLocked} aria-invalid={Boolean(errors.supportingDocuments)} className={fieldClassName} onChange={(event) => setSupporting(Array.from(event.target.files ?? []))} />
-          {errors.supportingDocuments && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{errors.supportingDocuments}</p>}
-        </fieldset>
+        <div className="mt-8 border-t border-[#DCE2DD] pt-8">
+          <fieldset className="border-0 p-0">
+            <legend className="text-xl font-extrabold text-[#1C2928]">2. Thông tin doanh nghiệp</legend>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              <TextField label="Tên doanh nghiệp" name="companyName" value={values.companyName} disabled={loading || retryLocked} error={errors.companyName} onChange={(event) => update('companyName', event.target.value)} />
+              <TextField label="Số giấy phép kinh doanh" name="licenceNumber" value={values.licenceNumber} disabled={loading || retryLocked} error={errors.licenceNumber} help="Ví dụ: 79-0123/2026/TCDL-GPLHQT hoặc 01-0456/2025/SDL-GPLHND." onChange={(event) => update('licenceNumber', event.target.value)} />
+              <TextField label="Mã số thuế" name="taxCode" value={values.taxCode} disabled={loading || retryLocked} error={errors.taxCode} help="10 chữ số, hoặc 10 chữ số-3 chữ số với chi nhánh (ví dụ: 0315678901-001)." onChange={(event) => update('taxCode', event.target.value)} />
+              <TextField label="Địa chỉ doanh nghiệp" name="businessAddress" optional autoComplete="street-address" value={values.businessAddress} disabled={loading || retryLocked} error={errors.businessAddress} onChange={(event) => update('businessAddress', event.target.value)} />
+            </div>
+          </fieldset>
+        </div>
+        <div className="mt-8 border-t border-[#DCE2DD] pt-8">
+          <fieldset className="border-0 p-0">
+            <legend className="text-xl font-extrabold text-[#1C2928]">3. Thông tin liên hệ</legend>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              <TextField label="Người liên hệ" name="contactPerson" autoComplete="name" value={values.contactPerson} disabled={loading || retryLocked} error={errors.contactPerson} onChange={(event) => update('contactPerson', event.target.value)} />
+              <TextField label="Số điện thoại liên hệ" name="contactPhone" optional type="tel" autoComplete="tel" value={values.contactPhone} disabled={loading || retryLocked} error={errors.contactPhone} onChange={(event) => update('contactPhone', event.target.value)} />
+            </div>
+          </fieldset>
+        </div>
+        <div className="mt-8 border-t border-[#DCE2DD] pt-8">
+          <fieldset className="border-0 p-0">
+            <legend className="text-xl font-extrabold text-[#1C2928]">4. Giấy tờ doanh nghiệp</legend>
+            <label htmlFor="businessLicenseDocument" className="mt-5 block text-sm font-bold text-[#103B39]">Giấy phép kinh doanh (bắt buộc; PDF, JPG, PNG; tối đa 5 MB)</label>
+            <input id="businessLicenseDocument" type="file" name="businessLicenseDocument" accept=".pdf,.jpg,.jpeg,.png" disabled={loading || retryLocked} aria-invalid={Boolean(errors.businessLicenseDocument)} className={fieldClassName} onChange={(event) => setLicence(event.target.files?.[0] ?? null)} />
+            {errors.businessLicenseDocument && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{errors.businessLicenseDocument}</p>}
+            <label htmlFor="supportingDocuments" className="mt-5 block text-sm font-bold text-[#103B39]">Giấy tờ bổ sung (không bắt buộc; tối đa 5 tệp)</label>
+            <input id="supportingDocuments" type="file" name="supportingDocuments" multiple accept=".pdf,.jpg,.jpeg,.png" disabled={loading || retryLocked} aria-invalid={Boolean(errors.supportingDocuments)} className={fieldClassName} onChange={(event) => setSupporting(Array.from(event.target.files ?? []))} />
+            {errors.supportingDocuments && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{errors.supportingDocuments}</p>}
+          </fieldset>
+        </div>
         <div className="mt-8 border-t border-[#DCE2DD] pt-8">
           <CheckboxField name="agreements" checked={agreements} disabled={loading || retryLocked} error={errors.agreements} onChange={(event) => setAgreements(event.target.checked)}>
             Tôi đồng ý với Điều khoản dịch vụ, Chính sách bảo mật và Thỏa thuận đối tác.

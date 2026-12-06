@@ -325,10 +325,10 @@ export function CommissionStatementsView() {
         </div>
       </div>
 
-      {/* 58 / 42 Master-Detail Layout */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {/* Left: Statement Ledger Table (7 cols) */}
-        <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-xs lg:col-span-7">
+      {/* 58 / 42 Master-Detail Layout (side-by-side on xl >= 1280px so tables never clip) */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        {/* Left: Statement Ledger Table (7 cols on xl+) */}
+        <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-xs xl:col-span-7">
           <div className="flex items-center justify-between border-b border-[#E8ECE9] px-5 py-4">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#1C2928]">
               <span className="material-symbols-outlined text-[19px] text-[#174B4A]" aria-hidden="true">
@@ -359,23 +359,23 @@ export function CommissionStatementsView() {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-[10.5px] font-bold uppercase tracking-wider text-[#5B6E69]">
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3">
+                  <tr className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-[10px] font-bold uppercase tracking-wide text-[#5B6E69]">
+                    <th scope="col" className="px-2.5 py-2.5 leading-tight">
                       {res.w105.tableHeaders.period}
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-center">
+                    <th scope="col" className="px-2 py-2.5 text-center leading-tight">
                       {res.w105.tableHeaders.completedCount}
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                    <th scope="col" className="px-2 py-2.5 text-right leading-tight">
                       {res.w105.tableHeaders.totalRevenue}
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">
+                    <th scope="col" className="px-2 py-2.5 text-right leading-tight">
                       {res.w105.tableHeaders.commissionAmount}
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2.5 py-3">
+                    <th scope="col" className="px-2 py-2.5 leading-tight">
                       {res.w105.tableHeaders.dueDate}
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3 text-right">
+                    <th scope="col" className="px-2.5 py-2.5 text-right leading-tight">
                       {res.w105.tableHeaders.status}
                     </th>
                   </tr>
@@ -393,22 +393,22 @@ export function CommissionStatementsView() {
                             : 'hover:bg-[#F7F5EF]/70'
                         }`}
                       >
-                        <td className="whitespace-nowrap px-3.5 py-3.5 font-bold text-[#174B4A]">
+                        <td className="whitespace-nowrap px-2.5 py-3 text-[11.5px] font-bold text-[#174B4A]">
                           {ui.periodPrefix} {stmt.period}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3.5 text-center">
-                          <span className="inline-flex items-center rounded-md border border-[#DCE2DD] bg-[#F1F4F1] px-2 py-0.5 font-bold text-[#1C2928]">
+                        <td className="whitespace-nowrap px-2 py-3 text-center">
+                          <span className="inline-flex items-center rounded-md border border-[#DCE2DD] bg-[#F1F4F1] px-1.5 py-0.5 text-[11px] font-bold text-[#1C2928]">
                             {stmt.completedCount}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3.5 text-right font-mono text-[#1C2928]">
+                        <td className="whitespace-nowrap px-2 py-3 text-right font-mono text-[11.5px] tabular-nums text-[#1C2928]">
                           {formatVnd(stmt.totalRevenue)}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3.5 text-right font-mono font-extrabold text-[#174B4A]">
+                        <td className="whitespace-nowrap px-2 py-3 text-right font-mono text-[11.5px] font-extrabold tabular-nums text-[#174B4A]">
                           {formatVnd(stmt.commissionAmount)}
                         </td>
                         <td
-                          className={`whitespace-nowrap px-2.5 py-3.5 tabular-nums ${
+                          className={`whitespace-nowrap px-2 py-3 text-[11.5px] tabular-nums ${
                             stmt.status === 'Overdue'
                               ? 'font-bold text-[#B91C1C]'
                               : 'text-[#5B6E69]'
@@ -416,9 +416,9 @@ export function CommissionStatementsView() {
                         >
                           {stmt.commissionAmount === 0 ? '—' : formatDate(stmt.dueDate)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-right">
+                        <td className="whitespace-nowrap px-2.5 py-3 text-right">
                           {stmt.commissionAmount === 0
-                            ? <span className="text-xs font-medium text-brand-textSecondary">{res.w105.noPaymentDue}</span>
+                            ? <span className="text-[11px] font-medium text-brand-textSecondary">{res.w105.noPaymentDue}</span>
                             : <StatusBadge status={stmt.status} locale={locale} size="sm" />}
                         </td>
                       </tr>
@@ -430,8 +430,8 @@ export function CommissionStatementsView() {
           )}
         </div>
 
-        {/* Right: Selected Statement Details & Wire Reporting Drawer (5 cols) */}
-        <div className="space-y-4 lg:sticky lg:top-22 lg:col-span-5">
+        {/* Right: Selected Statement Details & Wire Reporting Drawer (5 cols on xl+) */}
+        <div className="space-y-4 xl:sticky xl:top-22 xl:col-span-5">
           {selectedStatement ? (
             <div className="space-y-5 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs">
               {/* Summary Card */}
@@ -491,20 +491,20 @@ export function CommissionStatementsView() {
                     <span>{res.w105.detailDrawer.breakdownSectionTitle}</span>
                   </h4>
 
-                  <div className="max-h-44 overflow-y-auto rounded-xl border border-[#E8ECE9]">
+                  <div className="max-h-48 overflow-y-auto overflow-x-auto rounded-xl border border-[#E8ECE9]">
                     <table className="w-full border-collapse text-left text-[11px]">
                       <thead className="sticky top-0 border-b border-[#E8ECE9] bg-[#F7F5EF] font-bold text-[#5B6E69]">
                         <tr>
-                          <th scope="col" className="px-2.5 py-2">
+                          <th scope="col" className="px-2 py-2 leading-tight">
                             {ui.breakdownCode}
                           </th>
-                          <th scope="col" className="px-2 py-2">
+                          <th scope="col" className="px-1.5 py-2 leading-tight">
                             {ui.breakdownGuest}
                           </th>
-                          <th scope="col" className="px-2 py-2 text-right">
+                          <th scope="col" className="px-1.5 py-2 text-right leading-tight">
                             {ui.breakdownRev}
                           </th>
-                          <th scope="col" className="px-2.5 py-2 text-right">
+                          <th scope="col" className="px-2 py-2 text-right leading-tight">
                             {ui.breakdownComm}
                           </th>
                         </tr>
@@ -512,14 +512,16 @@ export function CommissionStatementsView() {
                       <tbody className="divide-y divide-[#EDF1EE] text-[#1C2928]">
                         {selectedStatement.breakdown.map((row) => (
                           <tr key={row.id}>
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono font-bold text-[#174B4A]">
+                            <td className="whitespace-nowrap px-2 py-2 font-mono text-[10.5px] font-bold text-[#174B4A]">
                               {row.bookingCode}
                             </td>
-                            <td className="max-w-[100px] truncate px-2 py-2">{row.guestName}</td>
-                            <td className="whitespace-nowrap px-2 py-2 text-right font-mono">
+                            <td className="max-w-[82px] truncate px-1.5 py-2 text-[11px]" title={row.guestName}>
+                              {row.guestName}
+                            </td>
+                            <td className="whitespace-nowrap px-1.5 py-2 text-right font-mono text-[10.5px] tabular-nums">
                               {formatVnd(row.actualAmount)}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono font-bold text-[#174B4A]">
+                            <td className="whitespace-nowrap px-2 py-2 text-right font-mono text-[10.5px] font-bold tabular-nums text-[#174B4A]">
                               {formatVnd(row.commissionAmount)}
                             </td>
                           </tr>

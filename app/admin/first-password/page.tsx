@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { verifyAdminSessionFromCookies } from '@/lib/server/adminSession';
 import { FirstPasswordView } from '@/features/auth/session/FirstPasswordView';
 
-export const metadata = { title: 'Change Temporary Password | TripMate Administration' };
+export const metadata = { title: 'Đổi mật khẩu tạm thời — Quản trị' };
 export default async function AdminFirstPasswordPage() {
   const session = verifyAdminSessionFromCookies(await cookies());
   if (!session) redirect('/admin/login');

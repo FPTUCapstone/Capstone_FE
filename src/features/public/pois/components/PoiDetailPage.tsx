@@ -286,10 +286,12 @@ interface InfoCardProps {
 
 function InfoCard({ eyebrow, value, detail }: InfoCardProps) {
   return (
-    <article className="rounded-[20px] bg-[#f0f4f5] p-5">
-      <p className="text-xs font-black uppercase tracking-[.11em] text-[#103B39]">{eyebrow}</p>
-      <p className="mt-2 text-lg font-black text-[#1C2928]">{value}</p>
-      <p className="mt-2 text-xs leading-relaxed text-[#66747b]">{detail}</p>
+    <article className="flex flex-col justify-between rounded-[20px] border border-[#DCE2DD]/70 bg-[#f0f4f5] p-5">
+      <div>
+        <p className="text-[11px] font-black uppercase tracking-[.1em] text-[#103B39]">{eyebrow}</p>
+        <p className="mt-2 text-base font-black leading-snug text-[#1C2928] sm:text-[17px]">{value}</p>
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-[#5B6E69]">{detail}</p>
     </article>
   );
 }
