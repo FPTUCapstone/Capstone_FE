@@ -119,7 +119,7 @@ export function AcknowledgeReviewForm({
           Ghi chú xác nhận nội bộ
         </label>
         <p id="immediate-instructions-help" className="mb-1.5 text-[11px] text-[#5B6E69]">
-          Ghi chú này chỉ lưu cho đơn vị điều hành, không gửi cho du khách. Chỉ dẫn an toàn cho du khách được nhập khi hủy hoặc dừng tour.
+          Ghi chú này chỉ lưu cho đơn vị tổ chức tour, không gửi cho du khách. Chỉ dẫn an toàn cho du khách được nhập khi hủy hoặc dừng tour.
         </p>
         <textarea
           id="immediate-instructions"

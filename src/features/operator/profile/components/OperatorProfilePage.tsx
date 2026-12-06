@@ -79,7 +79,7 @@ export function OperatorProfilePage() {
           badge={
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
               <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              Đang hoạt động (Approved)
+              Đang hoạt động
             </span>
           }
         />

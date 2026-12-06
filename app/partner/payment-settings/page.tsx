@@ -4,7 +4,7 @@ import { PartnerWorkspaceLayout } from '@/features/operator/common/components/Pa
 import { PageContentContainer } from '@/features/operator/common/components/PageContentContainer';
 import { PaymentSettingsScreen } from '@/features/operator/payment-settings/PaymentSettingsScreen';
 
-export const metadata: Metadata = { title: 'Kết nối thanh toán payOS | TripMate' };
+export const metadata: Metadata = { title: 'Kết nối thanh toán payOS' };
 export default function PaymentSettingsPage() {
   return <PartnerRouteGuard route="paymentSettings"><PartnerWorkspaceLayout activeTab="paymentSettings"><PageContentContainer><PaymentSettingsScreen /></PageContentContainer></PartnerWorkspaceLayout></PartnerRouteGuard>;
 }

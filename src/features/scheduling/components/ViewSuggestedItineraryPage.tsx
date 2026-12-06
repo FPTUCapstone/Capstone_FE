@@ -896,7 +896,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                         className="flex flex-col items-center justify-center rounded-xl border border-amber-200 bg-[#FEF3E2]/70 p-6 text-center"
                       >
                         <h4 className="text-sm font-bold text-[#1C2928]">
-                          Chưa cấu hình Mapbox Access Token
+                          Chưa cấu hình khóa bản đồ Mapbox
                         </h4>
                         <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#5B6E69]">
                           Bản đồ địa lý tương tác cần biến môi trường{' '}
@@ -1351,7 +1351,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
       <footer className="mt-14 border-t border-[#DCE2DD] bg-[#F7F5EF] py-6 text-center text-xs text-[#5B6E69]">
         <div className="mx-auto max-w-7xl px-4">
-          <p>© 2026 TripMate AI Travel Planner. Nền tảng du lịch thông minh Việt Nam.</p>
+          <p>© 2026 TripMate. Nền tảng du lịch thông minh Việt Nam.</p>
         </div>
       </footer>
     </div>

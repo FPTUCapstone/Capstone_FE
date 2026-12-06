@@ -212,7 +212,7 @@ export function PublicFooter() {
                       </h4>
                     </div>
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      Bạn muốn đăng ký làm Đơn vị điều hành tour? Hồ sơ đối tác sử dụng tài khoản doanh nghiệp riêng biệt với tài khoản Du khách.
+                      Bạn muốn đăng ký làm Đơn vị tổ chức tour? Hồ sơ đối tác sử dụng tài khoản doanh nghiệp riêng biệt với tài khoản Du khách.
                     </p>
                   </div>
 

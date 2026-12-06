@@ -5,7 +5,7 @@ import { CommercialServiceDetailBooking } from '@/features/commercial-services/C
 import { positiveId } from '@/features/stays/stayApi';
 
 export const metadata: Metadata = {
-  title: 'Chi tiết & Gửi yêu cầu dịch vụ | TripMate',
+  title: 'Chi tiết & Gửi yêu cầu dịch vụ',
   description: 'Xem thông tin chi tiết, khung giờ trống và gửi yêu cầu thuê xe hoặc đặt bàn nhà hàng.',
 };
 

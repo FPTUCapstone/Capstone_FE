@@ -325,7 +325,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
             <p className="mt-1 text-[11px] text-[#5B6E69]">
               {tour.allowDeposit && tour.depositPercent && tour.balanceDueDaysBeforeDeparture
                 ? `Hỗ trợ đặt cọc ${tour.depositPercent}%`
-                : 'Thanh toán bảo chứng Escrow'}
+                : 'Thanh toán ký quỹ an toàn'}
             </p>
           </div>
 
@@ -623,7 +623,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
               </div>
             ) : (
               <div className="rounded-2xl border border-[#DCE2DD]/80 bg-[#FBF9F4] p-6 text-center text-xs text-[#5B6E69]">
-                Chưa có đánh giá nào cho tour này (MSG128). Hãy là người đầu tiên trải nghiệm!
+                Chưa có đánh giá nào cho tour này. Hãy là người đầu tiên trải nghiệm!
               </div>
             )}
           </section>

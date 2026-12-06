@@ -1395,7 +1395,7 @@ export function CreateSchedulingRequestForm({
                     <div className="relative z-10 max-w-xs rounded-2xl border border-[#DCE2DD] bg-white/95 px-4 py-3.5 shadow-xs backdrop-blur-xs">
                       <p className="text-xs font-bold text-[#1C2928]">
                         {!mapboxToken
-                          ? 'Bản đồ xem trước không khả dụng (chưa có Mapbox token)'
+                          ? 'Bản đồ xem trước không khả dụng (chưa có khóa bản đồ Mapbox)'
                           : !radiusCenter
                             ? 'Chọn điểm xuất phát hoặc khu vực khám phá để kích hoạt bản đồ'
                             : 'Không thể tải bản đồ'}

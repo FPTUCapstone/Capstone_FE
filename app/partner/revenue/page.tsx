@@ -4,7 +4,7 @@ import { PartnerRevenueClient } from '@/features/operator/finance/components/rev
 import { PartnerRouteGuard } from '@/features/operator/access/PartnerRouteGuard';
 
 export const metadata: Metadata = {
-  title: 'Doanh thu & Báo cáo | Đối tác | TripMate',
+  title: 'Doanh thu & Báo cáo | Đối tác',
   description:
     'Theo dõi doanh thu, hoa hồng nền tảng, hoàn tiền và thu nhập thực nhận cho các gói tour.',
 };

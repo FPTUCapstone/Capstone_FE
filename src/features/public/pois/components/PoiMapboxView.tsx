@@ -153,7 +153,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
 
   let staticError: string | null = null;
   if (!isMapboxConfigured) {
-    staticError = 'Chưa cấu hình Mapbox Access Token. Bản đồ địa lý tạm thời không khả dụng.';
+    staticError = 'Chưa cấu hình khóa bản đồ Mapbox. Bản đồ địa lý tạm thời không khả dụng.';
   } else if (!isSupported) {
     staticError = 'Trình duyệt hoặc môi trường hiện tại không hỗ trợ WebGL để hiển thị bản đồ địa lý.';
   }

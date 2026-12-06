@@ -168,13 +168,13 @@ describe('Web Google consent', () => {
   });
   it('requires affirmative consent before opening a popup and can cancel without API calls', () => {
     render(<PublicSignInForm />); fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
-    expect(screen.getByRole('dialog')).toBeDefined(); expect(screen.getByText(/tạo tài khoản Du khách, không phải tài khoản Đơn vị điều hành tour/i)).toBeDefined();
+    expect(screen.getByRole('dialog')).toBeDefined(); expect(screen.getByText(/tạo tài khoản Du khách, không phải tài khoản Đơn vị tổ chức tour/i)).toBeDefined();
     expect(mocks.popup).not.toHaveBeenCalled(); expect(mocks.webGoogleAuth).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Hủy' })); expect(screen.queryByRole('dialog')).toBeNull(); expect(mocks.popup).not.toHaveBeenCalled();
   });
   it('offers legal content and Partner registration without starting Google', () => {
     render(<PublicSignInForm />); fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
-    expect(screen.getByRole('link', { name: 'Đăng ký làm Đơn vị điều hành tour' }).getAttribute('href')).toBe('/partner/register');
+    expect(screen.getByRole('link', { name: 'Đăng ký làm Đơn vị tổ chức tour' }).getAttribute('href')).toBe('/partner/register');
     fireEvent.click(screen.getByRole('link', { name: 'Điều khoản dịch vụ' })); expect(screen.getByText('1. Chấp nhận điều khoản')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại' })); fireEvent.click(screen.getByRole('link', { name: 'Chính sách bảo mật' }));
     expect(screen.getByRole('dialog')).toBeDefined(); expect(mocks.popup).not.toHaveBeenCalled();

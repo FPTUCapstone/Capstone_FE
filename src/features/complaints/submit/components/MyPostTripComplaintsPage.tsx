@@ -16,7 +16,7 @@ function formatDate(value: string): string { return new Intl.DateTimeFormat('vi-
 function responseActionCopy(status: string): string {
   if (status === 'AwaitingStaffReview') return 'Xem kết quả nhân viên xem xét';
   if (status === 'AwaitingStaffEvidence') return 'Xem yêu cầu bổ sung bằng chứng';
-  return status === 'AwaitingTravelerResponse' ? 'Xem đề xuất hoàn tiền' : 'Xem phản hồi của đơn vị điều hành';
+  return status === 'AwaitingTravelerResponse' ? 'Xem đề xuất hoàn tiền' : 'Xem phản hồi của đơn vị tổ chức tour';
 }
 
 export function MyPostTripComplaintsPage() {

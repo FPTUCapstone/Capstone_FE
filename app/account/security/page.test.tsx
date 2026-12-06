@@ -58,7 +58,7 @@ describe('/account/security production route', () => {
   });
 
   it('exports appropriate metadata', () => {
-    expect(metadata.title).toBe('Đổi mật khẩu | TripMate');
+    expect(metadata.title).toBe('Đổi mật khẩu');
   });
 
   it('renders the authenticated page with the production capability available', () => {

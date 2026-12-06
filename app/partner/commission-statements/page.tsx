@@ -4,7 +4,7 @@ import { CommissionStatementsScreen } from "@/features/commission/operator/Commi
 import { PartnerRouteGuard } from "@/features/operator/access/PartnerRouteGuard";
 
 export const metadata: Metadata = {
-  title: "Bảng kê hoa hồng | Đối tác | TripMate",
+  title: "Bảng kê hoa hồng | Đối tác",
 };
 
 export default function PartnerCommissionStatementsPage() {

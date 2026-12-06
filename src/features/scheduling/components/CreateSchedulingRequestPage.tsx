@@ -78,7 +78,7 @@ export function CreateSchedulingRequestPage({ stayPoiId }: { stayPoiId?: number 
 
       <footer className="mt-16 border-t border-[#DCE2DD] bg-white/80 py-8 text-center text-xs text-[#5B6E69]">
         <div className="mx-auto max-w-7xl px-4">
-          <p>© 2026 TripMate AI Travel Planner. Nền tảng du lịch thông minh Việt Nam.</p>
+          <p>© 2026 TripMate. Nền tảng du lịch thông minh Việt Nam.</p>
         </div>
       </footer>
     </div>

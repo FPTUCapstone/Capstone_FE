@@ -2,7 +2,7 @@ import type { ComplaintCategory } from '../types/postTripComplaint';
 
 export const postTripComplaintVi = {
   title: 'Gửi khiếu nại sau chuyến đi',
-  subtitle: 'Hãy cho chúng tôi biết chuyện gì đã xảy ra. TripMate sẽ chuyển khiếu nại của bạn tới đơn vị điều hành tour.',
+  subtitle: 'Hãy cho chúng tôi biết chuyện gì đã xảy ra. TripMate sẽ chuyển khiếu nại của bạn tới đơn vị tổ chức tour.',
   context: { booking: 'Đơn đặt tour', tourEnded: 'Tour kết thúc', deadline: 'Hạn gửi khiếu nại' },
   category: 'Nhóm lý do',
   detail: 'Chi tiết lý do',
@@ -20,7 +20,7 @@ export const postTripComplaintVi = {
   outcomeTitle: 'Không thể xem khiếu nại',
   status: 'Trạng thái',
   submittedAt: 'Đã gửi',
-  responseDeadline: 'Hạn phản hồi của đơn vị điều hành',
+  responseDeadline: 'Hạn phản hồi của đơn vị tổ chức tour',
   evidenceList: 'Bằng chứng đã gửi',
   downloadEvidence: (name: string) => `Tải xuống ${name}`,
   addEvidence: 'Bổ sung bằng chứng (một lần)',
@@ -52,18 +52,18 @@ export const postTripComplaintVi = {
   list: {
     eyebrow: 'Quản lý đặt tour',
     title: 'Khiếu nại sau chuyến đi của tôi',
-    description: 'Xem các khiếu nại đã gửi cho tour đã hoàn thành và phản hồi của đơn vị điều hành.',
+    description: 'Xem các khiếu nại đã gửi cho tour đã hoàn thành và phản hồi của đơn vị tổ chức tour.',
     errorTitle: 'Khiếu nại của bạn',
     emptyTitle: 'Bạn chưa gửi khiếu nại nào sau chuyến đi.',
     emptyHint: 'Nếu có vấn đề với một tour đã hoàn thành, hãy mở đơn đặt tour trong lịch sử chuyến đi để gửi khiếu nại.',
     viewTrips: 'Xem chuyến đi của tôi',
     viewComplaint: 'Xem khiếu nại',
     evidenceCount: (count: number) => `${count} tệp bằng chứng`,
-    dates: (submitted: string, due: string) => `Gửi lúc ${submitted} · Hạn phản hồi của đơn vị điều hành ${due}`,
+    dates: (submitted: string, due: string) => `Gửi lúc ${submitted} · Hạn phản hồi của đơn vị tổ chức tour ${due}`,
   },
   // Same labels as the mobile app (post_trip_complaint_strings.dart).
   statuses: {
-    AwaitingOperatorResponse: 'Chờ đơn vị điều hành phản hồi',
+    AwaitingOperatorResponse: 'Chờ đơn vị tổ chức tour phản hồi',
     AwaitingTravelerResponse: 'Chờ phản hồi của bạn',
     AwaitingOperatorReconsideration: 'Chờ đơn vị tổ chức tour xem xét lại',
     Approved: 'Đã duyệt hoàn tiền',

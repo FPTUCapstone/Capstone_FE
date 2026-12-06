@@ -14,7 +14,7 @@ describe('auth hero compatibility wrappers', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
     expect(container.querySelector('aside')?.className).toBe(classes);
     expect(screen.getByText(description)).not.toBeNull();
-    for (const text of ['TripMate', 'Lịch trình thông minh', 'CSP Engine tối ưu giờ đi', 'Cảnh báo thời tiết', 'Tự động điều chỉnh kế hoạch', 'Đồng hành nhóm', 'Chia sẻ vị trí GPS thời gian thực', '120+', 'Điểm đến nổi bật', '15K+', 'Du khách đang dùng', '4.9★', 'Đánh giá trung bình']) {
+    for (const text of ['TripMate', 'Lịch trình thông minh', 'Thuật toán tối ưu giờ đi', 'Cảnh báo thời tiết', 'Tự động điều chỉnh kế hoạch', 'Đồng hành nhóm', 'Chia sẻ vị trí GPS thời gian thực', '120+', 'Điểm đến nổi bật', '15K+', 'Du khách đang dùng', '4.9★', 'Đánh giá trung bình']) {
       expect(screen.getByText(text)).not.toBeNull();
     }
   });

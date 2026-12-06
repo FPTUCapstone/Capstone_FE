@@ -4,7 +4,7 @@ import { PartnerPayoutClient } from '@/features/operator/finance/components/payo
 import { PartnerRouteGuard } from '@/features/operator/access/PartnerRouteGuard';
 
 export const metadata: Metadata = {
-  title: 'Thanh toán & Đối soát | Đối tác | TripMate',
+  title: 'Thanh toán & Đối soát | Đối tác',
   description:
     'Theo dõi chu kỳ đối soát đã đóng, tài khoản thụ hưởng và lịch sử yêu cầu rút tiền thanh toán.',
 };

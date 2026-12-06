@@ -243,7 +243,7 @@ export function WeatherSafetyReviewDetailPage({
             shield
           </span>
           <span>
-            <strong>Nguyên tắc vận hành:</strong> Thời tiết không tự động thay đổi trạng thái tour. Chỉ đơn vị điều hành mới có quyền quyết định hủy hoặc dừng tour sau khi xem xét tác động.
+            <strong>Nguyên tắc vận hành:</strong> Thời tiết không tự động thay đổi trạng thái tour. Chỉ đơn vị tổ chức tour mới có quyền quyết định hủy hoặc dừng tour sau khi xem xét tác động.
           </span>
         </div>
       </div>

@@ -55,7 +55,7 @@ export function PoiDetailMapboxView({
   if (!validCoordinates) {
     staticError = 'Tọa độ địa lý của địa điểm này chưa hợp lệ hoặc đang cập nhật.';
   } else if (!isMapboxConfigured) {
-    staticError = 'Chưa cấu hình Mapbox Access Token. Bản đồ địa lý tạm thời không khả dụng.';
+    staticError = 'Chưa cấu hình khóa bản đồ Mapbox. Bản đồ địa lý tạm thời không khả dụng.';
   } else if (!isSupported) {
     staticError = 'Trình duyệt hoặc môi trường hiện tại không hỗ trợ WebGL.';
   }

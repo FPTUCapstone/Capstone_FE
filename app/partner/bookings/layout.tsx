@@ -4,7 +4,7 @@ import { BookingRouteGuard } from '@/features/operator/bookings/guards/BookingRo
 import { bookingEn } from '@/features/operator/bookings/resources/en';
 
 export const metadata: Metadata = {
-  title: `${bookingEn.metadata.title} | TripMate`,
+  title: `${bookingEn.metadata.title}`,
   description: bookingEn.metadata.description,
 };
 

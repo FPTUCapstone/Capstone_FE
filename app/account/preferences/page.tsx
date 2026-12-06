@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { TravelPreferencesPage } from '@/features/account/preferences/TravelPreferencesPage';
 
 export const metadata: Metadata = {
-  title: 'Sở thích du lịch | TripMate',
+  title: 'Sở thích du lịch',
   description: 'Tùy chỉnh sở thích du lịch dùng để cá nhân hóa gợi ý và lập lịch trình trên TripMate.',
 };
 

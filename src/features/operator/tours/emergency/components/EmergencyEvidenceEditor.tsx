@@ -171,7 +171,7 @@ export function EmergencyEvidenceEditor({
             <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
               badge
             </span>
-            Đơn vị điều hành cung cấp
+            Đơn vị tổ chức tour cung cấp
           </span>
         )}
       </div>

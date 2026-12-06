@@ -29,14 +29,14 @@ export function GoogleConsentModal({ onCancel, onAgree }: GoogleConsentModalProp
       </h2>
       {content === 'terms' ? <TermsContent /> : content === 'privacy' ? <PrivacyContent /> : (
         <>
-          <p>Nếu email Google của bạn chưa có trên TripMate, tiếp tục sẽ tạo tài khoản Du khách, không phải tài khoản Đơn vị điều hành tour.</p>
+          <p>Nếu email Google của bạn chưa có trên TripMate, tiếp tục sẽ tạo tài khoản Du khách, không phải tài khoản Đơn vị tổ chức tour.</p>
           <p className="mt-3">Khi tiếp tục, bạn đồng ý với{' '}
             <a href="#google-terms" className="font-semibold text-[#103B39] underline" onClick={(event) => { event.preventDefault(); setContent('terms'); }}>Điều khoản dịch vụ</a>{' '}và{' '}
             <a href="#google-privacy" className="font-semibold text-[#103B39] underline" onClick={(event) => { event.preventDefault(); setContent('privacy'); }}>Chính sách bảo mật</a> của chúng tôi.
           </p>
           <div className="mt-5 space-y-3">
             <ActionButton type="button" variant="teal" className="w-full" onClick={onAgree}>Đồng ý và tiếp tục với Google</ActionButton>
-            <Link href={ROUTES.partner.register} onClick={onCancel} className="block py-2 text-center font-semibold text-[#103B39]">Đăng ký làm Đơn vị điều hành tour</Link>
+            <Link href={ROUTES.partner.register} onClick={onCancel} className="block py-2 text-center font-semibold text-[#103B39]">Đăng ký làm Đơn vị tổ chức tour</Link>
           </div>
         </>
       )}

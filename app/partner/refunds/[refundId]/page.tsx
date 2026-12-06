@@ -6,7 +6,7 @@ import { PartnerWorkspaceLayout } from '@/features/operator/common/components/Pa
 import { ConfirmBookingRefundScreen } from '@/features/refunds/operator/ConfirmBookingRefundScreen';
 
 export const metadata: Metadata = {
-  title: 'Xác nhận hoàn tiền đơn đặt tour | TripMate',
+  title: 'Xác nhận hoàn tiền đơn đặt tour',
   description: 'Xác nhận yêu cầu hoàn tiền và báo khoản bạn đã chuyển hoàn.',
 };
 

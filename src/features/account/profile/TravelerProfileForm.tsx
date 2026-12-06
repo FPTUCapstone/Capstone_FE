@@ -146,7 +146,7 @@ export function TravelerProfileForm({
       {/* Avatar Management Section (BR-16) */}
       <div className="mb-8 rounded-xl border border-[#DCE2DD] bg-[#F8FAFB] p-5">
         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-          Ảnh đại diện (Avatar)
+          Ảnh đại diện
         </h2>
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[#103B39] shadow-md">

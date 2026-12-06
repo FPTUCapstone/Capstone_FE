@@ -71,7 +71,7 @@ describe('/account/preferences production route', () => {
   });
 
   it('exports appropriate metadata', () => {
-    expect(metadata.title).toBe('Sở thích du lịch | TripMate');
+    expect(metadata.title).toBe('Sở thích du lịch');
   });
 
   it('loads options and saved preferences from the backend for a Traveler', async () => {

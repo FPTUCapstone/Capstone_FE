@@ -7,7 +7,7 @@ import { PageTransition } from '@/components/navigation/PageTransition';
 import { isDevTourSearchEnabled } from '@/features/public/tours/services/devTourProxy';
 
 export const metadata: Metadata = {
-  title: 'Khám phá tour bản địa | TripMate',
+  title: 'Khám phá tour bản địa',
   description: 'Tìm kiếm và khám phá các gói tour trải nghiệm bản địa đã được kiểm duyệt tại TripMate.',
 };
 

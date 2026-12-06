@@ -9,7 +9,7 @@ import { PageContentContainer } from '@/features/operator/common/components/Page
 const actions = [
   { href: '/partner/tours/new', icon: 'add_circle', title: 'Tạo gói tour', description: 'Tạo và gửi một gói tour mới để xét duyệt.', iconTone: 'bg-[#E8F0EA] text-[#103B39]' },
   { href: '/partner/bookings', icon: 'receipt_long', title: 'Quản lý đơn đặt chỗ', description: 'Theo dõi khách hàng và xử lý các yêu cầu đơn.', iconTone: 'bg-[#E8F0EA] text-[#174B4A]' },
-  { href: '/partner/revenue', icon: 'monitoring', title: 'Xem doanh thu', description: 'Theo dõi thanh toán thành công, hoàn tiền và commission.', iconTone: 'bg-[#F6EDE8] text-[#995436]' },
+  { href: '/partner/revenue', icon: 'monitoring', title: 'Xem doanh thu', description: 'Theo dõi thanh toán thành công, hoàn tiền và hoa hồng.', iconTone: 'bg-[#F6EDE8] text-[#995436]' },
 ];
 
 export function OperatorDashboard() {

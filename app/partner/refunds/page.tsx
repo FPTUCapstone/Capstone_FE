@@ -6,7 +6,7 @@ import { PartnerWorkspaceLayout } from '@/features/operator/common/components/Pa
 import { DirectRefundCaseListScreen } from '@/features/refunds/components/DirectRefundCaseListScreen';
 
 export const metadata: Metadata = {
-  title: 'Hoàn tiền trực tiếp | TripMate',
+  title: 'Hoàn tiền trực tiếp',
   description: 'Theo dõi hồ sơ hoàn tiền trực tiếp và tranh chấp của khách hàng.',
 };
 

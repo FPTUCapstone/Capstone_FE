@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { PaymentHandoffPage } from '@/features/bookings/components/PaymentHandoffPage';
 
 export const metadata: Metadata = {
-  title: 'Thanh toán đặt tour | TripMate',
+  title: 'Thanh toán đặt tour',
   description: 'Hoàn tất thanh toán điện tử cho đơn đặt tour của bạn trên TripMate.',
 };
 

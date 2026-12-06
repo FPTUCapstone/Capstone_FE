@@ -4,7 +4,7 @@ import { CouponRouteGuard } from '@/features/operator/coupons/guards/CouponRoute
 import { couponVi as couponEn } from '@/features/operator/coupons/resources/vi';
 
 export const metadata: Metadata = {
-  title: `${couponEn.metadata.title} | TripMate`,
+  title: `${couponEn.metadata.title}`,
   description: couponEn.metadata.description,
 };
 

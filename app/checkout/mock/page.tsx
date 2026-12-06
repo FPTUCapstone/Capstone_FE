@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { MockCheckoutPage } from '@/features/bookings/components/MockCheckoutPage';
 
 export const metadata: Metadata = {
-  title: 'Thanh toán giả lập | TripMate',
+  title: 'Thanh toán giả lập',
   description: 'Cổng thanh toán giả lập TripMate phục vụ phát triển và kiểm thử.',
 };
 

@@ -13,7 +13,7 @@ describe('/account/profile Route', () => {
   });
 
   it('exposes valid metadata', () => {
-    expect(metadata.title).toBe('Hồ sơ cá nhân | TripMate');
+    expect(metadata.title).toBe('Hồ sơ cá nhân');
     expect(metadata.description).toBeTruthy();
   });
 

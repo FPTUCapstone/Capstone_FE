@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { TourDetailPage } from '@/features/public/tours/components/TourDetailPage';
 
 export const metadata: Metadata = {
-  title: 'Chi tiết tour trải nghiệm | TripMate',
+  title: 'Chi tiết tour trải nghiệm',
   description: 'Thông tin chi tiết gói tour, lịch trình và lịch khởi hành trên TripMate.',
 };
 

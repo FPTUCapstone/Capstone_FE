@@ -5,7 +5,7 @@ import type { CommercialCategory } from '@/features/commercial-services/commerci
 import { positiveId } from '@/features/stays/stayApi';
 
 export const metadata: Metadata = {
-  title: 'Dịch vụ du lịch — Lưu trú, Thuê xe & Nhà hàng | TripMate',
+  title: 'Dịch vụ du lịch — Lưu trú, Thuê xe & Nhà hàng',
   description: 'Khám phá và gửi yêu cầu thuê xe, đặt bàn nhà hàng hoặc hỏi phòng lưu trú cùng TripMate.',
 };
 

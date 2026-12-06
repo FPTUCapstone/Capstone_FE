@@ -140,7 +140,7 @@ export function MobileAppShowcaseSection() {
                     <span className="material-symbols-outlined">qr_code_2</span>
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">Ví Vé Điện tử Dynamic QR</h4>
+                    <h4 className="text-sm font-bold text-slate-900">Ví vé QR động</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Xuất trình vé ngay trên màn hình khóa, hỗ trợ quét check-in siêu tốc không cần kết nối mạng.</p>
                   </div>
                 </div>

@@ -177,7 +177,7 @@ describe('EmergencyEvidenceEditor', () => {
 
     render(<EmergencyEvidenceEditor tourId={200} scheduleId={50} onSuccess={onSuccess} />);
 
-    expect(await screen.findByText(/Đơn vị điều hành cung cấp/i)).toBeDefined();
+    expect(await screen.findByText(/Đơn vị tổ chức tour cung cấp/i)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: /Rút lại bằng chứng/i }));
 
     await waitFor(() => {

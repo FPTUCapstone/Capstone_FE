@@ -6,7 +6,7 @@ import { WeatherSafetyReviewDetailPage } from '@/features/operator/weather-safet
 import { positiveId } from '@/features/stays/stayApi';
 
 export const metadata: Metadata = {
-  title: 'Chi tiết cảnh báo an toàn thời tiết | TripMate Partner',
+  title: 'Chi tiết cảnh báo an toàn thời tiết',
   description: 'Xem xét cảnh báo thời tiết và xử lý hủy tour khẩn cấp thủ công.',
 };
 

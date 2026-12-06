@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { CommissionStatementsView } from '@/features/hotel-service-provider/components/w105/CommissionStatementsView';
 
 export const metadata: Metadata = {
-  title: 'Bảng kê hoa hồng | Đối tác TripMate',
+  title: 'Bảng kê hoa hồng',
   description: 'Theo dõi quyết toán hoa hồng hàng tháng, kiểm tra doanh thu lưu trú hoàn thành và thông báo mã giao dịch chuyển khoản.',
 };
 
@@ -18,7 +18,7 @@ export default function ProviderStatementsPage() {
           info
         </span>
         <p className="leading-relaxed">
-          Bảng kê hoa hồng đang chờ tích hợp Backend đầy đủ. Khi máy chủ chưa phản hồi dữ liệu thực, màn hình hiển thị dữ liệu mô phỏng để đối chiếu giao diện.
+          Bảng kê hoa hồng đang chờ đồng bộ dữ liệu đầy đủ từ hệ thống. Khi máy chủ chưa phản hồi dữ liệu thực, màn hình hiển thị dữ liệu mô phỏng để đối chiếu giao diện.
         </p>
       </div>
       <Suspense

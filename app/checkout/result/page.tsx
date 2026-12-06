@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { CheckoutResultPage } from '@/features/bookings/components/CheckoutResultPage';
 
 export const metadata: Metadata = {
-  title: 'Kết quả thanh toán tour | TripMate',
+  title: 'Kết quả thanh toán tour',
   description: 'Trạng thái xác thực giao dịch và kết quả thanh toán điện tử trên TripMate.',
 };
 

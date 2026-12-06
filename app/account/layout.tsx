@@ -5,7 +5,7 @@ import { AccountWorkspaceShell } from '@/features/account/common/AccountWorkspac
 
 export const metadata: Metadata = {
   title: {
-    default: 'Tài khoản cá nhân | TripMate',
+    default: 'Tài khoản cá nhân',
     template: '%s | TripMate',
   },
   description:

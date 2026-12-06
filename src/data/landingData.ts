@@ -507,9 +507,9 @@ export const COMPARISON_DATA: FeatureComparison[] = [
     klook: 'Không hỗ trợ',
   },
   {
-    feature: 'Vé điện tử Dynamic QR Code chống giả mạo',
+    feature: 'Vé QR động chống giả mạo',
     description: 'Mã QR động tự làm mới định kỳ trên ứng dụng, quét check-in bằng mobile scanner của đối tác.',
-    tripmate: 'Có (Dynamic QR mã hóa bảo mật)',
+    tripmate: 'Có (QR động mã hóa bảo mật)',
     googleMaps: 'Không có vé',
     tripAdvisor: 'Vé đối tác ngoài',
     klook: 'Mã QR tĩnh / PDF voucher',
