@@ -3,7 +3,7 @@
  */
 export const couponVi = {
   metadata: {
-    title: 'Quản lý mã ưu đãi | TripMate Partner',
+    title: 'Quản lý mã ưu đãi',
     description: 'Tạo và quản lý mã ưu đãi, chương trình ưu đãi cho các gói tour của bạn.',
   },
   list: {
