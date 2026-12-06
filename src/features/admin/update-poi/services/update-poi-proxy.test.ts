@@ -104,6 +104,22 @@ describe('proxyPoiUpdate (PUT)', () => {
     expect(init.body.getAll('photos')).toHaveLength(1);
   });
 
+  it('forwards five valid replacement photos so the backend can apply its context-aware limit', async () => {
+    const data = new FormData();
+    data.set('poi', JSON.stringify({ expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, retainedPhotoIds: [] }));
+    for (let index = 1; index <= 5; index++) {
+      data.append('photos', new File(['image'], `beach-${index}.jpg`, { type: 'image/jpeg' }));
+    }
+    fetchBackendMock.mockResolvedValue(upstream({ messageCode: 'MSG192', poi: JSON.parse(ADMIN_POI_DETAIL_JSON) }, 200));
+
+    const response = await proxyPoiUpdate(new Request(URL_, { method: 'PUT', headers: { origin: 'http://localhost:3001' }, body: data }), '42');
+
+    expect(response.status).toBe(200);
+    const [path, init] = fetchBackendMock.mock.calls[0];
+    expect(path).toBe('/api/v1/admin/pois/42/with-photos');
+    expect(init.body.getAll('photos')).toHaveLength(5);
+  });
+
   it('rejects invalid image types before forwarding multipart updates', async () => {
     const data = new FormData();
     data.set('poi', '{}');

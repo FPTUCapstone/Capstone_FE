@@ -86,8 +86,10 @@ export async function proxyPoiUpdate(request: Request, id: string): Promise<Resp
     let form: FormData;
     try { form = await request.formData(); } catch { return invalid(); }
     const photos = form.getAll('photos');
+    const photoFiles = photos.filter((photo): photo is File => typeof photo !== 'string');
+    // The replacement count depends on persisted photos, so the backend remains authoritative.
     if (photos.some(photo => typeof photo === 'string') ||
-        validatePoiPhotos(photos.filter((photo): photo is File => typeof photo !== 'string'))) return invalid();
+        validatePoiPhotos(photoFiles, photoFiles.length)) return invalid();
     let poi: unknown;
     try { poi = JSON.parse(String(form.get('poi'))); } catch { return invalid(); }
     if (!isRecord(poi)) return invalid();
