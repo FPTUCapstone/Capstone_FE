@@ -82,4 +82,33 @@ describe('CreateTourPackageView in real mode (UC-35 backend contract)', () => {
     await waitFor(() => expect(mocks.createTourPackage).toHaveBeenCalledTimes(3));
     expect(mocks.createTourPackage.mock.calls[2][1].idempotencyKey).not.toBe(firstKey);
   });
+
+  it('forwards queued cover photos in primary-first order when saving in real mode', async () => {
+    let seq = 0;
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:real-${++seq}`);
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    mocks.createTourPackage.mockResolvedValue({
+      status: 'SUCCESS',
+      data: { id: '42', media: [{ id: '1', url: 'https://cdn.test/second.jpg', isPrimary: true }] },
+      isDemo: false,
+    });
+
+    try {
+      render(<CreateTourPackageView isDemo={false} />);
+      fillValidForm();
+
+      const first = new File(['a'], 'first.jpg', { type: 'image/jpeg' });
+      const second = new File(['b'], 'second.jpg', { type: 'image/jpeg' });
+      fireEvent.change(screen.getByLabelText(/Tải lên hình ảnh/i), { target: { files: [first, second] } });
+      fireEvent.click(screen.getByRole('button', { name: /Đặt làm ảnh đại diện/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Lưu bản nháp/i }));
+
+      await waitFor(() => expect(mocks.createTourPackage).toHaveBeenCalledTimes(1));
+      const [payload] = mocks.createTourPackage.mock.calls[0];
+      expect(payload.mediaFiles.map((file: File) => file.name)).toEqual(['second.jpg', 'first.jpg']);
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
+  });
 });

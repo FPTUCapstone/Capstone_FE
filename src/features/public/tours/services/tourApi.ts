@@ -280,7 +280,7 @@ async function requestRecommendations(
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new TourApiError('Không thể tải gợi ý tour (MSG127).', 0);
+    throw new TourApiError('Không thể tải gợi ý tour.', 0);
   }
   const body = await readResponse(response);
   if (!response.ok) {
@@ -288,7 +288,7 @@ async function requestRecommendations(
     throw new TourApiError(
       problem?.errorCode === 'tour_recommendation.interest_tags_required'
         ? 'Bạn cần thiết lập ít nhất một sở thích du lịch.'
-        : 'Không thể tải gợi ý tour (MSG127).',
+        : 'Không thể tải gợi ý tour.',
       response.status,
       problem,
     );
@@ -351,9 +351,9 @@ export function refreshTourRecommendations(
 const TOUR_ID_PATTERN = /^\d{1,19}$/;
 
 const TOUR_NOT_FOUND_MESSAGE =
-  'Gói tour không tồn tại hoặc đã ngừng hiển thị công khai (MSG65).';
+  'Gói tour không tồn tại hoặc đã ngừng hiển thị công khai.';
 const TOUR_UNAVAILABLE_MESSAGE =
-  'TripMate tạm thời không thể tải chi tiết tour. Vui lòng kiểm tra kết nối và thử lại (MSG127).';
+  'TripMate tạm thời không thể tải chi tiết tour. Vui lòng kiểm tra kết nối và thử lại.';
 
 /**
  * UC-26: View Tour Details.

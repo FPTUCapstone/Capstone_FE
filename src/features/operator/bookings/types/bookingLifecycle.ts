@@ -212,6 +212,7 @@ export interface BookingDetailView extends BookingDetailDto {
 
 export interface BookingFilterParams {
   tourId?: string;
+  scheduleId?: string;
   startDate?: string;
   endDate?: string;
   status?: BookingStatus | 'ALL';

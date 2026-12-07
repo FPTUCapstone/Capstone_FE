@@ -156,4 +156,16 @@ describe('OperatorTourListView', () => {
     expect(screen.getByText('Tour Đã Xuất Bản')).toBeTruthy();
     expect(screen.queryByText('Tour Đã Duyệt Và Xuất Bản')).toBeNull();
   });
+
+  it('links each tour row to its filtered registrants list with and without demo mode', () => {
+    const { rerender } = render(<OperatorTourListView tours={mockTours} isDemo={false} />);
+    const registrantLinks = screen.getAllByRole('link', { name: /Khách đăng ký/i });
+    expect(registrantLinks.length).toBeGreaterThan(0);
+    expect(registrantLinks[0].getAttribute('href')).toBe('/partner/bookings?tourId=tour-approved-1');
+
+    rerender(<OperatorTourListView tours={mockTours} isDemo={true} />);
+    expect(screen.getAllByRole('link', { name: /Khách đăng ký/i })[0].getAttribute('href')).toBe(
+      '/partner/bookings?tourId=tour-approved-1&demo=1',
+    );
+  });
 });

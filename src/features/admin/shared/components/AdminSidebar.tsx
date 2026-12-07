@@ -54,6 +54,7 @@ export function AdminSidebar({
       title: 'Tổng quan',
       items: [
         { href: ROUTES.admin.staffDashboard, label: 'Vận hành nhân viên', icon: 'dashboard' },
+        { href: ROUTES.admin.messages, label: 'Tin nhắn', icon: 'forum' },
       ],
     },
     {
@@ -90,6 +91,7 @@ export function AdminSidebar({
       title: 'Tổng quan hệ thống',
       items: [
         { href: ROUTES.admin.dashboard, label: 'Trung tâm điều khiển', icon: 'admin_panel_settings' },
+        { href: ROUTES.admin.messages, label: 'Tin nhắn', icon: 'forum' },
       ],
     },
     {

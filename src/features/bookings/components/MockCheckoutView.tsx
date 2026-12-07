@@ -125,7 +125,7 @@ export function MockCheckoutView() {
           </span>
           <h1 className="mt-2 text-xl font-bold">Cổng Thanh Toán Thử Nghiệm</h1>
           <p className="mt-1 text-xs text-teal-100">
-            Môi trường giả lập dùng cho phát triển và kiểm thử UC-28
+            Môi trường giả lập dùng cho phát triển và kiểm thử
           </p>
         </div>
 

@@ -8,6 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AddDepartureModal } from './AddDepartureModal';
+import { buildBookingListUrl } from '@/features/operator/bookings/routes';
 import { isLivePublishedTour, OperatorTourStatusBadge } from './OperatorTourStatusBadge';
 import {
   CancellationPolicySelect,
@@ -30,6 +31,7 @@ import { TourMediaManager } from './TourMediaManager';
 import { TourPreviewModal } from './TourPreviewModal';
 import { useTourCatalogues } from './useTourCatalogues';
 import { useTourItineraryWarnings } from './useTourItineraryWarnings';
+import { getCancellationPolicyDisplay } from '../utils/cancellationPolicyLabels';
 import { OPERATOR_TOUR_ROUTES, withTourDemoMode } from '../routes';
 import {
   createOrResumeDraftVersion,
@@ -329,6 +331,10 @@ export function UpdateTourPackageView({
   });
   const isDirty = currentSnapshot !== savedSnapshot;
 
+  const effectiveCancellationPolicy =
+    cancellationPolicy ||
+    (!isDemo && catalogues.policies.length === 1 ? String(catalogues.policies[0].id) : '');
+
   useEffect(() => {
     if (!isDirty || isReadOnly || submitting) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -554,7 +560,7 @@ export function UpdateTourPackageView({
       allowDeposit,
       depositPercent: allowDeposit ? depositPercent : null,
       balanceDueDaysBeforeDeparture: allowDeposit ? balanceDueDaysBeforeDeparture : null,
-      cancellationPolicy,
+      cancellationPolicy: effectiveCancellationPolicy,
       itinerary,
       schedules: schedulesForSave,
     };
@@ -874,13 +880,21 @@ export function UpdateTourPackageView({
                 Gói tour đang mở bán không được sửa trực tiếp. Để mở bán thêm ngày đi mới mà giữ nguyên dữ liệu cũ, hãy dùng nút <strong>Mở bán đợt mới</strong>. Mọi thay đổi được lưu vào <strong>bản nháp riêng</strong> hoặc nhân bản thành <strong>phiên bản nháp mới (v{tour.version + 1})</strong> trước khi xét duyệt lại.
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setAddDepartureOpen(true)}
-              className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 transition"
-            >
-              Mở bán đợt mới
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                href={buildBookingListUrl({ tourId: tour.id, isDemo })}
+                className="rounded-xl border border-teal-300 bg-white px-4 py-2 text-xs font-bold text-[#174B4A] shadow-2xs hover:bg-teal-50 transition"
+              >
+                Xem khách đăng ký
+              </Link>
+              <button
+                type="button"
+                onClick={() => setAddDepartureOpen(true)}
+                className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 transition"
+              >
+                Mở bán đợt mới
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1084,7 +1098,7 @@ export function UpdateTourPackageView({
               </div>
 
               <div>
-                <label htmlFor="field-policy" className="block text-xs font-bold text-[#1C2928]">
+                <label htmlFor={isDemo ? 'field-policy' : 'field-cancellation'} className="block text-xs font-bold text-[#1C2928]">
                   Chính sách hủy tour <span className="text-rose-500" aria-hidden="true">*</span>
                 </label>
                 {isDemo ? (
@@ -1099,7 +1113,7 @@ export function UpdateTourPackageView({
                 ) : (
                   <CancellationPolicySelect
                     options={catalogues.policies}
-                    value={cancellationPolicy}
+                    value={effectiveCancellationPolicy}
                     onChange={setCancellationPolicy}
                     disabled={isReadOnly}
                     hasError={Boolean(errors.cancellationPolicy)}
@@ -1333,6 +1347,15 @@ export function UpdateTourPackageView({
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                           Đã bán: {sch.reservedCapacity}
                         </span>
+                        {(isApproved || sch.reservedCapacity > 0) && (
+                          <Link
+                            href={buildBookingListUrl({ tourId: tour.id, scheduleId: sch.id, isDemo })}
+                            aria-label={`Xem khách đăng ký đợt ${sch.departureDate}`}
+                            className="rounded-md border border-teal-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#174B4A] hover:bg-teal-50 transition"
+                          >
+                            Xem khách
+                          </Link>
+                        )}
                         {!isApproved && !isReadOnly && schedules.length > 1 && sch.reservedCapacity === 0 && (
                           <button
                             type="button"
@@ -1403,6 +1426,7 @@ export function UpdateTourPackageView({
                     </div>
                     {!isDemo && (
                       <DepartureTermsFields
+                        showCoordinates
                         schedule={sch}
                         disabled={isReadOnly || (isApproved && !sch.id.startsWith('new-version-schedule-'))}
                         onChange={(patch) => {
@@ -1438,7 +1462,16 @@ export function UpdateTourPackageView({
                               {badgeLabel}
                             </span>
                           </div>
-                          <p className="mt-0.5">Đã bán: {sch.reservedCapacity}/{sch.totalCapacity} chỗ</p>
+                          <div className="mt-1 flex items-center justify-between gap-2">
+                            <p>Đã bán: {sch.reservedCapacity}/{sch.totalCapacity} chỗ</p>
+                            <Link
+                              href={buildBookingListUrl({ tourId: tour.id, scheduleId: sch.id, isDemo })}
+                              aria-label={`Xem khách đăng ký đợt ${sch.departureDate}`}
+                              className="font-bold text-[#174B4A] hover:underline"
+                            >
+                              Xem khách
+                            </Link>
+                          </div>
                         </li>
                       );
                     })}
@@ -1685,8 +1718,11 @@ export function UpdateTourPackageView({
           depositPercent,
           balanceDueDaysBeforeDeparture,
           cancellationPolicy: isDemo
-            ? cancellationPolicy
-            : catalogues.policies.find((p) => String(p.id) === cancellationPolicy)?.name ?? cancellationPolicy,
+            ? effectiveCancellationPolicy
+            : (() => {
+                const found = catalogues.policies.find((p) => String(p.id) === effectiveCancellationPolicy);
+                return found ? getCancellationPolicyDisplay(found).name : effectiveCancellationPolicy;
+              })(),
           itinerary,
           schedules,
           mediaUrls: media.map((m) => m.url),

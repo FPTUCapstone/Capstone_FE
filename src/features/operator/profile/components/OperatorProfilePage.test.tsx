@@ -112,7 +112,9 @@ describe('OperatorProfilePage Component (Workspace integration & states)', () =>
     render(<OperatorProfilePage />);
 
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain('MSG127');
+      const alertText = screen.getByRole('alert').textContent ?? '';
+      expect(alertText).toContain('kết nối và thử lại');
+      expect(alertText).not.toContain('MSG127');
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));

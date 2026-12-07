@@ -17,6 +17,7 @@ import {
   removeTourImage,
   reorderTourImages,
   setPrimaryTourImage,
+  updateTourImageMetadata,
   updateTourPackage,
   uploadTourImage,
   submitTourForApproval,
@@ -347,7 +348,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     expect(form.get('altText')).toBe('Cover');
     expect(form.get('isPrimary')).toBe('true');
     expect(form.get('file')).toBeInstanceOf(File);
-    expect(result).toEqual([{ id: '8', url: 'https://cdn.test/a.jpg', caption: undefined, isPrimary: true }]);
+    expect(result).toEqual([{ id: '8', url: 'https://cdn.test/a.jpg', caption: undefined, altText: 'a', isPrimary: true }]);
   });
 
   it('rejects a non-image or oversized file before any request', async () => {
@@ -689,5 +690,87 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     expect(previewWarnings).toHaveLength(1);
     expect(formatTourWarningMessage(previewWarnings[0])).toContain('Chưa thể kiểm tra thời gian di chuyển của chặng Chợ Hàn → Ngũ Hành Sơn');
     expect(formatTourWarningMessage(previewWarnings[0])).not.toContain('public_transit_route_unavailable');
+  });
+
+  it('updates tour image caption via PATCH metadata endpoint', async () => {
+    const updatedMedia = { ...media[1], caption: 'Cổng thành' };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(updatedMedia))
+      .mockResolvedValueOnce(jsonResponse([updatedMedia]));
+
+    const updated = await updateTourImageMetadata('42', '8', 'Cổng thành', 'a');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://api.test/api/v1/operator/tours/42/media/8');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({ caption: 'Cổng thành', altText: 'a' });
+    expect(updated).toEqual([{ id: '8', url: 'https://cdn.test/a.jpg', caption: 'Cổng thành', altText: 'a', isPrimary: true }]);
+  });
+
+  it('uploads queued media files immediately after creating a tour with the first photo marked primary', async () => {
+    const first = new File(['img-1'], 'hero.jpg', { type: 'image/jpeg' });
+    const second = new File(['img-2'], 'gallery.png', { type: 'image/png' });
+
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ tourId: 42, status: 'Draft' }, 201))
+      .mockResolvedValueOnce(jsonResponse(media[0], 201))
+      .mockResolvedValueOnce(jsonResponse(media[1], 201))
+      .mockResolvedValueOnce(jsonResponse(detail))
+      .mockResolvedValueOnce(jsonResponse(media));
+
+    const result = await createTourPackage({ ...payload, mediaFiles: [first, second] }, { idempotencyKey: 'key-media' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.data?.media).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    const [upload1Url, upload1Init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    const [upload2Url, upload2Init] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(upload1Url).toBe('http://api.test/api/v1/operator/tours/42/media');
+    expect(upload2Url).toBe('http://api.test/api/v1/operator/tours/42/media');
+    expect((upload1Init.body as FormData).get('isPrimary')).toBe('true');
+    expect((upload2Init.body as FormData).get('isPrimary')).toBe('false');
+  });
+
+  it('sends explicit departure/return times and meeting coordinates on create, and preserves plain stop notes on detail read', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ tourId: 42, status: 'Draft' }, 201))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          ...detail,
+          itineraryItems: [
+            { ...detail.itineraryItems[0], notes: 'Tham quan tự do và chụp ảnh lưu niệm' },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse([]));
+
+    const result = await createTourPackage(
+      {
+        ...payload,
+        schedules: [
+          {
+            ...payload.schedules[0],
+            departureTime: '08:00',
+            returnTime: '17:30',
+            meetingLatitude: 16.054407,
+            meetingLongitude: 108.202167,
+          },
+        ],
+      },
+      { idempotencyKey: 'key-coords-time' },
+    );
+
+    const createBody = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
+    expect(createBody.schedules[0]).toMatchObject({
+      startAtUtc: '2026-11-20T01:00:00.000Z',
+      endAtUtc: '2026-11-20T10:30:00.000Z',
+      meetingLatitude: 16.054407,
+      meetingLongitude: 108.202167,
+    });
+    expect(result.data?.itinerary[0].activities[0]).toMatchObject({
+      transport: '',
+      notes: 'Tham quan tự do và chụp ảnh lưu niệm',
+    });
   });
 });

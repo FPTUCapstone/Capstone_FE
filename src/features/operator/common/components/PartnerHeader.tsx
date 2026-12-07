@@ -29,6 +29,7 @@ const TAB_LABELS: Record<PartnerWorkspaceTabKey, string> = {
   tours: 'Gói tour',
   coupons: 'Mã ưu đãi',
   bookings: 'Đơn đặt chỗ',
+  messages: 'Nhóm tour & Tin nhắn',
   complaints: 'Khiếu nại sau tour',
   revenue: 'Doanh thu',
   payouts: 'Thanh toán & Rút tiền',
@@ -118,6 +119,23 @@ export function PartnerHeader({
               Đã xác minh
             </span>
           </div>
+        )}
+
+        {!isDemo && (
+          <Link
+            href={ROUTES.partner.messages}
+            aria-label="Nhóm tour & Tin nhắn"
+            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition focus:outline-hidden focus:ring-2 focus:ring-[#174B4A] ${
+              activeTab === 'messages'
+                ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                : 'border-slate-200 bg-white text-[#1C2928] hover:bg-slate-50'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              forum
+            </span>
+            <span className="hidden sm:inline">Tin nhắn</span>
+          </Link>
         )}
 
         {!isDemo && <WebSessionNotificationBell role="TourOperator" />}

@@ -65,3 +65,27 @@ it('opens header picker, minimizes to a bubble and restores the draft without na
   fireEvent.click(screen.getByRole('button', { name: 'Đóng cuộc trò chuyện' }));
   expect(screen.queryByRole('button', { name: 'Mở lại Nhóm trong database' })).toBeNull();
 });
+
+it('formats location-share previews cleanly in dock picker, renders LocationSnapshotCard, and provides full-screen & close controls', async () => {
+  const shareUuid = 'cfea932a-c89f-4811-9a1b-1234567890ab';
+  s.groups.mockResolvedValue({
+    items: [{ ...group, lastMessage: `tripmate:location-share:${shareUuid}` }],
+    nextBeforeGroupId: null,
+  });
+  s.history.mockResolvedValue([
+    { ...message, content: `tripmate:location-share:${shareUuid}` },
+  ]);
+
+  render(<GroupChatHub dock />);
+  fireEvent(window, new Event('tripmate:toggle-messenger'));
+
+  const picker = await screen.findByRole('complementary', { name: 'Danh sách trò chuyện' });
+  expect(within(picker).getByText('Đã chia sẻ vị trí')).toBeDefined();
+  expect(within(picker).queryByText(/tripmate:location-share:/i)).toBeNull();
+  expect(within(picker).getByRole('link', { name: 'Mở toàn màn hình' }).getAttribute('href')).toBe('/messages');
+  expect(within(picker).getByRole('button', { name: 'Đóng danh sách tin nhắn' })).toBeDefined();
+
+  fireEvent.click(within(picker).getByRole('button', { name: 'Mở Nhóm trong database' }));
+  expect(await screen.findByText('Vị trí được chia sẻ')).toBeDefined();
+  expect(screen.queryByText(/tripmate:location-share:/i)).toBeNull();
+});

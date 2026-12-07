@@ -129,4 +129,10 @@ describe('PartnerHeader', () => {
 
     expect(markRead).toHaveBeenCalledWith(1);
   });
+
+  it('renders quick messages link pointing to /partner/messages when not in demo mode', () => {
+    render(<PartnerHeader activeTab="tours" isDemo={false} />);
+    const link = screen.getByRole('link', { name: 'Nhóm tour & Tin nhắn' });
+    expect(link.getAttribute('href')).toBe('/partner/messages');
+  });
 });

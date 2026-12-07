@@ -1,9 +1,13 @@
 import { HubConnectionBuilder, HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
+import { getChatBffBasePath } from './travelGroupApi';
 
 /** Events invalidate authenticated reads; they are never rendered as trusted message data. */
 export function subscribeToChatChanges(userId: number, notify: () => void): () => void {
+  if (getChatBffBasePath()) {
+    return () => undefined;
+  }
   const api = getApiBase();
   const origin = /^https?:\/\//.test(api) ? new URL(api).origin : '';
   let stopped = false;

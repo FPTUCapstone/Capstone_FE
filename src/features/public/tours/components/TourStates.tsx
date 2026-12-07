@@ -15,7 +15,7 @@ export function TourErrorState({ onRetry, message }: TourErrorStateProps) {
       <h3 className="mb-2 text-lg font-bold text-slate-900">Không thể tải dữ liệu</h3>
       <p className="mb-6 max-w-md text-sm text-slate-600">
         {message ||
-          'Không thể tải danh sách tour do lỗi hệ thống hoặc kết nối. Vui lòng thử lại sau giây lát (MSG127).'}
+          'Không thể tải danh sách tour do lỗi hệ thống hoặc kết nối. Vui lòng thử lại sau giây lát.'}
       </p>
       <button
         type="button"
@@ -46,8 +46,8 @@ export function TourEmptyState({ onResetFilters, hasFilters }: TourEmptyStatePro
       <h3 className="mb-2 text-lg font-bold text-slate-900">Không tìm thấy tour phù hợp</h3>
       <p className="mb-6 max-w-md text-sm text-slate-600">
         {hasFilters
-          ? 'Không có tour nào khớp với bộ lọc và tiêu chí tìm kiếm của bạn (MSG64). Hãy thử nới lỏng khoảng giá hoặc chọn điểm đến khác.'
-          : 'Không tìm thấy gói tour nào phù hợp (MSG64). Vui lòng quay lại sau hoặc thử lại với tiêu chí khác.'}
+          ? 'Không có tour nào khớp với bộ lọc và tiêu chí tìm kiếm của bạn. Hãy thử nới lỏng khoảng giá hoặc chọn điểm đến khác.'
+          : 'Không tìm thấy gói tour nào phù hợp. Vui lòng quay lại sau hoặc thử lại với tiêu chí khác.'}
       </p>
       {hasFilters && onResetFilters ? (
         <button

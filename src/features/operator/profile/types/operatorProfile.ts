@@ -69,32 +69,32 @@ export interface OperatorProfileResult {
  */
 export const OPERATOR_PROFILE_MESSAGES = {
   /** Required field empty (inline/form level) */
-  REQUIRED_FIELD: 'Trường thông tin này là bắt buộc (MSG01).',
+  REQUIRED_FIELD: 'Trường thông tin này là bắt buộc.',
   REQUIRED_FIELDS_SUMMARY: 'Vui lòng kiểm tra lại các thông tin không hợp lệ.',
   /** Max length errors */
   BUSINESS_NAME_TOO_LONG: 'Tên doanh nghiệp không được vượt quá 200 ký tự.',
   DESCRIPTION_TOO_LONG: 'Mô tả doanh nghiệp không được vượt quá 2000 ký tự.',
   ADDRESS_TOO_LONG: 'Địa chỉ trụ sở không được vượt quá 300 ký tự.',
   EMAIL_TOO_LONG: 'Email liên hệ không được vượt quá 200 ký tự.',
-  /** Invalid contact phone format (^0\d{9}$, MSG04) */
-  INVALID_PHONE: 'Số điện thoại không hợp lệ. Vui lòng nhập 10 chữ số bắt đầu bằng 0 (MSG04).',
-  /** Invalid contact email format (MSG02) */
-  INVALID_EMAIL: 'Định dạng email không hợp lệ. Vui lòng nhập địa chỉ email hợp lệ (MSG02).',
+  /** Invalid contact phone format (^0\d{9}$) */
+  INVALID_PHONE: 'Số điện thoại không hợp lệ. Vui lòng nhập 10 chữ số bắt đầu bằng 0.',
+  /** Invalid contact email format */
+  INVALID_EMAIL: 'Định dạng email không hợp lệ. Vui lòng nhập địa chỉ email hợp lệ.',
   /** Invalid website URL */
   INVALID_WEBSITE:
     'Website phải là đường dẫn hợp lệ bắt đầu bằng http:// hoặc https:// (tối đa 300 ký tự).',
-  /** Logo invalid image format or exceeds 5 MB (BR-16, MSG19) */
+  /** Logo invalid image format or exceeds 5 MB */
   INVALID_LOGO:
-    'Tệp logo phải là ảnh JPG, PNG hoặc WebP và dung lượng không vượt quá 5MB (BR-16, MSG19).',
+    'Tệp logo phải là ảnh JPG, PNG hoặc WebP và dung lượng không vượt quá 5MB.',
   /** Invalid removeLogo flag */
   INVALID_REMOVE_LOGO: 'Yêu cầu xóa logo không hợp lệ.',
-  /** Not approved Tour Operator (MSG126) */
-  NOT_APPROVED_OPERATOR: 'Bạn không có quyền truy cập vào chức năng này (MSG126).',
+  /** Not approved Tour Operator */
+  NOT_APPROVED_OPERATOR: 'Bạn không có quyền truy cập vào chức năng này.',
   /** Expired or missing authentication session (401) */
   SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-  /** Profile updated successfully (code = operator_profile.updated, intentionally no MSG121) */
+  /** Profile updated successfully */
   UPDATE_SUCCESS: 'Cập nhật thông tin hồ sơ đối tác thành công.',
-  /** System / network / storage failure (MSG127) */
+  /** System / network / storage failure */
   SYSTEM_FAILURE:
-    'TripMate tạm thời không thể xử lý yêu cầu. Vui lòng kiểm tra kết nối và thử lại (MSG127).',
+    'TripMate tạm thời không thể xử lý yêu cầu. Vui lòng kiểm tra kết nối và thử lại.',
 } as const;

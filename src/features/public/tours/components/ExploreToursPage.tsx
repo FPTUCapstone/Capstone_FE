@@ -10,6 +10,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getTourCategories, getTourRecommendations, isTourDemoAllowedInCurrentEnv, refreshTourRecommendations, searchTours } from '../services/tourApi';
 import { TourApiError, type PagedToursResponseDto, type TourCategoryDto, type TourRecommendationsResponseDto, type TourSearchState } from '../types/tour';
 import { buildBackendTourQuery, formatVndPrice, parseTourSearchState, toPublicUrlParams, validateTourFilters } from '../utils/tourQuery';
+import { getTourCategoryLabel } from '../utils/tourCategoryLabels';
 import { DevExploreToursPage } from './DevExploreToursPage';
 import { PublicTourFilterBar } from './PublicTourFilterBar';
 import { TourCard } from './TourCard';
@@ -130,7 +131,7 @@ function PublicExploreToursPage() {
       const cat = categories.find((c) => c.code === filters.category);
       list.push({
         id: 'category',
-        label: cat?.name ?? filters.category,
+        label: getTourCategoryLabel(cat ?? filters.category),
         onRemove: () => navigate({ ...filters, category: '', page: 1 }),
       });
     }

@@ -72,7 +72,8 @@ describe('development tour discovery', () => {
     rerender(<DevExploreToursPage />);
     expect(screen.getByText('Quiet beach')).toBeTruthy();
     await screen.findByText(/Vectors are missing or stale/);
-    expect(screen.getByText(/MSG127/)).toBeTruthy();
+    expect(screen.getByText(/Tìm kiếm không thành công/i)).toBeTruthy();
+    expect(screen.queryByText(/MSG127/)).toBeNull();
     const criteria = screen.getByRole('region', { name: 'Tiêu chí đang hiển thị' });
     expect(within(criteria).getByText('beach')).toBeTruthy();
     expect(within(criteria).getByText('lexical')).toBeTruthy();

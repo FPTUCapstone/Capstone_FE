@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   setPrimary: vi.fn(),
   remove: vi.fn(),
+  updateMetadata: vi.fn(),
 }));
 
 vi.mock('../services/operatorTourService', async (importOriginal) => ({
@@ -14,6 +15,7 @@ vi.mock('../services/operatorTourService', async (importOriginal) => ({
   uploadTourImage: mocks.upload,
   setPrimaryTourImage: mocks.setPrimary,
   removeTourImage: mocks.remove,
+  updateTourImageMetadata: mocks.updateMetadata,
 }));
 
 const first: TourMediaItem = { id: '8', url: 'https://cdn.test/a.jpg', isPrimary: true };
@@ -62,12 +64,14 @@ describe('TourMediaManager', () => {
     expect(mocks.upload.mock.calls[1][3].idempotencyKey).toBe(mocks.upload.mock.calls[0][3].idempotencyKey);
   });
 
-  it('rejects a non-image locally and shows the MSG19 message without calling the server', async () => {
+  it('rejects a non-image locally and shows a user-friendly error without calling the server', async () => {
     render(<TourMediaManager tourId="42" tourTitle="Bà Nà" media={[]} onChange={vi.fn()} />);
 
     pick(new File(['x'], 'notes.txt', { type: 'text/plain' }));
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/MSG19/);
+    const alertText = (await screen.findByRole('alert')).textContent ?? '';
+    expect(alertText).toMatch(/không hợp lệ.*5MB/i);
+    expect(alertText).not.toMatch(/MSG19|BR-16/i);
     expect(mocks.upload).not.toHaveBeenCalled();
   });
 
@@ -89,5 +93,18 @@ describe('TourMediaManager', () => {
 
     expect(screen.queryByLabelText(/Tải lên hình ảnh/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /Xóa ảnh/i })).toBeNull();
+  });
+
+  it('saves updated image caption via updateTourImageMetadata', async () => {
+    const onChange = vi.fn();
+    const updatedList = [{ ...first, caption: 'Bà Nà sáng sớm' }, second];
+    mocks.updateMetadata.mockResolvedValue(updatedList);
+    render(<TourMediaManager tourId="42" tourTitle="Bà Nà" media={[first, second]} onChange={onChange} />);
+
+    fireEvent.change(screen.getByLabelText('Chú thích ảnh 1'), { target: { value: 'Bà Nà sáng sớm' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lưu chú thích' })[0]);
+
+    await waitFor(() => expect(mocks.updateMetadata).toHaveBeenCalledWith('42', '8', 'Bà Nà sáng sớm', 'Bà Nà sáng sớm'));
+    expect(onChange).toHaveBeenCalledWith(updatedList);
   });
 });

@@ -334,6 +334,9 @@ export function useMessenger(userId: number, role: AuthRole, readable = true, au
         : sendDirectMessage(thread.id, content.trim(), clientMessageId));
       if (!alive.current || session.current !== sessionVersion) return false;
       completeOutbox(fingerprint, operation);
+      if (type === 'text' && (draftRevisions.current.get(thread.key) ?? 0) === operation.draftRevision) {
+        setDrafts(old => old[thread.key]?.trim() === operation.content ? { ...old, [thread.key]: '' } : old);
+      }
       if (epoch.current === version && active.current?.key === thread.key) setMessages(old => mergeMessages(old, [result]));
       setThreads(old => old.map(t => t.key === thread.key ? { ...t, preview: `Bạn: ${result.content}`, updatedAt: result.createdAtUtc } : t));
       return true;

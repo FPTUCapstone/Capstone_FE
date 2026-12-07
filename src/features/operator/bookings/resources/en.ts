@@ -9,7 +9,7 @@ export const bookingEn = {
   },
   header: {
     title: 'Quản lý đơn đặt tour',
-    useCaseTag: 'UC-40',
+    useCaseTag: '',
     subtitle: 'Theo dõi và tra cứu đơn đặt tour thuộc các gói tour bạn phụ trách.',
     toursLink: 'Tour',
     refundsLink: 'Yêu cầu hoàn tiền',

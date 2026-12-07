@@ -29,6 +29,7 @@ function OperatorBookingsContent() {
     page: Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1,
     status: (searchParams.get('status') as BookingStatus) || undefined,
     tourId: searchParams.get('tourId') || undefined,
+    scheduleId: searchParams.get('scheduleId') || undefined,
     startDate: searchParams.get('startDate') || undefined,
     endDate: searchParams.get('endDate') || undefined,
     searchKeyword: searchParams.get('searchKeyword') || undefined,

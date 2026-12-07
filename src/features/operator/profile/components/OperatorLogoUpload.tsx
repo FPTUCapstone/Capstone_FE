@@ -83,7 +83,7 @@ export function OperatorLogoUpload({
     >
       <h3 className="text-sm font-extrabold text-[#1C2928]">Logo doanh nghiệp</h3>
       <p className="mt-0.5 text-xs text-slate-500">
-        JPG, PNG, WebP &bull; Dung lượng tối đa 5MB (BR-16)
+        JPG, PNG, WebP &bull; Dung lượng tối đa 5MB
       </p>
 
       {/* Logo Preview Container */}

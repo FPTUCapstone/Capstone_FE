@@ -18,7 +18,8 @@ describe('OperatorLogoUpload Component (BR-16, MSG19)', () => {
     const pdfFile = new File(['dummy'], 'doc.pdf', { type: 'application/pdf' });
     fireEvent.change(input, { target: { files: [pdfFile] } });
 
-    expect(screen.getByText(/MSG19/i)).toBeDefined();
+    expect(screen.getByText(/JPG, PNG hoặc WebP.*5MB/i)).toBeDefined();
+    expect(screen.queryByText(/BR-16|MSG19/i)).toBeNull();
     expect(onLogoChange).not.toHaveBeenCalled();
 
     const gifFile = new File(['dummy'], 'anim.gif', { type: 'image/gif' });
@@ -26,7 +27,7 @@ describe('OperatorLogoUpload Component (BR-16, MSG19)', () => {
     expect(onLogoChange).not.toHaveBeenCalled();
   });
 
-  it('rejects file larger than 5MB or empty file with MSG19', () => {
+  it('rejects file larger than 5MB or empty file with natural message', () => {
     const onLogoChange = vi.fn();
     render(<OperatorLogoUpload onLogoChange={onLogoChange} isDemo={false} />);
 
@@ -35,7 +36,8 @@ describe('OperatorLogoUpload Component (BR-16, MSG19)', () => {
     Object.defineProperty(largeFile, 'size', { value: 5 * 1024 * 1024 + 1 });
     fireEvent.change(input, { target: { files: [largeFile] } });
 
-    expect(screen.getByText(/MSG19/i)).toBeDefined();
+    expect(screen.getByText(/JPG, PNG hoặc WebP.*5MB/i)).toBeDefined();
+    expect(screen.queryByText(/BR-16|MSG19/i)).toBeNull();
     expect(onLogoChange).not.toHaveBeenCalled();
   });
 

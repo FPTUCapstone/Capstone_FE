@@ -105,7 +105,7 @@ const validationEn: Record<string, string> = {
   'Khoảng giá không hợp lệ. Giá tối thiểu không được lớn hơn giá tối đa.': 'Minimum price cannot exceed maximum price.',
   'Ngày khởi hành phải đúng định dạng YYYY-MM-DD.': 'Departure date must use YYYY-MM-DD.',
   'Khoảng ngày phải đúng định dạng YYYY-MM-DD.': 'Date ranges must use YYYY-MM-DD.',
-  'Ngày bắt đầu không được sau ngày kết thúc (MSG158).': 'Start date cannot be after end date.',
+  'Ngày bắt đầu không được sau ngày kết thúc.': 'Start date cannot be after end date.',
   'Thời lượng phải là số ngày nguyên dương.': 'Duration must be a positive whole number of days.',
   'Đánh giá tối thiểu phải từ 1 đến 5.': 'Minimum rating must be between 1 and 5.',
   'Cách sắp xếp không hợp lệ.': 'Select a valid sort option.',

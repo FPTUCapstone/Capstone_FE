@@ -52,11 +52,65 @@ describe('CreateTourPackageView (UC-35 Screen #41)', () => {
     expect(screen.queryByText(/đang chờ kết nối/i)).toBeNull();
   });
 
-  it('is honest that cover-photo upload is not available in real mode', () => {
-    render(<CreateTourPackageView isDemo={false} />);
+  it('allows selecting, promoting primary, and removing cover photos in real mode', () => {
+    let seq = 0;
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:preview-${++seq}`);
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
-    expect(screen.queryByLabelText(/Tải lên hình ảnh/i)).toBeNull();
-    expect(screen.getByText(/Hãy lưu bản nháp trước/i)).toBeDefined();
+    try {
+      render(<CreateTourPackageView isDemo={false} />);
+
+      const fileInput = screen.getByLabelText(/Tải lên hình ảnh/i) as HTMLInputElement;
+      const first = new File(['img-1'], 'cover-1.jpg', { type: 'image/jpeg' });
+      const second = new File(['img-2'], 'cover-2.png', { type: 'image/png' });
+
+      fireEvent.change(fileInput, { target: { files: [first, second] } });
+
+      expect(screen.getByText('2/10 ảnh')).toBeDefined();
+      expect(screen.getByText('Ảnh đại diện')).toBeDefined();
+      expect(screen.getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual([
+        'blob:preview-1',
+        'blob:preview-2',
+      ]);
+
+      fireEvent.click(screen.getByRole('button', { name: /Đặt làm ảnh đại diện/i }));
+      expect(screen.getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual([
+        'blob:preview-2',
+        'blob:preview-1',
+      ]);
+
+      fireEvent.click(screen.getByRole('button', { name: /Xóa ảnh 1/i }));
+      expect(revokeUrlSpy).toHaveBeenCalledWith('blob:preview-2');
+      expect(screen.getByText('1/10 ảnh')).toBeDefined();
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
+  });
+
+  it('rejects non-image, oversized, or more than 10 images locally in real mode', () => {
+    let seq = 0;
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:limit-${++seq}`);
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    try {
+      render(<CreateTourPackageView isDemo={false} />);
+      const fileInput = screen.getByLabelText(/Tải lên hình ảnh/i) as HTMLInputElement;
+
+      fireEvent.change(fileInput, {
+        target: { files: [new File(['doc'], 'notes.pdf', { type: 'application/pdf' })] },
+      });
+      expect(screen.getByRole('alert').textContent).toMatch(/5MB|định dạng/i);
+      expect(screen.queryAllByRole('img')).toHaveLength(0);
+
+      const elevenFiles = Array.from({ length: 11 }, (_, idx) => new File(['x'], `p${idx}.jpg`, { type: 'image/jpeg' }));
+      fireEvent.change(fileInput, { target: { files: elevenFiles } });
+      expect(screen.getByRole('alert').textContent).toMatch(/Tối đa 10 hình ảnh/i);
+      expect(screen.queryAllByRole('img')).toHaveLength(0);
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
   });
 
   it('validates mandatory fields on submit and displays error alerts', async () => {
@@ -147,6 +201,68 @@ describe('CreateTourPackageView (UC-35 Screen #41)', () => {
       await waitFor(() => {
         expect(mocks.push).toHaveBeenCalledWith(expect.stringMatching(/^\/partner\/tours\/tour-new-\d+\/submit\?demo=1$/));
       });
+    });
+  });
+
+  describe('Option 1 Itinerary & Single-Policy UX', () => {
+    it('supports Day Tabs, collapsible stops, 90p duration preset, and single-policy Vietnamese card in real mode', () => {
+      render(<CreateTourPackageView isDemo={false} />);
+
+      // Single-policy static card renders Vietnamese label
+      expect(screen.getByText('Mặc định hệ thống')).toBeTruthy();
+      expect(screen.getByText('Chính sách hủy tour tiêu chuẩn')).toBeTruthy();
+
+      // Day Tab shows Day 1 and stop 1 starts expanded
+      expect(screen.getByRole('tab', { name: /Ngày 1 \(1 điểm\)/i })).toBeTruthy();
+
+      // Preset 90p updates stayDurationMinutes input
+      fireEvent.click(screen.getByRole('button', { name: '90p' }));
+      const durationInput = screen.getByLabelText('Thời lượng điểm dừng 1') as HTMLInputElement;
+      expect(durationInput.value).toBe('90');
+
+      // Collapse & re-expand stop 1
+      fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
+      expect(screen.queryByLabelText('Thời lượng điểm dừng 1')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa' }));
+      expect(screen.getByLabelText('Thời lượng điểm dừng 1')).toBeTruthy();
+
+      // Adding a day adds Day 2 tab and allows toggling Xem tất cả ngày
+      fireEvent.click(screen.getByRole('button', { name: /Thêm ngày/i }));
+      expect(screen.getByRole('tab', { name: /Ngày 2 \(1 điểm\)/i })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Xem tất cả ngày/i }));
+      expect(screen.getByRole('button', { name: /Xem theo tab ngày/i })).toBeTruthy();
+    });
+
+    it('detects overlapping stop times, shifts subsequent stops in one click, and renders Vietnamese transport labels', () => {
+      render(<CreateTourPackageView isDemo={false} />);
+
+      // Set Stop 1 (starts at 08:00) stay duration to 60 minutes -> ends at 09:00
+      fireEvent.click(screen.getByRole('button', { name: '60p' }));
+
+      // Add Stop 2 (starts at 09:00 by default)
+      fireEvent.click(screen.getByRole('button', { name: /Thêm điểm dừng vào Ngày 1/i }));
+
+      // Choose Car on Stop 1's leg selector -> summary badge must render Vietnamese label
+      fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[0]);
+      fireEvent.change(screen.getByLabelText('Phương tiện chặng tiếp theo điểm dừng 1'), {
+        target: { value: 'Car' },
+      });
+      expect(screen.getByText('Ô tô / Xe du lịch', { selector: 'span' })).toBeTruthy();
+
+      // Re-open Stop 2 and set start time to 08:30 -> creates a 30-minute overlap with Stop 1
+      fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[0]);
+      fireEvent.change(screen.getByLabelText('Giờ bắt đầu điểm dừng 2'), {
+        target: { value: '08:30' },
+      });
+
+      expect(screen.getByText('Giờ tham quan bị chồng chéo 30 phút')).toBeTruthy();
+      expect(screen.getByText('Trùng 30p')).toBeTruthy();
+      expect(screen.getByText('1 điểm trùng giờ')).toBeTruthy();
+
+      // 1-click resolution shifts Stop 2 to 09:00 and clears overlap warnings
+      fireEvent.click(screen.getByRole('button', { name: 'Dời điểm sau sang 09:00' }));
+      expect(screen.queryByText('Giờ tham quan bị chồng chéo 30 phút')).toBeNull();
+      expect((screen.getByLabelText('Giờ bắt đầu điểm dừng 2') as HTMLSelectElement).value).toBe('09:00');
     });
   });
 });

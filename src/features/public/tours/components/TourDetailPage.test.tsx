@@ -35,8 +35,8 @@ function setNodeEnv(val?: string) {
   (process.env as Record<string, string | undefined>).NODE_ENV = val;
 }
 
-const NOT_FOUND = new TourApiError('Gói tour không tồn tại hoặc đã ngừng hiển thị công khai (MSG65).', 404);
-const UNAVAILABLE = new TourApiError('TripMate tạm thời không thể tải chi tiết tour (MSG127).', 503);
+const NOT_FOUND = new TourApiError('Gói tour không tồn tại hoặc đã ngừng hiển thị công khai.', 404);
+const UNAVAILABLE = new TourApiError('TripMate tạm thời không thể tải chi tiết tour.', 503);
 
 describe('TourDetailPage', () => {
   const originalNodeEnv = process.env.NODE_ENV;
@@ -91,7 +91,8 @@ describe('TourDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Không tìm thấy gói tour/i })).toBeTruthy();
     });
-    expect(screen.getByText(/MSG65/)).toBeTruthy();
+    expect(screen.getByText(/ngừng hiển thị công khai/i)).toBeTruthy();
+    expect(screen.queryByText(/MSG65/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Thử lại/i })).toBeNull();
     expect(screen.queryByText(/Chi Tiết Tour Đang Chờ Kết Nối Backend/i)).toBeNull();
 

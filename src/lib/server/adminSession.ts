@@ -307,7 +307,7 @@ export function isSameOriginRequest(request: Request): boolean {
     try {
       const supplied = new URL(origin);
       const target = new URL(request.url);
-      const localHosts = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0']);
+      const localHosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '::', '[::]', '0.0.0.0']);
       if (
         ['http:', 'https:'].includes(supplied.protocol) &&
         supplied.protocol === target.protocol &&
