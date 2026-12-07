@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { ItineraryDetailDto, ItineraryDetailItemDto } from '../types/schedulingTypes';
-import { buildItineraryMapModel, circlePolygon, legIdBetweenItems, MARKER_COLORS } from '../utils/mapGeometry';
+import {
+  buildItineraryMapModel,
+  circlePolygon,
+  isSameLocation,
+  legIdBetweenItems,
+  legIdFromStart,
+  legIdToEnd,
+  MARKER_COLORS,
+} from '../utils/mapGeometry';
 
 function item(overrides: Partial<ItineraryDetailItemDto>): ItineraryDetailItemDto {
   return {
@@ -175,5 +183,37 @@ describe('leg identity (select one leg)', () => {
     });
 
     expect(legs[legs.length - 1].toKey).toBe('start');
+  });
+
+  it('prefers location name over address over default title and exposes matching boundary leg IDs', () => {
+    const roundTrip = buildItineraryMapModel({
+      startLocation: { latitude: 16.05, longitude: 108.2, address: 'Địa chỉ cũ', name: 'Chợ Cồn' },
+      endLocation: { latitude: 16.05 + 5e-7, longitude: 108.2 - 5e-7, address: 'Địa chỉ cũ', name: 'Chợ Cồn' },
+      items: stops,
+    });
+    expect(roundTrip.markers[0].title).toBe('Chợ Cồn');
+    expect(roundTrip.legs[0].id).toBe(legIdFromStart(11));
+    expect(roundTrip.legs[roundTrip.legs.length - 1].id).toBe(legIdToEnd(12, true));
+    expect(
+      isSameLocation(
+        { latitude: 16.05, longitude: 108.2, address: null },
+        { latitude: 16.05 + 5e-7, longitude: 108.2 - 5e-7, address: null },
+      ),
+    ).toBe(true);
+
+    const oneWay = buildItineraryMapModel({
+      startLocation: { latitude: 16.05, longitude: 108.2, address: null, name: '   ' },
+      endLocation: { latitude: 16.07, longitude: 108.25, address: 'Phước Mỹ', name: 'Bãi biển Mỹ Khê' },
+      items: stops,
+    });
+    expect(oneWay.markers[0].title).toBe('Điểm xuất phát');
+    expect(oneWay.markers[oneWay.markers.length - 1].title).toBe('Bãi biển Mỹ Khê');
+    expect(oneWay.legs[oneWay.legs.length - 1].id).toBe(legIdToEnd(12, false));
+    expect(
+      isSameLocation(
+        { latitude: 16.05, longitude: 108.2, address: null },
+        { latitude: 16.07, longitude: 108.25, address: null },
+      ),
+    ).toBe(false);
   });
 });

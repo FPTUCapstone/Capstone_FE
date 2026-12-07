@@ -172,3 +172,95 @@ describe('Review 2 scheduling response contract (§3.2)', () => {
     ).toBe(true);
   });
 });
+
+describe('Boundary legs & location name contract (ADR-0007)', () => {
+  it('accepts valid initialLeg, returnLeg, and location.name on detail and scheduling responses', () => {
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        startLocation: { latitude: 16.06, longitude: 108.22, address: null, name: 'Chợ Cồn' },
+        endLocation: { latitude: 16.07, longitude: 108.25, address: 'Phước Mỹ', name: 'Bãi biển Mỹ Khê' },
+        initialLeg: { durationMinutes: 11, distanceMeters: 4500, transportMode: 'Motorbike' },
+        returnLeg: { durationMinutes: 0, distanceMeters: null, transportMode: 'Motorbike' },
+      }),
+    ).toBe(true);
+
+    expect(
+      isValidSchedulingResponseDto({
+        schedulingRequestId: 3,
+        itineraryId: 7,
+        title: 'Đà Nẵng',
+        status: 'Draft',
+        totalEstimatedCost: 0,
+        totalDurationMinutes: 60,
+        items: [],
+        initialLeg: { durationMinutes: 11, distanceMeters: 4500, transportMode: 'Motorbike' },
+        returnLeg: { durationMinutes: 12, distanceMeters: null, transportMode: 'Car' },
+      }),
+    ).toBe(true);
+  });
+
+  it('keeps legacy responses without boundary legs or location.name valid', () => {
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        startLocation: { latitude: 16.06, longitude: 108.22, address: null },
+        initialLeg: null,
+        returnLeg: null,
+      }),
+    ).toBe(true);
+
+    expect(
+      isValidSchedulingResponseDto({
+        schedulingRequestId: 3,
+        itineraryId: 7,
+        title: 'Đà Nẵng',
+        status: 'Draft',
+        totalEstimatedCost: 0,
+        totalDurationMinutes: 60,
+        items: [],
+        initialLeg: null,
+        returnLeg: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('rejects malformed boundary legs or non-string location.name', () => {
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        startLocation: { latitude: 16.06, longitude: 108.22, address: null, name: 123 },
+      }),
+    ).toBe(false);
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        initialLeg: { durationMinutes: -1, distanceMeters: 4500, transportMode: 'Motorbike' },
+      }),
+    ).toBe(false);
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        returnLeg: { durationMinutes: 10, distanceMeters: -5, transportMode: 'Motorbike' },
+      }),
+    ).toBe(false);
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        initialLeg: { durationMinutes: 10, distanceMeters: 4500, transportMode: 'Plane' },
+      }),
+    ).toBe(false);
+    expect(
+      isValidSchedulingResponseDto({
+        schedulingRequestId: 3,
+        itineraryId: 7,
+        title: 'Đà Nẵng',
+        status: 'Draft',
+        totalEstimatedCost: 0,
+        totalDurationMinutes: 60,
+        items: [],
+        returnLeg: { durationMinutes: -2, distanceMeters: 100, transportMode: 'Car' },
+      }),
+    ).toBe(false);
+  });
+});

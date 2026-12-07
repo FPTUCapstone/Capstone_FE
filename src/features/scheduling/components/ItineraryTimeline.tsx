@@ -5,7 +5,9 @@ import { ROUTES } from '@/lib/routes';
 import {
   formatVietnamDayLabel,
   formatVietnamTime,
+  ItineraryBoundaryLegDto,
   ItineraryDetailItemDto,
+  ItineraryLocationDto,
   LegTransportMode,
   TransportMode,
   vietnamDayKey,
@@ -18,7 +20,7 @@ import {
   stopExplanation,
 } from '../utils/itineraryPresentation';
 import { formatPriceLabel } from '@/lib/priceLabel';
-import { legIdBetweenItems } from '../utils/mapGeometry';
+import { isSameLocation, legIdBetweenItems, legIdFromStart, legIdToEnd } from '../utils/mapGeometry';
 import { ItineraryLegRow } from './ItineraryLegRow';
 import { ItineraryStopMenu, StopMenuAction } from './ItineraryStopMenu';
 
@@ -52,6 +54,10 @@ interface ItineraryTimelineProps {
   /** Leg currently shown on its own on the map. */
   selectedLegId?: string | null;
   onSelectLeg?: (legId: string) => void;
+  startLocation?: ItineraryLocationDto | null;
+  endLocation?: ItineraryLocationDto | null;
+  initialLeg?: ItineraryBoundaryLegDto | null;
+  returnLeg?: ItineraryBoundaryLegDto | null;
 }
 
 export function ItineraryTimeline({
@@ -72,6 +78,10 @@ export function ItineraryTimeline({
   selectableLegIds,
   selectedLegId = null,
   onSelectLeg,
+  startLocation = null,
+  endLocation = null,
+  initialLeg = null,
+  returnLeg = null,
 }: ItineraryTimelineProps) {
   if (!items || items.length === 0) {
     return (
@@ -91,18 +101,41 @@ export function ItineraryTimeline({
     ]).size > 1;
 
   const legMode = (item: ItineraryDetailItemDto) => item.transportModeFromPrevious ?? tripTransportMode;
-  const hasMotorbikeLeg = items.some(
-    (item, index) =>
-      index > 0 &&
-      item.travelDurationFromPreviousMinutes !== null &&
-      item.travelDurationFromPreviousMinutes !== undefined &&
-      legMode(item) === 'Motorbike',
-  );
+  const hasMotorbikeLeg =
+    isVisibleMotorbikeBoundaryLeg(initialLeg) ||
+    isVisibleMotorbikeBoundaryLeg(returnLeg) ||
+    items.some(
+      (item, index) =>
+        index > 0 &&
+        item.travelDurationFromPreviousMinutes !== null &&
+        item.travelDurationFromPreviousMinutes !== undefined &&
+        legMode(item) === 'Motorbike',
+    );
 
   const visitCount = items.filter((item) => item.kind === 'Visit' && item.poiId !== null).length;
   const canAddFood = editable && onAddFood !== undefined;
   const lunchAfterIndex = canAddFood ? lunchCardAfterIndex(items, tripStart, tripEnd) : null;
   const lastItem = items[items.length - 1];
+
+  const startName = startLocation?.name?.trim() || null;
+  const startLabel = startName ?? 'Điểm xuất phát';
+  const endsAtStart = isSameLocation(startLocation, endLocation);
+  const endName = endLocation?.name?.trim() || null;
+  const endLabel = endsAtStart
+    ? startName
+      ? `Quay về ${startName}`
+      : 'Quay về điểm xuất phát'
+    : (endName ?? 'Điểm kết thúc');
+  const startTimeLabel = tripStart ? formatTime(tripStart) : '--:--';
+  const endTimeLabel = tripEnd ? formatTime(tripEnd) : '--:--';
+  const firstItemWithCoords = items.find(
+    (item) => typeof item.latitude === 'number' && typeof item.longitude === 'number',
+  );
+  const lastItemWithCoords = [...items]
+    .reverse()
+    .find((item) => typeof item.latitude === 'number' && typeof item.longitude === 'number');
+  const startLegId = firstItemWithCoords ? legIdFromStart(firstItemWithCoords.itemId) : null;
+  const endLegId = lastItemWithCoords ? legIdToEnd(lastItemWithCoords.itemId, endsAtStart) : null;
 
   const stopActions = (item: ItineraryDetailItemDto): StopMenuAction[] => {
     if (item.kind !== 'Visit' || item.poiId === null) return [];
@@ -137,6 +170,41 @@ export function ItineraryTimeline({
       )}
 
       <div className="space-y-4">
+        {/* Starting Point anchor + Approach Leg (ADR-0007) */}
+        {initialLeg !== null && (
+          <div className="relative" data-testid="boundary-start-anchor">
+            <div
+              className="pointer-events-none absolute left-4 top-6 -bottom-4 w-0.5 bg-[#DCE2DD]"
+              aria-hidden="true"
+            />
+            <BoundaryAnchorRow
+              badge="B"
+              badgeClassName="bg-[#1C2928]"
+              timeLabel={startTimeLabel}
+              label={startLabel}
+              className="pb-3"
+            />
+            {initialLeg.durationMinutes > 0 && (
+              <ItineraryLegRow
+                fromName={startLabel}
+                toName={stopDisplayName(items[0])}
+                minutes={initialLeg.durationMinutes}
+                meters={initialLeg.distanceMeters}
+                mode={initialLeg.transportMode}
+                showWalkHint={false}
+                showRail
+                onSelect={
+                  onSelectLeg && startLegId && selectableLegIds?.has(startLegId)
+                    ? () => onSelectLeg(startLegId)
+                    : undefined
+                }
+                selected={startLegId !== null && selectedLegId === startLegId}
+              />
+            )}
+            {returnLeg === null && <BoundaryBufferNote />}
+          </div>
+        )}
+
         {items.map((item, index) => {
           const isRest = (item.kind ?? (item as unknown as { itemKind?: string }).itemKind) === 'Rest';
           const isDining = item.costKind === 'AverageSpend' ||
@@ -215,11 +283,11 @@ export function ItineraryTimeline({
                   />
                 )}
 
-              {/* Connecting vertical rail to the next item */}
-              {!isLast && (
+              {/* Connecting vertical rail to the next item (or Return Leg) */}
+              {(!isLast || returnLeg !== null) && (
                 <div
                   className={`pointer-events-none absolute left-4 -bottom-4 w-0.5 bg-[#DCE2DD] ${
-                    index === 0 ? 'top-8' : startsNewDay ? 'top-12' : 'top-0'
+                    index === 0 && initialLeg === null ? 'top-8' : startsNewDay ? 'top-12' : 'top-0'
                   }`}
                   aria-hidden="true"
                 />
@@ -238,7 +306,7 @@ export function ItineraryTimeline({
                 }`}
               >
                 {/* Upper rail stub into the final stop pin */}
-                {isLast && index > 0 && !startsNewDay && (
+                {isLast && (index > 0 || initialLeg !== null) && !startsNewDay && returnLeg === null && (
                   <div
                     className="pointer-events-none absolute -left-7 sm:-left-8 -top-4 h-12 w-0.5 bg-[#DCE2DD]"
                     aria-hidden="true"
@@ -379,6 +447,38 @@ export function ItineraryTimeline({
             </div>
           );
         })}
+
+        {/* Return Leg + End Location anchor (ADR-0007) */}
+        {returnLeg !== null && (
+          <div className="relative" data-testid="boundary-end-anchor">
+            {returnLeg.durationMinutes > 0 && (
+              <ItineraryLegRow
+                fromName={stopDisplayName(lastItem)}
+                toName={endLabel}
+                minutes={returnLeg.durationMinutes}
+                meters={returnLeg.distanceMeters}
+                mode={returnLeg.transportMode}
+                showWalkHint={false}
+                showRail
+                onSelect={
+                  onSelectLeg && endLegId && selectableLegIds?.has(endLegId)
+                    ? () => onSelectLeg(endLegId)
+                    : undefined
+                }
+                selected={endLegId !== null && selectedLegId === endLegId}
+              />
+            )}
+            <BoundaryAnchorRow
+              badge={endsAtStart ? 'B' : 'K'}
+              badgeClassName={endsAtStart ? 'bg-[#1C2928]' : 'bg-[#7c3aed]'}
+              timeLabel={endTimeLabel}
+              label={endLabel}
+              className="pt-1"
+              showTopConnector={returnLeg.durationMinutes === 0}
+            />
+            <BoundaryBufferNote className="mt-1" />
+          </div>
+        )}
       </div>
 
       {canAddFood && lastItem && (
@@ -392,5 +492,59 @@ export function ItineraryTimeline({
         </button>
       )}
     </div>
+  );
+}
+
+function isVisibleMotorbikeBoundaryLeg(leg: ItineraryBoundaryLegDto | null): boolean {
+  return leg !== null && leg.durationMinutes > 0 && leg.transportMode === 'Motorbike';
+}
+
+interface BoundaryAnchorRowProps {
+  badge: 'B' | 'K';
+  badgeClassName: string;
+  timeLabel: string;
+  label: string;
+  className: string;
+  showTopConnector?: boolean;
+}
+
+function BoundaryAnchorRow({
+  badge,
+  badgeClassName,
+  timeLabel,
+  label,
+  className,
+  showTopConnector = false,
+}: BoundaryAnchorRowProps) {
+  return (
+    <div className={`relative flex items-center gap-3 ${className}`}>
+      {showTopConnector && (
+        <div
+          className="pointer-events-none absolute left-4 -top-4 h-8 w-0.5 bg-[#DCE2DD]"
+          aria-hidden="true"
+        />
+      )}
+      <div
+        className={`z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-xs ring-4 ring-[#F7F5EF] ${badgeClassName}`}
+      >
+        {badge}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        {timeLabel !== '--:--' && (
+          <span className="text-xs font-bold tabular-nums text-[#1C2928] sm:text-sm">
+            {timeLabel}
+          </span>
+        )}
+        <span className="truncate text-sm font-semibold text-[#1C2928]">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+function BoundaryBufferNote({ className = '' }: { className?: string }) {
+  return (
+    <p className={`pl-11 text-[11px] text-[#5B6E69] sm:pl-12 ${className}`.trim()}>
+      đã tính thêm thời gian dự phòng
+    </p>
   );
 }

@@ -492,9 +492,10 @@ describe('ViewSuggestedItineraryPage (UC-11)', () => {
       });
     });
 
-    it('TIME-2 (P3-2): omits departure time tip when itinerary has no items or no valid plannedArrival (no fake 08:00)', async () => {
+    it('TIME-2 (P3-2): omits departure time tip when itinerary has no valid validFrom or plannedArrival (no fake 08:00)', async () => {
       const itineraryWithoutArrival: ItineraryDetailDto = {
         ...mockItinerary,
+        validFrom: null,
         items: [
           {
             ...mockItinerary.items[0],
@@ -608,6 +609,56 @@ describe('ViewSuggestedItineraryPage (UC-11)', () => {
 
       expect(screen.getByText(/Bản mẫu thử nghiệm \(DEMO_ONLY Fixture\)/i)).toBeDefined();
       expect(screen.getByText(/Lịch trình này là bản mẫu phục vụ kiểm thử giao diện trong môi trường phát triển/i)).toBeDefined();
+    });
+  });
+
+  describe('Boundary legs & departure tip (ADR-0007)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('shows validFrom in the departure travel tip instead of items[0].plannedArrival and falls back when validFrom is null', async () => {
+      vi.stubEnv('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN', 'pk.test-token');
+      const detailWithOffsetArrival: ItineraryDetailDto = {
+        ...mockItinerary,
+        validFrom: '2026-10-20T08:00:00+07:00',
+        validTo: '2026-10-20T15:36:00+07:00',
+        startLocation: { latitude: 16.068, longitude: 108.214, address: null, name: 'Chợ Cồn' },
+        endLocation: { latitude: 16.068, longitude: 108.214, address: null, name: 'Chợ Cồn' },
+        initialLeg: { durationMinutes: 11, distanceMeters: 4500, transportMode: 'Motorbike' },
+        returnLeg: { durationMinutes: 12, distanceMeters: 4800, transportMode: 'Motorbike' },
+        items: [
+          {
+            ...mockItinerary.items[0],
+            plannedArrival: '2026-10-20T08:21:00+07:00',
+            plannedDeparture: '2026-10-20T09:21:00+07:00',
+            latitude: 16.06,
+            longitude: 108.24,
+          },
+        ],
+      };
+      vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(detailWithOffsetArrival);
+
+      render(<ViewSuggestedItineraryPage itineraryId="789" />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Nên xuất phát đúng giờ dự kiến \(08:00\)/i)).toBeDefined();
+      });
+
+      // Clicking the Approach Leg pill activates map leg selection
+      const approachBtn = screen.getByRole('button', { name: /Chợ Cồn.*Bảo tàng Điêu khắc Chăm/i });
+      fireEvent.click(approachBtn);
+      expect(screen.getByRole('button', { name: /Xem toàn bộ lộ trình/i })).toBeDefined();
+
+      cleanup();
+      vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce({
+        ...detailWithOffsetArrival,
+        validFrom: null,
+      });
+      render(<ViewSuggestedItineraryPage itineraryId="789" />);
+      await waitFor(() => {
+        expect(screen.getByText(/Nên xuất phát đúng giờ dự kiến \(08:21\)/i)).toBeDefined();
+      });
     });
   });
 });

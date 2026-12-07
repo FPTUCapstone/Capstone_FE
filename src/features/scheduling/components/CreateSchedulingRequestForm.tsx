@@ -38,6 +38,8 @@ import type { TravelServiceTab } from '@/features/commercial-services/TravelServ
 export { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
 
 const MAX_MANDATORY_POIS = 6;
+// Mirrors the BE limit on SchedulingRequest.StartLocationNameMaxLength.
+const MAX_START_LOCATION_NAME_LENGTH = 200;
 // Same bounds as the API (and the mobile app): Da Nang to Hue is about 85 km.
 const MIN_SEARCH_RADIUS_KM = 1;
 const MAX_SEARCH_RADIUS_KM = 100;
@@ -499,6 +501,8 @@ export function CreateSchedulingRequestForm({
       budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
       mandatoryPoiIds: mandatoryPois.map((poi) => poi.id),
       restPreference,
+      startLocationName:
+        startPoint?.label.trim().slice(0, MAX_START_LOCATION_NAME_LENGTH) || null,
     };
 
     // Stable idempotency key lifecycle across retries for the same payload

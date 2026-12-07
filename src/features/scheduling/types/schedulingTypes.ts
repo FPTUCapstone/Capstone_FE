@@ -51,6 +51,7 @@ export interface CreateSchedulingRequestPayload {
   budgetVnd: number | null;
   mandatoryPoiIds?: number[];
   restPreference: RestPreference;
+  startLocationName?: string | null;
 }
 
 export interface SchedulingItemDto {
@@ -98,6 +99,12 @@ export function isValidSchedulingProvenance(value: unknown): value is Scheduling
   );
 }
 
+export interface ItineraryBoundaryLegDto {
+  durationMinutes: number;
+  distanceMeters: number | null;
+  transportMode: TransportMode;
+}
+
 export interface SchedulingResponseDto {
   schedulingRequestId: number;
   itineraryId: number;
@@ -110,6 +117,8 @@ export interface SchedulingResponseDto {
   provenance?: SchedulingProvenanceDto | null;
   /** UC-10: true when the items carry template sentences and the AI sentences are written in the background. */
   explanationPending?: boolean;
+  initialLeg?: ItineraryBoundaryLegDto | null;
+  returnLeg?: ItineraryBoundaryLegDto | null;
 }
 
 export interface SchedulingFormValues {
@@ -201,6 +210,7 @@ export interface ItineraryLocationDto {
   latitude: number;
   longitude: number;
   address: string | null;
+  name?: string | null;
 }
 
 export interface ItineraryBookedServiceDto {
@@ -253,6 +263,8 @@ export interface ItineraryDetailDto {
   /** Budget per person of the scheduling request; null = no budget given (§3.1). */
   budgetVnd?: number | null;
   provenance?: SchedulingProvenanceDto | null;
+  initialLeg?: ItineraryBoundaryLegDto | null;
+  returnLeg?: ItineraryBoundaryLegDto | null;
 }
 
 const isTransportMode = isOneOf(TRANSPORT_MODES);
@@ -262,7 +274,22 @@ const isOptionalCostKind = (value: unknown) => value === undefined || isCostKind
 
 function isLocation(v: unknown): boolean {
   if (!isRecord(v)) return false;
-  return isNumber(v.latitude) && isNumber(v.longitude) && isOptional(v.address, isString);
+  return (
+    isNumber(v.latitude) &&
+    isNumber(v.longitude) &&
+    isOptional(v.address, isString) &&
+    isOptional(v.name, isString)
+  );
+}
+
+function isValidBoundaryLeg(value: unknown): value is ItineraryBoundaryLegDto {
+  if (!isRecord(value)) return false;
+  return (
+    isNumber(value.durationMinutes) &&
+    value.durationMinutes >= 0 &&
+    isOptional(value.distanceMeters, (d): d is number => isNumber(d) && d >= 0) &&
+    isTransportMode(value.transportMode)
+  );
 }
 
 export function isValidItineraryId(itineraryId: unknown): boolean {
@@ -317,7 +344,9 @@ export function isValidItineraryDetailDto(data: unknown): data is ItineraryDetai
     !isOptional(candidate.startLocation, isLocation) ||
     !isOptional(candidate.endLocation, isLocation) ||
     !isOptional(candidate.budgetVnd, isNumber) ||
-    !isOptional(candidate.provenance, isValidSchedulingProvenance)
+    !isOptional(candidate.provenance, isValidSchedulingProvenance) ||
+    !isOptional(candidate.initialLeg, isValidBoundaryLeg) ||
+    !isOptional(candidate.returnLeg, isValidBoundaryLeg)
   ) {
     return false;
   }
@@ -381,6 +410,12 @@ export function isValidSchedulingResponseDto(data: unknown): data is SchedulingR
     return false;
   }
   if (!isOptional(candidate.explanationPending, isBoolean)) {
+    return false;
+  }
+  if (
+    !isOptional(candidate.initialLeg, isValidBoundaryLeg) ||
+    !isOptional(candidate.returnLeg, isValidBoundaryLeg)
+  ) {
     return false;
   }
   for (const item of candidate.items) {
