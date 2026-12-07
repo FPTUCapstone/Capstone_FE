@@ -49,13 +49,18 @@ describe('BFF-Signed Administration Session Integrity (HMAC-SHA256)', () => {
     }
   });
 
-  it('accepts a loopback browser Origin when Next dev is bound to 0.0.0.0', () => {
-    const request = new Request('http://0.0.0.0:3001/api/v1/traveler/tour-bookings', {
+  it('accepts a loopback browser Origin when Next dev is bound to 0.0.0.0 or [::]', () => {
+    const ipv4Request = new Request('http://0.0.0.0:3001/api/v1/traveler/tour-bookings', {
       method: 'POST',
       headers: { Origin: 'http://localhost:3001' },
     });
+    const ipv6Request = new Request('http://[::]:3000/api/v1/traveler/tour-bookings', {
+      method: 'POST',
+      headers: { Origin: 'http://localhost:3000' },
+    });
 
-    expect(isSameOriginRequest(request)).toBe(true);
+    expect(isSameOriginRequest(ipv4Request)).toBe(true);
+    expect(isSameOriginRequest(ipv6Request)).toBe(true);
   });
 
   it('never accepts a loopback alias as a production CSRF bypass', () => {
