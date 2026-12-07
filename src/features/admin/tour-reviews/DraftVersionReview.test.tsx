@@ -238,12 +238,12 @@ describe('DraftVersionReview (TM-82 §5.4)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: copy.decision.rejectButton }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.submit(within(dialog).getByRole('textbox', { name: /reason/i }).closest('form')!);
+    fireEvent.submit(within(dialog).getByRole('textbox', { name: /lý do/i }).closest('form')!);
     expect(within(dialog).getByRole('alert')).toBeTruthy(); // empty-reason error, no request sent yet
 
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /reason/i }), { target: { value: 'Thiếu ảnh chất lượng cao' } });
-    fireEvent.submit(within(dialog).getByRole('textbox', { name: /reason/i }).closest('form')!);
-    fireEvent.click(await screen.findByRole('button', { name: /reject tour post/i }));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /lý do/i }), { target: { value: 'Thiếu ảnh chất lượng cao' } });
+    fireEvent.submit(within(dialog).getByRole('textbox', { name: /lý do/i }).closest('form')!);
+    fireEvent.click(await screen.findByRole('button', { name: /từ chối tour/i }));
 
     await waitFor(() => expect(screen.getByText(copy.decision.rejectedResult)).toBeTruthy());
   });
@@ -295,11 +295,11 @@ describe('DraftVersionReview (TM-82 §5.4)', () => {
     expect(rejectBtn.disabled).toBe(false);
     fireEvent.click(rejectBtn);
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /reason/i }), {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /lý do/i }), {
       target: { value: 'Proposed capacity is below confirmed bookings.' },
     });
-    fireEvent.submit(within(dialog).getByRole('textbox', { name: /reason/i }).closest('form')!);
-    fireEvent.click(await screen.findByRole('button', { name: /reject tour post/i }));
+    fireEvent.submit(within(dialog).getByRole('textbox', { name: /lý do/i }).closest('form')!);
+    fireEvent.click(await screen.findByRole('button', { name: /từ chối tour/i }));
 
     await waitFor(() => expect(screen.getByText(copy.decision.rejectedResult)).toBeTruthy());
   });

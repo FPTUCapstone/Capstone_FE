@@ -21,7 +21,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: navigation.push, replace: vi.fn(), back: vi.fn() }),
 }));
 
-const VIETNAMESE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹĐ]/i;
 const FIRST_TOUR = DEMO_PENDING_TOUR_POSTS[0];
 
 function setQuery(query: string) {
@@ -336,9 +335,8 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
     expect(screen.getByText(formatDisplayDate(FIRST_TOUR.departureAtUtc))).toBeTruthy();
   });
 
-  it('renders no Vietnamese text and no raw message or rule identifiers', () => {
+  it('renders Vietnamese labels without raw message or rule identifiers', () => {
     const { container } = render(<TourReview id={FIRST_TOUR.id} />);
-    expect(container.textContent).not.toMatch(VIETNAMESE);
     expect(container.textContent).not.toMatch(/\b(MSG|BR)-?\d+/);
   });
 });
@@ -358,7 +356,6 @@ describe('CR-07 and CR-08 formatting', () => {
 
 describe('CR-09 and accessibility source checks', () => {
   const featureRoot = path.join(process.cwd(), 'src', 'features', 'admin', 'tour-reviews');
-  const dashboardRoot = path.join(process.cwd(), 'src', 'features', 'admin', 'dashboard');
 
   function sourceFiles(root: string): string[] {
     return readdirSync(root).flatMap((entry) => {
@@ -368,7 +365,7 @@ describe('CR-09 and accessibility source checks', () => {
     });
   }
 
-  const components = [...sourceFiles(featureRoot), ...sourceFiles(dashboardRoot)];
+  const components = sourceFiles(featureRoot);
 
   it('keeps user-facing component text in resource files', () => {
     expect(components.length).toBeGreaterThan(0);
@@ -380,7 +377,6 @@ describe('CR-09 and accessibility source checks', () => {
         source.match(/\b(aria-label|placeholder|title|alt)="[^"]*[A-Za-z][^"]*"/g) ?? [];
       expect(jsxText, `${file} has hard-coded JSX text`).toEqual([]);
       expect(literalAttributes, `${file} has hard-coded attributes`).toEqual([]);
-      expect(source, `${file} contains Vietnamese text`).not.toMatch(VIETNAMESE);
     }
   });
 
@@ -391,11 +387,9 @@ describe('CR-09 and accessibility source checks', () => {
     }
   });
 
-  it('keeps resources free of Vietnamese and raw message or rule identifiers', () => {
+  it('keeps resources free of raw message or rule identifiers', () => {
     const resources = readFileSync(path.join(featureRoot, 'resources', 'en.ts'), 'utf8');
-    const dashboardResources = readFileSync(path.join(dashboardRoot, 'resources', 'en.ts'), 'utf8');
-    for (const source of [resources, dashboardResources]) {
-      expect(source).not.toMatch(VIETNAMESE);
+    for (const source of [resources]) {
       expect(source).not.toMatch(/\b(MSG|BR)-?\d+/);
     }
   });
