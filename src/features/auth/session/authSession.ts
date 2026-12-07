@@ -78,6 +78,9 @@ function storageOperation(operation: (storage: Storage) => void): void {
     try { operation(window[kind]); } catch { /* Storage may be disabled; memory auth remains usable. */ }
   }
 }
+/** The planning form draft is personal data, so sign out removes it with the credentials. */
+export const PLAN_DRAFT_STORAGE_KEY = 'tripmate_plan_draft';
+
 export const AuthStorage = {
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
@@ -87,7 +90,7 @@ export const AuthStorage = {
     credentialRevision++;
     current = null;
     storageOperation((storage) => {
-      for (const key of ['tripmate_access_token', 'tripmate_refresh_token', 'tripmate_user']) storage.removeItem(key);
+      for (const key of ['tripmate_access_token', 'tripmate_refresh_token', 'tripmate_user', PLAN_DRAFT_STORAGE_KEY]) storage.removeItem(key);
     });
     notify();
   },
