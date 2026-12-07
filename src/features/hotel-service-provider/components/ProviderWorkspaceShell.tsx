@@ -12,6 +12,7 @@ import { ROUTES } from '@/lib/routes';
 import { isProviderCommissionStatementsEnabled } from '../featureFlags';
 import { ToastProvider } from './common/Toast';
 import { ProviderLocaleProvider, useProviderLocale } from './common/ProviderLocaleContext';
+import { ProviderCategoryProvider } from './common/ProviderCategoryContext';
 
 export interface ProviderWorkspaceShellProps {
   children: ReactNode;
@@ -561,7 +562,9 @@ export function ProviderWorkspaceShell(props: ProviderWorkspaceShellProps) {
   return (
     <ProviderLocaleProvider defaultLocale="vi">
       <ToastProvider>
-        <ProviderWorkspaceShellInner {...props} />
+        <ProviderCategoryProvider category={props.providerCategory}>
+          <ProviderWorkspaceShellInner {...props} />
+        </ProviderCategoryProvider>
       </ToastProvider>
     </ProviderLocaleProvider>
   );

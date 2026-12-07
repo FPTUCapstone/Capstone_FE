@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { StatusBadge } from '../common/StatusBadge';
 import { AccessibleSelect } from '../common/AccessibleSelect';
 import { useProviderLocale } from '../common/ProviderLocaleContext';
+import { isHotelProviderCategory, useProviderCategory } from '../common/ProviderCategoryContext';
 import { ProviderBookingService } from '../../services/providerBookingService';
 import type { BookingRequestItem, BookingRequestStatus } from '../../types';
 import {
@@ -39,6 +40,7 @@ export function ServiceBookingRequestsView() {
   const { locale } = useProviderLocale('en');
   const isVi = locale === 'vi';
   const res = isVi ? hotelProviderVi : hotelProviderEn;
+  const isHotelProvider = isHotelProviderCategory(useProviderCategory());
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -87,6 +89,8 @@ export function ServiceBookingRequestsView() {
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const requestKey = JSON.stringify([appliedFilters, page, reloadToken]);
   const isLoading = settledKey !== requestKey;
+  // Number of requests waiting for the provider's decision, independent of the active filters.
+  const [pendingCount, setPendingCount] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +134,20 @@ export function ServiceBookingRequestsView() {
       window.clearTimeout(timeoutId);
     };
   }, [appliedFilters, page, pageSize, reloadToken, requestKey, res.messages.MSG127]);
+
+  useEffect(() => {
+    let active = true;
+    ProviderBookingService.fetchBookingRequests({ status: 'PendingConfirmation', page: 1, pageSize: 1 })
+      .then((data) => {
+        if (active) setPendingCount(data.totalCount);
+      })
+      .catch(() => {
+        if (active) setPendingCount(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadToken]);
 
   // Sync applied state to URL without reloading
   useEffect(() => {
@@ -350,13 +368,17 @@ export function ServiceBookingRequestsView() {
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href={ROUTES.provider.availability}
+            href={isHotelProvider ? ROUTES.provider.stays : ROUTES.provider.availability}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 text-xs font-bold text-[#1C2928] shadow-2xs transition hover:border-[#B8C4BE] hover:bg-[#F7F5EF]"
           >
             <span className="material-symbols-outlined text-[16px] text-[#174B4A]" aria-hidden="true">
-              calendar_month
+              {isHotelProvider ? 'hotel' : 'calendar_month'}
             </span>
-            <span>{isVi ? 'Quản lý lịch trống' : 'Manage Availability'}</span>
+            <span>
+              {isHotelProvider
+                ? isVi ? 'Quản lý lưu trú' : 'Manage Stays'
+                : isVi ? 'Quản lý lịch trống' : 'Manage Availability'}
+            </span>
           </Link>
           <button
             type="button"
@@ -440,6 +462,30 @@ export function ServiceBookingRequestsView() {
         </div>
       </div>
 
+      {/* Needs-attention reminder: pending requests are not visible under other tabs/filters */}
+      {pendingCount !== null && pendingCount > 0 && appliedFilters.status !== 'PendingConfirmation' && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F3D1B0] bg-[#FFFBF7] px-4 py-3 text-xs text-[#854629]"
+        >
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <span className="material-symbols-outlined text-[18px] text-[#B96D4C]" aria-hidden="true">
+              notifications_active
+            </span>
+            {isVi
+              ? `Có ${pendingCount} yêu cầu đang chờ bạn xác nhận. Hãy phản hồi sớm để giữ chỗ cho khách.`
+              : `${pendingCount} request(s) are waiting for your decision. Respond early to secure the booking.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => handleQuickTab('PendingConfirmation')}
+            className="min-h-9 cursor-pointer rounded-lg bg-[#B96D4C] px-3.5 text-xs font-bold text-white transition hover:bg-[#995436]"
+          >
+            {isVi ? 'Xem yêu cầu chờ xác nhận' : 'Review pending requests'}
+          </button>
+        </div>
+      )}
+
       {/* Unified Operational Card: Quick Tabs + Filter Form + Data Table + Pagination */}
       <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_1px_2px_rgba(28,41,40,0.04),0_4px_16px_rgba(28,41,40,0.025)]">
         {/* Quick Status Tabs */}
@@ -461,6 +507,14 @@ export function ServiceBookingRequestsView() {
                   }`}
                 >
                   <span>{tab.label}</span>
+                  {tab.value === 'PendingConfirmation' && pendingCount !== null && pendingCount > 0 && (
+                    <span
+                      className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B96D4C] px-1.5 text-[10px] font-bold leading-5 text-white"
+                      aria-label={isVi ? `${pendingCount} yêu cầu chờ xác nhận` : `${pendingCount} pending requests`}
+                    >
+                      {pendingCount}
+                    </span>
+                  )}
                   {active && (
                     <span
                       className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-t-full bg-[#174B4A]"
@@ -672,6 +726,18 @@ export function ServiceBookingRequestsView() {
               </button>
             ) : (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                {isHotelProvider ? (
+                  <Link
+                    href={ROUTES.provider.stays}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      hotel
+                    </span>
+                    <span>{isVi ? 'Quản lý thông tin lưu trú' : 'Manage your stay listing'}</span>
+                  </Link>
+                ) : (
+                <>
                 <Link
                   href={ROUTES.provider.services}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
@@ -690,6 +756,8 @@ export function ServiceBookingRequestsView() {
                   </span>
                   <span>{isVi ? 'Mở lịch dịch vụ' : 'Publish Availability'}</span>
                 </Link>
+                </>
+                )}
               </div>
             )}
           </div>

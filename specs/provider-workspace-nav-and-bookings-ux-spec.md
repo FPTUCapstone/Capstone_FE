@@ -65,3 +65,10 @@ Chờ duyệt spec → xác nhận §3 và §4.2 → tạo branch → viết `pl
 - §4.2 (sidebar): không thực hiện. `ProviderSidebar.tsx` là code không được import; `ProviderWorkspaceShell` trên develop đã lấy dữ liệu từ profile.
 - Kiểm tra: `eslint`, `tsc --noEmit` sạch; `vitest src/features/hotel-service-provider` 76/76 pass; `npm run build` thành công.
 - Còn lại: xác nhận phạm vi UC-82 với chủ sở hữu; empty state trang booking vẫn dẫn tới mục ẩn với Hotel (ngoài phạm vi, chưa sửa).
+
+## 10. Bổ sung theo luồng Service Provider (cùng PR)
+- **Empty state và liên kết header theo loại đối tác:** Hotel dẫn tới `/provider/stays` ("Quản lý lưu trú"); các loại khác giữ dịch vụ và lịch trống. Loại đối tác truyền qua `ProviderCategoryContext` từ `ProviderWorkspaceShell`.
+- **Số đếm "Chờ xác nhận":** một yêu cầu phụ (`status=PendingConfirmation`, `pageSize=1`) lấy `totalCount`, hiện thành badge trên tab, không phụ thuộc bộ lọc đang chọn; làm mới theo `reloadToken`. Lỗi lấy số đếm bị bỏ qua (không hiện badge).
+- **Banner nhắc việc:** khi có yêu cầu chờ và tab đang không phải "Chờ xác nhận", hiện banner kèm nút chuyển sang bộ lọc chờ xác nhận. Thay cho trang Tổng quan mà không cần màn hình mới.
+- **Không làm nút Xác nhận/Từ chối ngay trên dòng:** quyết định liên quan tiền và công suất, từ chối bắt buộc có lý do; giữ bước xem chi tiết (yêu cầu đặc biệt, thông tin khách) ở W104. Hàng chờ đã có SLA và nút "Xem xét" nổi bật.
+- **Vẫn để ngoài phạm vi:** trang Tổng quan `/provider/overview` (cần UC hoặc screen ID được duyệt); badge số đếm trên menu bên trái.
