@@ -4,7 +4,7 @@
  */
 
 import type { GeoPoint } from '../services/placeSearchApi';
-import type { ItineraryDetailDto, TransportMode } from '../types/schedulingTypes';
+import type { ItineraryDetailDto, ItineraryLocationDto, TransportMode } from '../types/schedulingTypes';
 
 /** [longitude, latitude] as GeoJSON expects. */
 export type LngLat = [number, number];
@@ -91,6 +91,13 @@ export interface ItineraryMapModel {
 /** Id of the leg between two consecutive stops, as the timeline and the map both know it. */
 export const legIdBetweenItems = (fromItemId: number, toItemId: number) => `item-${fromItemId}>item-${toItemId}`;
 
+/** Id of the Approach Leg from Starting Point to the first stop with coordinates. */
+export const legIdFromStart = (firstItemId: number) => `start>item-${firstItemId}`;
+
+/** Id of the Return Leg from the last stop with coordinates to the End Location (or Starting Point). */
+export const legIdToEnd = (lastItemId: number, endsAtStart: boolean) =>
+  `item-${lastItemId}>${endsAtStart ? 'start' : 'end'}`;
+
 const profileOf = (mode: TransportMode | null | undefined): RouteProfile =>
   mode === 'Walking' ? 'walking' : 'driving';
 
@@ -125,6 +132,14 @@ function buildLegs(points: RoutePoint[]): ItineraryRouteLeg[] {
 const samePlace = (a: LngLat, b: LngLat) =>
   Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
 
+export function isSameLocation(
+  a?: ItineraryLocationDto | null,
+  b?: ItineraryLocationDto | null,
+): boolean {
+  if (!a || !b) return false;
+  return samePlace([a.longitude, a.latitude], [b.longitude, b.latitude]);
+}
+
 export function buildItineraryMapModel(
   itinerary: Pick<ItineraryDetailDto, 'items'> &
     Partial<Pick<ItineraryDetailDto, 'startLocation' | 'endLocation' | 'transportMode'>>,
@@ -157,7 +172,7 @@ export function buildItineraryMapModel(
       key: 'start',
       kind: 'start',
       label: 'B',
-      title: start.address ?? MARKER_TITLES.start,
+      title: start.name?.trim() || start.address || MARKER_TITLES.start,
       color: MARKER_COLORS.start,
       position: startPosition,
       itemId: null,
@@ -181,7 +196,7 @@ export function buildItineraryMapModel(
         key: 'end',
         kind: 'end',
         label: 'K',
-        title: end.address ?? MARKER_TITLES.end,
+        title: end.name?.trim() || end.address || MARKER_TITLES.end,
         color: MARKER_COLORS.end,
         position: endPosition,
         itemId: null,

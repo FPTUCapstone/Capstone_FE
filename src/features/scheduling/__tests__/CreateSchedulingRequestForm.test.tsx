@@ -1155,4 +1155,35 @@ describe('CreateSchedulingRequestForm pending explanation handoff (UC-10)', () =
 
     expect(takeExplanationPending(890)).toBeNull();
   });
+
+  it('sends trimmed startLocationName capped at 200 chars from startPoint label', async () => {
+    const createSpy = vi
+      .spyOn(schedulingApi, 'createSchedulingRequest')
+      .mockResolvedValueOnce(baseResponse)
+      .mockResolvedValueOnce(baseResponse);
+
+    render(<CreateSchedulingRequestForm />);
+    await pickPlace(/Chọn điểm xuất phát/i, CHAM_MUSEUM.name);
+    await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
+    fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    expect(createSpy.mock.calls[0][0].startLocationName).toBe(CHAM_MUSEUM.name);
+
+    cleanup();
+    const longName = `  ${'A'.repeat(230)}  `;
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([
+      { ...CHAM_MUSEUM, name: longName },
+      MY_KHE,
+    ]);
+    try {
+      render(<CreateSchedulingRequestForm />);
+      await pickPlace(/Chọn điểm xuất phát/i, 'AAAAA');
+      await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2));
+      expect(createSpy.mock.calls[1][0].startLocationName).toBe('A'.repeat(200));
+    } finally {
+      vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([CHAM_MUSEUM, MY_KHE]);
+    }
+  });
 });

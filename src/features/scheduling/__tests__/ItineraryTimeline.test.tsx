@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ItineraryTimeline } from '../components/ItineraryTimeline';
 import { ItineraryDetailItemDto } from '../types/schedulingTypes';
+import { MOTORBIKE_ESTIMATE_NOTE } from '../utils/itineraryPresentation';
 
 describe('ItineraryTimeline (UC-11)', () => {
   afterEach(() => {
@@ -544,5 +545,208 @@ describe('ItineraryTimeline stop explanation (UC-10)', () => {
     render(<ItineraryTimeline items={[stop]} />);
 
     expect(screen.getByText(REASON)).toBeTruthy();
+  });
+});
+
+describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const stops: ItineraryDetailItemDto[] = [
+    {
+      itemId: 11,
+      sequenceNo: 1,
+      poiId: 101,
+      poiName: 'Công Viên Mỹ Khê',
+      category: 'Park',
+      kind: 'Visit',
+      plannedArrival: '2026-10-20T08:21:00+07:00',
+      plannedDeparture: '2026-10-20T09:21:00+07:00',
+      stayDurationMinutes: 60,
+      travelDurationFromPreviousMinutes: null,
+      estimatedCost: 0,
+      isMandatory: false,
+      recommendationReason: 'Gần biển',
+      isUnavailable: false,
+      latitude: 16.06,
+      longitude: 108.24,
+    },
+    {
+      itemId: 12,
+      sequenceNo: 2,
+      poiId: 102,
+      poiName: 'Cầu Rồng Đà Nẵng',
+      category: 'Landmark',
+      kind: 'Visit',
+      plannedArrival: '2026-10-20T14:00:00+07:00',
+      plannedDeparture: '2026-10-20T15:09:00+07:00',
+      stayDurationMinutes: 69,
+      travelDurationFromPreviousMinutes: 10,
+      travelDistanceFromPreviousMeters: 3000,
+      transportModeFromPrevious: 'Car',
+      estimatedCost: 0,
+      isMandatory: false,
+      recommendationReason: 'Biểu tượng',
+      isUnavailable: false,
+      latitude: 16.061,
+      longitude: 108.227,
+    },
+  ];
+
+  const startLoc = { latitude: 16.068, longitude: 108.214, address: null, name: 'Chợ Cồn' };
+  const endSameLoc = { latitude: 16.068, longitude: 108.214, address: null, name: 'Chợ Cồn' };
+  const endDistinctLoc = { latitude: 16.07, longitude: 108.25, address: 'Phước Mỹ', name: 'Bãi biển Mỹ Khê' };
+
+  it('renders Start anchor, Approach/Return read-only pills, End anchor, and a single buffer note below End', () => {
+    const onSelectLeg = vi.fn();
+    render(
+      <ItineraryTimeline
+        items={stops}
+        tripStart="2026-10-20T08:00:00+07:00"
+        tripEnd="2026-10-20T15:36:00+07:00"
+        tripTransportMode="Motorbike"
+        startLocation={startLoc}
+        endLocation={endSameLoc}
+        initialLeg={{ durationMinutes: 11, distanceMeters: 4500, transportMode: 'Motorbike' }}
+        returnLeg={{ durationMinutes: 12, distanceMeters: 800, transportMode: 'Motorbike' }}
+        editable
+        onChangeLegMode={vi.fn()}
+        selectableLegIds={new Set(['start>item-11', 'item-11>item-12', 'item-12>start'])}
+        onSelectLeg={onSelectLeg}
+      />,
+    );
+
+    // Stop count excludes boundary anchors
+    expect(screen.getByText('Lộ trình tham quan chi tiết (2 điểm dừng)')).toBeDefined();
+
+    // Start anchor & End anchor
+    expect(screen.getByText('Chợ Cồn')).toBeDefined();
+    expect(screen.getByText('08:00')).toBeDefined();
+    expect(screen.getByText('Quay về Chợ Cồn')).toBeDefined();
+    expect(screen.getByText('15:36')).toBeDefined();
+
+    // Pills: Approach (4,5 km · 11m) + inter-stop (3 km · 10m) + Return (800 m · 12m)
+    const legRows = screen.getAllByTestId('leg-row');
+    expect(legRows).toHaveLength(3);
+    expect(legRows[0].textContent).toContain('4,5 km · khoảng 11 phút · 🛵 Xe máy');
+    expect(legRows[2].textContent).toContain('800 m · khoảng 12 phút · 🛵 Xe máy');
+
+    // Read-only boundary legs: NO [Đổi] button and NO walk hint even when <1000m
+    expect(within(legRows[0]).queryByRole('button', { name: /Đổi phương tiện/i })).toBeNull();
+    expect(within(legRows[2]).queryByRole('button', { name: /Đổi phương tiện/i })).toBeNull();
+    expect(legRows[2].textContent).not.toContain('có thể đi bộ');
+
+    // Single buffer note below End anchor (rendered ONCE)
+    expect(screen.getAllByText('đã tính thêm thời gian dự phòng')).toHaveLength(1);
+
+    // Motorbike note shows because boundary leg uses Motorbike (inter-stop leg is Car)
+    expect(screen.getByText(MOTORBIKE_ESTIMATE_NOTE)).toBeDefined();
+
+    // Clicking boundary pills calls onSelectLeg with exact mapGeometry leg IDs
+    fireEvent.click(within(legRows[0]).getByRole('button'));
+    expect(onSelectLeg).toHaveBeenLastCalledWith('start>item-11');
+    fireEvent.click(within(legRows[2]).getByRole('button'));
+    expect(onSelectLeg).toHaveBeenLastCalledWith('item-12>start');
+  });
+
+  it('renders distinct end anchor with K badge, and falls back when startLocation.name is null', () => {
+    const onSelectLeg = vi.fn();
+    render(
+      <ItineraryTimeline
+        items={stops}
+        tripStart="2026-10-20T08:00:00+07:00"
+        tripEnd="2026-10-20T15:36:00+07:00"
+        startLocation={{ latitude: 16.068, longitude: 108.214, address: null, name: null }}
+        endLocation={endDistinctLoc}
+        initialLeg={{ durationMinutes: 11, distanceMeters: 4500, transportMode: 'Car' }}
+        returnLeg={{ durationMinutes: 9, distanceMeters: 2100, transportMode: 'Car' }}
+        selectableLegIds={new Set(['start>item-11', 'item-12>end'])}
+        onSelectLeg={onSelectLeg}
+      />,
+    );
+
+    expect(screen.getByText('Điểm xuất phát')).toBeDefined();
+    expect(screen.getByText('Bãi biển Mỹ Khê')).toBeDefined();
+    expect(screen.getByText('K')).toBeDefined();
+
+    const legRows = screen.getAllByTestId('leg-row');
+    fireEvent.click(within(legRows[legRows.length - 1]).getByRole('button'));
+    expect(onSelectLeg).toHaveBeenLastCalledWith('item-12>end');
+  });
+
+  it('hides boundary leg pill when durationMinutes === 0 while keeping Start/End anchors visible', () => {
+    render(
+      <ItineraryTimeline
+        items={stops}
+        tripStart="2026-10-20T08:00:00+07:00"
+        tripEnd="2026-10-20T15:36:00+07:00"
+        startLocation={startLoc}
+        endLocation={endSameLoc}
+        initialLeg={{ durationMinutes: 0, distanceMeters: 0, transportMode: 'Motorbike' }}
+        returnLeg={{ durationMinutes: 0, distanceMeters: 0, transportMode: 'Motorbike' }}
+      />,
+    );
+
+    expect(screen.getByText('Chợ Cồn')).toBeDefined();
+    expect(screen.getByText('Quay về Chợ Cồn')).toBeDefined();
+    // Only the inter-stop leg between item 11 and item 12 is rendered
+    expect(screen.getAllByTestId('leg-row')).toHaveLength(1);
+    expect(screen.getAllByText('đã tính thêm thời gian dự phòng')).toHaveLength(1);
+  });
+
+  it('shows generic copy when the start has no name and the trip returns to it', () => {
+    const unnamed = { latitude: 16.068, longitude: 108.214, address: null, name: null };
+    render(
+      <ItineraryTimeline
+        items={stops}
+        tripStart="2026-10-20T08:00:00+07:00"
+        tripEnd="2026-10-20T15:36:00+07:00"
+        startLocation={unnamed}
+        endLocation={{ ...unnamed }}
+        initialLeg={{ durationMinutes: 11, distanceMeters: 4500, transportMode: 'Car' }}
+        returnLeg={{ durationMinutes: 12, distanceMeters: 800, transportMode: 'Car' }}
+      />,
+    );
+
+    expect(screen.getByText('Điểm xuất phát')).toBeDefined();
+    expect(screen.getByText('Quay về điểm xuất phát')).toBeDefined();
+  });
+
+  it('shows the single buffer note under the approach leg when there is no return leg', () => {
+    render(
+      <ItineraryTimeline
+        items={stops}
+        tripStart="2026-10-20T08:00:00+07:00"
+        tripEnd="2026-10-20T15:36:00+07:00"
+        startLocation={startLoc}
+        endLocation={endSameLoc}
+        initialLeg={{ durationMinutes: 11, distanceMeters: 4500, transportMode: 'Car' }}
+        returnLeg={null}
+      />,
+    );
+
+    expect(screen.getByText('Chợ Cồn')).toBeDefined();
+    expect(screen.queryByText('Quay về Chợ Cồn')).toBeNull();
+    expect(screen.getAllByText('đã tính thêm thời gian dự phòng')).toHaveLength(1);
+  });
+
+  it('hides boundary anchors and pills completely when initialLeg and returnLeg are null (legacy/manual)', () => {
+    render(
+      <ItineraryTimeline
+        items={stops}
+        tripStart="2026-10-20T08:00:00+07:00"
+        tripEnd="2026-10-20T15:36:00+07:00"
+        startLocation={startLoc}
+        endLocation={endSameLoc}
+        initialLeg={null}
+        returnLeg={null}
+      />,
+    );
+
+    expect(screen.queryByText('Chợ Cồn')).toBeNull();
+    expect(screen.queryByText('Quay về Chợ Cồn')).toBeNull();
+    expect(screen.queryByText('đã tính thêm thời gian dự phòng')).toBeNull();
+    expect(screen.getAllByTestId('leg-row')).toHaveLength(1);
   });
 });

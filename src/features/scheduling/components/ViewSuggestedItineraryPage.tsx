@@ -880,6 +880,10 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     selectableLegIds={selectableLegIds}
                     selectedLegId={activeLegId}
                     onSelectLeg={selectLeg}
+                    startLocation={itinerary.startLocation}
+                    endLocation={itinerary.endLocation}
+                    initialLeg={itinerary.initialLeg}
+                    returnLeg={itinerary.returnLeg}
                   />
                 </div>
 
@@ -1128,12 +1132,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     </h4>
                     <ul className="mt-2.5 space-y-2 text-xs text-[#5B6E69]">
                       {(() => {
-                        const firstPlannedArrival = itinerary.items[0]?.plannedArrival;
-                        const firstArrivalTime = firstPlannedArrival
-                          ? formatVietnamTime(firstPlannedArrival)
+                        const plannedDepartureIso =
+                          itinerary.items.length > 0
+                            ? (itinerary.validFrom ?? itinerary.items[0]?.plannedArrival)
+                            : null;
+                        const plannedDepartureTime = plannedDepartureIso
+                          ? formatVietnamTime(plannedDepartureIso)
                           : null;
                         const hasValidDepartureTime = Boolean(
-                          firstArrivalTime && firstArrivalTime !== '--:--',
+                          plannedDepartureTime && plannedDepartureTime !== '--:--',
                         );
 
                         if (!hasValidDepartureTime) return null;
@@ -1142,7 +1149,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                           <li className="flex items-start gap-1.5">
                             <span className="font-bold text-[#174B4A]">•</span>
                             <span>
-                              Nên xuất phát đúng giờ dự kiến ({firstArrivalTime}) để đảm bảo khớp giờ
+                              Nên xuất phát đúng giờ dự kiến ({plannedDepartureTime}) để đảm bảo khớp giờ
                               mở cửa.
                             </span>
                           </li>
