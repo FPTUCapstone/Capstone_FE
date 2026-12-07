@@ -4,6 +4,21 @@ import Link from 'next/link';
 import type { TourRecommendationDto } from '../types/tour';
 import { formatDateDisplay, formatVndPrice } from '../utils/tourQuery';
 
+const MATCHING_REASON_VI: Record<string, string> = {
+  'Interest tags': 'Khớp sở thích trải nghiệm',
+  Destination: 'Đúng điểm đến',
+  Date: 'Phù hợp ngày khởi hành',
+  Budget: 'Phù hợp ngân sách',
+  'Trip history': 'Phù hợp lịch sử chuyến đi',
+  Pace: 'Phù hợp nhịp độ tham quan',
+  Transport: 'Phù hợp phương tiện di chuyển',
+  Diet: 'Phù hợp chế độ ăn uống',
+};
+
+function formatMatchingReason(reason: string): string {
+  return MATCHING_REASON_VI[reason] ?? reason;
+}
+
 interface TourRecommendationsSectionProps {
   recommendations: TourRecommendationDto[];
   isDemo: boolean;
@@ -157,7 +172,7 @@ export function TourRecommendationsSection({
                           <span className="material-symbols-outlined text-xs text-teal-600 mt-0.5">
                             verified
                           </span>
-                          <span>{reason}</span>
+                          <span>{formatMatchingReason(reason)}</span>
                         </li>
                       ))}
                     </ul>}

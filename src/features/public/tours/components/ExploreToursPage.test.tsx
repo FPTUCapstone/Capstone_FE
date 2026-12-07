@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getTourCategories, getTourRecommendations, refreshTourRecommendations, searchTours } from '../services/tourApi';
 import { ExploreToursPage } from './ExploreToursPage';
+import { markTourRecommendationsStale } from '../utils/recommendationSync';
 import type { PagedToursResponseDto } from '../types/tour';
 import { TourApiError } from '../types/tour';
 import { AuthStorage } from '@/features/auth/session/authSession';
@@ -375,5 +376,34 @@ describe('ExploreToursPage', () => {
     expect(minPrice.value).toBe('0');
     expect(destination.value).toBe('');
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('auto-refreshes recommendations on mount when preferences were just updated and localizes matching reasons', async () => {
+    markTourRecommendationsStale();
+    vi.mocked(refreshTourRecommendations).mockResolvedValue({
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+      asOfUtc: '2026-12-07T00:00:00Z',
+      criteria: { destination: null, startDate: null, endDate: null, minBudget: null, maxBudget: null },
+      items: [
+        {
+          tour: { ...mockToursResponse.items[0], title: 'Tour Văn Hóa & Hoàng Hôn' },
+          matchingScore: 97.47,
+          matchingReasons: ['Interest tags', 'Destination'],
+        },
+      ],
+      isDemo: false,
+    });
+
+    render(<ExploreToursPage />);
+
+    const recommendations = within(screen.getByRole('region', { name: 'Gợi ý tour cá nhân hóa' }));
+    expect(await recommendations.findByText('Tour Văn Hóa & Hoàng Hôn')).toBeTruthy();
+    expect(recommendations.getByText('Khớp sở thích trải nghiệm')).toBeTruthy();
+    expect(recommendations.getByText('Đúng điểm đến')).toBeTruthy();
+    expect(refreshTourRecommendations).toHaveBeenCalledTimes(1);
+    expect(getTourRecommendations).not.toHaveBeenCalled();
   });
 });

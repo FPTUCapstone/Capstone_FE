@@ -19,6 +19,7 @@ import { TourPagination } from './TourPagination';
 import { TourRecommendationsSection } from './TourRecommendationsSection';
 import { TourListSkeleton } from './TourStates';
 import { publicSearchCopy, resolveSearchLocale, searchLocaleKey, searchValidationCopy, type SearchLocale } from '../resources/publicSearch';
+import { consumeTourRecommendationsStale } from '../utils/recommendationSync';
 
 type CurrentResult = { key: string } & ({ status: 'success'; data: PagedToursResponseDto } | { status: 'error' });
 type DisplayedResult = { query: string; filters: TourSearchState; data: PagedToursResponseDto };
@@ -429,13 +430,18 @@ function TravelerRecommendations({ userId, isDemo, filters }: { userId: number |
     const controller = new AbortController();
     pending.current = controller;
     const savedPage = Number(new URLSearchParams(window.location.search).get('recommendationPage'));
-    getTourRecommendations({
-      ...(Number.isSafeInteger(savedPage) && savedPage > 1 ? { page: savedPage } : {}),
-      signal: controller.signal,
-      allowDemo: isDemo,
-      initialCriteria: recommendationCriteria(filters),
-    }).then((data) => {
+    const shouldForceRefresh = !isDemo && consumeTourRecommendationsStale();
+    const request = shouldForceRefresh
+      ? refreshTourRecommendations(recommendationCriteria(filters), controller.signal)
+      : getTourRecommendations({
+          ...(Number.isSafeInteger(savedPage) && savedPage > 1 ? { page: savedPage } : {}),
+          signal: controller.signal,
+          allowDemo: isDemo,
+          initialCriteria: recommendationCriteria(filters),
+        });
+    request.then((data) => {
       if (controller.signal.aborted || !isCurrent()) return;
+      if (shouldForceRefresh) saveRecommendationPage(data.page);
       setRecommendations(data);
       setRecommendationsError(null);
     }).catch((error: unknown) => {
@@ -443,7 +449,7 @@ function TravelerRecommendations({ userId, isDemo, filters }: { userId: number |
       if (!controller.signal.aborted && isCurrent()) setRecommendationsError(recommendationErrorCode(error));
     }).finally(() => { if (!controller.signal.aborted && isCurrent()) setRecommendationsLoading(false); });
     return () => controller.abort();
-    // Opening the screen reads latest once. Filter changes do not invent an automatic refresh policy.
+    // Opening the screen reads latest once (or refreshes once right after saving preferences). Filter changes do not invent an automatic refresh policy.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemo]);
 
