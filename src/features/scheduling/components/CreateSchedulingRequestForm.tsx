@@ -15,6 +15,7 @@ import { formatDisplayDate } from '@/lib/displayDate';
 import { getBrowserLocation, PlaceSearchError, SelectablePoi } from '../services/placeSearchApi';
 import { createSchedulingRequest, generateIdempotencyKey } from '../services/schedulingApi';
 import { registerExplanationPending } from '../utils/explanationRefresh';
+import { loadPlanDraft, savePlanDraft } from '../utils/planDraft';
 import {
   buildVietnamStartAtIso,
   calculateTripEnd,
@@ -90,7 +91,7 @@ const ERROR_FIELD_IDS: Record<string, string> = {
 type PickerTarget = 'start' | 'exploration' | 'end' | 'mandatory';
 
 interface CreateSchedulingRequestFormProps {
-  /** Kept for callers; preferences are resolved for the signed-in Traveler by the API. */
+  /** Owner of the in-tab form draft; without it nothing is kept. */
   userId?: string | number | null;
   stayPoiId?: number;
   onSuccess?: (itinerary: SchedulingResponseDto) => void;
@@ -102,13 +103,24 @@ type PendingSchedulingAttempt = {
 };
 
 export function CreateSchedulingRequestForm({
+  userId,
   onSuccess,
   stayPoiId,
 }: CreateSchedulingRequestFormProps) {
+  // Restores what was typed before leaving the page. The page renders this form only in the
+  // browser, after the session is known.
+  const [draft] = useState(() => (userId == null ? null : loadPlanDraft(userId)));
+  // A hotel passed in the link wins over the drafted start point.
+  const draftStart = stayPoiId ? null : draft;
+
   // Where: the same choices as the mobile app.
-  const [startPoint, setStartPoint] = useState<PickedPlace | null>(null);
-  const [hotelStartLabel, setHotelStartLabel] = useState<string | null>(null);
-  const [selectedStayPoiId, setSelectedStayPoiId] = useState<number | null>(null);
+  const [startPoint, setStartPoint] = useState<PickedPlace | null>(draftStart?.startPoint ?? null);
+  const [hotelStartLabel, setHotelStartLabel] = useState<string | null>(
+    draftStart?.hotelStartLabel ?? null,
+  );
+  const [selectedStayPoiId, setSelectedStayPoiId] = useState<number | null>(
+    draftStart?.selectedStayPoiId ?? null,
+  );
   const [unavailableStayId, setUnavailableStayId] = useState<number>();
   useEffect(() => {
     if (!stayPoiId) return;
@@ -136,9 +148,11 @@ export function CreateSchedulingRequestForm({
       });
     return () => controller.abort();
   }, [stayPoiId]);
-  const [explorationPoi, setExplorationPoi] = useState<PickedPlace | null>(null);
-  const [endPoi, setEndPoi] = useState<PickedPlace | null>(null);
-  const [mandatoryPois, setMandatoryPois] = useState<SelectablePoi[]>([]);
+  const [explorationPoi, setExplorationPoi] = useState<PickedPlace | null>(
+    draft?.explorationPoi ?? null,
+  );
+  const [endPoi, setEndPoi] = useState<PickedPlace | null>(draft?.endPoi ?? null);
+  const [mandatoryPois, setMandatoryPois] = useState<SelectablePoi[]>(draft?.mandatoryPois ?? []);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   const [pickerInitialQuery, setPickerInitialQuery] = useState<string | undefined>(undefined);
   const [pickerInitialTab, setPickerInitialTab] = useState<PlacePickerTab>('places');
@@ -146,29 +160,77 @@ export function CreateSchedulingRequestForm({
   const [isLocating, setIsLocating] = useState(false);
 
   // Time & duration
-  const [startDate, setStartDate] = useState(getVietnamTomorrowDateString());
-  const [startTime, setStartTime] = useState('08:00');
+  const [startDate, setStartDate] = useState(() =>
+    draft && isFutureVietnamStartAt(draft.startDate, draft.startTime)
+      ? draft.startDate
+      : getVietnamTomorrowDateString(),
+  );
+  const [startTime, setStartTime] = useState(draft?.startTime ?? '08:00');
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const timePickerRef = useRef<HTMLDivElement>(null);
   // "Thời lượng" is typed freely (hours + minutes): 1 hour to 3 days, and the trip may run
   // past midnight.
-  const [durationHours, setDurationHours] = useState('8');
-  const [durationMinutes, setDurationMinutes] = useState('0');
-  const [customDurationOpen, setCustomDurationOpen] = useState(false);
+  const [durationHours, setDurationHours] = useState(draft?.durationHours ?? '8');
+  const [durationMinutes, setDurationMinutes] = useState(draft?.durationMinutes ?? '0');
+  const [customDurationOpen, setCustomDurationOpen] = useState(draft?.customDurationOpen ?? false);
   const duration = parseAvailableDuration(durationHours, durationMinutes);
 
   // Constraints
-  const [searchRadiusKm, setSearchRadiusKm] = useState(10);
-  const [returnToStart, setReturnToStart] = useState(true);
-  const [transportMode, setTransportMode] = useState<TransportMode>('Motorbike');
-  const [restPreference, setRestPreference] = useState<RestPreference>('Auto');
-  const [budgetVnd, setBudgetVnd] = useState<number | ''>('');
+  const [searchRadiusKm, setSearchRadiusKm] = useState(draft?.searchRadiusKm ?? 10);
+  const [returnToStart, setReturnToStart] = useState(draft?.returnToStart ?? true);
+  const [transportMode, setTransportMode] = useState<TransportMode>(
+    draft?.transportMode ?? 'Motorbike',
+  );
+  const [restPreference, setRestPreference] = useState<RestPreference>(
+    draft?.restPreference ?? 'Auto',
+  );
+  const [budgetVnd, setBudgetVnd] = useState<number | ''>(draft?.budgetVnd ?? '');
   const [optionalOpen, setOptionalOpen] = useState(false);
 
   // UC-09 can pre-fill a supported transport mode only. Budget belongs to this request and is
   // intentionally not read from the Traveler profile.
   const [preferencesSynced, setPreferencesSynced] = useState(false);
-  const transportTouched = useRef(false);
+  const transportTouched = useRef(draft?.transportMode !== undefined);
+
+  useEffect(() => {
+    if (userId == null) return;
+    savePlanDraft(userId, {
+      startPoint,
+      hotelStartLabel,
+      selectedStayPoiId,
+      explorationPoi,
+      endPoi,
+      mandatoryPois,
+      startDate,
+      startTime,
+      durationHours,
+      durationMinutes,
+      customDurationOpen,
+      searchRadiusKm,
+      returnToStart,
+      transportMode: transportTouched.current ? transportMode : undefined,
+      restPreference,
+      budgetVnd,
+    });
+  }, [
+    userId,
+    startPoint,
+    hotelStartLabel,
+    selectedStayPoiId,
+    explorationPoi,
+    endPoi,
+    mandatoryPois,
+    startDate,
+    startTime,
+    durationHours,
+    durationMinutes,
+    customDurationOpen,
+    searchRadiusKm,
+    returnToStart,
+    transportMode,
+    restPreference,
+    budgetVnd,
+  ]);
 
   useEffect(() => {
     let active = true;
