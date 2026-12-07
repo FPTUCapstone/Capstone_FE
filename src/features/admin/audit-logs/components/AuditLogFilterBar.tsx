@@ -1,5 +1,7 @@
 'use client';
 
+import { roleLabel } from '@/lib/displayLabels';
+import { auditActionLabel, auditEntityLabel } from '../labels';
 import React, { useEffect, useRef, useState } from 'react';
 import { GetAuditLogsParams, UserRole } from '../types/auditLogAdmin';
 
@@ -134,10 +136,10 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
   return (
     <div className="rounded-2xl border border-[#DCE2DD] bg-white p-4 text-[#1C2928] shadow-xs sm:p-5">
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        {/* Search Keyword */}
+        {/* Từ khóa tìm kiếm */}
         <div>
           <label htmlFor="audit-search-keyword" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-            Search Keyword
+            Từ khóa tìm kiếm
           </label>
           <div className="relative">
             <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-base text-[#5B6E69]">
@@ -148,16 +150,16 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
               type="text"
               value={keywordInput}
               onChange={(e) => handleKeywordChange(e.target.value)}
-              placeholder="Keyword, email, or entity ID..."
+              placeholder="Từ khóa, email hoặc mã đối tượng…"
               className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/60 py-2 pl-9 pr-3 text-xs font-medium text-[#1C2928] placeholder-[#8A9C96] transition focus:border-[#174B4A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#174B4A]/15"
             />
           </div>
         </div>
 
-        {/* Action Type */}
+        {/* Loại thao tác */}
         <div>
           <label htmlFor="audit-filter-action-type" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-            Action Type
+            Loại thao tác
           </label>
           <select
             id="audit-filter-action-type"
@@ -165,17 +167,17 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
             onChange={(e) => onChange({ actionType: e.target.value || undefined })}
             className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/60 px-3 py-2 text-xs font-medium text-[#1C2928] transition focus:border-[#174B4A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#174B4A]/15"
           >
-            <option value="">All Action Types</option>
+            <option value="">Tất cả loại thao tác</option>
             {ACTION_TYPES.map((actionType) => (
-              <option key={actionType} value={actionType}>{actionType}</option>
+              <option key={actionType} value={actionType}>{auditActionLabel(actionType)}</option>
             ))}
           </select>
         </div>
 
-        {/* Actor Role */}
+        {/* Vai trò người thực hiện */}
         <div>
           <label htmlFor="audit-filter-actor-role" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-            Actor Role
+            Vai trò người thực hiện
           </label>
           <select
             id="audit-filter-actor-role"
@@ -183,18 +185,18 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
             onChange={(e) => onChange({ actorRole: (e.target.value as UserRole) || undefined })}
             className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/60 px-3 py-2 text-xs font-medium text-[#1C2928] transition focus:border-[#174B4A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#174B4A]/15"
           >
-            <option value="">All Roles</option>
-            <option value="Administrator">Administrator</option>
-            <option value="Staff">Staff</option>
-            <option value="TourOperator">TourOperator</option>
-            <option value="Traveler">Traveler</option>
+            <option value="">Tất cả vai trò</option>
+            <option value="Administrator">{roleLabel('Administrator')}</option>
+            <option value="Staff">{roleLabel('Staff')}</option>
+            <option value="TourOperator">{roleLabel('TourOperator')}</option>
+            <option value="Traveler">{roleLabel('Traveler')}</option>
           </select>
         </div>
 
-        {/* Affected Entity */}
+        {/* Đối tượng liên quan */}
         <div>
           <label htmlFor="audit-filter-affected-entity" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-            Affected Entity
+            Đối tượng liên quan
           </label>
           <select
             id="audit-filter-affected-entity"
@@ -202,9 +204,9 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
             onChange={(e) => onChange({ affectedEntity: e.target.value || undefined })}
             className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/60 px-3 py-2 text-xs font-medium text-[#1C2928] transition focus:border-[#174B4A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#174B4A]/15"
           >
-            <option value="">All Entities</option>
+            <option value="">Tất cả đối tượng</option>
             {AFFECTED_ENTITIES.map((entity) => (
-              <option key={entity} value={entity}>{entity}</option>
+              <option key={entity} value={entity}>{auditEntityLabel(entity)}</option>
             ))}
           </select>
         </div>
@@ -212,7 +214,7 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
         {/* Date From */}
         <div>
           <label htmlFor="audit-filter-from-date" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-            From Date
+            Từ ngày
           </label>
           <div
             onClick={() => handleContainerClick(fromDateRef)}
@@ -238,8 +240,8 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
                   onChange({ fromDateUtc: undefined });
                 }}
                 className="ml-1 rounded-full p-0.5 text-[#5B6E69] hover:bg-[#E8F0EA] hover:text-[#1C2928]"
-                title="Clear From Date"
-                aria-label="Clear From Date"
+                title="Xóa ngày bắt đầu"
+                aria-label="Xóa ngày bắt đầu"
               >
                 <span className="material-symbols-outlined text-xs">close</span>
               </button>
@@ -250,7 +252,7 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
         {/* Date To */}
         <div>
           <label htmlFor="audit-filter-to-date" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-            To Date
+            Đến ngày
           </label>
           <div
             onClick={() => handleContainerClick(toDateRef)}
@@ -277,8 +279,8 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
                   onChange({ toDateUtc: undefined });
                 }}
                 className="ml-1 rounded-full p-0.5 text-[#5B6E69] hover:bg-[#E8F0EA] hover:text-[#1C2928]"
-                title="Clear To Date"
-                aria-label="Clear To Date"
+                title="Xóa ngày kết thúc"
+                aria-label="Xóa ngày kết thúc"
               >
                 <span className="material-symbols-outlined text-xs">close</span>
               </button>
@@ -295,7 +297,7 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-bold text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928]"
         >
           <span className="material-symbols-outlined text-sm">restart_alt</span>
-          Reset Filters
+          Đặt lại bộ lọc
         </button>
       </div>
     </div>

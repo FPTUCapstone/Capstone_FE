@@ -1,6 +1,6 @@
 import { ApiError } from '../api/tourOperatorApplicationApi';
 import { UNCONFIRMED_RESPONSE } from '../api/errorCodes';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 
 export type ApplicationErrorKind =
   | 'sessionExpired'

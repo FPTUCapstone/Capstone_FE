@@ -51,7 +51,7 @@ export function CreatePoiPage() {
           setCatalogueError(
             error instanceof PoiApiError
               ? error
-              : new PoiApiError(0, 'The catalogue could not be loaded.'),
+              : new PoiApiError(0, 'Không tải được danh mục.'),
           );
         }
       })
@@ -128,7 +128,7 @@ export function CreatePoiPage() {
           ? error
           : new PoiApiError(
               0,
-              'The save could not be confirmed. Check the catalogue before trying again.',
+              'Chưa xác nhận được kết quả lưu. Hãy kiểm tra danh mục trước khi thử lại.',
             );
       setFailure(apiError);
       setErrors(mapPoiErrors(apiError.errors, formData));
@@ -150,10 +150,10 @@ export function CreatePoiPage() {
     if (saveDisabled || inFlight.current) return;
     const validation = validatePoiForm(formData);
     if (!catalogue?.categories.some((category) => category.id === Number(formData.category_id))) {
-      validation.category_id = 'Select an available catalogue category.';
+      validation.category_id = 'Chọn một danh mục hiện có.';
     }
     if (formData.tags.some((id) => !catalogue?.tags.some((tag) => tag.id === id))) {
-      validation.tags = 'Remove unavailable tags and select from the current catalogue.';
+      validation.tags = 'Xóa thẻ không còn khả dụng và chọn lại trong danh mục.';
     }
     const photoError = validatePoiPhotos(photos);
     if (photoError) validation.photos = photoError;
@@ -188,11 +188,11 @@ export function CreatePoiPage() {
           eyebrow={
             <>
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">add_location_alt</span>
-              <span>Spatial Operations — UC-52</span>
+              <span>Quản lý địa điểm</span>
             </>
           }
-          title="Create Point of Interest"
-          description="Register a tourist attraction, coordinates, and operating schedule in the TripMate catalogue."
+          title="Tạo địa điểm tham quan"
+          description="Thêm địa điểm, tọa độ và giờ mở cửa vào danh mục TripMate."
           actions={
             <>
               <Link
@@ -200,7 +200,7 @@ export function CreatePoiPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:bg-[#E8F0EA] hover:text-[#103B39]"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
-                <span>Back to Catalog</span>
+                <span>Về danh mục</span>
               </Link>
               <button
                 type="button"
@@ -208,7 +208,7 @@ export function CreatePoiPage() {
                 onClick={handleReset}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-bold text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928] disabled:opacity-50"
               >
-                <span>Discard</span>
+                <span>Hủy thay đổi</span>
               </button>
               <button
                 type="button"
@@ -217,7 +217,7 @@ export function CreatePoiPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A] focus-visible:outline-2 focus-visible:outline-[#174B4A] disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">save</span>
-                <span>{busy ? 'Saving POI...' : 'Save POI'}</span>
+                <span>{busy ? 'Đang lưu địa điểm…' : 'Lưu địa điểm'}</span>
               </button>
             </>
           }
@@ -241,12 +241,12 @@ export function CreatePoiPage() {
             />
             <span>
               {catalogueLoading
-                ? 'Loading catalogue options...'
+                ? 'Đang tải danh mục…'
                 : catalogueError
                 ? catalogueError.message
                 : catalogue?.categories.length
-                ? `Catalogue loaded: ${catalogue.categories.length} categories, ${catalogue.tags.length} tags available.`
-                : 'No POI categories are available. An administrator must configure categories first.'}
+                ? `Đã tải danh mục gồm ${catalogue.categories.length} danh mục và ${catalogue.tags.length} thẻ.`
+                : 'Chưa có danh mục địa điểm. Quản trị viên cần tạo danh mục trước.'}
             </span>
           </div>
           <button
@@ -256,7 +256,7 @@ export function CreatePoiPage() {
             className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-1 text-xs font-semibold text-[#1C2928] hover:bg-[#F7F5EF] transition disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[14px]">refresh</span>
-            <span>Reload</span>
+            <span>Tải lại</span>
           </button>
         </div>
 
@@ -267,7 +267,7 @@ export function CreatePoiPage() {
               <p>
                 {authError.message}{' '}
                 <Link href={ROUTES.admin.login} className="font-semibold underline">
-                  Sign in
+                  Đăng nhập
                 </Link>
               </p>
             </div>
@@ -278,7 +278,7 @@ export function CreatePoiPage() {
               <p className="font-semibold">{failure.message}</p>
               {duplicate ? (
                 <div className="mt-3">
-                  <p>Existing POI ID: #{duplicate.id}. Create another POI with the same name and location?</p>
+                  <p>Đã có địa điểm mã #{duplicate.id}. Bạn muốn tạo địa điểm khác cùng tên và vị trí?</p>
                   <div className="mt-2 flex flex-wrap gap-3">
                     <button
                       type="button"
@@ -286,7 +286,7 @@ export function CreatePoiPage() {
                       onClick={() => void sendRequest({ ...duplicate.request, confirmDuplicate: true })}
                       className="min-h-11 rounded-xl bg-[#174B4A] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition"
                     >
-                      Confirm duplicate and create
+                      Xác nhận và tạo
                     </button>
                     <button
                       type="button"
@@ -296,7 +296,7 @@ export function CreatePoiPage() {
                       }}
                       className="min-h-11 rounded-xl border border-[#DCE2DD] bg-white px-4 text-xs font-semibold text-[#1C2928] hover:bg-[#F7F5EF] transition"
                     >
-                      Review form
+                      Kiểm tra lại
                     </button>
                   </div>
                 </div>
@@ -306,7 +306,7 @@ export function CreatePoiPage() {
 
           {Object.keys(errors).length ? (
             <div role="alert" className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-              <p className="font-semibold">Please review the following fields:</p>
+              <p className="font-semibold">Vui lòng kiểm tra các trường sau:</p>
               <ul className="mt-1 list-disc pl-5 space-y-0.5">
                 {Object.entries(errors).map(([key, message]) => (
                   <li key={key}>{message}</li>
@@ -317,7 +317,7 @@ export function CreatePoiPage() {
 
           {created ? (
             <div role="status" className="mb-4 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
-              <p className="font-semibold">Point of Interest Created Successfully! ID: #{created.id}</p>
+              <p className="font-semibold">Đã tạo địa điểm. Mã: #{created.id}</p>
               <p className="mt-1 text-xs text-emerald-800">
                 {created.name} has been registered with status: {created.status}.
               </p>
@@ -327,7 +327,7 @@ export function CreatePoiPage() {
                 className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition"
               >
                 <span className="material-symbols-outlined text-[16px]">add</span>
-                <span>Create Another POI</span>
+                <span>Tạo địa điểm khác</span>
               </button>
             </div>
           ) : null}
@@ -347,8 +347,8 @@ export function CreatePoiPage() {
               />
               <section className="space-y-4 rounded-2xl border border-border bg-white p-5">
                 <div>
-                  <label htmlFor="poi-photos" className="block text-sm font-bold">POI photos</label>
-                  <p id="poi-photo-limit" className="text-sm text-text-secondary">Up to four JPG, PNG or WebP files, 4 MB combined.</p>
+                  <label htmlFor="poi-photos" className="block text-sm font-bold">Ảnh địa điểm</label>
+                  <p id="poi-photo-limit" className="text-sm text-text-secondary">Tối đa 4 tệp JPG, PNG hoặc WebP với tổng dung lượng 4 MB.</p>
                   <input id="poi-photos" ref={photoInput} type="file" multiple
                     accept={acceptablePoiPhotos} aria-describedby="poi-photo-limit"
                     disabled={busy || Boolean(created)} className="mt-2 block w-full text-sm"
@@ -362,21 +362,21 @@ export function CreatePoiPage() {
                       setPhotos([]);
                       if (photoInput.current) photoInput.current.value = '';
                       clearSupplementErrors('photos');
-                    }}>Clear selected photos</button>
+                    }}>Xóa ảnh đã chọn</button>
                   )}
                 </div>
                 {isCommercial && (
                   <fieldset className="grid gap-3 sm:grid-cols-2" disabled={busy || Boolean(created)}>
-                    <legend className="mb-2 text-sm font-bold">Commercial reference</legend>
+                    <legend className="mb-2 text-sm font-bold">Chi phí tham khảo</legend>
                     <div>
-                      <label htmlFor="poi-reference-price" className="block text-sm">Estimated visit cost (VND)</label>
+                      <label htmlFor="poi-reference-price" className="block text-sm">Chi phí tham quan ước tính (₫)</label>
                       <input id="poi-reference-price" type="number" min={0} step={1} value={price}
                         onChange={(event) => { setPrice(event.target.value); clearSupplementErrors('commercial'); }}
                         className="mt-1 min-h-11 w-full rounded-xl border border-border px-3"
                       />
                     </div>
                     <div>
-                      <label htmlFor="poi-commercial-source" className="block text-sm">Cost source URL</label>
+                      <label htmlFor="poi-commercial-source" className="block text-sm">Liên kết nguồn chi phí</label>
                       <input id="poi-commercial-source" type="url" maxLength={500} value={source}
                         onChange={(event) => { setSource(event.target.value); clearSupplementErrors('commercial'); }}
                         className="mt-1 min-h-11 w-full rounded-xl border border-border px-3"

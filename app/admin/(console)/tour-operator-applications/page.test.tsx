@@ -48,10 +48,10 @@ describe('TourOperatorApplicationListView (Screen #10, UC-50/51)', () => {
   it('renders application queue header, status filter tabs, search input and data table', () => {
     render(<TourOperatorApplicationListView initialApplications={TEST_APPLICATIONS} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Tour Operator Applications' })).toBeTruthy();
-    expect(screen.getByText('Operational Review Queue')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Hồ sơ nhà điều hành tour' })).toBeTruthy();
+    expect(screen.getByText('Xét duyệt hồ sơ')).toBeTruthy();
 
-    const table = screen.getByRole('table', { name: 'Tour Operator Applications Queue' });
+    const table = screen.getByRole('table', { name: 'Danh sách hồ sơ nhà điều hành tour' });
     expect(table).toBeTruthy();
 
     expect(screen.getByText('Saigon Eco Adventure Co., Ltd')).toBeTruthy();
@@ -63,17 +63,17 @@ describe('TourOperatorApplicationListView (Screen #10, UC-50/51)', () => {
   it('renders honest empty queue state when no applications exist', () => {
     render(<TourOperatorApplicationListView initialApplications={[]} />);
 
-    expect(screen.getByText('No operator applications in queue')).toBeTruthy();
+    expect(screen.getByText('Chưa có hồ sơ')).toBeTruthy();
     expect(
-      screen.getByText('Applications will appear here when partner registrations are submitted.'),
+      screen.getByText('Hồ sơ sẽ hiển thị khi nhà điều hành tour nộp đăng ký.'),
     ).toBeTruthy();
   });
 
   it('renders filter tabs and allows status filtering', () => {
     render(<TourOperatorApplicationListView initialApplications={TEST_APPLICATIONS} />);
 
-    const allTab = screen.getByRole('tab', { name: 'All Applications' });
-    const pendingTab = screen.getByRole('tab', { name: 'Pending' });
+    const allTab = screen.getByRole('tab', { name: 'Tất cả' });
+    const pendingTab = screen.getByRole('tab', { name: 'Chờ duyệt' });
     expect(allTab).toBeTruthy();
     expect(pendingTab).toBeTruthy();
   });

@@ -1,7 +1,7 @@
 'use client';
 
 import { TourOperatorApplicationDetailDto } from '@/types/tour-operator-application';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 import { formatApplicationDateTime } from '../utils/format';
 
 interface CompanyInfoCardProps {
@@ -12,10 +12,10 @@ export function CompanyInfoCard({ detail }: CompanyInfoCardProps) {
   const reviewedAt = formatApplicationDateTime(detail.reviewedAt) ?? copy.common.notAvailable;
 
   return (
-    <div className="mb-6 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-sm">
-      <h2 className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-100 pb-3.5 text-lg font-extrabold text-slate-900">
+    <div className="mb-6 rounded-2xl border border-brand-border bg-brand-card p-6 shadow-sm">
+      <h2 className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-3.5 text-lg font-extrabold text-slate-900">
         <span className="flex items-center gap-2">
-          <span aria-hidden="true">🏢</span> {copy.company.title}
+           {copy.company.title}
         </span>
         <span className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
           {copy.company.userId(detail.userId)}
@@ -23,7 +23,7 @@ export function CompanyInfoCard({ detail }: CompanyInfoCardProps) {
       </h2>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-slate-300">
+        <div className="rounded-xl border border-brand-border bg-background p-4">
           <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
             {copy.company.companyName}
           </span>
@@ -32,29 +32,29 @@ export function CompanyInfoCard({ detail }: CompanyInfoCardProps) {
           </span>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-slate-300">
+        <div className="rounded-xl border border-brand-border bg-background p-4">
           <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
             {copy.company.taxCode}
           </span>
           <div className="flex items-center gap-2 mt-1">
-            <span className="rounded-lg border border-teal-300 bg-teal-50 px-3 py-1 font-mono text-base font-bold text-teal-800 shadow-xs break-all">
+            <span className="break-all font-semibold">
               {detail.taxCode}
             </span>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-slate-300">
+        <div className="rounded-xl border border-brand-border bg-background p-4">
           <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
             {copy.company.businessLicense}
           </span>
           <div className="flex items-center gap-2 mt-1">
-            <span className="rounded-lg border border-teal-300 bg-teal-50 px-3 py-1 font-mono text-base font-bold text-teal-800 shadow-xs break-all">
+            <span className="break-all font-semibold">
               {detail.businessLicenseNumber}
             </span>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-slate-300">
+        <div className="rounded-xl border border-brand-border bg-background p-4">
           <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
             {copy.company.contactPhone}
           </span>
@@ -63,7 +63,7 @@ export function CompanyInfoCard({ detail }: CompanyInfoCardProps) {
           </span>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-slate-300 md:col-span-2">
+        <div className="rounded-xl border border-brand-border bg-background p-4 md:col-span-2">
           <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
             {copy.company.businessAddress}
           </span>

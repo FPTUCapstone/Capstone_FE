@@ -60,7 +60,7 @@ describe('UC-50 application review routing and feedback', () => {
 
     render(<TourOperatorApplicationDetailView userId={3} />);
 
-    const approveButton = await screen.findByRole('button', { name: /approve application/i });
+    const approveButton = await screen.findByRole('button', { name: /duyệt hồ sơ/i });
     expect((approveButton as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByText(/missing tax code document/i)).toBeNull();
   });
@@ -77,16 +77,16 @@ describe('UC-50 application review routing and feedback', () => {
       />,
     );
 
-    expect(screen.getByRole('link', { name: /back to admin console/i }).getAttribute('href')).toBe('/admin');
-    expect((screen.getByRole('button', { name: /approve application/i }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/business license document is required before approval/i)).not.toBeNull();
+    expect(screen.getByRole('link', { name: /về danh sách hồ sơ/i }).getAttribute('href')).toBe('/admin/tour-operator-applications');
+    expect((screen.getByRole('button', { name: /duyệt hồ sơ/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Cần có giấy phép kinh doanh để duyệt hồ sơ/i)).not.toBeNull();
   });
 
   it('shows product-safe connection feedback without exposing internal topology', async () => {
     api.fetchDetail.mockRejectedValueOnce(new TypeError('network failure'));
     render(<TourOperatorApplicationDetailView userId={3} />);
 
-    const message = await screen.findByText('Could not reach the application service. Please try again.');
+    const message = await screen.findByText('Không kết nối được dịch vụ hồ sơ. Vui lòng thử lại.');
     expect(message).not.toBeNull();
     expect(document.body.textContent).not.toContain('localhost:5021');
   });
@@ -112,17 +112,17 @@ describe('UC-50 application review routing and feedback', () => {
     });
 
     render(<TourOperatorApplicationDetailView userId={3} />);
-    fireEvent.click(await screen.findByRole('button', { name: /reject application/i }));
-    fireEvent.change(screen.getByLabelText('Reason for Rejection'), {
+    fireEvent.click(await screen.findByRole('button', { name: /từ chối hồ sơ/i }));
+    fireEvent.change(screen.getByLabelText('Lý do từ chối'), {
       target: { value: 'Business licence could not be verified.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /confirm rejection/i }));
+    fireEvent.click(screen.getByRole('button', { name: /xác nhận từ chối/i }));
 
     await waitFor(() => expect(api.fetchDetail).toHaveBeenCalledTimes(2));
-    expect((await screen.findAllByText('Rejected')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /approve application/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /reject application/i })).toBeNull();
-    expect(screen.getByRole('status').textContent).toMatch(/application rejected/i);
+    expect((await screen.findAllByText('Đã từ chối')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /duyệt hồ sơ/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /từ chối hồ sơ/i })).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/đã từ chối hồ sơ/i);
     expect(screen.getByRole('status').textContent).not.toMatch(/MSG116/i);
   });
 });
@@ -150,7 +150,7 @@ describe('UC-50 decision dialog accessibility', () => {
     trigger.focus();
     fireEvent.click(trigger);
 
-    const dialog = screen.getByRole('dialog', { name: 'Approve Application' });
+    const dialog = screen.getByRole('dialog', { name: 'Duyệt hồ sơ' });
     const [cancel, confirm] = within(dialog).getAllByRole('button');
     expect(document.activeElement).toBe(cancel);
     confirm.focus();
@@ -183,8 +183,8 @@ describe('UC-50 decision dialog accessibility', () => {
     trigger.focus();
     fireEvent.click(trigger);
 
-    expect(screen.getByRole('dialog', { name: 'Reject Application' })).not.toBeNull();
-    expect(document.activeElement).toBe(screen.getByLabelText('Reason for Rejection'));
+    expect(screen.getByRole('dialog', { name: 'Từ chối hồ sơ' })).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('Lý do từ chối'));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);

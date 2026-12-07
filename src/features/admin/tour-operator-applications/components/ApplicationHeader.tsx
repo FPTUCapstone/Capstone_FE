@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ROUTES } from '@/lib/routes';
 import { OperatorApprovalStatus } from '@/types/tour-operator-application';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 
 interface ApplicationHeaderProps {
   userId: number;
@@ -28,17 +28,15 @@ export function ApplicationHeader({
   const isRejected = applicationStatus === 'Rejected';
 
   return (
-    <div className="mb-6 rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-sm flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+    <div className="mb-6 border-b border-brand-border pb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
       <div>
         <div className="mb-2 flex items-center gap-3">
           <Link
-            href={ROUTES.admin.dashboard}
+            href={ROUTES.admin.tourOperatorApplications}
             className="inline-flex items-center text-xs font-bold text-teal-700 hover:text-teal-900 transition"
           >
-            <span aria-hidden="true" className="mr-1">←</span>
             {copy.header.back}
           </Link>
-          <span className="text-slate-300" aria-hidden="true">•</span>
           <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
             {copy.header.applicationNumber(userId)}
           </span>
@@ -61,7 +59,6 @@ export function ApplicationHeader({
               onClick={onOpenReject}
               className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-rose-300 bg-white px-5 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 hover:border-rose-400 transition shadow-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
-              <span aria-hidden="true" className="mr-1.5">✕</span>
               {copy.header.reject}
             </button>
             <button
@@ -71,7 +68,6 @@ export function ApplicationHeader({
               onClick={onOpenApprove}
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700 transition focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-emerald-600 disabled:shadow-none"
             >
-              <span aria-hidden="true" className="mr-1.5">✓</span>
               {copy.header.approve}
             </button>
           </div>

@@ -12,18 +12,18 @@ export function PoiSummaryReadinessCard({ formData }: PoiSummaryReadinessCardPro
   return (
     <section className="bg-white rounded-2xl p-6 shadow-xs border border-[#DCE2DD] relative">
       <div className="flex items-center justify-between pb-3 border-b border-[#F7F5EF]">
-        <h2 className="text-base font-semibold text-[#1C2928]">POI Summary & Readiness</h2>
+        <h2 className="text-base font-semibold text-[#1C2928]">Tóm tắt thông tin địa điểm</h2>
         <span className="w-2.5 h-2.5 rounded-full bg-[#5B6E69] animate-pulse"></span>
       </div>
 
-      {/* Initial State */}
+      {/* Trạng thái ban đầu */}
       <div className="p-3.5 rounded-xl bg-[#F7F5EF] border border-[#DCE2DD] flex items-center justify-between gap-2 mt-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-3 h-3 shrink-0 rounded-full bg-[#174B4A]"></div>
-          <span className="text-xs font-semibold text-[#1C2928]">Initial State</span>
+          <span className="text-xs font-semibold text-[#1C2928]">Trạng thái ban đầu</span>
         </div>
         <span className="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-[#E8F0EA] text-[#174B4A] text-xs font-semibold border border-[#D0DFD6]">
-          Active upon creation
+          Hoạt động sau khi tạo
         </span>
       </div>
 
@@ -32,28 +32,28 @@ export function PoiSummaryReadinessCard({ formData }: PoiSummaryReadinessCardPro
         <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-[#F7F5EF] border border-[#DCE2DD]">
           <div className="flex items-center gap-2 min-w-0">
             <span className="material-symbols-outlined text-[18px] text-[#5B6E69]">landscape</span>
-            <span className="text-sm text-[#1C2928]">Scenic Score</span>
+            <span className="text-sm text-[#1C2928]">Điểm cảnh quan</span>
           </div>
           <span className="shrink-0 whitespace-nowrap text-xs italic bg-[#DCE2DD] px-2 py-0.5 rounded text-[#5B6E69] font-medium">
-            Not available yet
+            Chưa có
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-[#F7F5EF] border border-[#DCE2DD]">
           <div className="flex items-center gap-2 min-w-0">
             <span className="material-symbols-outlined text-[18px] text-[#5B6E69]">photo_camera</span>
-            <span className="text-sm text-[#1C2928]">Photo Rating</span>
+            <span className="text-sm text-[#1C2928]">Điểm hình ảnh</span>
           </div>
           <span className="shrink-0 whitespace-nowrap text-xs italic bg-[#DCE2DD] px-2 py-0.5 rounded text-[#5B6E69] font-medium">
-            Not available yet
+            Chưa có
           </span>
         </div>
       </div>
 
       <p className="text-xs text-[#5B6E69] mt-3 leading-relaxed">
-        Scores are not supplied when creating a POI.
+        Điểm đánh giá được bổ sung sau khi tạo địa điểm.
       </p>
 
-      {/* Readiness Checklist */}
+      {/* Kiểm tra thông tin */}
       <div className="mt-5 border-t border-[#F7F5EF] pt-4">
         <div className="text-[10px] uppercase tracking-wider text-[#5B6E69] font-bold mb-3">
           READINESS CHECKLIST
@@ -64,7 +64,7 @@ export function PoiSummaryReadinessCard({ formData }: PoiSummaryReadinessCardPro
               ✓
             </span>
             <span className={hasCoords ? 'text-[#1C2928] font-semibold' : 'text-[#5B6E69]'}>
-              Coordinates within valid latitude/longitude ranges
+              Tọa độ nằm trong phạm vi hợp lệ
             </span>
           </li>
           <li className="flex items-center gap-2.5">
@@ -72,7 +72,7 @@ export function PoiSummaryReadinessCard({ formData }: PoiSummaryReadinessCardPro
               ✓
             </span>
             <span className={hasMetadata ? 'text-[#1C2928] font-semibold' : 'text-[#5B6E69]'}>
-              Name and category selected
+              Đã nhập tên và chọn danh mục
             </span>
           </li>
           <li className="flex items-center gap-2.5">
@@ -80,7 +80,7 @@ export function PoiSummaryReadinessCard({ formData }: PoiSummaryReadinessCardPro
               ✓
             </span>
             <span className={hasSchedule ? 'text-[#1C2928] font-semibold' : 'text-[#5B6E69]'}>
-              {hasSchedule ? '7-day operating schedule supplied' : 'Opening hours are optional'}
+              {hasSchedule ? '7-day operating schedule supplied' : 'Giờ mở cửa không bắt buộc'}
             </span>
           </li>
         </ul>

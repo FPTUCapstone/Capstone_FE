@@ -42,17 +42,17 @@ export const adminStaffEn = {
     description:
       'Your Staff account does not have permission to view this system governance module. Please return to the Staff Operations Dashboard to continue your work.',
     returnToStaffButton: 'Return to Staff Workspace',
-    returnToAdminSignInButton: 'Switch Administration Account',
+    returnToAdminSignInButton: 'Đổi tài khoản quản trị',
   },
   staffAccessDenied: {
-    eyebrow: 'Restricted Staff Module',
-    title: 'Staff Access Required',
+    eyebrow: 'Dành cho nhân viên',
+    title: 'Cần quyền nhân viên',
     description:
-      'This operational module is reserved for Staff accounts. Please return to System Overview or sign in with a Staff account to continue.',
+      'Vui lòng về tổng quan hệ thống hoặc đăng nhập bằng tài khoản nhân viên để tiếp tục.',
     poiDescription:
       'Creating Points of Interest is reserved for Staff accounts. Administrator accounts cannot create POIs.',
-    returnToAdminButton: 'Return to System Overview',
-    returnToAdminSignInButton: 'Switch Administration Account',
+    returnToAdminButton: 'Về tổng quan hệ thống',
+    returnToAdminSignInButton: 'Đổi tài khoản quản trị',
   },
   eitherAccessDenied: {
     eyebrow: 'Restricted Administration Module',

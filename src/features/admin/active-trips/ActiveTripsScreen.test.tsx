@@ -36,8 +36,8 @@ describe('ActiveTripsScreen', () => {
     render(<ActiveTripsScreen />);
     expect(await screen.findByText('TRIP-42')).toBeTruthy();
     expect(screen.getByText('26/09/2026 08:30')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View details for TRIP-42' }).getAttribute('href')).toBe('/admin/trips/active/42');
-    expect(screen.getByText('View Details')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Xem chi tiết chuyến đi TRIP-42' }).getAttribute('href')).toBe('/admin/trips/active/42');
+    expect(screen.getByText('Xem chi tiết')).toBeTruthy();
   });
 
   it('marks only trips whose paid booking needs refund review', async () => {
@@ -54,7 +54,7 @@ describe('ActiveTripsScreen', () => {
     render(<ActiveTripsScreen />);
     await screen.findByText('TRIP-42');
 
-    const badges = screen.getAllByText('Refund review needed');
+    const badges = screen.getAllByText('Cần xét hoàn tiền');
     expect(badges).toHaveLength(1);
     expect(badges[0].closest('tr')?.textContent).toContain('TRIP-43');
   });
@@ -62,13 +62,13 @@ describe('ActiveTripsScreen', () => {
   it('does not show the refund review label when no trip needs it', async () => {
     render(<ActiveTripsScreen />);
     await screen.findByText('TRIP-42');
-    expect(screen.queryByText('Refund review needed')).toBeNull();
+    expect(screen.queryByText('Cần xét hoàn tiền')).toBeNull();
   });
 
   it('does not fetch while the Administrator is typing', async () => {
     render(<ActiveTripsScreen />);
     await screen.findByText('TRIP-42');
-    fireEvent.change(screen.getByLabelText('Keyword'), { target: { value: 'trip' } });
+    fireEvent.change(screen.getByLabelText('Từ khóa'), { target: { value: 'trip' } });
     expect(fetchActiveTrips).toHaveBeenCalledTimes(1);
     fireEvent.submit(screen.getByRole('search'));
     expect(push).toHaveBeenCalledWith('/admin/trips/active?keyword=trip');
@@ -77,34 +77,34 @@ describe('ActiveTripsScreen', () => {
   it('blocks an inverted date range before navigation or request', async () => {
     render(<ActiveTripsScreen />);
     await screen.findByText('TRIP-42');
-    fireEvent.change(screen.getByLabelText('Start Date From'), { target: { value: '2026-09-27' } });
-    fireEvent.change(screen.getByLabelText('Start Date To'), { target: { value: '2026-09-26' } });
+    fireEvent.change(screen.getByLabelText('Bắt đầu từ ngày'), { target: { value: '2026-09-27' } });
+    fireEvent.change(screen.getByLabelText('Bắt đầu đến ngày'), { target: { value: '2026-09-26' } });
     fireEvent.submit(screen.getByRole('search'));
-    expect(screen.getByRole('alert').textContent).toContain('logically invalid');
+    expect(screen.getByRole('alert').textContent).toContain('không hợp lệ');
     expect(push).not.toHaveBeenCalled();
   });
 
   it('limits both date controls to today in Vietnam and blocks a future range', async () => {
     render(<ActiveTripsScreen />);
     await screen.findByText('TRIP-42');
-    const from = screen.getByLabelText('Start Date From');
-    const to = screen.getByLabelText('Start Date To');
+    const from = screen.getByLabelText('Bắt đầu từ ngày');
+    const to = screen.getByLabelText('Bắt đầu đến ngày');
     expect(from.getAttribute('max')).toBe(getVietnamTodayDate());
     expect(to.getAttribute('max')).toBe(getVietnamTodayDate());
     fireEvent.change(from, { target: { value: '2099-01-01' } });
     fireEvent.change(to, { target: { value: '2099-01-02' } });
     fireEvent.submit(screen.getByRole('search'));
-    expect(screen.getByRole('alert').textContent).toContain('logically invalid');
+    expect(screen.getByRole('alert').textContent).toContain('không hợp lệ');
     expect(push).not.toHaveBeenCalled();
   });
 
   it('shows the server typed date error at the form controls on 400', async () => {
     vi.mocked(fetchActiveTrips).mockRejectedValueOnce(
-      new ActiveTripsError(400, 'The submitted Start Date range is logically invalid.', 'ActiveTrips.InvalidDateRange'));
+      new ActiveTripsError(400, 'Khoảng ngày bắt đầu không hợp lệ.', 'ActiveTrips.InvalidDateRange'));
     render(<ActiveTripsScreen />);
-    expect(await screen.findByRole('alert').then(el => el.textContent)).toContain('logically invalid');
+    expect(await screen.findByRole('alert').then(el => el.textContent)).toContain('không hợp lệ');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-    expect(screen.getByLabelText('Keyword')).toBeTruthy();
+    expect(screen.getByLabelText('Từ khóa')).toBeTruthy();
   });
 
   it('redirects a missing or expired Administrator session to login', async () => {
@@ -121,9 +121,9 @@ describe('ActiveTripsScreen', () => {
   ])('shows the date error and does not fetch for invalid URL query %s', (invalidQuery) => {
     query = invalidQuery;
     render(<ActiveTripsScreen />);
-    expect(screen.getByRole('alert').textContent).toContain('logically invalid');
-    expect(screen.getByLabelText('Start Date From').getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByLabelText('Start Date To').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toContain('không hợp lệ');
+    expect(screen.getByLabelText('Bắt đầu từ ngày').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Bắt đầu đến ngày').getAttribute('aria-invalid')).toBe('true');
     expect(fetchActiveTrips).not.toHaveBeenCalled();
     expect(screen.queryByText('Loading active trips…')).toBeNull();
   });

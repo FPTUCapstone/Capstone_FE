@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ROUTES } from '@/lib/routes';
 import { formatDisplayDate } from '@/lib/displayDate';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 
 export interface OperatorApplicationSummary {
   userId: number;
@@ -82,7 +82,6 @@ export function TourOperatorApplicationListView({ initialApplications }: TourOpe
           className="mb-6"
           eyebrow={
             <>
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">{'assignment_ind'}</span>
               <span>{copy.list.eyebrow}</span>
             </>
           }
@@ -125,16 +124,13 @@ export function TourOperatorApplicationListView({ initialApplications }: TourOpe
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#5B6E69]">
-              {'search'}
-            </span>
             <input
               type="search"
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               placeholder={copy.list.searchPlaceholder}
               aria-label={copy.list.searchAriaLabel}
-              className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] py-2 pl-9 pr-3 text-xs text-[#1C2928] placeholder-[#5B6E69] transition focus:border-[#174B4A] focus:bg-white focus:outline-hidden"
+              className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] py-2 pl-3 pr-3 text-xs text-[#1C2928] placeholder-[#5B6E69] transition focus:border-[#174B4A] focus:bg-white focus:outline-hidden"
             />
           </div>
         </div>
@@ -155,7 +151,7 @@ export function TourOperatorApplicationListView({ initialApplications }: TourOpe
               {copy.errors.retry}
             </button>
           </div>
-        ) : <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#FFFFFF] shadow-xs">
+        ) : <div className="overflow-x-auto rounded-2xl border border-[#DCE2DD] bg-[#FFFFFF] shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs" aria-label={copy.list.tableAriaLabel}>
               <thead className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
@@ -191,7 +187,6 @@ export function TourOperatorApplicationListView({ initialApplications }: TourOpe
                       </td>
                       <td className="px-3.5 py-3.5 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B6E69]">
-                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">{'description'}</span>
                           <span>{copy.list.docsCountLabel(app.documentsCount)}</span>
                         </span>
                       </td>
@@ -216,7 +211,6 @@ export function TourOperatorApplicationListView({ initialApplications }: TourOpe
                           className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#DCE2DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C2928] hover:bg-[#F7F5EF] transition"
                         >
                           <span>{copy.list.reviewAction}</span>
-                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">{'arrow_forward'}</span>
                         </Link>
                       </td>
                     </tr>
@@ -225,7 +219,6 @@ export function TourOperatorApplicationListView({ initialApplications }: TourOpe
                   <tr>
                     <td colSpan={8} className="px-5 py-16 text-center text-[#5B6E69]">
                       <div className="mx-auto flex max-w-sm flex-col items-center">
-                        <span className="material-symbols-outlined text-4xl text-[#5B6E69]">{'inventory_2'}</span>
                         <p className="mt-3 text-sm font-bold text-[#1C2928]">{copy.list.emptyQueueTitle}</p>
                         <p className="mt-1 text-xs text-[#5B6E69]">
                           {copy.list.emptyQueueBody}

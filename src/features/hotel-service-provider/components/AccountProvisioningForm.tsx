@@ -73,12 +73,12 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
     if (phoneNumber) {
       const sanitizedPhone = phoneNumber.replace(/[\s\-()]/g, '');
       if (!/^\+?\d{8,15}$/.test(sanitizedPhone)) {
-        next.phoneNumber = 'Please enter a valid phone number with 8 to 15 digits.';
+        next.phoneNumber = 'Vui lòng nhập số điện thoại từ 8 đến 15 chữ số.';
       }
     }
 
     if (provider && !selectedIds.length) {
-      next.pois = 'Please link at least one commercial point of interest.';
+      next.pois = 'Vui lòng liên kết ít nhất một địa điểm kinh doanh.';
     }
 
     setErrors(next);
@@ -119,16 +119,16 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
     }
   }
 
-  const roleName = provider ? 'Service Provider' : 'Staff';
+  const roleName = provider ? 'nhà cung cấp dịch vụ' : 'nhân viên';
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6 text-[#1D2D2B]">
       {/* Clean Breadcrumbs */}
-      <nav aria-label="Breadcrumb">
+      <nav aria-label="Đường dẫn điều hướng">
         <ol className="flex items-center gap-1.5 text-xs text-[#61736F]">
           <li>
             <Link href="/admin" className="transition hover:text-[#1D2D2B]">
-              Administration
+              Quản trị
             </Link>
           </li>
           <li>
@@ -138,7 +138,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
           </li>
           <li>
             <Link href={ROUTES.admin.users} className="transition hover:text-[#1D2D2B]">
-              User Accounts
+              Tài khoản người dùng
             </Link>
           </li>
           <li>
@@ -147,7 +147,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
             </span>
           </li>
           <li className="font-semibold text-[#1D2D2B]" aria-current="page">
-            Create {roleName} Account
+            Tạo tài khoản {roleName}
           </li>
         </ol>
       </nav>
@@ -155,12 +155,12 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
       {/* Header */}
       <header>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1D2D2B]">
-          Create {roleName} Account
+          Tạo tài khoản {roleName}
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-[#61736F]">
           {provider
-            ? 'Provision a commercial service provider account and link active points of interest.'
-            : 'Provision a new internal Staff account with operational and moderation privileges.'}
+            ? 'Tạo tài khoản nhà cung cấp và liên kết với địa điểm kinh doanh đang hoạt động.'
+            : 'Tạo tài khoản nhân viên có quyền vận hành và kiểm duyệt.'}
         </p>
       </header>
 
@@ -192,7 +192,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
             </span>
             <div>
               <h2 className="text-lg font-bold text-[#1D2D2B]">
-                {roleName} account created successfully
+                Đã tạo tài khoản {roleName}
               </h2>
               <p className="text-xs text-[#61736F]">
                 {account.fullName} · {account.email}
@@ -203,19 +203,19 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
           <div className="rounded-xl border border-[#DCE5E2] bg-[#F5F7F6] p-4 text-xs sm:text-sm space-y-2">
             <p className="text-[#1D2D2B]">
               {account.emailDeliveryStatus === 'Delivered'
-                ? 'The temporary password email has been sent.'
+                ? 'Đã gửi email mật khẩu tạm thời.'
                 : account.emailDeliveryStatus === 'DefiniteFailure'
-                  ? 'The account was created, but the temporary password email could not be sent. Ask the account holder to use Forgot password at sign-in.'
-                  : 'The account was created. Email delivery could not be confirmed. Check the inbox and spam folder, or use Forgot password at sign-in.'}
+                  ? 'Đã tạo tài khoản. Gửi email mật khẩu tạm thời thất bại. Chủ tài khoản có thể dùng chức năng Quên mật khẩu.'
+                  : 'Đã tạo tài khoản. Hãy kiểm tra hộp thư đến, thư rác hoặc dùng chức năng Quên mật khẩu.'}
             </p>
             <p className="text-[#61736F]">
-              The account holder is required to set a permanent password upon first sign-in. Passwords are securely hashed per BR-03.
+              Chủ tài khoản cần đặt mật khẩu mới khi đăng nhập lần đầu.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-3 pt-2">
             <Link href={ROUTES.admin.users} className={PRIMARY_BUTTON}>
-              Return to User Accounts
+              Về danh sách tài khoản
             </Link>
             <button
               type="button"
@@ -226,7 +226,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
               }}
               className={SECONDARY_BUTTON}
             >
-              Create another account
+              Tạo tài khoản khác
             </button>
           </div>
         </div>
@@ -243,16 +243,16 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
           >
             <fieldset disabled={busy} className="space-y-5">
               <div className="flex items-center justify-between border-b border-[#DCE5E2] pb-3 mb-2">
-                <h2 className="text-sm font-bold text-[#1D2D2B]">Account Credentials</h2>
+                <h2 className="text-sm font-bold text-[#1D2D2B]">Thông tin tài khoản</h2>
                 <span className="text-[11px] text-[#61736F]">
-                  Fields with <span className="text-red-600 font-bold">*</span> are required
+                  Trường có dấu <span className="text-red-600 font-bold">*</span> là bắt buộc
                 </span>
               </div>
 
               {/* Full Name */}
               <div>
                 <label htmlFor="fullName" className="block text-xs font-bold text-[#1D2D2B]">
-                  {provider ? 'Representative Full Name' : 'Full Name'}{' '}
+                  {provider ? 'Họ tên người đại diện' : 'Họ tên'}{' '}
                   <span className="text-red-600">*</span>
                 </label>
                 <input
@@ -262,13 +262,13 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                   id="fullName"
                   required
                   maxLength={150}
-                  placeholder="e.g. Nguyen Van A"
+                  placeholder="Ví dụ Nguyễn Văn A"
                   aria-invalid={!!errors.fullName}
                   aria-describedby={errors.fullName ? 'fullName-error' : 'fullName-hint'}
                   className={INPUT}
                 />
                 <p id="fullName-hint" className="mt-1 text-[11px] text-[#61736F]">
-                  Full legal name of the account holder.
+                  Họ tên theo giấy tờ của chủ tài khoản.
                 </p>
                 {errors.fullName && (
                   <p id="fullName-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -277,10 +277,10 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                 )}
               </div>
 
-              {/* Account Email Address */}
+              {/* Địa chỉ email tài khoản */}
               <div>
                 <label htmlFor="email" className="block text-xs font-bold text-[#1D2D2B]">
-                  Account Email Address <span className="text-red-600">*</span>
+                  Địa chỉ email tài khoản <span className="text-red-600">*</span>
                 </label>
                 <input
                   name="email"
@@ -295,7 +295,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                   className={INPUT}
                 />
                 <p id="email-hint" className="mt-1 text-[11px] text-[#61736F]">
-                  Used for sign-in and system notifications. Must be unique.
+                  Email dùng để đăng nhập và nhận thông báo. Mỗi tài khoản dùng một email riêng.
                 </p>
                 {errors.email && (
                   <p id="email-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -304,10 +304,10 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                 )}
               </div>
 
-              {/* Contact Phone Number */}
+              {/* Số điện thoại liên hệ */}
               <div>
                 <label htmlFor="phoneNumber" className="block text-xs font-bold text-[#1D2D2B]">
-                  Contact Phone Number <span className="text-red-600">*</span>
+                  Số điện thoại liên hệ <span className="text-red-600">*</span>
                 </label>
                 <input
                   name="phoneNumber"
@@ -316,13 +316,13 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                   id="phoneNumber"
                   required
                   maxLength={20}
-                  placeholder="e.g. 0912345678"
+                  placeholder="Ví dụ 0912345678"
                   aria-invalid={!!errors.phoneNumber}
                   aria-describedby={errors.phoneNumber ? 'phoneNumber-error' : 'phoneNumber-hint'}
                   className={INPUT}
                 />
                 <p id="phoneNumber-hint" className="mt-1 text-[11px] text-[#61736F]">
-                  Primary phone string preserving leading zeros (e.g. 09... or +84...).
+                  Nhập số điện thoại liên hệ, giữ số 0 đầu hoặc dùng mã +84.
                 </p>
                 {errors.phoneNumber && (
                   <p id="phoneNumber-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">
@@ -336,7 +336,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                 <>
                   <div>
                     <label htmlFor="businessName" className="block text-xs font-bold text-[#1D2D2B]">
-                      Business / Property Name <span className="text-red-600">*</span>
+                      Tên doanh nghiệp hoặc cơ sở <span className="text-red-600">*</span>
                     </label>
                     <input
                       name="businessName"
@@ -356,7 +356,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
 
                   <div>
                     <label className="block text-xs font-bold text-[#1D2D2B]">
-                      Service Category
+                      Loại hình dịch vụ
                       <select
                         value={category}
                         onChange={(event) => {
@@ -366,20 +366,20 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                         }}
                         className={INPUT}
                       >
-                        <option value="Hotel">Hotel</option>
-                        <option value="VehicleRental">Vehicle Rental</option>
-                        <option value="Restaurant">Restaurant</option>
+                        <option value="Hotel">Khách sạn</option>
+                        <option value="VehicleRental">Thuê phương tiện</option>
+                        <option value="Restaurant">Nhà hàng</option>
                       </select>
                     </label>
                   </div>
 
                   <fieldset className="space-y-3 pt-2">
                     <legend className="text-xs font-bold text-[#1D2D2B]">
-                      Select Active Commercial POI <span className="text-red-600">*</span>
+                      Chọn địa điểm kinh doanh đang hoạt động <span className="text-red-600">*</span>
                     </legend>
                     {poiState === 'loading' && (
                       <p role="status" className="text-xs text-[#61736F]">
-                        Loading available points of interest…
+                        Đang tải địa điểm…
                       </p>
                     )}
                     {poiState === 'error' && (
@@ -393,7 +393,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                             setPoiRetry((value) => value + 1);
                           }}
                         >
-                          Retry
+                          Thử lại
                         </button>
                       </div>
                     )}
@@ -401,13 +401,13 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                       <>
                         <input
                           type="search"
-                          placeholder="Search available points of interest..."
+                          placeholder="Tìm địa điểm có thể liên kết…"
                           value={keyword}
                           onChange={(event) => setKeyword(event.target.value)}
                           className={INPUT}
                         />
                         {!pois.length && (
-                          <p className="text-xs text-[#61736F]">No available commercial points of interest.</p>
+                          <p className="text-xs text-[#61736F]">Chưa có địa điểm kinh doanh để liên kết.</p>
                         )}
                         <div className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2 pt-1">
                           {pois
@@ -419,7 +419,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                               >
                                 <input
                                   type="checkbox"
-                                  aria-label={`Select ${poi.name}`}
+                                  aria-label={`Chọn ${poi.name}`}
                                   checked={selectedIds.includes(poi.id)}
                                   onChange={(event) =>
                                     setSelectedIds((ids) =>
@@ -458,16 +458,16 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                         className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent"
                         aria-hidden="true"
                       />
-                      <span>Creating…</span>
+                      <span>Đang tạo…</span>
                     </>
                   ) : provider ? (
-                    'Create Provider Account'
+                    'Tạo tài khoản nhà cung cấp'
                   ) : (
-                    'Create Staff Account'
+                    'Tạo tài khoản nhân viên'
                   )}
                 </button>
                 <Link href={ROUTES.admin.users} className={SECONDARY_BUTTON}>
-                  Cancel
+                  Hủy
                 </Link>
               </div>
             </fieldset>
@@ -477,7 +477,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
           {!provider && (
             <aside
               role="region"
-              aria-label="Staff account information"
+              aria-label="Thông tin tài khoản nhân viên"
               className="lg:col-span-5 rounded-2xl border border-[#DCE5E2] bg-[#F5F7F6] p-6 space-y-5"
             >
               <div className="flex items-center gap-2 text-[#0D5754]">
@@ -485,13 +485,13 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                   shield_person
                 </span>
                 <h2 className="text-sm font-extrabold tracking-tight uppercase">
-                  Staff Role Privileges
+                  Quyền của nhân viên
                 </h2>
               </div>
 
               <div className="space-y-4 text-xs text-[#61736F]">
                 <div>
-                  <h3 className="font-bold text-[#1D2D2B]">Operational Scope</h3>
+                  <h3 className="font-bold text-[#1D2D2B]">Phạm vi vận hành</h3>
                   <p className="mt-1 leading-relaxed">
                     Staff accounts hold operational governance permissions including reviewing Tour Operator
                     applications, moderating submitted tour packages, inspecting bookings, and monitoring active trips.
@@ -499,7 +499,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                 </div>
 
                 <div>
-                  <h3 className="font-bold text-[#1D2D2B]">Activation & Password</h3>
+                  <h3 className="font-bold text-[#1D2D2B]">Kích hoạt và mật khẩu</h3>
                   <p className="mt-1 leading-relaxed">
                     TripMate automatically generates an activation email containing temporary credentials. The staff member is required to set a permanent password upon first sign-in, while all stored credentials remain hashed and protected per{' '}
                     <strong>BR-03</strong>.
@@ -507,7 +507,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                 </div>
 
                 <div>
-                  <h3 className="font-bold text-[#1D2D2B]">Account Identity</h3>
+                  <h3 className="font-bold text-[#1D2D2B]">Thông tin định danh</h3>
                   <p className="mt-1 leading-relaxed">
                     Both the email address and contact phone number must be unique across the platform. Stored passwords
                     are never viewable or retrievable.
@@ -516,7 +516,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
               </div>
 
               <div className="rounded-xl border border-[#0D5754]/20 bg-[#E8F0EA] p-3 text-[11px] text-[#0D5754]">
-                <p className="font-bold">Administrator Notice</p>
+                <p className="font-bold">Lưu ý cho quản trị viên</p>
                 <p className="mt-0.5">
                   Only Administrators have authorization to provision internal Staff accounts. Staff users cannot provision other staff.
                 </p>

@@ -8,7 +8,7 @@ import {
 } from '@/types/tour-operator-application';
 import { ROUTES } from '@/lib/routes';
 import { fetchOperatorApplicationDetail } from '../api/tourOperatorApplicationApi';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 import { ApplicationErrorView, describeApplicationError } from '../utils/applicationErrors';
 import { approvalDecisionMessage } from '../utils/decisionMessage';
 import { hasUsableBusinessLicense } from '../utils/documents';
@@ -159,7 +159,7 @@ export function TourOperatorApplicationDetailView({ userId }: TourOperatorApplic
               onClick={retry}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white border border-rose-300 px-4 py-2 text-sm font-bold text-rose-800 shadow-sm hover:bg-rose-100 transition"
             >
-              <span aria-hidden="true">🔄</span> {copy.errors.retry}
+               {copy.errors.retry}
             </button>
           )}
         </div>
@@ -177,7 +177,6 @@ export function TourOperatorApplicationDetailView({ userId }: TourOperatorApplic
           role="status"
           aria-live="polite"
         >
-          <span className="text-xl" aria-hidden="true">✅</span>
           <span>{toastMessage}</span>
           <button
             type="button"
@@ -185,7 +184,7 @@ export function TourOperatorApplicationDetailView({ userId }: TourOperatorApplic
             aria-label={copy.toast.dismiss}
             className="ml-auto text-emerald-200 hover:text-white"
           >
-            <span aria-hidden="true">✕</span>
+            {copy.toast.dismiss}
           </button>
         </div>
       )}

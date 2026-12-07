@@ -10,7 +10,7 @@ export const routeMessages = {
 
 export const transportModes = ['Walking', 'Motorbike', 'Car', 'PublicTransit'] as const;
 export type RouteTransportMode = (typeof transportModes)[number];
-export const transportLabels: Record<RouteTransportMode, string> = { Walking: 'Walking', Motorbike: 'Motorbike', Car: 'Car', PublicTransit: 'Public Transit' };
+export const transportLabels: Record<RouteTransportMode, string> = { Walking: 'Đi bộ', Motorbike: 'Xe máy', Car: 'Ô tô', PublicTransit: 'Phương tiện công cộng' };
 export interface RoutePoi { id: number; name: string; latitude: number; longitude: number }
 export interface RouteOptions { pois: RoutePoi[]; transportModes: RouteTransportMode[] }
 export interface CreateRouteInput { fromPoiId: number | null; toPoiId: number | null; distanceKm: number | null; estimatedDurationMinutes: number | null; transportMode: RouteTransportMode | ''; routeNote: string | null }

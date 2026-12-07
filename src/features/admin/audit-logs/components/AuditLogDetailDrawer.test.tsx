@@ -72,7 +72,7 @@ describe('AuditLogDetailDrawer', () => {
     view.rerender(<AuditLogDetailDrawer logId={102} isOpen onClose={mockOnClose} />);
     expect(screen.queryByText('Old action')).toBeNull();
     expect(screen.queryByText('Old error')).toBeNull();
-    expect(screen.getByText('Fetching log entry details...')).toBeDefined();
+    expect(screen.getByText('Đang tải chi tiết nhật ký…')).toBeDefined();
     await act(async () => { finish(buildDetail({ id: 102, actionType: 'New action' })); });
     expect(screen.getByText('New action')).toBeDefined();
   });
@@ -110,22 +110,22 @@ describe('AuditLogDetailDrawer', () => {
     document.body.appendChild(trigger);
     trigger.focus();
     const view = render(<AuditLogDetailDrawer logId={101} isOpen onClose={mockOnClose} />);
-    await screen.findByText('ApproveOperatorApplication');
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close audit log details' })));
+    await screen.findByText('Duyệt hồ sơ nhà điều hành');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Đóng chi tiết nhật ký' })));
     view.rerender(<AuditLogDetailDrawer logId={102} isOpen onClose={mockOnClose} />);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close audit log details' })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Đóng chi tiết nhật ký' })));
     view.rerender(<AuditLogDetailDrawer logId={102} isOpen={false} onClose={mockOnClose} />);
     expect(document.activeElement).toBe(trigger);
     view.rerender(<AuditLogDetailDrawer logId={101} isOpen onClose={mockOnClose} />);
     expect(screen.queryByText('ApproveOperatorApplication')).toBeNull();
-    expect(screen.getByText('Fetching log entry details...')).toBeDefined();
+    expect(screen.getByText('Đang tải chi tiết nhật ký…')).toBeDefined();
     view.unmount();
     trigger.remove();
   });
 
   it('renders nothing when isOpen is false', () => {
     render(<AuditLogDetailDrawer logId={101} isOpen={false} onClose={mockOnClose} />);
-    expect(screen.queryByText('Audit Log Details')).toBeNull();
+    expect(screen.queryByText('Chi tiết nhật ký')).toBeNull();
   });
 
   it('renders details successfully when open and data is loaded', async () => {
@@ -134,7 +134,7 @@ describe('AuditLogDetailDrawer', () => {
     render(<AuditLogDetailDrawer logId={101} isOpen={true} onClose={mockOnClose} />);
 
     expect(await screen.findByText('#101')).toBeDefined();
-    expect(screen.getByText('ApproveOperatorApplication')).toBeDefined();
+    expect(screen.getByText('Duyệt hồ sơ nhà điều hành')).toBeDefined();
     expect(screen.getByText('Admin User')).toBeDefined();
     expect(screen.getByText('admin@tripmate.vn')).toBeDefined();
     expect(screen.getByText('13/09/2026 17:00:00')).toBeDefined();
@@ -146,9 +146,9 @@ describe('AuditLogDetailDrawer', () => {
 
     render(<AuditLogDetailDrawer logId={101} isOpen={true} onClose={mockOnClose} />);
 
-    const dialog = await screen.findByRole('dialog', { name: /Audit Log Details/ });
+    const dialog = await screen.findByRole('dialog', { name: /Chi tiết nhật ký/ });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Close audit log details' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Đóng chi tiết nhật ký' })).toBeDefined();
   });
 
   it('prioritizes the BE reason field over JSON payload fallback', async () => {
@@ -160,7 +160,7 @@ describe('AuditLogDetailDrawer', () => {
     render(<AuditLogDetailDrawer logId={101} isOpen={true} onClose={mockOnClose} />);
 
     expect(await screen.findByText(/Approved because the business license is valid/)).toBeDefined();
-    expect(screen.getByText('Supplied Reason / Action Note')).toBeDefined();
+    expect(screen.getByText('Lý do hoặc ghi chú')).toBeDefined();
   });
 
   it('ignores non-string JSON reason fields without crashing', async () => {
@@ -173,7 +173,7 @@ describe('AuditLogDetailDrawer', () => {
     render(<AuditLogDetailDrawer logId={101} isOpen={true} onClose={mockOnClose} />);
 
     expect(await screen.findByText('#101')).toBeDefined();
-    expect(screen.queryByText('Supplied Reason / Action Note')).toBeNull();
+    expect(screen.queryByText('Lý do hoặc ghi chú')).toBeNull();
   });
 
   it('falls back safely when the UTC timestamp is invalid', async () => {

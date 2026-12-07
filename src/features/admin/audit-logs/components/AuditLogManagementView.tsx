@@ -112,16 +112,16 @@ export function AuditLogManagementView() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5 pb-12 text-[#1C2928]">
       <PageHeader
-        eyebrow="Security & Compliance"
-        title="System Audit Logs"
-        description="Operational, security, and administrative event trail for auditability and compliance."
+        eyebrow="Bảo mật và tuân thủ"
+        title="Nhật ký kiểm tra"
+        description="Theo dõi các sự kiện vận hành, bảo mật và quản trị trong hệ thống."
       />
 
       {/* Error Alert Display */}
       {error && (
         <FeedbackAlert
           tone="error"
-          title={isForbidden ? 'Permission Denied' : isValidationError ? 'Check Audit Log Filters' : 'Unable to Load Audit Logs'}
+          title={isForbidden ? 'Không có quyền truy cập' : isValidationError ? 'Kiểm tra bộ lọc nhật ký' : 'Không tải được nhật ký'}
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <span>{error}</span>
@@ -134,7 +134,7 @@ export function AuditLogManagementView() {
                 }}
                 className="rounded bg-[#93000a] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-red-800"
               >
-                Retry
+                Thử lại
               </button>
             )}
           </div>

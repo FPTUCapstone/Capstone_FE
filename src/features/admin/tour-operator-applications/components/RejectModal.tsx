@@ -2,9 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { rejectOperatorApplication } from '../api/tourOperatorApplicationApi';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 import { describeApplicationError } from '../utils/applicationErrors';
-import { usableDecisionMessage } from '../utils/decisionMessage';
 import { useAccessibleDecisionDialog } from './useAccessibleDecisionDialog';
 
 /** Mirrors the Backend limit `OperatorProfile.RejectionReasonMaxLength`. */
@@ -57,8 +56,8 @@ export function RejectModal({
       setLoading(true);
       setInvalid(false);
       setError(null);
-      const result = await rejectOperatorApplication(userId, trimmed);
-      onSuccess(usableDecisionMessage(result.message) ?? copy.reject.successFallback(companyName));
+      await rejectOperatorApplication(userId, trimmed);
+      onSuccess(copy.reject.successFallback(companyName));
     } catch (err) {
       setError(describeApplicationError(err, userId).message);
     } finally {
@@ -119,7 +118,6 @@ export function RejectModal({
           </div>
 
           <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-600">
-            <span aria-hidden="true">ℹ️ </span>
             {copy.reject.visibilityNote}
           </div>
 

@@ -23,7 +23,7 @@ describe('Routes List', () => {
     render(<StrictMode><RouteDirectoryView /></StrictMode>);
     expect(await screen.findByText('Museum')).toBeTruthy();
     expect(await screen.findAllByText(message)).toHaveLength(1);
-    expect(screen.getByText('Active')).toBeTruthy();
+    expect(screen.getByText('Đang hoạt động')).toBeTruthy();
     expect(mocks.list).toHaveBeenCalled();
   });
 
@@ -55,7 +55,7 @@ describe('Routes List', () => {
   it('links every row to the Update Route screen with an accessible name', async () => {
     render(<RouteDirectoryView />);
     expect(await screen.findByText('Museum')).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Edit route from Museum to Beach' });
+    const link = screen.getByRole('link', { name: 'Sửa tuyến từ Museum đến Beach' });
     expect(link.getAttribute('href')).toBe('/admin/routes/9/edit');
   });
 });

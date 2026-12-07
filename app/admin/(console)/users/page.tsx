@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import { onboardingStatusLabel, roleLabel } from '@/lib/displayLabels';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { isAccountDateRangeValid } from '@/features/admin/user-accounts/accountDateRange';
 import { AccountFilterForm } from '@/features/admin/user-accounts/components/AccountFilterForm';
-import { accountDate, accountSession, accountStatusLabel, canManageAccount, fetchAccounts, type AccountPage } from '@/features/admin/user-accounts/server/accounts';
+import { accountDate, accountSession, canManageAccount, fetchAccounts, type AccountPage } from '@/features/admin/user-accounts/server/accounts';
 import { ROUTES } from '@/lib/routes';
 
 const filterKeys = ['search', 'role', 'status', 'registeredFrom', 'registeredTo', 'page'] as const;
@@ -85,11 +86,11 @@ export default async function UserAccountsPage(props: PageProps = {}) {
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6 text-[#1C2928]">
       {/* Page Header */}
       <PageHeader
-        eyebrow="Account Governance"
-        title="User accounts"
-        description="Manage platform accounts, monitor role assignments, and review authentication status."
+        eyebrow="Quản trị tài khoản"
+        title="Tài khoản người dùng"
+        description="Quản lý tài khoản, vai trò và trạng thái xác thực trên TripMate."
         actions={
-          <nav aria-label="Account provisioning" className="flex flex-wrap items-center gap-2.5">
+          <nav aria-label="Tạo tài khoản" className="flex flex-wrap items-center gap-2.5">
             {session.role === 'Administrator' && (
               <Link
                 className="inline-flex items-center gap-2 rounded-xl bg-[#103B39] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174B4A]"
@@ -98,7 +99,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                 <span className="material-symbols-outlined text-base" aria-hidden="true">
                   person_add
                 </span>
-                <span>Create Staff Account</span>
+                <span>Tạo tài khoản nhân viên</span>
               </Link>
             )}
             {session.role === 'Staff' && (
@@ -109,7 +110,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                 <span className="material-symbols-outlined text-base" aria-hidden="true">
                   domain_add
                 </span>
-                <span>Create Service Provider Account</span>
+                <span>Tạo tài khoản nhà cung cấp</span>
               </Link>
             )}
           </nav>
@@ -119,7 +120,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
       {/* Filter Toolbar */}
       <AccountFilterForm key={filterParams.toString()} invalidRange={invalidRange}>
         <label className="block flex-1 min-w-[180px] text-xs font-bold text-[#1C2928]">
-          Search
+          Tìm kiếm
           <div className="relative mt-1.5">
             <span
               className="material-symbols-outlined pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base text-[#5B6E69]"
@@ -131,7 +132,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
               className="h-9 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] pr-3 pl-9 text-xs font-medium text-[#1C2928] placeholder:text-[#5B6E69] transition focus:border-[#174B4A] focus:bg-white focus:ring-2 focus:ring-[#174B4A]/20 focus:outline-hidden"
               name="search"
               type="search"
-              placeholder="Search by name or email..."
+              placeholder="Tìm theo tên hoặc email…"
               defaultValue={filters.search}
               maxLength={256}
             />
@@ -139,35 +140,35 @@ export default async function UserAccountsPage(props: PageProps = {}) {
         </label>
 
         <label className="block w-full sm:w-40 text-xs font-bold text-[#1C2928]">
-          Role
+          Vai trò
           <select
             className="mt-1.5 block h-9 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 text-xs font-medium text-[#1C2928] transition focus:border-[#174B4A] focus:bg-white focus:ring-2 focus:ring-[#174B4A]/20 focus:outline-hidden"
             name="role"
             defaultValue={filters.role ?? ''}
           >
-            <option value="">All permitted roles</option>
+            <option value="">Tất cả vai trò được phép</option>
             {roles.map((role) => (
-              <option key={role}>{role}</option>
+              <option key={role} value={role}>{roleLabel(role)}</option>
             ))}
           </select>
         </label>
 
         <label className="block w-full sm:w-44 text-xs font-bold text-[#1C2928]">
-          Status
+          Trạng thái
           <select
             className="mt-1.5 block h-9 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 text-xs font-medium text-[#1C2928] transition focus:border-[#174B4A] focus:bg-white focus:ring-2 focus:ring-[#174B4A]/20 focus:outline-hidden"
             name="status"
             defaultValue={filters.status ?? ''}
           >
-            <option value="">All statuses</option>
+            <option value="">Tất cả trạng thái</option>
             {['Active', 'Locked', 'Inactive', 'PendingEmailVerification', 'PendingApproval', 'PendingContractSignature', 'Rejected'].map((status) => (
-              <option key={status} value={status}>{accountStatusLabel(status)}</option>
+              <option key={status} value={status}>{onboardingStatusLabel(status)}</option>
             ))}
           </select>
         </label>
 
         <label className="block w-full sm:w-[144px] text-xs font-bold text-[#1C2928]">
-          Registered from
+          Đăng ký từ ngày
           <input
             className="mt-1.5 block h-9 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 text-xs font-medium text-[#1C2928] transition focus:border-[#174B4A] focus:bg-white focus:ring-2 focus:ring-[#174B4A]/20 focus:outline-hidden"
             type="date"
@@ -177,7 +178,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
         </label>
 
         <label className="block w-full sm:w-[144px] text-xs font-bold text-[#1C2928]">
-          Registered to
+          Đăng ký đến ngày
           <input
             className="mt-1.5 block h-9 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 text-xs font-medium text-[#1C2928] transition focus:border-[#174B4A] focus:bg-white focus:ring-2 focus:ring-[#174B4A]/20 focus:outline-hidden"
             type="date"
@@ -194,7 +195,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
             <span className="material-symbols-outlined text-base" aria-hidden="true">
               filter_list
             </span>
-            <span>Apply filters</span>
+            <span>Áp dụng bộ lọc</span>
           </button>
           {hasActiveFilters && (
             <Link
@@ -204,7 +205,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
               <span className="material-symbols-outlined text-base" aria-hidden="true">
                 restart_alt
               </span>
-              <span>Clear filters</span>
+              <span>Xóa bộ lọc</span>
             </Link>
           )}
         </div>
@@ -212,21 +213,21 @@ export default async function UserAccountsPage(props: PageProps = {}) {
 
       {/* Active Filter Chips */}
       {hasActiveFilters && (
-        <div aria-label="Active filters" className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <span className="font-semibold text-[#61736F]">Active filters:</span>
+        <div aria-label="Bộ lọc đang áp dụng" className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+          <span className="font-semibold text-[#61736F]">Bộ lọc đang áp dụng:</span>
           {filters.search && (
             <span className="inline-flex items-center gap-1 rounded-lg bg-[#E8F0EA] px-2.5 py-1 font-semibold text-[#0D5754]">
-              Search: &ldquo;{filters.search}&rdquo;
+              Tìm kiếm: &ldquo;{filters.search}&rdquo;
             </span>
           )}
           {filters.role && (
             <span className="inline-flex items-center gap-1 rounded-lg bg-[#E8F0EA] px-2.5 py-1 font-semibold text-[#0D5754]">
-              Role: {filters.role}
+              Vai trò: {roleLabel(filters.role)}
             </span>
           )}
           {filters.status && (
             <span className="inline-flex items-center gap-1 rounded-lg bg-[#E8F0EA] px-2.5 py-1 font-semibold text-[#0D5754]">
-              Status: {filters.status}
+              Trạng thái: {onboardingStatusLabel(filters.status)}
             </span>
           )}
           {filters.registeredFrom && (
@@ -254,10 +255,10 @@ export default async function UserAccountsPage(props: PageProps = {}) {
             </span>
             <p>
               {response?.status === 403
-                ? 'You do not have permission to view user accounts.'
+                ? 'Bạn không có quyền xem tài khoản người dùng.'
                 : response?.status === 400
-                  ? 'Check the account filters.'
-                  : 'User accounts could not be loaded.'}
+                  ? 'Vui lòng kiểm tra bộ lọc tài khoản.'
+                  : 'Không tải được danh sách tài khoản.'}
             </p>
           </div>
         )
@@ -267,7 +268,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#DCE2DD] bg-[#F7F5EF]">
-                  {['Name', 'Email', 'Role', 'Status', 'Registered', 'Last sign-in'].map((label) => (
+                  {['Họ tên', 'Email', 'Vai trò', 'Trạng thái', 'Ngày đăng ký', 'Đăng nhập gần nhất'].map((label) => (
                     <th
                       className="px-4 py-3 text-[11px] font-bold tracking-wider text-[#5B6E69] uppercase whitespace-nowrap"
                       scope="col"
@@ -280,7 +281,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                     className="px-4 py-3 text-right text-[11px] font-bold tracking-wider text-[#5B6E69] uppercase whitespace-nowrap"
                     scope="col"
                   >
-                    Action
+                    Thao tác
                   </th>
                 </tr>
               </thead>
@@ -307,7 +308,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                           account.role,
                         )}`}
                       >
-                        {account.role}
+                        {roleLabel(account.role)}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
@@ -316,7 +317,7 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                           account.status,
                         )}`}
                       >
-                        {accountStatusLabel(account.status)}
+                        {onboardingStatusLabel(account.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-xs font-medium text-[#5B6E69] whitespace-nowrap">
@@ -329,9 +330,9 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                       <Link
                         href={`/admin/users/${encodeURIComponent(account.userId)}`}
                         className="inline-flex items-center gap-1 text-xs font-bold text-[#174B4A] transition hover:text-[#103B39] hover:underline"
-                        aria-label={`View details for ${account.fullName}`}
+                        aria-label={`Xem chi tiết ${account.fullName}`}
                       >
-                        <span>Details</span>
+                        <span>Chi tiết</span>
                         <span className="material-symbols-outlined text-xs" aria-hidden="true">
                           arrow_forward
                         </span>
@@ -354,13 +355,13 @@ export default async function UserAccountsPage(props: PageProps = {}) {
               </span>
               <p className="text-base font-bold text-[#1D2D2B]">
                 {data.items.length > 0
-                  ? 'No permitted accounts on this page.'
-                  : 'No matching accounts.'}
+                  ? 'Trang này chưa có tài khoản thuộc phạm vi quản lý của bạn.'
+                  : 'Không tìm thấy tài khoản phù hợp.'}
               </p>
               <p className="mt-1 text-xs text-[#61736F]">
                 {data.items.length > 0
-                  ? `Accounts exist on this page, but none match your ${session.role} management scope. Please select a specific permitted role from the filter.`
-                  : 'Try adjusting your search keyword or clearing filter constraints.'}
+                  ? `Vui lòng chọn vai trò thuộc phạm vi quản lý của bạn trong bộ lọc.`
+                  : 'Thử đổi từ khóa hoặc xóa bộ lọc.'}
               </p>
             </div>
           )}
@@ -368,18 +369,18 @@ export default async function UserAccountsPage(props: PageProps = {}) {
           {/* Pagination Footer */}
           <nav
             className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-[#DCE5E2] px-6 py-4 bg-[#FAFCFB]"
-            aria-label="Account pages"
+            aria-label="Phân trang tài khoản"
           >
             <p className="text-xs text-[#61736F]">
-              Showing <strong className="text-[#1D2D2B] font-bold">{accounts.length}</strong>{' '}
+              Hiển thị <strong className="text-[#1D2D2B] font-bold">{accounts.length}</strong>{' '}
               {typeof data.totalCount === 'number' ? (
                 <>
-                  of <strong className="text-[#1D2D2B] font-bold">{data.totalCount}</strong> total accounts
+                  trên <strong className="text-[#1D2D2B] font-bold">{data.totalCount}</strong> tài khoản
                 </>
               ) : (
-                <>{accounts.length === 1 ? 'account' : 'accounts'}</>
+                <>tài khoản</>
               )}{' '}
-              · Page <strong className="text-[#1D2D2B] font-bold">{page}</strong> of{' '}
+              · Trang <strong className="text-[#1D2D2B] font-bold">{page}</strong> trên{' '}
               <strong className="text-[#1D2D2B] font-bold">{data.totalPages || 1}</strong>
             </p>
             <div className="flex items-center gap-2">
@@ -391,14 +392,14 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                   <span className="material-symbols-outlined text-sm" aria-hidden="true">
                     arrow_back
                   </span>
-                  <span>Previous</span>
+                  <span>Trang trước</span>
                 </Link>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-xl border border-[#DCE5E2]/60 bg-[#F5F7F6] px-3.5 py-1.5 text-xs font-bold text-[#61736F]/40 cursor-not-allowed">
                   <span className="material-symbols-outlined text-sm" aria-hidden="true">
                     arrow_back
                   </span>
-                  <span>Previous</span>
+                  <span>Trang trước</span>
                 </span>
               )}
 
@@ -407,14 +408,14 @@ export default async function UserAccountsPage(props: PageProps = {}) {
                   href={link(page + 1)}
                   className="inline-flex items-center gap-1 rounded-xl border border-[#DCE5E2] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1D2D2B] shadow-xs transition hover:bg-[#F5F7F6]"
                 >
-                  <span>Next</span>
+                  <span>Trang sau</span>
                   <span className="material-symbols-outlined text-sm" aria-hidden="true">
                     arrow_forward
                   </span>
                 </Link>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-xl border border-[#DCE5E2]/60 bg-[#F5F7F6] px-3.5 py-1.5 text-xs font-bold text-[#61736F]/40 cursor-not-allowed">
-                  <span>Next</span>
+                  <span>Trang sau</span>
                   <span className="material-symbols-outlined text-sm" aria-hidden="true">
                     arrow_forward
                   </span>

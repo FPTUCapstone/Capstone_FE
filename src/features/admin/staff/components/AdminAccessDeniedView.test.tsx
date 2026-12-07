@@ -11,7 +11,7 @@ describe('AdminAccessDeniedView', () => {
 
   it('shows Staff-required copy for requiredRole="Staff"', () => {
     render(<AdminAccessDeniedView requiredRole="Staff" />);
-    expect(screen.getByText('Staff Access Required')).not.toBeNull();
+    expect(screen.getByText('Cần quyền nhân viên')).not.toBeNull();
   });
 
   // DAILY-PAYOUT-TRANSFER plan Task 3a: UC-72 (Payout Settlements List) allows either role.
