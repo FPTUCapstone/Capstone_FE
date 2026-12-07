@@ -190,7 +190,7 @@ export function validateTourFilters(state: TourSearchState): {
     }
   }
   if (state.startDate && state.endDate && state.startDate > state.endDate) {
-    return { isValid: false, errorField: 'end', errorMessage: 'Ngày bắt đầu không được sau ngày kết thúc (MSG158).' };
+    return { isValid: false, errorField: 'end', errorMessage: 'Ngày bắt đầu không được sau ngày kết thúc.' };
   }
   if (state.durationDays && (!/^\d+$/.test(state.durationDays) || Number(state.durationDays) < 1)) {
     return { isValid: false, errorField: 'duration', errorMessage: 'Thời lượng phải là số ngày nguyên dương.' };

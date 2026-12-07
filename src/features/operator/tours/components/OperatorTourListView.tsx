@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { isLivePublishedTour, OperatorTourStatusBadge } from './OperatorTourStatusBadge';
 import { OPERATOR_TOUR_ROUTES, withTourDemoMode } from '../routes';
+import { buildBookingListUrl } from '@/features/operator/bookings/routes';
 import { removeOperatorTour } from '../services/operatorTourService';
 import {
   type TourLifecycleStatus,
@@ -250,6 +251,14 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                       </td>
                       <td className="p-3.5 text-right">
                         <div className="flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
+                          {(t.status === 'Approved' || t.status === 'Published' || t.status === 'Inactive') && (
+                            <Link
+                              href={buildBookingListUrl({ tourId: t.id, isDemo })}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-[#174B4A] hover:bg-teal-100 transition"
+                            >
+                              Khách đăng ký
+                            </Link>
+                          )}
                           {(t.status === 'Approved' || t.status === 'Published') && (
                             <Link
                               href={withTourDemoMode(`${OPERATOR_TOUR_ROUTES.edit(t.id)}?action=add-departure`, isDemo)}

@@ -880,5 +880,21 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       });
     });
 
+    it('shows active scheduleId filter banner and clears it when clicking Xem tất cả các đợt', async () => {
+      render(
+        <OperatorBookingListView
+          isDemo={true}
+          initialParams={{ tourId: 'tour-1', scheduleId: 'sch-01' }}
+        />,
+      );
+
+      expect(await screen.findByText('Đang lọc theo đợt khởi hành #sch-01')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả các đợt' }));
+
+      await waitFor(() => {
+        expect(screen.queryByText('Đang lọc theo đợt khởi hành #sch-01')).toBeNull();
+      });
+    });
+
   });
 });

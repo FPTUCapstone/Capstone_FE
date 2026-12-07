@@ -21,7 +21,7 @@ interface Failure {
 }
 
 const UNAVAILABLE_FALLBACK =
-  'TripMate tạm thời không thể tải chi tiết tour. Vui lòng kiểm tra kết nối và thử lại (MSG127).';
+  'TripMate tạm thời không thể tải chi tiết tour. Vui lòng kiểm tra kết nối và thử lại.';
 
 function classifyFailure(caught: unknown): Failure {
   if (caught instanceof TourApiError) {

@@ -14,6 +14,7 @@ const ROUTE_LABELS: Record<string, string> = {
   'operator-payment-channels': 'Kênh thanh toán TO',
   admin: 'Quản trị',
   staff: 'Vận hành nhân viên',
+  messages: 'Tin nhắn',
   'post-trip-complaints': 'Khiếu nại sau tour',
   'tour-operator-applications': 'Hồ sơ nhà điều hành tour',
   tours: 'Tour',

@@ -91,13 +91,13 @@ export function TourRecommendationsSection({
 
       {errorCode === 'MSG127' && (
         <div role="alert" className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-          Không thể cập nhật gợi ý tour (MSG127). Danh sách gần nhất vẫn được giữ lại.
+          Không thể cập nhật gợi ý tour. Danh sách gần nhất vẫn được giữ lại.
         </div>
       )}
 
       {!isLoading && !errorCode && recommendations.length === 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-700">
-          Không tìm thấy tour phù hợp (MSG64).{' '}
+          Không tìm thấy tour phù hợp.{' '}
           <Link href="/tours" className="font-bold text-teal-700 underline">Mở Tour Search</Link>
         </div>
       )}

@@ -6,7 +6,7 @@ export const devTourSearchCopy = {
   category: 'Danh mục', minimumRating: 'Đánh giá tối thiểu', sort: 'Sắp xếp', mode: 'Chế độ tìm kiếm', pageSize: 'Số kết quả mỗi trang',
   allCategories: 'Tất cả danh mục đang hoạt động', defaultSort: 'Mặc định của máy chủ', search: 'Tìm kiếm tour', clearFilters: 'Xóa bộ lọc',
   results: 'Kết quả tìm kiếm', loading: 'Đang tìm tour…', empty: 'Không có tour phù hợp.', retry: 'Tìm lại',
-  searchFailure: 'Tìm kiếm không thành công. Vui lòng thử lại. (MSG127)',
+  searchFailure: 'Tìm kiếm không thành công. Vui lòng thử lại.',
   formCriteria: 'Dùng biểu mẫu này cho lần tìm tiếp theo. Tiêu chí bên dưới mô tả kết quả đang hiển thị.',
   displayedCriteria: 'Tiêu chí đang hiển thị', page: 'Trang', anyCriteria: 'Bất kỳ',
   retainedResults: 'Đang giữ kết quả và tiêu chí của lần tìm thành công trước. Đây không phải kết quả của lần tìm đang chờ hoặc bị lỗi.',

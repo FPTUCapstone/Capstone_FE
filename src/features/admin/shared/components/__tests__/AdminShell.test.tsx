@@ -183,16 +183,46 @@ describe('Batch E1 — Administration Shell Components', () => {
   });
 
   describe('AdminTopbar', () => {
-    it('renders breadcrumbs, role badge, security link, and hamburger button', () => {
+    it('renders breadcrumbs, role badge, messages link, security link, and hamburger button', () => {
       const openMobileMock = vi.fn();
       render(<AdminTopbar role="Staff" onOpenMobileSidebar={openMobileMock} />);
 
       expect(screen.getByRole('button', { name: /Mở ngăn điều hướng/i })).toBeTruthy();
       expect(screen.getByTestId('admin-role-badge')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Tin nhắn' }).getAttribute('href')).toBe('/admin/messages');
       expect(screen.getByTitle('Bảo mật tài khoản & mật khẩu')).toBeTruthy();
 
       fireEvent.click(screen.getByRole('button', { name: /Mở ngăn điều hướng/i }));
       expect(openMobileMock).toHaveBeenCalled();
+    });
+
+    it('renders Tin nhắn navigation for both Staff and Administrator in AdminSidebar and translates /admin/messages breadcrumb', () => {
+      mockPathname = '/admin/messages';
+      const { rerender } = render(
+        <AdminSidebar
+          role="Staff"
+          collapsed={false}
+          onToggleCollapse={vi.fn()}
+          mobileOpen={false}
+          onCloseMobile={vi.fn()}
+        />,
+      );
+      expect(screen.getByRole('link', { name: 'Tin nhắn' }).getAttribute('href')).toBe('/admin/messages');
+
+      rerender(
+        <AdminSidebar
+          role="Administrator"
+          collapsed={false}
+          onToggleCollapse={vi.fn()}
+          mobileOpen={false}
+          onCloseMobile={vi.fn()}
+        />,
+      );
+      expect(screen.getByRole('link', { name: 'Tin nhắn' }).getAttribute('href')).toBe('/admin/messages');
+
+      render(<AdminBreadcrumbs role="Administrator" />);
+      expect(screen.getAllByText('Tin nhắn').length).toBeGreaterThanOrEqual(2);
+      mockPathname = '/admin/tours/reviews';
     });
   });
 

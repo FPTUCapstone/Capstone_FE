@@ -232,7 +232,7 @@ describe('bookingApi service (UC-27, UC-28, UC-29)', () => {
 
       await expect(getBooking('bk-real-123')).rejects.toMatchObject({
         status: 501,
-        message: expect.stringContaining('PENDING_BE_INTEGRATION'),
+        problem: { errorCode: 'PENDING_BE_INTEGRATION' },
       });
     });
   });
@@ -254,7 +254,7 @@ describe('bookingApi service (UC-27, UC-28, UC-29)', () => {
 
       await expect(initiatePayment('bk-real-123', 'VNPay')).rejects.toMatchObject({
         status: 501,
-        message: expect.stringContaining('PENDING_BE_INTEGRATION'),
+        problem: { errorCode: 'PENDING_BE_INTEGRATION' },
       });
     });
   });
@@ -292,7 +292,7 @@ describe('bookingApi service (UC-27, UC-28, UC-29)', () => {
       const params = new URLSearchParams('vnp_ResponseCode=00');
       await expect(verifyPayment(params)).rejects.toMatchObject({
         status: 501,
-        message: expect.stringContaining('PENDING_BE_INTEGRATION'),
+        problem: { errorCode: 'PENDING_BE_INTEGRATION' },
       });
     });
   });

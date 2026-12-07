@@ -218,9 +218,6 @@ export function OperatorProfileView({
                   Thông tin này sẽ được hiển thị công khai tới du khách trên các trang chi tiết tour.
                 </p>
               </div>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                UC-34
-              </span>
             </div>
 
             <div className="mt-5 space-y-4">
@@ -476,7 +473,7 @@ export function OperatorProfileView({
                 Thông tin pháp lý & Tài khoản
               </h3>
               <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                Cố định &bull; BR-08
+                Cố định
               </span>
             </div>
 
@@ -510,7 +507,7 @@ export function OperatorProfileView({
               </div>
 
               <div className="flex flex-col gap-1 border-b border-slate-50 pb-2">
-                <span className="text-slate-500">Email tài khoản đăng nhập (BR-17):</span>
+                <span className="text-slate-500">Email tài khoản đăng nhập:</span>
                 <span className="font-medium text-slate-700 break-all">
                   {initialProfile.accountEmail || (
                     <span className="italic text-slate-400">Không có dữ liệu</span>
@@ -520,7 +517,7 @@ export function OperatorProfileView({
             </div>
 
             <p className="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600 border border-slate-100">
-              <span className="font-bold text-[#1C2928]">Lưu ý:</span> Số giấy phép kinh doanh và mã số thuế là duy nhất và không thể chỉnh sửa qua chức năng này (BR-08). Các thay đổi pháp lý cần xác minh lại phải tuân theo quy trình và quy tắc nghiệp vụ tương ứng của TripMate.
+              <span className="font-bold text-[#1C2928]">Lưu ý:</span> Số giấy phép kinh doanh và mã số thuế là duy nhất và không thể chỉnh sửa qua chức năng này. Các thay đổi pháp lý cần xác minh lại phải tuân theo quy trình và quy tắc nghiệp vụ tương ứng của TripMate.
             </p>
           </section>
         </div>

@@ -372,7 +372,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
         />
       )}
 
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 sm:gap-4">
+      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 xl:gap-4">
         {/* Brand Logo */}
         <Link
           href={ROUTES.home}
@@ -415,7 +415,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
           {navItems.map((item) => {
             const isSelected = selectedKey === item.key;
             const isHovered = hoveredKey === item.key && !isSelected;
-            const linkClassName = `relative z-10 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors duration-200 btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A] ${
+            const linkClassName = `relative z-10 whitespace-nowrap rounded-xl px-2.5 xl:px-3.5 py-2 text-xs font-bold transition-colors duration-200 btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A] ${
               isSelected
                 ? 'text-[#174B4A]'
                 : isHovered
@@ -479,7 +479,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
           {context?.role === 'Traveler' && !context.mustChangePassword && (
             <WorkspaceNotificationBell key={context.userId} role="Traveler" />
           )}
-        <div className="hidden sm:flex items-center gap-3">
+        <div className="hidden sm:flex items-center gap-2 xl:gap-3">
           {context && pathname !== ROUTES.messages && <button type="button" data-messenger-toggle aria-expanded={messengerState.expanded} aria-controls="tripmate-messenger-picker" className="relative grid size-10 shrink-0 place-items-center rounded-full text-brand-teal transition hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Mở tin nhắn" title="Tin nhắn" onClick={() => window.dispatchEvent(new Event('tripmate:toggle-messenger'))}><span className="material-symbols-outlined" aria-hidden="true">forum</span>{messengerState.unread > 0 && <span aria-label={`${messengerState.unread} tin chưa đọc`} className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{messengerState.unread > 99 ? '99+' : messengerState.unread}</span>}</button>}
           {status === 'authenticated' ? (
             <div className="flex items-center justify-end gap-2">

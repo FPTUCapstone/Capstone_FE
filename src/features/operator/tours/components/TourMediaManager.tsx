@@ -6,6 +6,7 @@ import {
   removeTourImage,
   reorderTourImages,
   setPrimaryTourImage,
+  updateTourImageMetadata,
   uploadTourImage,
   validateTourImage,
 } from '../services/operatorTourService';
@@ -34,6 +35,7 @@ export function TourMediaManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [captionDrafts, setCaptionDrafts] = useState<Record<string, string>>({});
   // One key per picked file: retrying the same file after a lost response replays the same upload.
   const pendingKeys = useRef(new Map<string, string>());
 
@@ -131,10 +133,60 @@ export function TourMediaManager({
         <p className="mt-3 text-xs text-slate-500">Chưa có hình ảnh nào.</p>
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {media.map((item, idx) => (
+          {media.map((item, idx) => {
+            const currentCaption = captionDrafts[item.id] ?? item.caption ?? '';
+            const isCaptionDirty =
+              captionDrafts[item.id] !== undefined &&
+              captionDrafts[item.id].trim() !== (item.caption ?? '').trim();
+            return (
             <li key={item.id} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-1.5 shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.url} alt={item.caption ?? tourTitle} className="aspect-[4/3] w-full rounded-lg object-cover" />
+              <img src={item.url} alt={item.altText || item.caption || tourTitle} className="aspect-[4/3] w-full rounded-lg object-cover" />
+              {!disabled ? (
+                <div className="mt-1.5 space-y-1">
+                  <input
+                    type="text"
+                    disabled={busy}
+                    value={currentCaption}
+                    onChange={(event) =>
+                      setCaptionDrafts((prev) => ({ ...prev, [item.id]: event.target.value }))
+                    }
+                    placeholder="Chú thích ảnh hiển thị trên trang tour..."
+                    aria-label={`Chú thích ảnh ${idx + 1}`}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700 placeholder:text-slate-400 focus:border-[#174B4A] focus:outline-hidden disabled:bg-slate-50"
+                  />
+                  {isCaptionDirty && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const trimmed = currentCaption.trim();
+                          const updated = await updateTourImageMetadata(
+                            tourId,
+                            item.id,
+                            trimmed || null,
+                            item.altText || trimmed || tourTitle,
+                          );
+                          setCaptionDrafts((prev) => {
+                            const next = { ...prev };
+                            delete next[item.id];
+                            return next;
+                          });
+                          return updated;
+                        })
+                      }
+                      className="rounded-md bg-[#174B4A] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#103B39] disabled:opacity-50"
+                    >
+                      Lưu chú thích
+                    </button>
+                  )}
+                </div>
+              ) : (
+                item.caption && (
+                  <p className="mt-1 truncate px-1 text-[11px] text-slate-600">{item.caption}</p>
+                )
+              )}
               <div className="flex min-h-9 flex-wrap items-center justify-between gap-1 px-1 pt-1.5 text-[11px]">
                 {item.isPrimary ? (
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">Ảnh đại diện</span>
@@ -215,7 +267,8 @@ export function TourMediaManager({
                 )}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

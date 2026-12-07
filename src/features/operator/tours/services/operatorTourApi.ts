@@ -374,11 +374,15 @@ export async function uploadTourMedia(
   altText: string,
   isPrimary: boolean,
   idempotencyKey: string,
+  caption?: string | null,
 ): Promise<ApiTourMedia> {
   const form = new FormData();
   form.append('file', file);
   form.append('altText', altText);
   form.append('isPrimary', String(isPrimary));
+  if (caption && caption.trim()) {
+    form.append('caption', caption.trim());
+  }
   const base = headers({ 'Idempotency-Key': idempotencyKey }) as Record<string, string>;
   delete base['Content-Type'];
   let response: Response;
@@ -396,6 +400,17 @@ export const reorderTourMedia = (tourId: number, mediaIds: number[], primaryMedi
   request<ApiTourMedia[]>(`${mediaPath(tourId)}/order`, {
     method: 'PUT',
     body: JSON.stringify({ mediaIds, primaryMediaId }),
+  });
+
+export const updateTourMediaMetadata = (
+  tourId: number,
+  mediaId: number,
+  caption: string | null,
+  altText: string,
+) =>
+  request<ApiTourMedia>(`${mediaPath(tourId)}/${mediaId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ caption, altText }),
   });
 
 export async function deleteTourMedia(tourId: number, mediaId: number): Promise<void> {

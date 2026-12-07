@@ -35,6 +35,17 @@ export function AdminTopbar({ role, notificationSessionKey, onOpenMobileSidebar 
       <div className="flex items-center gap-3">
         {/* Contextual Role Badge */}
         <AdminRoleBadge role={role} size="sm" />
+        <Link
+          href={ROUTES.admin.messages}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE2DD] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-semibold text-[#1C2928] hover:bg-[#F7F5EF] hover:border-[#5B6E69] transition"
+          aria-label="Tin nhắn"
+          title="Tin nhắn"
+        >
+          <span className="material-symbols-outlined text-[16px] text-[#174B4A]" aria-hidden="true">
+            forum
+          </span>
+          <span className="hidden lg:inline">Tin nhắn</span>
+        </Link>
         {notificationSessionKey !== undefined && (
           <WorkspaceNotificationBell key={notificationSessionKey} role={role} consoleSessionKey={notificationSessionKey} />
         )}

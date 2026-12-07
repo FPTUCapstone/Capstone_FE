@@ -204,13 +204,12 @@ describe('ExploreToursPage', () => {
     });
   });
 
-  it('renders the MSG64 empty recommendation state without fake production data', async () => {
+  it('renders the empty recommendation state without fake production data or SRS codes', async () => {
     render(<ExploreToursPage />);
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/Không tìm thấy tour phù hợp \(MSG64\)/i),
-      ).toBeTruthy();
+      expect(screen.getByText(/Không tìm thấy tour phù hợp/i)).toBeTruthy();
+      expect(screen.queryByText(/MSG64/)).toBeNull();
     });
   });
 

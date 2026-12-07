@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 import type { TourDetailDto, TourScheduleDto } from '../types/tour';
@@ -47,6 +47,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
   });
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const selectedSchedule: TourScheduleDto | undefined = tour.schedules.find(
     (s) => s.scheduleId === selectedScheduleId,
   );
@@ -69,11 +70,47 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
     userContext,
   );
 
-  // Images for asymmetric gallery
+  // Images for asymmetric gallery & lightbox
   const images = tour.images && tour.images.length > 0 ? tour.images : [];
-  const mainImage = images[activeImageIndex] || images[0] || null;
-  const sideImage1 = images.length > 1 ? images[(activeImageIndex + 1) % images.length] : null;
-  const sideImage2 = images.length > 2 ? images[(activeImageIndex + 2) % images.length] : null;
+  const safeImageIndex = images.length > 0 ? ((activeImageIndex % images.length) + images.length) % images.length : 0;
+  const mainImage = images[safeImageIndex] || images[0] || null;
+  const sideImage1 = images.length > 1 ? images[(safeImageIndex + 1) % images.length] : null;
+  const sideImage2 = images.length > 2 ? images[(safeImageIndex + 2) % images.length] : null;
+
+  const parseBulletLines = (text?: string | null) =>
+    text
+      ? text
+          .split(/\r?\n/)
+          .map((line) => line.trim().replace(/^[-•*]\s*/, '').trim())
+          .filter((line) => line.length > 0)
+      : [];
+  const highlightLines = parseBulletLines(tour.highlights);
+  const travellerNoticeLines = parseBulletLines(tour.travellerRequirements);
+
+  const handlePrevImage = () => {
+    if (images.length <= 1) return;
+    setActiveImageIndex((prev) => (prev - 1 + images.length) % images.length);
+  };
+
+  const handleNextImage = () => {
+    if (images.length <= 1) return;
+    setActiveImageIndex((prev) => (prev + 1) % images.length);
+  };
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLightboxOpen(false);
+      } else if (event.key === 'ArrowLeft' && images.length > 1) {
+        setActiveImageIndex((prev) => (prev - 1 + images.length) % images.length);
+      } else if (event.key === 'ArrowRight' && images.length > 1) {
+        setActiveImageIndex((prev) => (prev + 1) % images.length);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen, images.length]);
 
   return (
     <article aria-labelledby="tour-detail-title" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -207,16 +244,41 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
             >
               <img
                 src={mainImage || ''}
-                alt={tour.imageDetails?.[activeImageIndex]?.altText || `${tour.title} - Ảnh tiêu biểu`}
-                className="h-full w-full object-cover transition-transform duration-500 hover:scale-102"
+                alt={tour.imageDetails?.[safeImageIndex]?.altText || `${tour.title} - Ảnh tiêu biểu`}
+                onClick={() => setLightboxOpen(true)}
+                className="h-full w-full cursor-pointer object-cover transition-transform duration-500 hover:scale-102"
               />
               <div className="absolute top-3 left-3 rounded-lg bg-[#0C2423]/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
-                {tour.imageDetails?.[activeImageIndex]?.caption || 'Ảnh tiêu biểu'}
+                {tour.imageDetails?.[safeImageIndex]?.caption || 'Ảnh tiêu biểu'}
               </div>
               {images.length > 1 && (
-                <div className="absolute right-3 bottom-3 rounded-lg bg-[#0C2423]/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
-                  {activeImageIndex + 1} / {images.length}
-                </div>
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrevImage}
+                    aria-label="Ảnh trước"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#0C2423]/65 text-white backdrop-blur-xs transition hover:bg-[#0C2423]/85"
+                  >
+                    <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextImage}
+                    aria-label="Ảnh tiếp theo"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#0C2423]/65 text-white backdrop-blur-xs transition hover:bg-[#0C2423]/85"
+                  >
+                    <span className="material-symbols-outlined text-xl" aria-hidden="true">chevron_right</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label="Mở thư viện ảnh"
+                    className="absolute right-3 bottom-3 inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#0C2423]/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs transition hover:bg-[#0C2423]/90"
+                  >
+                    <span className="material-symbols-outlined text-sm" aria-hidden="true">photo_library</span>
+                    <span>{safeImageIndex + 1} / {images.length}</span>
+                  </button>
+                </>
               )}
             </div>
 
@@ -225,7 +287,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
               <div className="hidden h-[420px] md:col-span-5 md:flex">
                 <button
                   type="button"
-                  onClick={() => setActiveImageIndex((activeImageIndex + 1) % images.length)}
+                  onClick={() => setActiveImageIndex((safeImageIndex + 1) % images.length)}
                   className="group relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
                   aria-label="Xem ảnh phụ 1"
                 >
@@ -242,7 +304,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                 {sideImage1 && (
                   <button
                     type="button"
-                    onClick={() => setActiveImageIndex((activeImageIndex + 1) % images.length)}
+                    onClick={() => setActiveImageIndex((safeImageIndex + 1) % images.length)}
                     className="group relative flex-1 cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
                     aria-label="Xem ảnh phụ 1"
                   >
@@ -258,9 +320,15 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                 {sideImage2 && (
                   <button
                     type="button"
-                    onClick={() => setActiveImageIndex((activeImageIndex + 2) % images.length)}
+                    onClick={() => {
+                      if (images.length > 3) {
+                        setLightboxOpen(true);
+                      } else {
+                        setActiveImageIndex((safeImageIndex + 2) % images.length);
+                      }
+                    }}
                     className="group relative flex-1 cursor-pointer overflow-hidden rounded-2xl bg-[#E8EDE9]"
-                    aria-label="Xem ảnh phụ 2"
+                    aria-label={images.length > 3 ? `Xem tất cả ${images.length} ảnh` : 'Xem ảnh phụ 2'}
                   >
                     <img
                       src={sideImage2}
@@ -294,7 +362,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                 onClick={() => setActiveImageIndex(idx)}
                 aria-label={`Xem ảnh ${idx + 1}`}
                 className={`relative h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 transition ${
-                  idx === activeImageIndex
+                  idx === safeImageIndex
                     ? 'border-[#174B4A] ring-2 ring-[#E8F0EA]'
                     : 'border-transparent opacity-70 hover:opacity-100'
                 }`}
@@ -305,6 +373,87 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
           </div>
         )}
       </div>
+
+      {/* Lightbox Modal */}
+      {lightboxOpen && images.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Thư viện ảnh tour"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <div
+            className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-slate-900 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3 text-white">
+              <div className="min-w-0 pr-4">
+                <p className="truncate text-xs sm:text-sm font-bold">
+                  {tour.imageDetails?.[safeImageIndex]?.caption || tour.title}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Ảnh {safeImageIndex + 1} / {images.length}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(false)}
+                aria-label="Đóng thư viện ảnh"
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-slate-800 text-slate-200 transition hover:bg-slate-700 hover:text-white"
+              >
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+              </button>
+            </div>
+            <div className="relative flex flex-1 items-center justify-center bg-black/40 p-3 sm:p-6">
+              <img
+                src={mainImage || ''}
+                alt={tour.imageDetails?.[safeImageIndex]?.altText || `${tour.title} - Ảnh ${safeImageIndex + 1}`}
+                className="max-h-[62vh] w-auto max-w-full rounded-xl object-contain"
+              />
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrevImage}
+                    aria-label="Ảnh trước trong thư viện"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-slate-900/75 text-white transition hover:bg-slate-800"
+                  >
+                    <span className="material-symbols-outlined text-2xl" aria-hidden="true">chevron_left</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextImage}
+                    aria-label="Ảnh tiếp theo trong thư viện"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-slate-900/75 text-white transition hover:bg-slate-800"
+                  >
+                    <span className="material-symbols-outlined text-2xl" aria-hidden="true">chevron_right</span>
+                  </button>
+                </>
+              )}
+            </div>
+            {images.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto border-t border-slate-800 bg-slate-900/95 p-3">
+                {images.map((img, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveImageIndex(idx)}
+                    aria-label={`Chọn ảnh ${idx + 1} trong thư viện`}
+                    className={`relative h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition ${
+                      idx === safeImageIndex
+                        ? 'border-teal-400 ring-2 ring-teal-400/40'
+                        : 'border-transparent opacity-60 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={img} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Unified 4-Cell Summary Strip (mirroring ItinerarySummaryCards) */}
       <div className="mb-5 overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#DCE2DD]/80 shadow-2xs">
@@ -393,6 +542,14 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
         >
           Tổng quan
         </a>
+        {travellerNoticeLines.length > 0 && (
+          <a
+            href="#section-notes"
+            className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold text-[#995436] transition hover:bg-[#FEF3E2]"
+          >
+            Lưu ý
+          </a>
+        )}
         <a
           href="#section-itinerary"
           className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold text-[#1C2928] transition hover:bg-[#E8F0EA] hover:text-[#174B4A]"
@@ -436,27 +593,49 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
               {tour.description}
             </p>
 
-            {tour.highlights && (
+            {highlightLines.length > 0 && (
               <div className="mt-5 rounded-2xl border border-amber-200/90 bg-[#FEF3E2]/70 p-4">
-                <strong className="mb-1 flex items-center gap-1.5 text-xs font-bold text-[#995436]">
+                <strong className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#995436]">
                   <span className="material-symbols-outlined text-base text-[#D97706]" aria-hidden="true">auto_awesome</span>
                   <span>Điểm nổi bật</span>
                 </strong>
-                <p className="whitespace-pre-line text-xs leading-relaxed text-[#5C3A21] sm:text-sm">
-                  {tour.highlights}
-                </p>
+                {highlightLines.length > 1 ? (
+                  <ul className="space-y-1.5 text-xs leading-relaxed text-[#5C3A21] sm:text-sm">
+                    {highlightLines.map((line, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="material-symbols-outlined mt-0.5 text-sm text-[#D97706]" aria-hidden="true">star</span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-[#5C3A21] sm:text-sm">
+                    {highlightLines[0]}
+                  </p>
+                )}
               </div>
             )}
 
-            {tour.travellerRequirements && (
-              <div className="mt-4 rounded-2xl border border-[#DCE2DD] bg-[#FBF9F4] p-4">
-                <strong className="mb-1 flex items-center gap-1.5 text-xs font-bold text-[#1C2928]">
-                  <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">info</span>
+            {travellerNoticeLines.length > 0 && (
+              <div id="section-notes" className="mt-4 scroll-mt-28 rounded-2xl border border-amber-300/80 bg-[#FEF3E2]/55 p-4">
+                <strong className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#995436]">
+                  <span className="material-symbols-outlined text-base text-[#D97706]" aria-hidden="true">tips_and_updates</span>
                   <span>Lưu ý &amp; Yêu cầu đối với du khách</span>
                 </strong>
-                <p className="whitespace-pre-line text-xs leading-relaxed text-[#384945] sm:text-sm">
-                  {tour.travellerRequirements}
-                </p>
+                {travellerNoticeLines.length > 1 ? (
+                  <ul className="space-y-1.5 text-xs leading-relaxed text-[#384945] sm:text-sm">
+                    {travellerNoticeLines.map((line, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="material-symbols-outlined mt-0.5 text-sm text-[#D97706]" aria-hidden="true">check_circle</span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-[#384945] sm:text-sm">
+                    {travellerNoticeLines[0]}
+                  </p>
+                )}
               </div>
             )}
 

@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { itineraryShareId } from '../services/itinerarySharesApi';
+import { locationShareId } from '../services/locationSharesApi';
 import { ItinerarySnapshotCard } from './ItinerarySnapshotCard';
+import { LocationSnapshotCard } from './LocationSnapshotCard';
 import type { GroupMessageApiDto } from '../services/travelGroupApi';
 import type { SplitBillData } from '../types/groupChatTypes';
 import type { Message, Thread } from './useMessenger';
@@ -42,8 +44,11 @@ export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr
   const button = 'rounded-xl border border-brand-border bg-white px-3 py-2 text-sm font-semibold text-brand-navy focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60';
   let card;
   const sharedItinerary = (!group || group.messageType === 'text') ? itineraryShareId(m.content) : null;
+  const sharedLocation = (!group || group.messageType === 'text') ? locationShareId(m.content) : null;
   if (sharedItinerary) {
     card = <ItinerarySnapshotCard key={sharedItinerary} shareId={sharedItinerary} />;
+  } else if (sharedLocation) {
+    card = <LocationSnapshotCard key={sharedLocation} shareId={sharedLocation} />;
   } else if (group?.messageType === 'poll' && data && Array.isArray(data.options) && data.options.length >= 2 && data.options.every(o => o && typeof o === 'object' && typeof o.text === 'string')) {
     const options = data.options as { text: string }[];
     const total = Object.values(group.pollVoteCounts).reduce((sum, n) => sum + n, 0);

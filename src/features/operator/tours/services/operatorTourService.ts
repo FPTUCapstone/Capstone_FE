@@ -26,6 +26,7 @@ import {
   listTourMedia,
   uploadTourMedia,
   reorderTourMedia,
+  updateTourMediaMetadata,
   deleteTourMedia,
   deleteOperatorTour,
   listCancellationPolicies,
@@ -172,12 +173,35 @@ function asBackendId(value: string | number | undefined, field: string): number 
 
 const MAX_MONEY_AMOUNT = 9_999_999_999;
 
-function toIsoDateTime(date: string, time: 'start' | 'end'): string {
-  const parsed = new Date(`${date}T${time === 'start' ? '00:00:00' : '23:59:59'}+07:00`);
+function toIsoDateTime(date: string, time: 'start' | 'end', explicitTime?: string): string {
+  const normalizedExplicit = explicitTime && /^\d{2}:\d{2}$/.test(explicitTime.trim()) ? `${explicitTime.trim()}:00` : null;
+  const fallback = time === 'start' ? '00:00:00' : '23:59:59';
+  const hms = normalizedExplicit ?? fallback;
+  const parsed = new Date(`${date}T${hms}+07:00`);
   if (Number.isNaN(parsed.getTime())) {
-    return `${date}T${time === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`;
+    return `${date}T${hms}.000Z`;
   }
   return parsed.toISOString();
+}
+
+function timeOnly(value: string, timeZoneId = 'Asia/Ho_Chi_Minh'): string | undefined {
+  if (!value || !value.includes('T')) return undefined;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timeZoneId || 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(parsed);
+    const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+    const hour = pick('hour');
+    const minute = pick('minute');
+    return hour && minute ? `${hour}:${minute}` : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function daysBetweenDates(startYmd: string, endYmd: string): number {
@@ -201,11 +225,14 @@ function toBackendSchedule(
 ): ApiCreateTour['schedules'][number] {
   const terms = schedule.serverTerms;
   const tz = payload.timeZoneId || 'Asia/Ho_Chi_Minh';
-  // Keep the exact instants and prices the backend already holds unless the operator moved the date.
-  const unchangedDates =
+  const unchangedStart =
     terms !== undefined &&
     dateOnly(terms.startAtUtc, tz) === schedule.departureDate &&
-    dateOnly(terms.endAtUtc, tz) === schedule.returnDate;
+    (schedule.departureTime === undefined || schedule.departureTime === timeOnly(terms.startAtUtc, tz));
+  const unchangedEnd =
+    terms !== undefined &&
+    dateOnly(terms.endAtUtc, tz) === schedule.returnDate &&
+    (schedule.returnTime === undefined || schedule.returnTime === timeOnly(terms.endAtUtc, tz));
   // An untouched deadline keeps the server's exact instant; an edited one is a UTC date at midnight.
   const editedDeadline = schedule.registrationDeadlineDate;
   const serverDeadline = terms?.registrationDeadlineAtUtc ?? null;
@@ -215,8 +242,8 @@ function toBackendSchedule(
     ? serverDeadline
     : editedDeadline ? `${editedDeadline}T00:00:00.000Z` : null;
   return {
-    startAtUtc: unchangedDates ? terms.startAtUtc : toIsoDateTime(schedule.departureDate, 'start'),
-    endAtUtc: unchangedDates ? terms.endAtUtc : toIsoDateTime(schedule.returnDate, 'end'),
+    startAtUtc: unchangedStart ? terms.startAtUtc : toIsoDateTime(schedule.departureDate, 'start', schedule.departureTime),
+    endAtUtc: unchangedEnd ? terms.endAtUtc : toIsoDateTime(schedule.returnDate, 'end', schedule.returnTime),
     meetingPoint: schedule.meetingPoint?.trim() || null,
     minimumCapacity: Math.min(schedule.minimumCapacity ?? terms?.minimumCapacity ?? 1, schedule.totalCapacity),
     totalCapacity: schedule.totalCapacity,
@@ -318,16 +345,18 @@ function mapDetail(detail: ApiTourDetail, media: ApiTourMedia[] = []): TourPacka
   const itinerary = new Map<number, TourPackageDto['itinerary'][number]>();
   for (const item of detail.itineraryItems) {
     const day = itinerary.get(item.dayNo) ?? { dayNo: item.dayNo, activities: [] };
-    const [transport = '', ...noteParts] = (item.notes ?? '').split(' | ');
+    const rawNotes = item.notes ?? '';
+    const hasDelimiter = rawNotes.includes(' | ');
+    const [transport = '', ...noteParts] = hasDelimiter ? rawNotes.split(' | ') : ['', rawNotes];
     day.activities.push({
       id: `${item.dayNo}-${item.sequenceNo}`,
       time: item.plannedTime?.slice(0, 5) ?? '',
       poiId: item.poiId,
       poiName: item.poiName?.trim() || `POI #${item.poiId}`,
       stayDurationMinutes: item.stayDurationMinutes,
-      transport: item.transportModeToNext !== undefined ? '' : transport,
+      transport: item.transportModeToNext !== undefined ? '' : (hasDelimiter ? transport : ''),
       transportModeToNext: item.transportModeToNext ?? null,
-      notes: item.transportModeToNext !== undefined ? (item.notes ?? undefined) : (noteParts.join(' | ') || undefined),
+      notes: item.transportModeToNext !== undefined ? (item.notes ?? undefined) : ((hasDelimiter ? noteParts.join(' | ') : rawNotes) || undefined),
     });
     itinerary.set(item.dayNo, day);
   }
@@ -335,6 +364,8 @@ function mapDetail(detail: ApiTourDetail, media: ApiTourMedia[] = []): TourPacka
     id: String(departure.id),
     departureDate: dateOnly(departure.startAtUtc, tz),
     returnDate: dateOnly(departure.endAtUtc, tz),
+    departureTime: timeOnly(departure.startAtUtc, tz),
+    returnTime: timeOnly(departure.endAtUtc, tz),
     totalCapacity: departure.totalCapacity,
     reservedCapacity: departure.reservedCapacity,
     meetingPoint: departure.meetingPoint ?? undefined,
@@ -410,6 +441,7 @@ function mapMedia(media: ApiTourMedia[]): TourPackageDto['media'] {
       id: String(item.tourMediaId),
       url: item.deliveryUrl,
       caption: item.caption ?? undefined,
+      ...(item.altText ? { altText: item.altText } : {}),
       isPrimary: item.isPrimary,
     }));
 }
@@ -1003,7 +1035,10 @@ export async function createTourPackage(
   try {
     for (let index = 0; index < (payload.mediaFiles?.length ?? 0); index += 1) {
       const file = payload.mediaFiles![index];
-      await uploadTourMedia(created.tourId, file, `${payload.title} - ${file.name}`.slice(0, 500), index === 0, crypto.randomUUID());
+      const meta = payload.mediaMetadata?.[index];
+      const caption = meta?.caption?.trim() || null;
+      const altText = (meta?.altText?.trim() || caption || `${payload.title} - ${file.name}`).slice(0, 500);
+      await uploadTourMedia(created.tourId, file, altText, index === 0, crypto.randomUUID(), caption);
     }
   } catch {
     return { status: 'SUCCESS', data: await loadTourDetail(created.tourId), message: 'Đã lưu bản nháp. Hình ảnh chưa tải được, bạn có thể thử lại trong màn hình chỉnh sửa.', isDemo: false };
@@ -1293,16 +1328,18 @@ function mapPendingChangeItineraryItem(
   index: number,
   livePoiNames?: ReadonlyMap<number, string>,
 ): TourPackageDto['itinerary'][number]['activities'][number] {
-  const [transport = '', ...noteParts] = (item.notes ?? '').split(' | ');
+  const rawNotes = item.notes ?? '';
+  const hasDelimiter = rawNotes.includes(' | ');
+  const [transport = '', ...noteParts] = hasDelimiter ? rawNotes.split(' | ') : ['', rawNotes];
   return {
     id: `${item.dayNo}-${item.sequenceNo}-${index}`,
     time: item.plannedTime?.slice(0, 5) ?? '',
     poiId: item.poiId,
     poiName: item.poiName?.trim() || livePoiNames?.get(item.poiId) || `POI #${item.poiId}`,
     stayDurationMinutes: item.stayDurationMinutes,
-    transport: item.transportModeToNext !== undefined ? '' : transport,
+    transport: item.transportModeToNext !== undefined ? '' : (hasDelimiter ? transport : ''),
     transportModeToNext: item.transportModeToNext ?? null,
-    notes: item.transportModeToNext !== undefined ? (item.notes ?? undefined) : (noteParts.join(' | ') || undefined),
+    notes: item.transportModeToNext !== undefined ? (item.notes ?? undefined) : ((hasDelimiter ? noteParts.join(' | ') : rawNotes) || undefined),
   };
 }
 
@@ -1320,6 +1357,8 @@ function mapPendingChangeSchedule(
     id,
     departureDate: dateOnly(schedule.startAtUtc, timeZoneId),
     returnDate: dateOnly(schedule.endAtUtc, timeZoneId),
+    departureTime: timeOnly(schedule.startAtUtc, timeZoneId),
+    returnTime: timeOnly(schedule.endAtUtc, timeZoneId),
     totalCapacity: schedule.totalCapacity,
     // Pending changes do not carry live booking counts or completion state; reconcile from the live tour.
     reservedCapacity: liveSchedule?.reservedCapacity ?? 0,
@@ -1600,6 +1639,21 @@ export async function reorderTourImages(
   );
 }
 
+export async function updateTourImageMetadata(
+  tourId: string,
+  mediaId: string,
+  caption: string | null,
+  altText: string,
+): Promise<TourPackageDto['media']> {
+  const id = asBackendId(tourId, 'Mã gói tour');
+  const trimmedAlt = altText.trim();
+  if (!trimmedAlt) {
+    throw new Error('Vui lòng nhập mô tả ngắn cho ảnh (văn bản thay thế).');
+  }
+  await updateTourMediaMetadata(id, asBackendId(mediaId, 'Mã ảnh'), caption?.trim() || null, trimmedAlt);
+  return mapMedia(await listTourMedia(id));
+}
+
 export async function addOperatorTourDeparture(
   tourId: string,
   schedule: TourDepartureSchedule,
@@ -1650,8 +1704,8 @@ export async function addOperatorTourDeparture(
   }
 
   const body: ApiAddDepartureRequest = {
-    startAtUtc: toIsoDateTime(normalizedSchedule.departureDate, 'start'),
-    endAtUtc: toIsoDateTime(normalizedSchedule.returnDate, 'end'),
+    startAtUtc: toIsoDateTime(normalizedSchedule.departureDate, 'start', normalizedSchedule.departureTime),
+    endAtUtc: toIsoDateTime(normalizedSchedule.returnDate, 'end', normalizedSchedule.returnTime),
     meetingPoint: normalizedSchedule.meetingPoint?.trim() || null,
     totalCapacity: normalizedSchedule.totalCapacity,
     minimumCapacity: Math.min(normalizedSchedule.minimumCapacity ?? 1, normalizedSchedule.totalCapacity),
@@ -1733,12 +1787,13 @@ export async function evaluateItineraryWarningsPreview(
 
   if (itineraryItems.length === 0) return [];
 
+  const maxDayNo = itineraryItems.reduce((max, item) => Math.max(max, item.dayNo), 1);
   const body: ApiEvaluateItineraryWarningsRequest = {
     itineraryItems,
     transportMode: input.transportMode ?? null,
     timeZoneId: input.timeZoneId?.trim() || 'Asia/Ho_Chi_Minh',
     firstDepartureStartAtUtc: input.firstDepartureStartAtUtc ?? null,
-    durationDays: Math.max(1, input.durationDays || 1),
+    durationDays: Math.max(1, input.durationDays || 1, maxDayNo),
   };
 
   const response = await evaluateTourItineraryWarnings(body, options?.signal);

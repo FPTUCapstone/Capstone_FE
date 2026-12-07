@@ -47,6 +47,8 @@ export interface TourDepartureSchedule {
   id: string;
   departureDate: string; // YYYY-MM-DD
   returnDate: string; // YYYY-MM-DD
+  departureTime?: string; // HH:mm in tour local timezone (optional, defaults to 08:00)
+  returnTime?: string; // HH:mm in tour local timezone (optional, defaults to 17:30)
   totalCapacity: number;
   reservedCapacity: number; // sold slots (BR-61)
   meetingPoint?: string;
@@ -69,6 +71,7 @@ export interface TourMediaItem {
   id: string;
   url: string;
   caption?: string;
+  altText?: string;
   isPrimary?: boolean;
 }
 
@@ -177,6 +180,7 @@ export interface CreateTourPackagePayload {
   itinerary: TourItineraryDay[];
   schedules: TourDepartureSchedule[];
   mediaFiles?: File[];
+  mediaMetadata?: Array<{ caption?: string; altText?: string }>;
 }
 
 export interface UpdateTourPackagePayload extends CreateTourPackagePayload {
@@ -233,7 +237,7 @@ export const OPERATOR_TOUR_MESSAGES = {
   POSITIVE_NUMERIC: 'Giá tour và sức chứa phải là giá trị số dương lớn hơn 0.',
   CAPACITY_BELOW_SOLD: 'Sức chứa không được giảm xuống dưới số lượng chỗ đã bán cho lịch trình này.',
   INVALID_SCHEDULE_DATE: 'Ngày khởi hành không được ở quá khứ và ngày về phải sau hoặc cùng ngày khởi hành.',
-  INVALID_MEDIA: 'Tệp hình ảnh không hợp lệ hoặc dung lượng vượt quá 5MB (BR-16, MSG19).',
+  INVALID_MEDIA: 'Tệp hình ảnh không hợp lệ hoặc dung lượng vượt quá 5MB.',
   UNAUTHORIZED_OPERATOR: 'Bạn không có quyền truy cập hoặc quản lý gói tour này.',
   PENDING_READ_ONLY: 'Gói tour đang chờ kiểm duyệt và không thể chỉnh sửa trong thời gian này.',
   APPROVED_DIRECT_EDIT: 'Gói tour đã duyệt không thể sửa trực tiếp. Thay đổi sẽ được lưu vào phiên bản nháp mới.',

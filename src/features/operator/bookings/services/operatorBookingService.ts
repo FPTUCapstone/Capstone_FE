@@ -99,6 +99,11 @@ export async function getOperatorBookings(
     filtered = filtered.filter((b) => b.tour.tourId === params.tourId);
   }
 
+  // Filter by Departure Schedule
+  if (params.scheduleId) {
+    filtered = filtered.filter((b) => b.schedule.scheduleId === params.scheduleId);
+  }
+
   // Filter by Booking Status
   if (params.status && params.status !== 'ALL') {
     filtered = filtered.filter((b) => b.status === params.status);

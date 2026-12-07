@@ -64,6 +64,7 @@ async function requestJson(url: string): Promise<LiveResponse> {
 export function buildLiveListQuery(params: BookingFilterParams): string {
   const query = new URLSearchParams();
   if (params.tourId && params.tourId !== 'ALL') query.set('tourId', params.tourId);
+  if (params.scheduleId) query.set('scheduleId', params.scheduleId);
   if (params.status && params.status !== 'ALL') query.set('status', params.status);
   if (params.startDate) query.set('departureFrom', params.startDate.slice(0, 10));
   if (params.endDate) query.set('departureTo', params.endDate.slice(0, 10));
