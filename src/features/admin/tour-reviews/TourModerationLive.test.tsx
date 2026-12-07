@@ -259,7 +259,7 @@ describe('Review detail backed by the backend (Screen #14)', () => {
     expect(screen.getByText('A relaxed food tour.')).toBeTruthy();
     expect(screen.getByText(copy.detailLive.cancellationRule(30, 0))).toBeTruthy();
     expect(screen.getByText(copy.detailLive.cancellationRule(0, 100))).toBeTruthy();
-    expect(screen.getByText(/Meeting point: Hoi An Gate/)).toBeTruthy();
+    expect(screen.getByText(/Điểm tập trung: Hoi An Gate/)).toBeTruthy();
     expect(screen.getByText(/Day 1 · Ancient Town/)).toBeTruthy();
     expect(screen.getByText('08:30')).toBeTruthy();
     expect(screen.getByText('Breakfast')).toBeTruthy();
