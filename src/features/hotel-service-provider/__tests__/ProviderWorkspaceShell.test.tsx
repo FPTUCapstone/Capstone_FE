@@ -106,13 +106,40 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
 
       expect(screen.queryByText(/^0 yêu cầu/i)).toBeNull();
       expect(screen.queryByRole('alert')).toBeNull();
+      // KPI cards must not show a misleading 0 while the first load is pending.
+      expect(screen.queryAllByText('0')).toHaveLength(0);
 
       await vi.advanceTimersByTimeAsync(20_000);
 
       expect(screen.getByRole('alert')).toBeDefined();
+      expect(screen.queryAllByText('0')).toHaveLength(0);
+      expect(screen.queryByText(/^0 yêu cầu/i)).toBeNull();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe.each([
+    ['Hotel', 'ĐỐI TÁC LƯU TRÚ', { stays: true, services: false, availability: false }],
+    ['Vehicle', 'ĐỐI TÁC THUÊ XE', { stays: false, services: true, availability: true }],
+    ['Restaurant', 'ĐỐI TÁC NHÀ HÀNG', { stays: false, services: true, availability: true }],
+  ])('workspace navigation for a %s provider', (category, badge, expected) => {
+    it('shows the right entries, role badge and keeps commission statements hidden', () => {
+      render(
+        <ProviderWorkspaceShell providerCategory={category} businessName="Đối tác thử nghiệm">
+          <div />
+        </ProviderWorkspaceShell>
+      );
+      const has = (name: RegExp) => screen.queryAllByRole('link', { name }).length > 0;
+
+      expect(has(/Yêu cầu đặt dịch vụ/i)).toBe(true);
+      expect(has(/^Lưu trú$/i)).toBe(expected.stays);
+      expect(has(/Dịch vụ của tôi/i)).toBe(expected.services);
+      expect(has(/Lịch dịch vụ/i)).toBe(expected.availability);
+      expect(has(/Bảng kê hoa hồng/i)).toBe(false);
+      expect(screen.getAllByText(badge).length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Đối tác thử nghiệm').length).toBeGreaterThan(0);
+    });
   });
 
   it('asks for confirmation before signing out (audit 2026-12-02 bug #3)', async () => {

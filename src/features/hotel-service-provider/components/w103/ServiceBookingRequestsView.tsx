@@ -274,6 +274,9 @@ export function ServiceBookingRequestsView() {
       appliedFilters.endDate
   );
 
+  // KPI numbers are only meaningful once the list has loaded; never show a misleading 0 before that.
+  const kpiValue = (value: number): string | number => (isLoading ? '…' : errorMessage ? '—' : value);
+
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
   const startItem = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, totalCount);
@@ -409,7 +412,7 @@ export function ServiceBookingRequestsView() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">
-            {kpiStats.pending}
+            {kpiValue(kpiStats.pending)}
           </p>
           <p className="mt-1 text-[11px] font-semibold text-[#995436]">
             {ui.kpiPendingHint(kpiStats.urgentPending)}
@@ -426,7 +429,7 @@ export function ServiceBookingRequestsView() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">
-            {kpiStats.confirmed}
+            {kpiValue(kpiStats.confirmed)}
           </p>
           <p className="mt-1 text-[11px] font-medium text-[#5B6E69]">{ui.kpiConfirmedHint}</p>
         </div>
@@ -441,7 +444,7 @@ export function ServiceBookingRequestsView() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">
-            {kpiStats.readyOutcome}
+            {kpiValue(kpiStats.readyOutcome)}
           </p>
           <p className="mt-1 text-[11px] font-medium text-[#5B6E69]">{ui.kpiOutcomeHint}</p>
         </div>
@@ -455,7 +458,7 @@ export function ServiceBookingRequestsView() {
               </span>
             </span>
           </div>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">{totalCount}</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">{kpiValue(totalCount)}</p>
           <p className="mt-1 text-[11px] font-medium text-[#5B6E69]">
             {ui.kpiTotalHint(pageSize)}
           </p>
@@ -529,7 +532,7 @@ export function ServiceBookingRequestsView() {
             <span className="material-symbols-outlined text-[15px] text-[#174B4A]" aria-hidden="true">
               inventory_2
             </span>
-            <span>{isLoading ? '…' : res.w103.totalRequestsCount(totalCount)}</span>
+            <span>{isLoading ? '…' : errorMessage ? '—' : res.w103.totalRequestsCount(totalCount)}</span>
           </span>
         </div>
 

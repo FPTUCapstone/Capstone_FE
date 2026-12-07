@@ -146,7 +146,7 @@ export const hotelProviderVi = {
   w103: {
     pageTitle: 'Yêu cầu đặt dịch vụ',
     subtitle: 'Tiếp nhận, kiểm tra tình trạng phòng và xử lý các yêu cầu đặt phòng từ du khách.',
-    searchPlaceholder: 'Tìm theo mã đặt phòng, tên du khách, số điện thoại...',
+    searchPlaceholder: 'Tìm theo mã yêu cầu, tên du khách, số điện thoại...',
     statusFilterLabel: 'Trạng thái yêu cầu',
     startDateLabel: 'Từ ngày',
     endDateLabel: 'Đến ngày',
@@ -166,8 +166,8 @@ export const hotelProviderVi = {
       submittedAt: 'Thời gian gửi',
       action: 'Thao tác',
     },
-    emptyTitle: 'Không tìm thấy yêu cầu đặt phòng nào',
-    emptySubtitle: 'Không có yêu cầu đặt phòng nào phù hợp với điều kiện tìm kiếm hoặc bộ lọc hiện tại.',
+    emptyTitle: 'Không tìm thấy yêu cầu đặt dịch vụ nào',
+    emptySubtitle: 'Không có yêu cầu đặt dịch vụ nào phù hợp với điều kiện tìm kiếm hoặc bộ lọc hiện tại.',
     totalRequestsCount: (count: number) => `${count} yêu cầu trên hệ thống`,
   },
 
