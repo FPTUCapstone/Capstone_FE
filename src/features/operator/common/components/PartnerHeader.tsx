@@ -29,6 +29,7 @@ const TAB_LABELS: Record<PartnerWorkspaceTabKey, string> = {
   tours: 'Gói tour',
   coupons: 'Mã ưu đãi',
   bookings: 'Đơn đặt chỗ',
+  messages: 'Nhóm tour & Tin nhắn',
   complaints: 'Khiếu nại sau tour',
   revenue: 'Doanh thu',
   payouts: 'Thanh toán & Rút tiền',

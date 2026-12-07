@@ -17,6 +17,7 @@ import {
   removeTourImage,
   reorderTourImages,
   setPrimaryTourImage,
+  updateTourImageMetadata,
   updateTourPackage,
   uploadTourImage,
   submitTourForApproval,
@@ -347,7 +348,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     expect(form.get('altText')).toBe('Cover');
     expect(form.get('isPrimary')).toBe('true');
     expect(form.get('file')).toBeInstanceOf(File);
-    expect(result).toEqual([{ id: '8', url: 'https://cdn.test/a.jpg', caption: undefined, isPrimary: true }]);
+    expect(result).toEqual([{ id: '8', url: 'https://cdn.test/a.jpg', caption: undefined, altText: 'a', isPrimary: true }]);
   });
 
   it('rejects a non-image or oversized file before any request', async () => {
@@ -689,5 +690,20 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     expect(previewWarnings).toHaveLength(1);
     expect(formatTourWarningMessage(previewWarnings[0])).toContain('Chưa thể kiểm tra thời gian di chuyển của chặng Chợ Hàn → Ngũ Hành Sơn');
     expect(formatTourWarningMessage(previewWarnings[0])).not.toContain('public_transit_route_unavailable');
+  });
+
+  it('updates tour image caption via PATCH metadata endpoint', async () => {
+    const updatedMedia = { ...media[1], caption: 'Cổng thành' };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(updatedMedia))
+      .mockResolvedValueOnce(jsonResponse([updatedMedia]));
+
+    const updated = await updateTourImageMetadata('42', '8', 'Cổng thành', 'a');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://api.test/api/v1/operator/tours/42/media/8');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({ caption: 'Cổng thành', altText: 'a' });
+    expect(updated).toEqual([{ id: '8', url: 'https://cdn.test/a.jpg', caption: 'Cổng thành', altText: 'a', isPrimary: true }]);
   });
 });

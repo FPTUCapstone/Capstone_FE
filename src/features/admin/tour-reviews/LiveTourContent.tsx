@@ -1,4 +1,5 @@
 import { FactChip, ServiceList } from './components/TourFacts';
+import { getTourCategoryLabel } from '@/features/public/tours/utils/tourCategoryLabels';
 import { tourModerationEn } from './resources/en';
 import type { TourReviewDetail } from './services/tourModerationApi';
 import { TourReviewDecisionPanel } from './TourReviewDecisionPanel';
@@ -42,7 +43,7 @@ export function LiveTourContent({ tour, onApprovalOutcome }: {
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
             <div>
               <dt className="font-semibold text-[#5B6E69]">{copy.categoryLabel}</dt>
-              <dd className="text-[#1C2928]">{tour.category ?? tourModerationEn.format.unavailable}</dd>
+              <dd className="text-[#1C2928]">{tour.category ? getTourCategoryLabel(tour.category) : tourModerationEn.format.unavailable}</dd>
             </div>
             <div>
               <dt className="font-semibold text-[#5B6E69]">{copy.imagesLabel}</dt>

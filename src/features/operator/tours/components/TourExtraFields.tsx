@@ -379,6 +379,33 @@ export function DepartureTermsFields({
           className={field}
         />
       </div>
+      <div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor={`sch-dep-time-${id}`} className="text-[11px] font-semibold text-slate-600">Giờ đi</label>
+            <input
+              id={`sch-dep-time-${id}`}
+              type="time"
+              disabled={disabled}
+              value={schedule.departureTime ?? ''}
+              onChange={(event) => onChange({ departureTime: event.target.value || undefined })}
+              className={field}
+            />
+          </div>
+          <div>
+            <label htmlFor={`sch-ret-time-${id}`} className="text-[11px] font-semibold text-slate-600">Giờ về</label>
+            <input
+              id={`sch-ret-time-${id}`}
+              type="time"
+              disabled={disabled}
+              value={schedule.returnTime ?? ''}
+              onChange={(event) => onChange({ returnTime: event.target.value || undefined })}
+              className={field}
+            />
+          </div>
+        </div>
+        <p className="mt-0.5 text-[10px] text-slate-500">Để trống để dùng mặc định 08:00 – 17:30</p>
+      </div>
       <div className="grid grid-cols-2 gap-2">
       <div>
         <label htmlFor={`sch-min-${id}`} className="text-[11px] font-semibold text-slate-600">Số khách tối thiểu</label>

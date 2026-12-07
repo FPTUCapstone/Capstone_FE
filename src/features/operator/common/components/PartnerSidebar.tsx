@@ -14,6 +14,7 @@ export type PartnerWorkspaceTabKey =
   | 'tours'
   | 'coupons'
   | 'bookings'
+  | 'messages'
   | 'complaints'
   | 'revenue'
   | 'payouts'
@@ -69,6 +70,12 @@ const WORKSPACE_NAV_ITEMS: NavItem[] = [
     baseHref: ROUTES.partner.bookings,
   },
   {
+    key: 'messages',
+    label: 'Nhóm tour & Tin nhắn',
+    icon: 'groups',
+    baseHref: ROUTES.partner.messages,
+  },
+  {
     key: 'complaints',
     label: 'Khiếu nại sau tour',
     icon: 'report',
@@ -106,6 +113,7 @@ function buildHref(baseHref: string | undefined, isDemo: boolean): string | unde
     !isDemo ||
     baseHref === ROUTES.partner.dashboard ||
     baseHref === ROUTES.partner.profile ||
+    baseHref === ROUTES.partner.messages ||
     baseHref === ROUTES.partner.weatherSafetyReviews
   ) {
     return baseHref;

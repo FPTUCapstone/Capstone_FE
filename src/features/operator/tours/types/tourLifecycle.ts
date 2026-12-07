@@ -47,6 +47,8 @@ export interface TourDepartureSchedule {
   id: string;
   departureDate: string; // YYYY-MM-DD
   returnDate: string; // YYYY-MM-DD
+  departureTime?: string; // HH:mm in tour local timezone (optional, defaults to 08:00)
+  returnTime?: string; // HH:mm in tour local timezone (optional, defaults to 17:30)
   totalCapacity: number;
   reservedCapacity: number; // sold slots (BR-61)
   meetingPoint?: string;
@@ -69,6 +71,7 @@ export interface TourMediaItem {
   id: string;
   url: string;
   caption?: string;
+  altText?: string;
   isPrimary?: boolean;
 }
 

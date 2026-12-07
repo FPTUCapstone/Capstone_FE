@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 
 import { ROUTES } from '@/lib/routes';
+import { getTourCategoryLabel } from '@/features/public/tours/utils/tourCategoryLabels';
 
 import { DemoModeBanner, focusRing } from './components/ModerationNotices';
 import { FactChip, ServiceList } from './components/TourFacts';
@@ -41,7 +42,7 @@ function TourContent({ tour }: { tour: PendingTourPost }) {
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
             <div>
               <dt className="font-semibold text-[#5B6E69]">{copy.categoryLabel}</dt>
-              <dd className="text-[#1C2928]">{tour.category}</dd>
+              <dd className="text-[#1C2928]">{getTourCategoryLabel(tour.category)}</dd>
             </div>
             <div>
               <dt className="font-semibold text-[#5B6E69]">{copy.languagesLabel}</dt>

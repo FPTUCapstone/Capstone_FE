@@ -31,6 +31,7 @@ export const ROUTES = {
     profile: '/partner/profile',
     coupons: '/partner/coupons',
     bookings: '/partner/bookings',
+    messages: '/partner/messages',
     register: '/partner/register',
     application: '/partner/application',
     resubmitApplication: '/partner/application/resubmit',

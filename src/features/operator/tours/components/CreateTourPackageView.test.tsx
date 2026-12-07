@@ -149,4 +149,34 @@ describe('CreateTourPackageView (UC-35 Screen #41)', () => {
       });
     });
   });
+
+  describe('Option 1 Itinerary & Single-Policy UX', () => {
+    it('supports Day Tabs, collapsible stops, 90p duration preset, and single-policy Vietnamese card in real mode', () => {
+      render(<CreateTourPackageView isDemo={false} />);
+
+      // Single-policy static card renders Vietnamese label
+      expect(screen.getByText('Mặc định hệ thống')).toBeTruthy();
+      expect(screen.getByText('Chính sách hủy tour tiêu chuẩn')).toBeTruthy();
+
+      // Day Tab shows Day 1 and stop 1 starts expanded
+      expect(screen.getByRole('tab', { name: /Ngày 1 \(1 điểm\)/i })).toBeTruthy();
+
+      // Preset 90p updates stayDurationMinutes input
+      fireEvent.click(screen.getByRole('button', { name: '90p' }));
+      const durationInput = screen.getByLabelText('Thời lượng điểm dừng 1') as HTMLInputElement;
+      expect(durationInput.value).toBe('90');
+
+      // Collapse & re-expand stop 1
+      fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
+      expect(screen.queryByLabelText('Thời lượng điểm dừng 1')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa' }));
+      expect(screen.getByLabelText('Thời lượng điểm dừng 1')).toBeTruthy();
+
+      // Adding a day adds Day 2 tab and allows toggling Xem tất cả ngày
+      fireEvent.click(screen.getByRole('button', { name: /Thêm ngày/i }));
+      expect(screen.getByRole('tab', { name: /Ngày 2 \(1 điểm\)/i })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Xem tất cả ngày/i }));
+      expect(screen.getByRole('button', { name: /Xem theo tab ngày/i })).toBeTruthy();
+    });
+  });
 });

@@ -79,3 +79,21 @@ describe('withBookingDemoMode', () => {
     expect(withBookingDemoMode('', true)).toBe('');
   });
 });
+
+describe('scheduleId query parameter preservation', () => {
+  it('includes scheduleId in buildBookingListUrl when provided and ignores empty/ALL', () => {
+    expect(
+      buildBookingListUrl({
+        tourId: '42',
+        scheduleId: '109',
+      }),
+    ).toBe('/partner/bookings?tourId=42&scheduleId=109');
+
+    expect(
+      buildBookingListUrl({
+        tourId: 'ALL',
+        scheduleId: 'ALL',
+      }),
+    ).toBe('/partner/bookings');
+  });
+});

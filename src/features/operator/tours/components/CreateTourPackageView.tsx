@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { OperatorTourStatusBadge } from './OperatorTourStatusBadge';
 import { OPERATOR_TOUR_ROUTES, withTourDemoMode } from '../routes';
+import { getCancellationPolicyDisplay } from '../utils/cancellationPolicyLabels';
 import {
   createTourPackage,
   getFirstScheduledDepartureStartAtUtc,
@@ -177,6 +178,105 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   const [mediaPreviews, setMediaPreviews] = useState<string[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  // Option 1 Itinerary UX state (Day tabs + collapsible timeline stops)
+  const [activeDayIndex, setActiveDayIndex] = useState(0);
+  const [showAllDays, setShowAllDays] = useState(false);
+  const [expandedActivityId, setExpandedActivityId] = useState<string | null>('act-init-1');
+
+  useEffect(() => {
+    if (!isDemo && !cancellationPolicy && catalogues.policies.length === 1) {
+      setCancellationPolicy(String(catalogues.policies[0].id));
+    }
+  }, [isDemo, cancellationPolicy, catalogues.policies]);
+
+  const INCLUSION_CHIPS = [
+    'Xe du lịch đời mới đưa đón',
+    'Hướng dẫn viên suốt tuyến',
+    'Vé tham quan theo lịch trình',
+    'Nước suối & bảo hiểm du lịch',
+    'Các bữa ăn theo chương trình',
+  ];
+  const EXCLUSION_CHIPS = [
+    'Chi phí cá nhân & mua sắm',
+    'Tiền tip HDV & tài xế',
+    'Đồ uống trong các bữa ăn',
+    'Thuế VAT (nếu xuất hóa đơn)',
+  ];
+  const DURATION_PRESETS = [30, 60, 90, 120] as const;
+
+  const appendBulletLine = (current: string, chip: string) => {
+    if (current.includes(chip)) return current;
+    const trimmed = current.trimEnd();
+    return `${trimmed ? `${trimmed}\n` : ''}- ${chip}`;
+  };
+
+  const formatVndHint = (amount?: number | null) => {
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) return null;
+    return `${amount.toLocaleString('vi-VN')} VNĐ`;
+  };
+
+  const parseMinutes = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return NaN;
+    return h * 60 + m;
+  };
+
+  const formatMinutes = (totalMinutes: number) => {
+    const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMinutes)));
+    const h = Math.floor(clamped / 60).toString().padStart(2, '0');
+    const m = (clamped % 60).toString().padStart(2, '0');
+    return `${h}:${m}`;
+  };
+
+  const suggestNextStartTime = (activities: TourItineraryActivity[]) => {
+    const last = activities[activities.length - 1];
+    if (!last) return '08:00';
+    const start = parseMinutes(last.time);
+    if (!Number.isFinite(start)) return '10:00';
+    const stay = Number(last.stayDurationMinutes) > 0 ? Number(last.stayDurationMinutes) : 60;
+    return formatMinutes(Math.min(start + stay, 22 * 60));
+  };
+
+  const formatTimeRange = (startTime: string, stayMinutes: number) => {
+    const start = parseMinutes(startTime);
+    if (!Number.isFinite(start)) return startTime || '--:--';
+    const stay = Number(stayMinutes) > 0 ? Number(stayMinutes) : 0;
+    return `${startTime} – ${formatMinutes(Math.min(start + stay, 23 * 60 + 59))}`;
+  };
+
+  const buildInheritedSchedule = (
+    source: TourDepartureSchedule | undefined,
+    depDate: string,
+    durDays: number,
+    fallbackCapacity: number,
+  ): TourDepartureSchedule => ({
+    id: nextScheduleId(),
+    departureDate: depDate,
+    returnDate: addDaysYmd(depDate, Math.max(0, durDays - 1)),
+    ...(source?.departureTime ? { departureTime: source.departureTime } : {}),
+    ...(source?.returnTime ? { returnTime: source.returnTime } : {}),
+    totalCapacity: source?.totalCapacity ?? fallbackCapacity,
+    reservedCapacity: 0,
+    meetingPoint: source?.meetingPoint ?? '',
+    ...(source?.meetingLatitude !== undefined ? { meetingLatitude: source.meetingLatitude } : {}),
+    ...(source?.meetingLongitude !== undefined ? { meetingLongitude: source.meetingLongitude } : {}),
+    ...(source?.minimumCapacity !== undefined ? { minimumCapacity: source.minimumCapacity } : {}),
+    ...(source?.adultPrice !== undefined ? { adultPrice: source.adultPrice } : {}),
+    ...(source?.childPrice !== undefined ? { childPrice: source.childPrice } : {}),
+    ...(source?.infantPrice !== undefined ? { infantPrice: source.infantPrice } : {}),
+    status: 'Scheduled',
+  });
+
+  const stepStatuses = [
+    Boolean(title.trim() && (isDemo ? destination.trim() : destinationIds.length > 0) && description.trim()),
+    itinerary.length > 0 && itinerary.some((d) => d.activities.some((a) => a.poiName.trim() || a.poiId)),
+    Boolean(inclusions.trim() && cancellationPolicy),
+    basePrice > 0 && durationDays >= 1 && schedules.length > 0 && schedules.every((s) => s.departureDate && s.totalCapacity > 0),
+    ...(isDemo ? [mediaFiles.length > 0] : []),
+  ];
+  const completedStepsCount = stepStatuses.filter(Boolean).length;
+  const totalStepsCount = stepStatuses.length;
+
   // Validation & UI state
   const [errors, setErrors] = useState<TourValidationErrors>({});
   const viewRef = useRef<HTMLDivElement>(null);
@@ -302,22 +402,51 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
 
   const handleAddDay = () => {
     const nextDay = itinerary.length + 1;
+    const firstActId = nextActivityId();
     const newDay: TourItineraryDay = {
       dayNo: nextDay,
       title: `Ngày ${nextDay}: Tiếp tục hành trình`,
-      activities: [],
+      activities: [
+        {
+          id: firstActId,
+          time: '08:00',
+          poiName: isDemo ? 'Điểm tham quan mới' : '',
+          stayDurationMinutes: 60,
+          transport: isDemo ? 'Đi bộ' : '',
+          transportModeToNext: null,
+          notes: '',
+        },
+      ],
     };
     setItinerary([...itinerary, newDay]);
     setDurationDays(nextDay);
+    setActiveDayIndex(nextDay - 1);
+    setShowAllDays(false);
+    setExpandedActivityId(firstActId);
     setSchedules((current) =>
       current.map((sch) => ({ ...sch, returnDate: addDaysYmd(sch.departureDate, nextDay - 1) })),
     );
   };
 
+  const handleRemoveDay = (dayIndex: number) => {
+    if (itinerary.length <= 1) return;
+    const nextItinerary = itinerary
+      .filter((_, idx) => idx !== dayIndex)
+      .map((day, idx) => ({ ...day, dayNo: idx + 1 }));
+    const nextDuration = Math.max(1, nextItinerary.length);
+    setItinerary(nextItinerary);
+    setDurationDays(nextDuration);
+    setActiveDayIndex((prev) => Math.min(prev, nextItinerary.length - 1));
+    setSchedules((current) =>
+      current.map((sch) => ({ ...sch, returnDate: addDaysYmd(sch.departureDate, nextDuration - 1) })),
+    );
+  };
+
   const handleAddActivity = (dayIndex: number) => {
+    const dayActivities = itinerary[dayIndex]?.activities ?? [];
     const newAct: TourItineraryActivity = {
       id: nextActivityId(),
-      time: '10:00',
+      time: suggestNextStartTime(dayActivities),
       poiName: isDemo ? 'Điểm tham quan mới' : '',
       stayDurationMinutes: 60,
       transport: isDemo ? 'Đi bộ' : '',
@@ -329,6 +458,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
         dIdx === dayIndex ? { ...day, activities: [...day.activities, newAct] } : day,
       ),
     );
+    setExpandedActivityId(newAct.id);
   };
 
   const handleRemoveActivity = (dayIndex: number, actIndex: number) => {
@@ -370,20 +500,23 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
 
   // Handlers for Schedules
   const handleAddSchedule = () => {
-    const lastDeparture = schedules[schedules.length - 1]?.departureDate;
-    const nextDep = lastDeparture
-      ? addDaysYmd(lastDeparture, 7)
+    const last = schedules[schedules.length - 1];
+    const nextDep = last?.departureDate
+      ? addDaysYmd(last.departureDate, 7)
       : defaultDepartureDate(21);
-    const newSch: TourDepartureSchedule = {
-      id: nextScheduleId(),
-      departureDate: nextDep,
-      returnDate: addDaysYmd(nextDep, Math.max(0, durationDays - 1)),
-      totalCapacity: maxCapacity,
-      reservedCapacity: 0,
-      meetingPoint: '',
-      status: 'Scheduled',
-    };
+    const newSch = buildInheritedSchedule(last, nextDep, durationDays, maxCapacity);
     setSchedules([...schedules, newSch]);
+  };
+
+  const handleDuplicateSchedule = (index: number) => {
+    const source = schedules[index];
+    if (!source) return;
+    const baseDate = source.departureDate || defaultDepartureDate(21);
+    const nextDep = addDaysYmd(baseDate, 7);
+    const duplicated = buildInheritedSchedule(source, nextDep, durationDays, maxCapacity);
+    const next = [...schedules];
+    next.splice(index + 1, 0, duplicated);
+    setSchedules(next);
   };
 
   const handleRemoveSchedule = (index: number) => {
@@ -574,8 +707,43 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {/* Left Column (2/3 width on desktop): Basic Info, Itinerary, Policies */}
         <div className="space-y-6 xl:col-span-2">
+          {/* Quick-jump Section Progress Bar */}
+          <nav
+            aria-label="Tiến độ tạo tour"
+            className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-2.5 shadow-xs backdrop-blur-sm"
+          >
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+              {[
+                { href: '#tour-basic', label: '1. Cơ bản', done: stepStatuses[0] },
+                { href: '#tour-itinerary', label: '2. Lịch trình', done: stepStatuses[1] },
+                { href: '#tour-policies', label: '3. Dịch vụ & Lưu ý', done: stepStatuses[2] },
+                { href: '#tour-schedules-section', label: '4. Giá & Khởi hành', done: stepStatuses[3] },
+                ...(isDemo ? [{ href: '#media-upload', label: '5. Hình ảnh', done: stepStatuses[4] }] : []),
+              ].map((step) => (
+                <a
+                  key={step.href}
+                  href={step.href}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+                    step.done
+                      ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${step.done ? 'bg-emerald-500' : 'bg-slate-400'}`}
+                    aria-hidden="true"
+                  />
+                  {step.label}
+                </a>
+              ))}
+            </div>
+            <span className="rounded-full bg-[#174B4A]/10 px-2.5 py-1 text-[11px] font-extrabold text-[#174B4A]">
+              Hoàn thiện {completedStepsCount}/{totalStepsCount}
+            </span>
+          </nav>
+
           {/* Card 1: Basic Information */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <section id="tour-basic" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
             <h3 className="text-base font-extrabold text-[#1C2928] border-b border-slate-100 pb-3">
               Thông tin cơ bản gói tour
             </h3>
@@ -679,25 +847,36 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
             </div>
           </section>
 
-          {/* Card 2: Day-by-Day Itinerary Builder */}
+          {/* Card 2: Day-by-Day Itinerary Builder (Option 1: Day Tabs + Collapsible Timeline Stops) */}
           <section id="tour-itinerary" tabIndex={-1} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-[#1C2928]">
                   Lịch trình chi tiết theo ngày <span className="text-rose-500" aria-hidden="true">*</span>
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Xây dựng các điểm dừng, hoạt động và thời gian biểu. Cần tối thiểu một ngày và một điểm dừng.
+                  Chọn từng ngày theo tab, đóng/mở từng điểm dừng và chọn nhanh thời lượng để sắp xếp lịch trình gọn gàng.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleAddDay}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-              >
-                <span className="material-symbols-outlined text-[16px]">add</span>
-                Thêm ngày
-              </button>
+              <div className="flex items-center gap-2">
+                {itinerary.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDays((prev) => !prev)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                  >
+                    {showAllDays ? 'Xem theo tab ngày' : 'Xem tất cả ngày'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleAddDay}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                >
+                  <span className="material-symbols-outlined text-[16px]">add</span>
+                  Thêm ngày
+                </button>
+              </div>
             </div>
 
             {errors.itinerary && (
@@ -737,83 +916,316 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
               />
             </div>
 
-            <div className="mt-4 space-y-6">
-              {itinerary.map((day, dIdx) => (
-                <div key={day.dayNo} className="rounded-xl border border-slate-100 bg-slate-50/50 p-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200/60">
-                    <span className="text-xs font-extrabold text-[#1C2928]">
-                      {dayHeading(day)}
-                    </span>
+            {/* Day Tabs Bar */}
+            {!showAllDays && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3" role="tablist" aria-label="Chọn ngày trong lịch trình">
+                {itinerary.map((day, dIdx) => {
+                  const isActive = Math.min(activeDayIndex, Math.max(0, itinerary.length - 1)) === dIdx;
+                  const hasDayWarning = day.activities.some(
+                    (_, aIdx) =>
+                      getStopWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0 ||
+                      getLegWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0,
+                  );
+                  return (
                     <button
+                      key={day.dayNo}
                       type="button"
-                      onClick={() => handleAddActivity(dIdx)}
-                      className="text-xs font-bold text-[#174B4A] hover:underline flex items-center gap-1"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveDayIndex(dIdx)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                        isActive
+                          ? 'bg-[#174B4A] text-white shadow-xs'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
                     >
-                      <span className="material-symbols-outlined text-[16px]">add_circle</span>
-                      Thêm điểm dừng
+                      <span>Ngày {day.dayNo} ({day.activities.length} điểm)</span>
+                      {hasDayWarning && (
+                        <span
+                          aria-label={`Ngày ${day.dayNo} có cảnh báo`}
+                          className={`h-2 w-2 rounded-full ${isActive ? 'bg-amber-300' : 'bg-amber-500'}`}
+                        />
+                      )}
                     </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="mt-4 space-y-6">
+              {(showAllDays
+                ? itinerary.map((day, dIdx) => ({ day, dIdx }))
+                : (() => {
+                    const safeIdx = Math.min(activeDayIndex, Math.max(0, itinerary.length - 1));
+                    const target = itinerary[safeIdx];
+                    return target ? [{ day: target, dIdx: safeIdx }] : [];
+                  })()
+              ).map(({ day, dIdx }) => (
+                <div key={day.dayNo} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-extrabold text-[#1C2928]">
+                        {dayHeading(day)}
+                      </span>
+                      <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                        {day.activities.length} điểm dừng
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {itinerary.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDay(dIdx)}
+                          className="text-xs font-semibold text-rose-600 hover:underline"
+                        >
+                          Xóa ngày {day.dayNo}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleAddActivity(dIdx)}
+                        className="flex items-center gap-1 text-xs font-bold text-[#174B4A] hover:underline"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                        Thêm điểm dừng
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="mt-3 space-y-3">
+                  <div className="relative mt-4 space-y-3 border-l-2 border-[#C2D6CC] pl-4 sm:pl-5">
+                    {day.activities.length === 0 && (
+                      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-xs text-slate-500">
+                        Chưa có điểm dừng nào cho Ngày {day.dayNo}. Nhấn &quot;Thêm điểm dừng&quot; để bắt đầu.
+                      </div>
+                    )}
                     {day.activities.map((act, aIdx) => {
                       const stopWarnings = getStopWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1);
                       const legWarnings = getLegWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1);
                       const isLastInDay = aIdx === day.activities.length - 1;
+                      const isExpanded = expandedActivityId === act.id;
+                      const hasStopWarning = stopWarnings.length > 0;
+                      const transportChip = isDemo
+                        ? act.transport
+                        : act.transportModeToNext
+                          ? act.transportModeToNext
+                          : null;
+
                       return (
                         <React.Fragment key={act.id}>
-                          <div id={`stop-day-${day.dayNo}-seq-${aIdx + 1}`} tabIndex={-1} className="rounded-xl border border-slate-200 bg-white p-3 outline-none">
-                            <div className="mb-3 flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-slate-700">Điểm dừng {aIdx + 1}</span>
-                                <span className="inline-flex gap-1">
-                                  <button type="button" disabled={aIdx === 0} aria-label={`Di chuyển điểm dừng ${aIdx + 1} lên`} onClick={() => moveActivity(dIdx, aIdx, aIdx - 1)} className="grid h-11 w-11 place-items-center rounded text-slate-500 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-25">↑</button>
-                                  <button type="button" disabled={isLastInDay} aria-label={`Di chuyển điểm dừng ${aIdx + 1} xuống`} onClick={() => moveActivity(dIdx, aIdx, aIdx + 1)} className="grid h-11 w-11 place-items-center rounded text-slate-500 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-25">↓</button>
+                          <div
+                            id={`stop-day-${day.dayNo}-seq-${aIdx + 1}`}
+                            tabIndex={-1}
+                            className={`relative rounded-xl border bg-white p-3 outline-none transition ${
+                              isExpanded
+                                ? 'border-[#174B4A]/45 shadow-xs'
+                                : 'border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`absolute -left-[23px] sm:-left-[27px] top-4 h-3 w-3 rounded-full border-2 ${
+                                hasStopWarning
+                                  ? 'border-amber-500 bg-amber-100'
+                                  : isExpanded
+                                    ? 'border-[#174B4A] bg-[#174B4A]'
+                                    : 'border-[#174B4A] bg-white'
+                              }`}
+                            />
+
+                            {/* Compact Timeline Header */}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => setExpandedActivityId(isExpanded ? null : act.id)}
+                                className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
+                              >
+                                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#174B4A]/10 px-1.5 text-[11px] font-extrabold text-[#174B4A]">
+                                  {aIdx + 1}
                                 </span>
-                              </div>
-                              <button type="button" aria-label={`Xóa điểm dừng ${aIdx + 1}`} onClick={() => handleRemoveActivity(dIdx, aIdx)} className="grid h-8 w-8 place-items-center rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700" title="Xóa điểm dừng">
-                                <span className="material-symbols-outlined text-[19px]">delete</span>
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                              <div className="md:col-span-5"><label className="block text-[11px] font-semibold text-slate-600">Điểm dừng <span className="text-rose-500" aria-hidden="true">*</span></label><div className="mt-1">{isDemo ? <input type="text" value={act.poiName} onChange={(e) => updateActivity(dIdx, aIdx, { poiName: e.target.value })} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" /> : <PoiSelect options={availablePois} value={act.poiId} currentName={act.poiName} onChange={(poi) => updateActivity(dIdx, aIdx, { poiId: poi?.id, poiName: poi?.name ?? '' })} />}</div></div>
-                              <div className="md:col-span-2"><label className="block text-[11px] font-semibold text-slate-600">Giờ bắt đầu <span className="text-rose-500" aria-hidden="true">*</span></label><select aria-label={`Giờ bắt đầu điểm dừng ${aIdx + 1}`} value={act.time} onChange={(e) => updateActivity(dIdx, aIdx, { time: e.target.value })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs">{!START_TIME_OPTIONS.includes(act.time) && <option value={act.time}>{act.time}</option>}{START_TIME_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}</select></div>
-                              <div className="md:col-span-2"><label className="block text-[11px] font-semibold text-slate-600">Lưu lại (phút) <span className="text-rose-500" aria-hidden="true">*</span></label><input aria-label={`Thời lượng điểm dừng ${aIdx + 1}`} type="number" min="10" step="10" value={act.stayDurationMinutes} onChange={(e) => updateActivity(dIdx, aIdx, { stayDurationMinutes: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs" /></div>
-                              <div className="md:col-span-3">
-                                {isDemo ? (
-                                  <>
-                                    <label className="block text-[11px] font-semibold text-slate-600">Phương tiện <span className="text-rose-500" aria-hidden="true">*</span></label>
-                                    <div className="mt-1"><TransportSelect value={act.transport} onChange={(value) => updateActivity(dIdx, aIdx, { transport: value })} /></div>
-                                  </>
-                                ) : isLastInDay ? (
-                                  <>
-                                    <span className="block text-[11px] font-semibold text-slate-600">Chặng kế tiếp</span>
-                                    <p className="mt-1 flex h-10 items-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-2.5 text-[11px] text-slate-500">Điểm dừng cuối trong ngày</p>
-                                  </>
-                                ) : (
-                                  <>
-                                    <label className="block text-[11px] font-semibold text-slate-600">Phương tiện tới điểm sau</label>
-                                    <div className="mt-1">
-                                      <TourTransportModeSelect
-                                        ariaLabel={`Phương tiện chặng tiếp theo điểm dừng ${aIdx + 1}`}
-                                        placeholderLabel="Theo phương tiện chung của tour"
-                                        value={act.transportModeToNext ?? null}
-                                        onChange={(value) => updateActivity(dIdx, aIdx, { transportModeToNext: value })}
-                                      />
-                                    </div>
-                                  </>
+                                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+                                  {formatTimeRange(act.time, act.stayDurationMinutes)}
+                                </span>
+                                <span className={`truncate text-xs font-bold ${act.poiName ? 'text-[#1C2928]' : 'italic text-slate-400'}`}>
+                                  {act.poiName || 'Chưa chọn điểm tham quan'}
+                                </span>
+                                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  {act.stayDurationMinutes || 60} phút
+                                </span>
+                                {transportChip && (
+                                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                    {transportChip}
+                                  </span>
                                 )}
-                              </div>
-                              <div className="md:col-span-12">
-                                <input
-                                  type="text"
-                                  aria-label={`Ghi chú điểm dừng ${aIdx + 1}`}
-                                  value={act.notes ?? ''}
-                                  onChange={(e) => updateActivity(dIdx, aIdx, { notes: e.target.value })}
-                                  placeholder="Mô tả hoạt động hoặc ghi chú thêm (tùy chọn)"
-                                  className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400"
-                                />
+                                {hasStopWarning && (
+                                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                    Có lưu ý
+                                  </span>
+                                )}
+                              </button>
+
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={aIdx === 0}
+                                  aria-label={`Di chuyển điểm dừng ${aIdx + 1} lên`}
+                                  onClick={() => moveActivity(dIdx, aIdx, aIdx - 1)}
+                                  className="grid h-8 w-8 place-items-center rounded text-slate-500 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-25"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isLastInDay}
+                                  aria-label={`Di chuyển điểm dừng ${aIdx + 1} xuống`}
+                                  onClick={() => moveActivity(dIdx, aIdx, aIdx + 1)}
+                                  className="grid h-8 w-8 place-items-center rounded text-slate-500 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-25"
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedActivityId(isExpanded ? null : act.id)}
+                                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                                >
+                                  {isExpanded ? 'Thu gọn' : 'Chỉnh sửa'}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Xóa điểm dừng ${aIdx + 1}`}
+                                  onClick={() => handleRemoveActivity(dIdx, aIdx)}
+                                  className="grid h-8 w-8 place-items-center rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700"
+                                  title="Xóa điểm dừng"
+                                >
+                                  <span className="material-symbols-outlined text-[18px]">delete</span>
+                                </button>
                               </div>
                             </div>
+
+                            {/* Expanded Editor */}
+                            {isExpanded && (
+                              <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-600">
+                                    Điểm dừng <span className="text-rose-500" aria-hidden="true">*</span>
+                                  </label>
+                                  <div className="mt-1">
+                                    {isDemo ? (
+                                      <input
+                                        type="text"
+                                        value={act.poiName}
+                                        onChange={(e) => updateActivity(dIdx, aIdx, { poiName: e.target.value })}
+                                        placeholder="Nhập tên điểm tham quan..."
+                                        className="h-10 w-full rounded-lg border border-slate-300 px-3 text-xs"
+                                      />
+                                    ) : (
+                                      <PoiSelect
+                                        options={availablePois}
+                                        value={act.poiId}
+                                        currentName={act.poiName}
+                                        onChange={(poi) => updateActivity(dIdx, aIdx, { poiId: poi?.id, poiName: poi?.name ?? '' })}
+                                      />
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                                  <div className="md:col-span-3">
+                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                      Giờ bắt đầu <span className="text-rose-500" aria-hidden="true">*</span>
+                                    </label>
+                                    <select
+                                      aria-label={`Giờ bắt đầu điểm dừng ${aIdx + 1}`}
+                                      value={act.time}
+                                      onChange={(e) => updateActivity(dIdx, aIdx, { time: e.target.value })}
+                                      className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
+                                    >
+                                      {!START_TIME_OPTIONS.includes(act.time) && <option value={act.time}>{act.time}</option>}
+                                      {START_TIME_OPTIONS.map((time) => (
+                                        <option key={time} value={time}>{time}</option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  <div className="md:col-span-5">
+                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                      Lưu lại (phút) <span className="text-rose-500" aria-hidden="true">*</span>
+                                    </label>
+                                    <div className="mt-1 flex items-center gap-1.5">
+                                      <input
+                                        aria-label={`Thời lượng điểm dừng ${aIdx + 1}`}
+                                        type="number"
+                                        min="10"
+                                        step="10"
+                                        value={act.stayDurationMinutes}
+                                        onChange={(e) => updateActivity(dIdx, aIdx, { stayDurationMinutes: Number(e.target.value) })}
+                                        className="h-10 w-24 shrink-0 rounded-lg border border-slate-300 px-2.5 text-xs"
+                                      />
+                                      <div className="flex flex-wrap gap-1" role="group" aria-label={`Chọn nhanh thời lượng điểm dừng ${aIdx + 1}`}>
+                                        {DURATION_PRESETS.map((mins) => (
+                                          <button
+                                            key={mins}
+                                            type="button"
+                                            onClick={() => updateActivity(dIdx, aIdx, { stayDurationMinutes: mins })}
+                                            className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
+                                              act.stayDurationMinutes === mins
+                                                ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                            }`}
+                                          >
+                                            {mins}p
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="md:col-span-4">
+                                    {isDemo ? (
+                                      <>
+                                        <label className="block text-[11px] font-semibold text-slate-600">
+                                          Phương tiện <span className="text-rose-500" aria-hidden="true">*</span>
+                                        </label>
+                                        <div className="mt-1">
+                                          <TransportSelect value={act.transport} onChange={(value) => updateActivity(dIdx, aIdx, { transport: value })} />
+                                        </div>
+                                      </>
+                                    ) : isLastInDay ? (
+                                      <>
+                                        <span className="block text-[11px] font-semibold text-slate-600">Chặng kế tiếp</span>
+                                        <p className="mt-1 flex h-10 items-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-2.5 text-[11px] text-slate-500">
+                                          Điểm dừng cuối trong ngày
+                                        </p>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <label className="block text-[11px] font-semibold text-slate-600">Phương tiện tới điểm sau</label>
+                                        <div className="mt-1">
+                                          <TourTransportModeSelect
+                                            ariaLabel={`Phương tiện chặng tiếp theo điểm dừng ${aIdx + 1}`}
+                                            placeholderLabel="Theo phương tiện chung của tour"
+                                            value={act.transportModeToNext ?? null}
+                                            onChange={(value) => updateActivity(dIdx, aIdx, { transportModeToNext: value })}
+                                          />
+                                        </div>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <input
+                                    type="text"
+                                    aria-label={`Ghi chú điểm dừng ${aIdx + 1}`}
+                                    value={act.notes ?? ''}
+                                    onChange={(e) => updateActivity(dIdx, aIdx, { notes: e.target.value })}
+                                    placeholder="Mô tả hoạt động hoặc ghi chú thêm (tùy chọn)"
+                                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 placeholder:text-slate-400"
+                                  />
+                                </div>
+                              </div>
+                            )}
+
                             {stopWarnings.length > 0 && (
                               <div className="mt-3">
                                 <TourLegWarningBanner warnings={stopWarnings} />
@@ -821,7 +1233,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                             )}
                           </div>
                           {legWarnings.length > 0 && (
-                            <div className="pl-3 sm:pl-6">
+                            <div className="pl-2 sm:pl-4">
                               <TourLegWarningBanner
                                 anchorId={`leg-day-${day.dayNo}-seq-${aIdx + 1}`}
                                 warnings={legWarnings}
@@ -831,6 +1243,15 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                         </React.Fragment>
                       );
                     })}
+
+                    <button
+                      type="button"
+                      onClick={() => handleAddActivity(dIdx)}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#174B4A]/40 bg-white/80 py-2.5 text-xs font-bold text-[#174B4A] hover:bg-[#174B4A]/5 transition"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                      Thêm điểm dừng vào Ngày {day.dayNo}
+                    </button>
                   </div>
                 </div>
               ))}
@@ -838,7 +1259,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
           </section>
 
           {/* Card 3: Inclusions, Exclusions & Policies */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <section id="tour-policies" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
             <h3 className="text-base font-extrabold text-[#1C2928] border-b border-slate-100 pb-3">
               Dịch vụ bao gồm & Chính sách hủy
             </h3>
@@ -857,6 +1278,18 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                     placeholder="Xe đưa đón, hướng dẫn viên, vé tham quan..."
                     className="mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm text-slate-900 focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
                   />
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {INCLUSION_CHIPS.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => setInclusions((prev) => appendBulletLine(prev, chip))}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#174B4A]/40 hover:bg-[#174B4A]/5"
+                      >
+                        + {chip}
+                      </button>
+                    ))}
+                  </div>
                   {errors.inclusions && (
                     <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.inclusions}</p>
                   )}
@@ -874,6 +1307,18 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                     placeholder="Chi phí cá nhân, tiền tip..."
                     className="mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm text-slate-900 focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
                   />
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {EXCLUSION_CHIPS.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => setExclusions((prev) => appendBulletLine(prev, chip))}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#174B4A]/40 hover:bg-[#174B4A]/5"
+                      >
+                        + {chip}
+                      </button>
+                    ))}
+                  </div>
                   {errors.exclusions && (
                     <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.exclusions}</p>
                   )}
@@ -944,8 +1389,8 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
             </div>
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div><label htmlFor="field-basePrice" className="block text-[11px] font-semibold text-slate-600">Giá người lớn (VNĐ) <span className="text-rose-500" aria-hidden="true">*</span></label><input id="field-basePrice" type="number" min="1" step="10000" value={basePrice} onChange={(e) => setBasePrice(Number(e.target.value))} className={`mt-1 h-10 w-full rounded-lg border px-2.5 text-xs font-mono text-slate-900 ${errors.basePrice ? 'border-rose-400' : 'border-slate-300'}`} />{errors.basePrice && <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.basePrice}</p>}</div>
-              <div><label htmlFor="field-childPrice" className="block text-[11px] font-semibold text-slate-600">Giá trẻ em (VNĐ)</label><input id="field-childPrice" type="number" min="0" step="10000" value={childPrice ?? ''} onChange={(e) => setChildPrice(e.target.value ? Number(e.target.value) : undefined)} placeholder="Tùy chọn" className={`mt-1 h-10 w-full rounded-lg border px-2.5 text-xs font-mono text-slate-900 ${errors.childPrice ? 'border-rose-400' : 'border-slate-300'}`} />{errors.childPrice && <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.childPrice}</p>}</div>
+              <div><label htmlFor="field-basePrice" className="block text-[11px] font-semibold text-slate-600">Giá người lớn (VNĐ) <span className="text-rose-500" aria-hidden="true">*</span></label><input id="field-basePrice" type="number" min="1" step="10000" value={basePrice} onChange={(e) => setBasePrice(Number(e.target.value))} className={`mt-1 h-10 w-full rounded-lg border px-2.5 text-xs font-mono text-slate-900 ${errors.basePrice ? 'border-rose-400' : 'border-slate-300'}`} />{formatVndHint(basePrice) && <p className="mt-1 text-[11px] font-semibold text-[#174B4A]">{formatVndHint(basePrice)}</p>}{errors.basePrice && <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.basePrice}</p>}</div>
+              <div><label htmlFor="field-childPrice" className="block text-[11px] font-semibold text-slate-600">Giá trẻ em (VNĐ)</label><input id="field-childPrice" type="number" min="0" step="10000" value={childPrice ?? ''} onChange={(e) => setChildPrice(e.target.value ? Number(e.target.value) : undefined)} placeholder="Tùy chọn" className={`mt-1 h-10 w-full rounded-lg border px-2.5 text-xs font-mono text-slate-900 ${errors.childPrice ? 'border-rose-400' : 'border-slate-300'}`} />{formatVndHint(childPrice) && <p className="mt-1 text-[11px] font-semibold text-[#174B4A]">{formatVndHint(childPrice)}</p>}{errors.childPrice && <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.childPrice}</p>}</div>
               <div><label htmlFor="field-capacity" className="block text-[11px] font-semibold text-slate-600">Sức chứa tối đa <span className="text-rose-500" aria-hidden="true">*</span></label><input id="field-capacity" type="number" min="1" value={maxCapacity} onChange={(e) => setMaxCapacity(Number(e.target.value))} className={`mt-1 h-10 w-full rounded-lg border px-2.5 text-xs text-slate-900 ${errors.maxCapacity ? 'border-rose-400' : 'border-slate-300'}`} />{errors.maxCapacity && <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.maxCapacity}</p>}</div>
               <div><label htmlFor="field-duration" className="block text-[11px] font-semibold text-slate-600">Thời lượng (ngày) <span className="text-rose-500" aria-hidden="true">*</span></label><input id="field-duration" type="number" min="1" value={durationDays} onChange={(e) => handleDurationChange(Number(e.target.value))} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs text-slate-900" />{errors.durationDays && <p role="alert" className="mt-1 text-xs font-semibold text-rose-600">{errors.durationDays}</p>}</div>
             </div>
@@ -961,15 +1406,25 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                 <div key={sch.id} className="rounded-xl border border-slate-200 p-3 bg-slate-50 text-xs space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-700">Khởi hành #{sIdx + 1}</span>
-                    {schedules.length > 1 && (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleRemoveSchedule(sIdx)}
-                        className="text-rose-500 hover:text-rose-700"
+                        onClick={() => handleDuplicateSchedule(sIdx)}
+                        title="Nhân bản đợt này cộng thêm 7 ngày"
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-[#174B4A] hover:bg-[#174B4A]/5"
                       >
-                        <span className="material-symbols-outlined text-[16px]">close</span>
+                        +7 ngày
                       </button>
-                    )}
+                      {schedules.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSchedule(sIdx)}
+                          className="text-rose-500 hover:text-rose-700"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">close</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -1186,7 +1641,10 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
           balanceDueDaysBeforeDeparture,
           cancellationPolicy: isDemo
             ? cancellationPolicy
-            : catalogues.policies.find((p) => String(p.id) === cancellationPolicy)?.name ?? cancellationPolicy,
+            : (() => {
+                const found = catalogues.policies.find((p) => String(p.id) === cancellationPolicy);
+                return found ? getCancellationPolicyDisplay(found).name : cancellationPolicy;
+              })(),
           itinerary,
           schedules,
           mediaUrls: mediaPreviews,

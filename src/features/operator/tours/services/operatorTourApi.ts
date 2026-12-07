@@ -398,6 +398,17 @@ export const reorderTourMedia = (tourId: number, mediaIds: number[], primaryMedi
     body: JSON.stringify({ mediaIds, primaryMediaId }),
   });
 
+export const updateTourMediaMetadata = (
+  tourId: number,
+  mediaId: number,
+  caption: string | null,
+  altText: string,
+) =>
+  request<ApiTourMedia>(`${mediaPath(tourId)}/${mediaId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ caption, altText }),
+  });
+
 export async function deleteTourMedia(tourId: number, mediaId: number): Promise<void> {
   let response: Response;
   try {

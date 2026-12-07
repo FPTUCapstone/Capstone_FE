@@ -101,4 +101,14 @@ describe('PartnerSidebar', () => {
 
     expect(handleClose).toHaveBeenCalledTimes(1);
   });
+
+  it('links to partner messages without appending demo=1', () => {
+    const { rerender } = render(<PartnerSidebar activeTab="dashboard" isDemo={true} />);
+    const link = () => screen.getByRole('link', { name: /Nhóm tour & Tin nhắn/i });
+    expect(link().getAttribute('href')).toBe('/partner/messages');
+    expect(link().getAttribute('aria-current')).toBeNull();
+
+    rerender(<PartnerSidebar activeTab="messages" isDemo={true} />);
+    expect(link().getAttribute('aria-current')).toBe('page');
+  });
 });

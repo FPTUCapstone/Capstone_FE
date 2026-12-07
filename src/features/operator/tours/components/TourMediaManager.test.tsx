@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   setPrimary: vi.fn(),
   remove: vi.fn(),
+  updateMetadata: vi.fn(),
 }));
 
 vi.mock('../services/operatorTourService', async (importOriginal) => ({
@@ -14,6 +15,7 @@ vi.mock('../services/operatorTourService', async (importOriginal) => ({
   uploadTourImage: mocks.upload,
   setPrimaryTourImage: mocks.setPrimary,
   removeTourImage: mocks.remove,
+  updateTourImageMetadata: mocks.updateMetadata,
 }));
 
 const first: TourMediaItem = { id: '8', url: 'https://cdn.test/a.jpg', isPrimary: true };
@@ -89,5 +91,18 @@ describe('TourMediaManager', () => {
 
     expect(screen.queryByLabelText(/Tải lên hình ảnh/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /Xóa ảnh/i })).toBeNull();
+  });
+
+  it('saves updated image caption via updateTourImageMetadata', async () => {
+    const onChange = vi.fn();
+    const updatedList = [{ ...first, caption: 'Bà Nà sáng sớm' }, second];
+    mocks.updateMetadata.mockResolvedValue(updatedList);
+    render(<TourMediaManager tourId="42" tourTitle="Bà Nà" media={[first, second]} onChange={onChange} />);
+
+    fireEvent.change(screen.getByLabelText('Chú thích ảnh 1'), { target: { value: 'Bà Nà sáng sớm' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lưu chú thích' })[0]);
+
+    await waitFor(() => expect(mocks.updateMetadata).toHaveBeenCalledWith('42', '8', 'Bà Nà sáng sớm', 'Bà Nà sáng sớm'));
+    expect(onChange).toHaveBeenCalledWith(updatedList);
   });
 });

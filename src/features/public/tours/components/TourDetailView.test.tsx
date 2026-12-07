@@ -377,4 +377,32 @@ describe('TourDetailView (demo data)', () => {
     fireEvent.click(within(itinerary).getByRole('button', { name: /Tất cả \(3 điểm\)/i }));
     expect(within(itinerary).getByRole('link', { name: 'Phố cổ Hội An' })).toBeTruthy();
   });
+
+  it('cycles gallery images, toggles lightbox modal, anchors Lưu ý, and renders bullet lines', () => {
+    const richTour: TourDetailDto = {
+      ...DEMO_TOUR_DETAIL_HOI_AN,
+      images: ['https://cdn.test/1.jpg', 'https://cdn.test/2.jpg', 'https://cdn.test/3.jpg'],
+      highlights: '- Ngắm bình minh biển\n- Thưởng thức ẩm thực địa phương',
+      travellerRequirements: '- Mang theo CMND/CCCD\n- Giày thể thao êm chân',
+    };
+    render(<TourDetailView tour={richTour} />);
+
+    // Cycle image via Next/Prev buttons
+    expect(screen.getByText('1 / 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ảnh tiếp theo' }));
+    expect(screen.getByText('2 / 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ảnh trước' }));
+    expect(screen.getByText('1 / 3')).toBeTruthy();
+
+    // Open & close Lightbox modal
+    fireEvent.click(screen.getByRole('button', { name: 'Mở thư viện ảnh' }));
+    expect(screen.getByRole('dialog', { name: 'Thư viện ảnh tour' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng thư viện ảnh' }));
+    expect(screen.queryByRole('dialog', { name: 'Thư viện ảnh tour' })).toBeNull();
+
+    // Sticky Lưu ý anchor & bullet lines
+    expect(screen.getByRole('link', { name: 'Lưu ý' }).getAttribute('href')).toBe('#section-notes');
+    expect(screen.getByText('Ngắm bình minh biển')).toBeTruthy();
+    expect(screen.getByText('Mang theo CMND/CCCD')).toBeTruthy();
+  });
 });

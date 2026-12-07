@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { getTourCategoryLabel } from '@/features/public/tours/utils/tourCategoryLabels';
 import type { TourDepartureSchedule, TourItineraryDay } from '../types/tourLifecycle';
 
 export interface TourPreviewData {
@@ -33,8 +34,11 @@ interface TourPreviewModalProps {
 const formatVnd = (amount: number) => `${amount.toLocaleString('vi-VN')} đ`;
 
 export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalProps) {
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+
   useEffect(() => {
     if (!open) return;
+    setActivePhotoIndex(0);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -43,6 +47,17 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const mediaCount = preview.mediaUrls.length;
+  const safePhotoIndex = mediaCount > 0 ? ((activePhotoIndex % mediaCount) + mediaCount) % mediaCount : 0;
+  const parseLines = (text?: string) =>
+    text
+      ? text
+          .split(/\r?\n/)
+          .map((line) => line.trim().replace(/^[-•*]\s*/, '').trim())
+          .filter((line) => line.length > 0)
+      : [];
+  const highlightLines = parseLines(preview.highlights);
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 p-4" role="presentation">
@@ -72,24 +87,54 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
         </div>
 
         <div className="flex-1 space-y-6 overflow-y-auto p-6">
-          {preview.mediaUrls.length > 0 && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={preview.mediaUrls[0]}
-                alt={preview.title || 'Ảnh đại diện tour'}
-                className="h-52 w-full rounded-xl object-cover sm:col-span-2"
-              />
-              {preview.mediaUrls.length > 1 && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-                  {preview.mediaUrls.slice(1, 3).map((url, idx) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+          {mediaCount > 0 && (
+            <div className="space-y-2">
+              <div className="relative overflow-hidden rounded-xl bg-slate-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={preview.mediaUrls[safePhotoIndex]}
+                  alt={`${preview.title || 'Ảnh đại diện tour'} - ảnh ${safePhotoIndex + 1}`}
+                  className="h-56 w-full object-cover"
+                />
+                {mediaCount > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActivePhotoIndex((prev) => (prev - 1 + mediaCount) % mediaCount)}
+                      aria-label="Ảnh trước"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full bg-slate-900/65 text-white hover:bg-slate-900/85"
+                    >
+                      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_left</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActivePhotoIndex((prev) => (prev + 1) % mediaCount)}
+                      aria-label="Ảnh tiếp theo"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full bg-slate-900/65 text-white hover:bg-slate-900/85"
+                    >
+                      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_right</span>
+                    </button>
+                    <span className="absolute right-2.5 bottom-2.5 rounded-lg bg-slate-900/75 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      {safePhotoIndex + 1} / {mediaCount}
+                    </span>
+                  </>
+                )}
+              </div>
+              {mediaCount > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {preview.mediaUrls.map((url, idx) => (
+                    <button
                       key={`${url}-${idx}`}
-                      src={url}
-                      alt={`${preview.title} - ảnh ${idx + 2}`}
-                      className="h-25 w-full rounded-xl object-cover"
-                    />
+                      type="button"
+                      onClick={() => setActivePhotoIndex(idx)}
+                      aria-label={`Xem ảnh ${idx + 1}`}
+                      className={`h-12 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                        idx === safePhotoIndex ? 'border-[#174B4A]' : 'border-transparent opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={url} alt="" className="h-full w-full object-cover" />
+                    </button>
                   ))}
                 </div>
               )}
@@ -105,7 +150,7 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
               )}
               {preview.category && (
                 <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                  {preview.category}
+                  {getTourCategoryLabel(preview.category)}
                 </span>
               )}
               <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
@@ -125,10 +170,18 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
             </div>
           </div>
 
-          {preview.highlights && (
+          {highlightLines.length > 0 && (
             <div>
               <h4 className="text-sm font-bold text-[#1C2928]">Điểm nổi bật</h4>
-              <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700">{preview.highlights}</p>
+              {highlightLines.length > 1 ? (
+                <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate-700">
+                  {highlightLines.map((line, idx) => (
+                    <li key={idx}>{line}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700">{highlightLines[0]}</p>
+              )}
             </div>
           )}
 
@@ -239,9 +292,9 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
                 </div>
               )}
               {preview.travellerRequirements && (
-                <div className="sm:col-span-2">
-                  <h4 className="font-bold text-[#1C2928]">Lưu ý & Yêu cầu du khách</h4>
-                  <p className="mt-1 whitespace-pre-line text-slate-700">{preview.travellerRequirements}</p>
+                <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                  <h4 className="font-bold text-amber-950">Lưu ý &amp; Yêu cầu du khách</h4>
+                  <p className="mt-1 whitespace-pre-line text-amber-950/90">{preview.travellerRequirements}</p>
                 </div>
               )}
             </div>

@@ -10,6 +10,7 @@ export interface BookingListUrlParams {
   page?: number;
   status?: string;
   tourId?: string;
+  scheduleId?: string;
   startDate?: string;
   endDate?: string;
   searchKeyword?: string;
@@ -31,6 +32,9 @@ export function buildBookingListUrl(params: BookingListUrlParams = {}): string {
   }
   if (params.tourId && params.tourId !== 'ALL') {
     query.set('tourId', params.tourId);
+  }
+  if (params.scheduleId && params.scheduleId.trim() && params.scheduleId.trim() !== 'ALL') {
+    query.set('scheduleId', params.scheduleId.trim());
   }
   if (params.startDate) {
     query.set('startDate', params.startDate);

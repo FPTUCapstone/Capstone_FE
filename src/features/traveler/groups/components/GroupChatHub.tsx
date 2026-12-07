@@ -31,7 +31,7 @@ import { itineraryShareId } from '../services/itinerarySharesApi';
 
 const control = 'rounded-xl border border-brand-border bg-white px-3 py-2 text-sm font-semibold text-brand-navy transition hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 const primaryControl = 'rounded-xl border border-brand-navy bg-brand-navy px-3 py-2 text-sm font-semibold text-white transition hover:bg-brand-teal focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
-export function GroupChatHub({ dock = false, onOpenChange }: { dock?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
+export function GroupChatHub({ dock = false, embeddedInPartner = false, onOpenChange }: { dock?: boolean; embeddedInPartner?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
   const { context, status } = useWebSession();
   if (dock && (status === 'restoring' || !context)) return null;
   if (status === 'restoring') {
@@ -83,7 +83,7 @@ export function GroupChatHub({ dock = false, onOpenChange }: { dock?: boolean; o
       </main>
     );
   }
-  return <Messenger key={`${context.userId}:${context.role}`} userId={context.userId} role={context.role} backHref={context.role === 'Traveler' ? ROUTES.myItineraries : getRoleWorkspaceDestination(context)} name={context.fullName} dock={dock} onOpenChange={onOpenChange} />;
+  return <Messenger key={`${context.userId}:${context.role}`} userId={context.userId} role={context.role} backHref={context.role === 'Traveler' ? ROUTES.myItineraries : getRoleWorkspaceDestination(context)} name={context.fullName} dock={dock} embeddedInPartner={embeddedInPartner} onOpenChange={onOpenChange} />;
 }
 
 function NewConversation({ onClose, onOpen }: { onClose: () => void; onOpen: (userId: number, signal?: AbortSignal) => Promise<void> }) {
@@ -114,7 +114,7 @@ function NewConversation({ onClose, onOpen }: { onClose: () => void; onOpen: (us
   </div></div>;
 }
 
-function Messenger({ userId, role, backHref, name, dock = false, onOpenChange }: { userId: number; role: AuthRole; backHref: string; name: string; dock?: boolean; onOpenChange?: (open: boolean) => void }) {
+function Messenger({ userId, role, backHref, name, dock = false, embeddedInPartner = false, onOpenChange }: { userId: number; role: AuthRole; backHref: string; name: string; dock?: boolean; embeddedInPartner?: boolean; onOpenChange?: (open: boolean) => void }) {
   const [dockView, setDockView] = useState<'closed' | 'chat'>('closed');
   const [listOpen, setListOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -274,7 +274,7 @@ function Messenger({ userId, role, backHref, name, dock = false, onOpenChange }:
   const headerControl = dock ? 'grid h-8 w-5 shrink-0 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal focus-visible:outline-2 max-sm:min-h-11 max-sm:min-w-8' : control;
   const composerControl = dock ? 'grid size-8 shrink-0 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal focus-visible:outline-2' : control;
   const finishModal = async (type: string, content: string, data: object) => chat.send(type, content, data);
-  return <div className={dock ? 'pointer-events-none fixed inset-0 z-40 font-sans text-sm leading-relaxed text-brand-textPrimary' : 'mx-auto flex h-[calc(100dvh-7rem)] min-h-0 max-w-[1440px] overflow-hidden rounded-2xl border border-brand-border bg-white font-sans text-sm leading-relaxed text-brand-textPrimary shadow-sm sm:my-4 sm:h-[calc(100dvh-8rem)]'}>
+  return <div className={dock ? 'pointer-events-none fixed inset-0 z-40 font-sans text-sm leading-relaxed text-brand-textPrimary' : embeddedInPartner ? 'flex h-[calc(100dvh-5.5rem)] min-h-96 overflow-hidden rounded-2xl border border-brand-border bg-white font-sans text-sm leading-relaxed text-brand-textPrimary shadow-xs' : 'mx-auto flex h-[calc(100dvh-7rem)] min-h-0 max-w-[1440px] overflow-hidden rounded-2xl border border-brand-border bg-white font-sans text-sm leading-relaxed text-brand-textPrimary shadow-sm sm:my-4 sm:h-[calc(100dvh-8rem)]'}>
     <aside data-messenger-picker={listOpen ? "open" : "closed"} id={dock ? "tripmate-messenger-picker" : undefined} onKeyDown={event => { if (dock && event.key === 'Escape') { setListOpen(false); document.querySelector<HTMLElement>('[data-messenger-toggle]')?.focus(); } }} ref={listRef} hidden={dock && !listOpen} aria-label="Danh sách trò chuyện" className={dock ? `pointer-events-auto fixed right-2 top-20 z-20 max-h-[calc(100dvh-10rem)] w-[360px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-xl ${listOpen ? 'flex' : 'hidden'}` : `w-full shrink-0 flex-col border-r border-brand-border bg-white md:flex md:w-80 lg:w-96 ${detail ? 'hidden' : 'flex'}`}>
       <div className="space-y-2 border-b border-brand-border p-3">
         <div className="flex items-center gap-3">

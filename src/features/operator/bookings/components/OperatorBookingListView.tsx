@@ -38,6 +38,7 @@ interface OperatorBookingListViewProps {
 
 interface FilterFormState {
   tourId: string;
+  scheduleId: string;
   status: string;
   startDate: string;
   endDate: string;
@@ -74,6 +75,7 @@ export function OperatorBookingListView({
 
   const initialFilterState: FilterFormState = {
     tourId: initialParams.tourId || 'ALL',
+    scheduleId: initialParams.scheduleId || '',
     status: initialParams.status || 'ALL',
     startDate: initialParams.startDate || '',
     endDate: initialParams.endDate || '',
@@ -118,6 +120,7 @@ export function OperatorBookingListView({
         page: newPage,
         status: filters.status,
         tourId: filters.tourId,
+        scheduleId: filters.scheduleId || undefined,
         startDate: filters.startDate,
         endDate: filters.endDate,
         searchKeyword: filters.searchKeyword,
@@ -154,6 +157,7 @@ export function OperatorBookingListView({
         const res = await getOperatorBookings(
           {
             tourId: appliedFilters.tourId === 'ALL' ? undefined : appliedFilters.tourId,
+            scheduleId: appliedFilters.scheduleId || undefined,
             status:
               appliedFilters.status === 'ALL'
                 ? undefined
@@ -202,6 +206,7 @@ export function OperatorBookingListView({
   const handleResetFilter = () => {
     const defaultFilters: FilterFormState = {
       tourId: 'ALL',
+      scheduleId: '',
       status: 'ALL',
       startDate: '',
       endDate: '',
@@ -211,6 +216,15 @@ export function OperatorBookingListView({
     setAppliedFilters({ ...defaultFilters });
     setPage(1);
     syncUrlParams(1, defaultFilters);
+  };
+
+  const handleClearScheduleFilter = () => {
+    const nextDraft = { ...draftFilters, scheduleId: '' };
+    const nextApplied = { ...appliedFilters, scheduleId: '' };
+    setDraftFilters(nextDraft);
+    setAppliedFilters(nextApplied);
+    setPage(1);
+    syncUrlParams(1, nextApplied);
   };
 
   // Pagination page change
@@ -449,7 +463,7 @@ export function OperatorBookingListView({
                 id="filter-tour"
                 value={draftFilters.tourId}
                 onChange={(e) =>
-                  setDraftFilters((prev) => ({ ...prev, tourId: e.target.value }))
+                  setDraftFilters((prev) => ({ ...prev, tourId: e.target.value, scheduleId: '' }))
                 }
                 disabled={tourOptions.failed}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#174B4A] focus:outline-hidden focus:ring-1 focus:ring-[#174B4A] disabled:bg-slate-50 disabled:text-slate-400"
@@ -567,6 +581,23 @@ export function OperatorBookingListView({
         >
           <span className="material-symbols-outlined text-[18px]">warning</span>
           <span>{result.errorMessage}</span>
+        </div>
+      )}
+
+      {/* Active Departure Schedule Filter Banner */}
+      {appliedFilters.scheduleId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs text-[#103B39]">
+          <div className="flex items-center gap-2 font-semibold">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">event</span>
+            <span>Đang lọc theo đợt khởi hành #{appliedFilters.scheduleId}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleClearScheduleFilter}
+            className="rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#174B4A] hover:bg-teal-100 transition"
+          >
+            Xem tất cả các đợt
+          </button>
         </div>
       )}
 
