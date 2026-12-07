@@ -315,8 +315,8 @@ export function OperatorDirectRefundCasePage({ caseId }: { caseId: string }) {
                 <p className="font-semibold text-emerald-900">Tài khoản ngân hàng của du khách</p>
                 <dl className="mt-2 space-y-1">
                   <Row label="Ngân hàng" value={c.recipientBankCode} />
-                  {c.recipientAccountNumberMasked && (
-                    <Row label="Số tài khoản" value={c.recipientAccountNumberMasked} mono />
+                  {(c.recipientAccountNumber || c.recipientAccountNumberMasked) && (
+                    <Row label="Số tài khoản" value={c.recipientAccountNumber || c.recipientAccountNumberMasked || "—"} mono />
                   )}
                   {c.recipientAccountHolder && (
                     <Row label="Chủ tài khoản" value={c.recipientAccountHolder} />

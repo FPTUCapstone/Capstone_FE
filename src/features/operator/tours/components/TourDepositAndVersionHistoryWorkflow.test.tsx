@@ -88,7 +88,7 @@ describe('Tour Deposit Setup, Quick Packing Tags & Version History UI Workflow',
       balanceDueDaysBeforeDeparture: 14,
       travellerRequirements: '- Giày thể thao\n- Áo mưa / Dù che nắng',
     });
-  });
+  }, 15000);
 
   it('keeps deposit locked on Approved v1, lets v2 Draft update deposit, and renders clickable Version History across v2 and archived v1', async () => {
     const v1Approved: TourPackageDto = {

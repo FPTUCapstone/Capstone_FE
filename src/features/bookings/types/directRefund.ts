@@ -73,6 +73,7 @@ export type DirectRefundCase = {
   // Recipient (shown when status ≥ AwaitingTransfer; account number masked to last 4)
   recipientBankCode: string | null;
   recipientAccountNumberMasked: string | null;
+  recipientAccountNumber?: string | null;
   recipientAccountHolder: string | null;
   // Active transfer (when status = AwaitingTravelerConfirmation or Disputed)
   pendingTransfer: DirectRefundTransferSummary | null;
@@ -146,6 +147,7 @@ export function parseDirectRefundCase(v: unknown): DirectRefundCase {
     !isNullStr(v.completionMethod) ||
     !isNullStr(v.recipientBankCode) ||
     !isNullStr(v.recipientAccountNumberMasked) ||
+    (v.recipientAccountNumber !== undefined && !isNullStr(v.recipientAccountNumber)) ||
     !isNullStr(v.recipientAccountHolder) ||
     !(v.pendingTransfer === null || isRecord(v.pendingTransfer)) ||
     !Array.isArray(v.allowedActions) ||
@@ -165,6 +167,7 @@ export function parseDirectRefundCase(v: unknown): DirectRefundCase {
     completionMethod: v.completionMethod as DirectRefundCompletionMethod | null,
     recipientBankCode: v.recipientBankCode,
     recipientAccountNumberMasked: v.recipientAccountNumberMasked,
+    ...(v.recipientAccountNumber !== undefined && { recipientAccountNumber: v.recipientAccountNumber }),
     recipientAccountHolder: v.recipientAccountHolder,
     pendingTransfer: v.pendingTransfer ? parseTransfer(v.pendingTransfer) : null,
     allowedActions: v.allowedActions.filter((a): a is DirectRefundAction => isStr(a)),
