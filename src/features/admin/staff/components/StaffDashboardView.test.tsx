@@ -13,8 +13,6 @@ import { StaffDashboardView } from '@/features/admin/staff/components/StaffDashb
 import { adminStaffEn } from '@/features/admin/staff/resources/en';
 import { createAdminSessionSeal, parseAdminRoleFromToken } from '@/lib/server/adminSession';
 
-const VIETNAMESE_DIACRITIC_REGEX =
-  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
 const TEST_SESSION_SECRET = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString(
   'base64url',
@@ -113,8 +111,8 @@ describe('Screen #35 StaffDashboardView and Administration Role Foundation', () 
     expect(within(adminNav).getByRole('link', { name: adminStaffEn.navigation.auditLogs })).toBeTruthy();
   });
 
-  it('renders semantic English AdminAccessDeniedView with a link back to /admin/staff', () => {
-    const { container } = render(<AdminAccessDeniedView />);
+  it('renders Vietnamese AdminAccessDeniedView with a link back to /admin/staff', () => {
+    render(<AdminAccessDeniedView />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: adminStaffEn.accessDenied.title }),
@@ -123,7 +121,7 @@ describe('Screen #35 StaffDashboardView and Administration Role Foundation', () 
       name: adminStaffEn.accessDenied.returnToStaffButton,
     });
     expect(staffLink.getAttribute('href')).toBe('/admin/staff');
-    expect(container.textContent ?? '').not.toMatch(VIETNAMESE_DIACRITIC_REGEX);
+    expect(screen.getByRole('link', { name: 'Đổi tài khoản quản trị' }).getAttribute('href')).toBe('/admin/login');
   });
 
   it('requires a valid BFF HMAC session seal to resolve Staff or Administrator roles and rejects unsealed or non-administration tokens', () => {

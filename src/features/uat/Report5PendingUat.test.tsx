@@ -52,8 +52,8 @@ describe('Report 5 Pending UAT — Web FE Verification', () => {
   it('UC-64 F5-TC9: AuditLogTable renders MSG128 empty state when items is empty', () => {
     render(<AuditLogTable items={[]} isLoading={false} />);
 
-    expect(screen.getByText('No records found matching your criteria.')).toBeTruthy();
-    expect(screen.getByText(/Try adjusting your search query/i)).toBeTruthy();
+    expect(screen.getByText('Không tìm thấy nhật ký phù hợp.')).toBeTruthy();
+    expect(screen.getByText(/Thử đổi từ khóa/i)).toBeTruthy();
   });
 
   // [37] UC-69 F4-TC9: OperatorComplaintListScreen renders list, empty state, filter, and error retry

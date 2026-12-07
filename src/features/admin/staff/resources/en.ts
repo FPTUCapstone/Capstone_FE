@@ -37,11 +37,11 @@ export const adminStaffEn = {
     roleBadgeStaff: 'Staff',
   },
   accessDenied: {
-    eyebrow: 'Restricted Administration Module',
-    title: 'Administrator Access Required',
+    eyebrow: 'Khu vực quản trị',
+    title: 'Cần quyền quản trị viên',
     description:
-      'Your Staff account does not have permission to view this system governance module. Please return to the Staff Operations Dashboard to continue your work.',
-    returnToStaffButton: 'Return to Staff Workspace',
+      'Tài khoản nhân viên không có quyền truy cập chức năng này. Hãy quay lại không gian nhân viên để tiếp tục.',
+    returnToStaffButton: 'Về không gian nhân viên',
     returnToAdminSignInButton: 'Đổi tài khoản quản trị',
   },
   staffAccessDenied: {
@@ -55,11 +55,11 @@ export const adminStaffEn = {
     returnToAdminSignInButton: 'Đổi tài khoản quản trị',
   },
   eitherAccessDenied: {
-    eyebrow: 'Restricted Administration Module',
-    title: 'Staff or Administrator Access Required',
+    eyebrow: 'Khu vực quản trị',
+    title: 'Cần quyền nhân viên hoặc quản trị viên',
     description:
-      'This module is reserved for Staff and Administrator accounts. Please sign in with an administration account to continue.',
-    returnToAdminSignInButton: 'Go to Administration Sign In',
+      'Vui lòng đăng nhập bằng tài khoản nhân viên hoặc quản trị viên để tiếp tục.',
+    returnToAdminSignInButton: 'Đến trang đăng nhập quản trị',
   },
   staffDashboard: {
     eyebrow: 'Không gian vận hành',

@@ -147,7 +147,7 @@ describe('Administration Console Route Access Control (Fail-Closed BFF Session)'
     mockSealedSession('Staff');
     const denied = render(await AlgorithmParametersPage());
     expect(mocks.redirect).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Administrator Access Required' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cần quyền quản trị viên' })).toBeTruthy();
     denied.unmount();
 
     mockSealedSession('Administrator');
