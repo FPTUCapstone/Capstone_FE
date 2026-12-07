@@ -22,6 +22,7 @@ export const ROUTES = {
   checkoutResult: '/checkout/result',
   /** UC-29 e-ticket of a booking (payment result); Trip History links use `account.ticket`. */
   bookingTicket: (bookingId: string | number) => `/bookings/${encodeURIComponent(bookingId)}/ticket`,
+  bookingInvoice: (bookingId: string | number) => `/bookings/${encodeURIComponent(bookingId)}/invoice`,
   bookingPay: (bookingId: string | number) => `/bookings/${encodeURIComponent(bookingId)}/pay`,
   bookingComplaint: (bookingId: string | number) => `/bookings/${encodeURIComponent(bookingId)}/complaint`,
   partner: {
@@ -51,6 +52,8 @@ export const ROUTES = {
   },
   provider: {
     dashboard: '/provider/bookings',
+    stays: '/provider/stays',
+    services: '/provider/services',
     bookings: '/provider/bookings',
     bookingDetail: (id: string | number) => `/provider/bookings/${encodeURIComponent(id)}`,
     availability: '/provider/availability',

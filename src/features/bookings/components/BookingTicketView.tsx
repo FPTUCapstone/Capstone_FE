@@ -353,6 +353,17 @@ export function BookingTicketView({ ticketKey, returnPath }: BookingTicketViewPr
           </span>
           <span>In vé</span>
         </button> : null}
+        {!allowDemo ? (
+          <Link
+            href={ROUTES.bookingInvoice(ticket.bookingId)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#103B39]/30 bg-teal-50/70 px-6 py-3 text-xs font-bold text-[#103B39] transition hover:bg-teal-100/80"
+          >
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
+              receipt_long
+            </span>
+            <span>Xem hoá đơn</span>
+          </Link>
+        ) : null}
         <Link
           href={ROUTES.account.trips}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-100"

@@ -1,6 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+
+import { ROUTES } from '@/lib/routes';
 
 import { getTourDetail } from '@/features/public/tours/services/tourApi';
 import { TourItinerarySection } from '@/features/public/tours/components/TourItinerarySection';
@@ -190,6 +193,30 @@ function BookingSections({
             {detail.refund.channel ?? copy.channelUnavailable}
           </Row>
         </Section>
+      )}
+      {!allowDemo &&
+        detail.status !== 'PendingPayment' &&
+        detail.status !== 'Expired' &&
+        (detail.status === 'Confirmed' ||
+          detail.status === 'Completed' ||
+          detail.status === 'DepositPaid' ||
+          detail.status === 'Interrupted' ||
+          Boolean(detail.refund) ||
+          detail.paymentStatus === 'Paid' ||
+          detail.paymentStatus === 'DepositPaid' ||
+          detail.paymentStatus === 'PartiallyRefunded' ||
+          detail.paymentStatus === 'Refunded') && (
+        <div className="pt-1">
+          <Link
+            href={ROUTES.bookingInvoice(detail.id)}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#103B39]/25 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-[#103B39] transition hover:bg-teal-100/80"
+          >
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
+              receipt_long
+            </span>
+            <span>Xem hoá đơn thanh toán</span>
+          </Link>
+        </div>
       )}
       <ComplaintEntryAction key={detail.id} bookingId={detail.id} disabled={allowDemo} />
     </>
