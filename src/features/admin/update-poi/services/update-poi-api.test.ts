@@ -18,6 +18,25 @@ const fail = async (response: Response): Promise<UpdatePoiApiError> => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('update-poi api', () => {
+  it('sends photo changes as multipart without setting the boundary and preserves retained IDs and timestamp', async () => {
+    const result = { messageCode: 'MSG192', changedFields: ['photos'], poi: { ...JSON.parse(ADMIN_POI_DETAIL_JSON), photos: [] } };
+    const fetchMock = vi.fn().mockResolvedValue(json(result));
+    vi.stubGlobal('fetch', fetchMock);
+    const photo = new File(['image'], 'beach.jpg', { type: 'image/jpeg' });
+    await submitPoiUpdate('42', { ...request, retainedPhotoIds: [11] }, [photo]);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/admin/pois/42');
+    expect(init.headers).toBeUndefined();
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(JSON.parse(init.body.get('poi'))).toMatchObject({ retainedPhotoIds: [11], expectedUpdatedAtUtc: UPDATED_AT_VERBATIM });
+    expect(init.body.getAll('photos')).toEqual([photo]);
+  });
+
+  it('gives actionable feedback for invalid photo responses without validation fields', async () => {
+    const error = await fail(json({ errorCode: 'Poi.InvalidPhoto' }, 400));
+    expect(error.message).toMatch(/ảnh/i);
+    expect(error.errors.photos).toBeDefined();
+  });
   it('loads detail with the exact updatedAtUtc string, no-store, id kept as string', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(ADMIN_POI_DETAIL_JSON));
     vi.stubGlobal('fetch', fetchMock);

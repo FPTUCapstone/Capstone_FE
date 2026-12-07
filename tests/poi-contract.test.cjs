@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadTs } = require('./load-ts.cjs');
-const { toCreatePoiRequest, validatePoiForm, createEmptyPoiForm, mapPoiErrors } = loadTs('src/features/admin/create-poi/services/poi-contract.ts');
+const { toCreatePoiRequest, validatePoiForm, createEmptyPoiForm, mapPoiErrors, validatePoiPhotos } = loadTs('src/features/admin/create-poi/services/poi-contract.ts');
 const valid = () => ({ ...createEmptyPoiForm(), name: ' A ', category_id: '12', latitude: '0', longitude: '180', tags: [41], operating_schedule: [{ day_of_week: 1, day_name: 'Monday', open_time: '07:00', close_time: '17:30', is_open: true }] });
 
 test('flat BE contract uses real IDs, zero coordinates, trimmed text and TimeOnly format', () => {
@@ -36,4 +36,10 @@ test('opening hours reject malformed, inverted, overnight and duplicate day entr
 test('field errors map camelCase and nested BE row indices to UI day keys', () => {
   const data = valid();
   assert.deepEqual(mapPoiErrors({ categoryId: ['Missing category'], 'openingHours[0].closeTime': ['Invalid closing time'], tagIds: ['Missing tag'] }, data), { category_id: 'Missing category', 'operating_schedule.1': 'Invalid closing time', tags: 'Missing tag' });
+});
+test('photo validation keeps the four-image default and accepts a caller-provided maximum', () => {
+  const photos = Array.from({ length: 5 }, (_, index) => new File([`photo-${index}`], `photo-${index}.jpg`, { type: 'image/jpeg' }));
+  assert.ok(validatePoiPhotos(photos));
+  assert.equal(validatePoiPhotos(photos, 5), null);
+  assert.ok(validatePoiPhotos([...photos, new File(['six'], 'six.jpg', { type: 'image/jpeg' })], 5));
 });

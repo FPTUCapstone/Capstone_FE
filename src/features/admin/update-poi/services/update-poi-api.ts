@@ -16,18 +16,18 @@ export interface ReferenceMismatchInfo {
 
 // Messages are chosen by errorCode / status, never from the (generic) ProblemDetails title.
 const MESSAGES: Record<UpdatePoiErrorKind, string> = {
-  validation: 'Some fields need attention. Review the highlighted fields.',
-  unauthenticated: 'Your session has expired. Sign in again to continue.',
-  forbidden: 'You do not have permission to access this function.',
-  poiNotFound: 'This point of interest no longer exists.',
-  referenceNotFound: 'The selected category or tags are no longer available. Reload the catalogue and review your selections.',
-  inactive: 'This point of interest is inactive and can no longer be edited.',
-  stale: 'This point of interest was changed by someone else since you opened it. Your draft is kept; load the latest version to continue.',
-  categoryBlocked: 'The category cannot be changed because this point of interest has provider or commercial service data.',
-  duplicate: 'Another active point of interest has the same name and location.',
-  referenceMismatch: 'The point of interest is referenced by itineraries, routes or bookings.',
-  unavailable: 'TripMate is temporarily unable to process your request. Please check your connection and try again.',
-  unconfirmed: 'The result could not be confirmed. Reload the point of interest to check whether it was saved before trying again.',
+  validation: 'Vui lòng kiểm tra lại các thông tin được đánh dấu.',
+  unauthenticated: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.',
+  forbidden: 'Bạn không có quyền sử dụng chức năng này.',
+  poiNotFound: 'Địa điểm này không còn tồn tại.',
+  referenceNotFound: 'Danh mục hoặc thẻ đã chọn không còn tồn tại. Vui lòng tải lại danh mục và kiểm tra lựa chọn.',
+  inactive: 'Địa điểm đã ngừng hoạt động và không thể chỉnh sửa.',
+  stale: 'Địa điểm đã được người khác cập nhật. Bản nháp của bạn vẫn được giữ lại; hãy tải phiên bản mới nhất để tiếp tục.',
+  categoryBlocked: 'Không thể đổi danh mục vì địa điểm đã liên kết với nhà cung cấp hoặc dịch vụ thương mại.',
+  duplicate: 'Đã có địa điểm đang hoạt động trùng tên và vị trí.',
+  referenceMismatch: 'Địa điểm đang được sử dụng trong lịch trình, tuyến đường hoặc đặt chỗ.',
+  unavailable: 'TripMate hiện chưa thể xử lý yêu cầu. Vui lòng kiểm tra kết nối và thử lại.',
+  unconfirmed: 'Chưa thể xác nhận kết quả lưu. Vui lòng tải lại địa điểm để kiểm tra trước khi thử lại.',
 };
 
 export class UpdatePoiApiError extends Error {
@@ -53,6 +53,10 @@ function classify(status: number, body: unknown): UpdatePoiApiError {
   if (status === 403) return make('forbidden');
   if (status === 400) {
     const error = make('validation');
+    if (code === 'Poi.InvalidPhoto') {
+      error.message = 'Ảnh địa điểm không hợp lệ. Vui lòng kiểm tra định dạng thực tế, dung lượng và số lượng ảnh.';
+      error.errors.photos = [error.message];
+    }
     if (record(body) && record(body.errors)) {
       for (const [key, messages] of Object.entries(body.errors)) {
         if (Array.isArray(messages) && messages.every((m) => typeof m === 'string')) error.errors[key] = messages;
@@ -111,6 +115,10 @@ function isDetail(value: unknown): value is AdminPoiDetail {
     && typeof value.updatedAtUtc === 'string' && value.updatedAtUtc !== ''
     && (value.status === 'Active' || value.status === 'Inactive')
     && Array.isArray(value.openingHours) && Array.isArray(value.tagIds)
+    && (value.photos === undefined || (Array.isArray(value.photos) && value.photos.every(photo =>
+      record(photo) && count(photo.id) && photo.id > 0 && typeof photo.url === 'string'
+      && /^https?:\/\//i.test(photo.url) && count(photo.sortOrder)
+      && (photo.caption === null || typeof photo.caption === 'string'))))
     && record(links) && typeof links.hasProviderLink === 'boolean' && count(links.commercialServiceCount)
     && record(refs) && count(refs.activeItinerariesCount) && count(refs.activeRoutesCount)
     && count(refs.openCommercialBookingsCount) && typeof refs.referenceSnapshotToken === 'string';
@@ -119,17 +127,24 @@ function isDetail(value: unknown): value is AdminPoiDetail {
 export async function loadPoiDetail(id: string, signal?: AbortSignal): Promise<AdminPoiDetail> {
   const body = await call(`/api/admin/pois/${encodeURIComponent(id)}`, { signal });
   if (!isDetail(body)) throw new UpdatePoiApiError('unconfirmed', 502);
-  return body;
+  return { ...body, photos: body.photos ?? [] };
 }
 
-export async function submitPoiUpdate(id: string, request: UpdatePoiRequest): Promise<UpdatePoiResult> {
+export async function submitPoiUpdate(id: string, request: UpdatePoiRequest, photos?: File[]): Promise<UpdatePoiResult> {
+  let multipart: FormData | undefined;
+  if (photos !== undefined) {
+    multipart = new FormData();
+    multipart.set('poi', JSON.stringify(request));
+    for (const photo of photos) multipart.append('photos', photo);
+  }
   const body = await call(`/api/admin/pois/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
+    ...(multipart ? { body: multipart, signal: AbortSignal.timeout(90000) } : {
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
+    }),
   });
   if (!record(body) || typeof body.messageCode !== 'string' || !Array.isArray(body.changedFields) || !isDetail(body.poi)) {
     throw new UpdatePoiApiError('unconfirmed', 502);
   }
-  return body as unknown as UpdatePoiResult;
+  return { ...body, poi: { ...body.poi, photos: body.poi.photos ?? [] } } as unknown as UpdatePoiResult;
 }

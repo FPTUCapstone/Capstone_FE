@@ -15,8 +15,8 @@ describe('update-poi contract', () => {
       avg_visit_duration_minutes: 90, has_shelter: false, tags: [1, 4],
     });
     expect(form.operating_schedule).toEqual([
-      { day_of_week: 0, day_name: 'Sunday', is_open: true, open_time: '08:00', close_time: '18:00' },
-      { day_of_week: 1, day_name: 'Monday', is_open: false, open_time: '', close_time: '' },
+      { day_of_week: 0, day_name: 'Chủ nhật', is_open: true, open_time: '08:00', close_time: '18:00' },
+      { day_of_week: 1, day_name: 'Thứ hai', is_open: false, open_time: '', close_time: '' },
     ]);
   });
 
@@ -79,13 +79,13 @@ describe('update-poi contract', () => {
       form,
     );
     expect(mapped).toEqual({
-      name: 'Name is required.',
-      category_id: 'Category invalid.',
-      latitude: 'Out of range.',
-      'operating_schedule.0': 'Invalid day.',
-      'operating_schedule.1': 'Closed day cannot have hours.',
-      tags: 'Invalid tag.',
-      avg_visit_duration_minutes: 'Must be positive.',
+      name: 'Tên địa điểm là thông tin bắt buộc.',
+      category_id: 'Danh mục không hợp lệ. Vui lòng kiểm tra lại.',
+      latitude: 'Vĩ độ phải từ -90 đến 90.',
+      'operating_schedule.0': 'Ngày trong tuần không hợp lệ.',
+      'operating_schedule.1': 'Ngày đóng cửa không được có giờ mở hoặc giờ đóng cửa.',
+      tags: 'Thẻ không hợp lệ. Vui lòng kiểm tra lại.',
+      avg_visit_duration_minutes: 'Thời gian tham quan phải lớn hơn 0.',
     });
   });
 });

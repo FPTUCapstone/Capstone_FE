@@ -14,9 +14,9 @@ export function TagsSection({ formData, tags, errors, onChange, disabled }: Prop
       <div className="flex items-center justify-between pb-3 border-b border-[#F7F5EF] mb-4">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-[#174B4A] text-xl">local_offer</span>
-          <h2 className="text-sm sm:text-base text-[#1C2928] font-bold">4. Tags</h2>
+          <h2 className="text-sm sm:text-base text-[#1C2928] font-bold">4. Thẻ</h2>
         </div>
-        <span className="text-[10px] text-[#5B6E69] font-medium uppercase tracking-wider">Catalogue Only</span>
+        <span className="text-[10px] text-[#5B6E69] font-medium uppercase tracking-wider">Chỉ dùng danh mục</span>
       </div>
 
       <div className="flex flex-wrap gap-2 min-h-8">
@@ -28,7 +28,7 @@ export function TagsSection({ formData, tags, errors, onChange, disabled }: Prop
               <button
                 type="button"
                 disabled={disabled}
-                aria-label={`Remove ${name}`}
+                aria-label={`Xóa ${name}`}
                 onClick={() => onChange('tags', formData.tags.filter(value => value !== id))}
                 className="hover:text-[#1C2928] focus-visible:outline-none text-xs ml-0.5"
               >
@@ -37,7 +37,7 @@ export function TagsSection({ formData, tags, errors, onChange, disabled }: Prop
             </span>
           );
         })}
-        {!formData.tags.length ? <span className="text-xs text-[#5B6E69] italic">No tags selected.</span> : null}
+        {!formData.tags.length ? <span className="text-xs text-[#5B6E69] italic">Chưa chọn thẻ nào.</span> : null}
       </div>
 
       <div className="relative mt-3">
@@ -55,7 +55,7 @@ export function TagsSection({ formData, tags, errors, onChange, disabled }: Prop
           }}
           className="w-full h-11 pl-9 pr-8 rounded-xl bg-[#F7F5EF] text-[#1C2928] text-xs sm:text-sm border border-[#DCE2DD] focus:border-[#174B4A] focus:ring-2 focus:ring-[#174B4A]/20 outline-none appearance-none"
         >
-          <option value="">Search catalogue tags...</option>
+          <option value="">Tìm thẻ trong danh mục...</option>
           {tags.filter(tag => !formData.tags.includes(tag.id)).map(tag => (
             <option value={tag.id} key={tag.id}>{tag.name}</option>
           ))}
@@ -65,7 +65,7 @@ export function TagsSection({ formData, tags, errors, onChange, disabled }: Prop
         </div>
       </div>
       <p id="poi-tags-help" className="text-[10px] text-[#5B6E69] mt-2">
-        Inline tag creation is restricted to Taxonomy Administrators.
+        Chỉ quản trị viên phân loại mới có thể tạo thẻ trực tiếp.
       </p>
       {errors.tags ? <p className="text-xs text-red-600 mt-1">{errors.tags}</p> : null}
     </section>

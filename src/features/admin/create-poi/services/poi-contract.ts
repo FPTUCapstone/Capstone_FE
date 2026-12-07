@@ -18,12 +18,13 @@ export function isCommercialPoiCategory(name?: string): boolean {
 
 export const acceptablePoiPhotos = 'image/jpeg,image/png,image/webp';
 export const maxPoiPhotoBatchBytes = 4 * 1024 * 1024;
+const weekdayNames = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
-export function validatePoiPhotos(photos: File[]): string | null {
-  return photos.length > 4 || photos.some((photo) =>
+export function validatePoiPhotos(photos: File[], maxCount = 4): string | null {
+  return photos.length > maxCount || photos.some((photo) =>
     !acceptablePoiPhotos.split(',').includes(photo.type) || photo.size === 0) ||
     photos.reduce((total, photo) => total + photo.size, 0) > maxPoiPhotoBatchBytes
-    ? 'Upload up to four JPG, PNG or WebP images, 4 MB combined.'
+    ? `Tải lên tối đa ${maxCount} ảnh JPG, PNG hoặc WebP, tổng dung lượng không quá 4 MB.`
     : null;
 }
 
@@ -34,7 +35,7 @@ export function validateCommercialReference(price: string, source: string): stri
   try { url = new URL(source.trim()); } catch { /* invalid input */ }
   return !price.trim() || !Number.isSafeInteger(amount) || amount < 0 || amount > 9_999_999_999 ||
     source.trim().length > 500 || !url || !['https:', 'http:'].includes(url.protocol)
-    ? 'Enter a whole VND reference price and a valid HTTP(S) source URL.'
+    ? 'Nhập giá tham khảo bằng VND (số nguyên) và URL nguồn hợp lệ dùng HTTP(S).'
     : null;
 }
 
@@ -44,23 +45,23 @@ export function createEmptyPoiForm(): PoiFormData {
 
 export function validatePoiForm(data: PoiFormData): ValidationErrors {
   const errors: ValidationErrors = {};
-  if (!data.name.trim() || data.name.trim().length > 200) errors.name = 'Enter a name of 1–200 characters.';
-  if (!isPositiveInt32(Number(data.category_id))) errors.category_id = 'Select a POI category.';
-  if (data.address.trim().length > 400) errors.address = 'Address must be at most 400 characters.';
-  if (data.description.trim().length > 2000) errors.description = 'Description must be at most 2,000 characters.';
+  if (!data.name.trim() || data.name.trim().length > 200) errors.name = 'Nhập tên có độ dài từ 1 đến 200 ký tự.';
+  if (!isPositiveInt32(Number(data.category_id))) errors.category_id = 'Chọn danh mục địa điểm.';
+  if (data.address.trim().length > 400) errors.address = 'Địa chỉ không được vượt quá 400 ký tự.';
+  if (data.description.trim().length > 2000) errors.description = 'Mô tả không được vượt quá 2.000 ký tự.';
   for (const [field, limit] of [['latitude', 90], ['longitude', 180]] as const) {
     if (isBlank(data[field]) || !Number.isFinite(Number(data[field])) || Math.abs(Number(data[field])) > limit) {
-      errors[field] = `Enter a coordinate between -${limit} and ${limit}.`;
+      errors[field] = `Nhập tọa độ trong khoảng từ -${limit} đến ${limit}.`;
     }
   }
-  if (!isBlank(data.avg_visit_duration_minutes) && !isPositiveInt32(Number(data.avg_visit_duration_minutes))) errors.avg_visit_duration_minutes = 'Enter a whole number from 1 to 2,147,483,647 minutes, or leave blank for 60 minutes.';
-  if (!['Indoor', 'Outdoor', 'Mixed'].includes(data.environment_setting)) errors.environment_setting = 'Select Indoor, Outdoor or Mixed.';
-  if (data.tags.some(id => !isPositiveInt32(id)) || new Set(data.tags).size !== data.tags.length) errors.tags = 'Select distinct tags from the catalogue.';
-  if (new Set(data.operating_schedule.map(h => h.day_of_week)).size !== data.operating_schedule.length) errors.operating_schedule = 'Only one schedule entry is allowed per day.';
+  if (!isBlank(data.avg_visit_duration_minutes) && !isPositiveInt32(Number(data.avg_visit_duration_minutes))) errors.avg_visit_duration_minutes = 'Nhập số nguyên từ 1 đến 2.147.483.647 phút hoặc để trống để dùng 60 phút.';
+  if (!['Indoor', 'Outdoor', 'Mixed'].includes(data.environment_setting)) errors.environment_setting = 'Chọn Trong nhà, Ngoài trời hoặc Kết hợp.';
+  if (data.tags.some(id => !isPositiveInt32(id)) || new Set(data.tags).size !== data.tags.length) errors.tags = 'Chọn các thẻ khác nhau từ danh mục.';
+  if (new Set(data.operating_schedule.map(h => h.day_of_week)).size !== data.operating_schedule.length) errors.operating_schedule = 'Mỗi ngày chỉ được có một khung giờ hoạt động.';
   for (const day of data.operating_schedule) {
     const key = `operating_schedule.${day.day_of_week}`;
-    if (!Number.isInteger(day.day_of_week) || day.day_of_week < 0 || day.day_of_week > 6) errors[key] = 'Select a valid day of the week.';
-    else if (day.is_open && (!validTime(day.open_time) || !validTime(day.close_time) || timeOnly(day.open_time) >= timeOnly(day.close_time))) errors[key] = `${day.day_name}: opening time must be earlier than closing time on the same day.`;
+    if (!Number.isInteger(day.day_of_week) || day.day_of_week < 0 || day.day_of_week > 6) errors[key] = 'Chọn ngày hợp lệ trong tuần.';
+    else if (day.is_open && (!validTime(day.open_time) || !validTime(day.close_time) || timeOnly(day.open_time) >= timeOnly(day.close_time))) errors[key] = `${weekdayNames[day.day_of_week]}: giờ mở cửa phải sớm hơn giờ đóng cửa trong cùng ngày.`;
   }
   return errors;
 }

@@ -28,7 +28,7 @@ describe('AdminLogoutButton', () => {
       .mockResolvedValue(new Response(null, { status: 204 }));
 
     render(<AdminLogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out of administration' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất khỏi khu vực quản trị' }));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: /Log out|Đăng xuất/i }),
     );
@@ -49,7 +49,7 @@ describe('AdminLogoutButton', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(() => pendingLogout);
 
     render(<AdminLogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out of administration' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất khỏi khu vực quản trị' }));
 
     const confirm = within(screen.getByRole('dialog')).getByRole('button', {
       name: /Log out|Đăng xuất/i,
@@ -72,7 +72,7 @@ describe('AdminLogoutButton', () => {
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
 
     render(<AdminLogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out of administration' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất khỏi khu vực quản trị' }));
 
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /Log out|Đăng xuất/i }));
@@ -100,7 +100,7 @@ describe('AdminLogoutButton', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(error);
 
     render(<AdminLogoutButton />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out of administration' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất khỏi khu vực quản trị' }));
 
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /Log out|Đăng xuất/i }));

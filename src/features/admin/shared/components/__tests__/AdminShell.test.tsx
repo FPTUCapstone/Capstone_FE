@@ -16,17 +16,17 @@ import { AdminTopbar } from '../AdminTopbar';
 
 describe('Batch E1 — Administration Shell Components', () => {
   describe('AdminRoleBadge', () => {
-    it('renders Staff role badge with Sage styling and STAFF OPERATOR label', () => {
+    it('renders Staff role badge with Sage styling and Vietnamese role label', () => {
       render(<AdminRoleBadge role="Staff" />);
       const badge = screen.getByTestId('admin-role-badge');
-      expect(badge.textContent).toContain('STAFF OPERATOR');
+      expect(badge.textContent).toContain('NHÂN VIÊN');
       expect(badge.className).toContain('bg-[#E8F0EA]');
     });
 
-    it('renders Administrator role badge with Copper styling and ADMINISTRATOR label', () => {
+    it('renders Administrator role badge with Copper styling and Vietnamese role label', () => {
       render(<AdminRoleBadge role="Administrator" />);
       const badge = screen.getByTestId('admin-role-badge');
-      expect(badge.textContent).toContain('ADMINISTRATOR');
+      expect(badge.textContent).toContain('QUẢN TRỊ VIÊN');
       expect(badge.className).toContain('bg-[#F7EBE5]');
     });
   });
@@ -34,10 +34,24 @@ describe('Batch E1 — Administration Shell Components', () => {
   describe('AdminBreadcrumbs', () => {
     it('renders breadcrumbs trail mapping path segments', () => {
       render(<AdminBreadcrumbs role="Staff" />);
-      const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      const nav = screen.getByRole('navigation', { name: 'Đường dẫn' });
       expect(nav).toBeTruthy();
-      expect(screen.getByText('Tours')).toBeTruthy();
-      expect(screen.getByText('Moderation Queue')).toBeTruthy();
+      expect(screen.getByText('Tour')).toBeTruthy();
+      expect(screen.getByText('Hàng đợi kiểm duyệt')).toBeTruthy();
+    });
+
+    it.each([
+      ['/admin/catalogue/points-of-interest/new', 'Tạo mới'],
+      ['/admin/catalogue/points-of-interest/8/edit', 'Chỉnh sửa'],
+    ])('translates POI breadcrumbs for %s while preserving their route links', (path, currentLabel) => {
+      mockPathname = path;
+      render(<AdminBreadcrumbs role="Administrator" />);
+
+      expect(screen.getByText('Danh mục')).toBeTruthy();
+      expect(screen.getByText('Địa điểm tham quan')).toBeTruthy();
+      expect(screen.getByText(currentLabel)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Danh mục' }).getAttribute('href')).toBe('/admin/catalogue');
+      expect(screen.getByRole('link', { name: 'Địa điểm tham quan' }).getAttribute('href')).toBe('/admin/catalogue/points-of-interest');
     });
   });
 
@@ -53,11 +67,11 @@ describe('Batch E1 — Administration Shell Components', () => {
         />,
       );
 
-      expect(screen.getByRole('link', { name: /Staff Operations/i })).toBeTruthy();
-      expect(screen.getByRole('link', { name: /Operator Applications/i })).toBeTruthy();
-      expect(screen.getByRole('link', { name: /Tour Moderation/i })).toBeTruthy();
-      expect(screen.getByRole('link', { name: /Commission Reconciliation/i })).toBeTruthy();
-      expect(screen.getByRole('link', { name: /Create POI/i })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Vận hành nhân viên/i })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Hồ sơ nhà điều hành/i })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Kiểm duyệt tour/i })).toBeTruthy();
+      expect(screen.getAllByRole('link', { name: /Đối soát hoa hồng/i })).toHaveLength(2);
+      expect(screen.getByRole('link', { name: /Tạo địa điểm/i })).toBeTruthy();
     });
 
     it('renders governance menu items for Administrator', () => {
@@ -71,12 +85,12 @@ describe('Batch E1 — Administration Shell Components', () => {
         />,
       );
 
-      expect(screen.getByRole('link', { name: /Control Center/i })).toBeTruthy();
-      expect(screen.getByRole('link', { name: /User Governance/i })).toBeTruthy();
-      expect(screen.getByRole('link', { name: /Statistical Reports/i })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Trung tâm điều khiển/i })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Quản trị người dùng/i })).toBeTruthy();
+      expect(screen.getByRole('link', { name: /Báo cáo thống kê/i })).toBeTruthy();
       expect(screen.queryByRole('link', { name: /Algorithm Config/i })).toBeNull();
-      expect(screen.queryByRole('link', { name: /Staff Workspace/i })).toBeNull();
-      expect(screen.getByRole('link', { name: /Audit Logs/i })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: /Không gian nhân viên/i })).toBeNull();
+      expect(screen.getByRole('link', { name: /Nhật ký kiểm tra/i })).toBeTruthy();
     });
 
     it('triggers toggle collapse callback when toggle button is clicked', () => {
@@ -91,7 +105,7 @@ describe('Batch E1 — Administration Shell Components', () => {
         />,
       );
 
-      const collapseBtn = screen.getByRole('button', { name: /Collapse sidebar/i });
+      const collapseBtn = screen.getByRole('button', { name: /Thu gọn thanh bên/i });
       fireEvent.click(collapseBtn);
       expect(toggleMock).toHaveBeenCalled();
     });
@@ -108,8 +122,8 @@ describe('Batch E1 — Administration Shell Components', () => {
         />,
       );
 
-      const createPoiLink = screen.getByRole('link', { name: /Create POI/i });
-      const poiCatalogLink = screen.getByRole('link', { name: /POI Catalog/i });
+      const createPoiLink = screen.getByRole('link', { name: /Tạo địa điểm/i });
+      const poiCatalogLink = screen.getByRole('link', { name: /Danh mục địa điểm/i });
 
       expect(createPoiLink.className).toContain('bg-[#174B4A]');
       expect(poiCatalogLink.className).not.toContain('bg-[#174B4A]');
@@ -127,10 +141,10 @@ describe('Batch E1 — Administration Shell Components', () => {
         />,
       );
 
-      const brandLink = screen.getByRole('link', { name: 'TripMate Administration Home' });
+      const brandLink = screen.getByRole('link', { name: 'Trang chủ quản trị TripMate' });
       expect(brandLink.textContent).toContain('TripMate');
-      expect(brandLink.textContent).toContain('Admin');
-      expect(screen.queryByText('TripMate Admin')).toBeNull();
+      expect(brandLink.textContent).toContain('Quản trị');
+      expect(screen.queryByText('Quản trị TripMate')).toBeNull();
       expect(brandLink.parentElement?.className).toContain('h-16');
 
       rerender(
@@ -143,10 +157,10 @@ describe('Batch E1 — Administration Shell Components', () => {
         />,
       );
 
-      const collapsedBrandLink = screen.getByRole('link', { name: 'TripMate Administration Home' });
+      const collapsedBrandLink = screen.getByRole('link', { name: 'Trang chủ quản trị TripMate' });
       expect(collapsedBrandLink.querySelector('svg')).not.toBeNull();
       expect(screen.queryByText('TripMate')).toBeNull();
-      expect(screen.queryByText('Admin')).toBeNull();
+      expect(screen.queryByText('Quản trị')).toBeNull();
     });
 
     it('integrates mobile close button cleanly inside mobile drawer header', () => {
@@ -161,7 +175,7 @@ describe('Batch E1 — Administration Shell Components', () => {
         />,
       );
 
-      const closeButtons = screen.getAllByRole('button', { name: 'Close navigation drawer' });
+      const closeButtons = screen.getAllByRole('button', { name: 'Đóng ngăn điều hướng' });
       expect(closeButtons).toHaveLength(1);
       fireEvent.click(closeButtons[0]);
       expect(closeMobileMock).toHaveBeenCalledTimes(1);
@@ -173,11 +187,11 @@ describe('Batch E1 — Administration Shell Components', () => {
       const openMobileMock = vi.fn();
       render(<AdminTopbar role="Staff" onOpenMobileSidebar={openMobileMock} />);
 
-      expect(screen.getByRole('button', { name: /Open navigation drawer/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Mở ngăn điều hướng/i })).toBeTruthy();
       expect(screen.getByTestId('admin-role-badge')).toBeTruthy();
-      expect(screen.getByTitle('Account Security & Password')).toBeTruthy();
+      expect(screen.getByTitle('Bảo mật tài khoản & mật khẩu')).toBeTruthy();
 
-      fireEvent.click(screen.getByRole('button', { name: /Open navigation drawer/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Mở ngăn điều hướng/i }));
       expect(openMobileMock).toHaveBeenCalled();
     });
   });
@@ -192,7 +206,7 @@ describe('Batch E1 — Administration Shell Components', () => {
 
       expect(screen.getByTestId('test-child-content')).toBeTruthy();
       expect(screen.getByRole('main')).toBeTruthy();
-      expect(screen.getByRole('complementary', { name: 'Administration Sidebar' })).toBeTruthy();
+      expect(screen.getByRole('complementary', { name: 'Thanh bên quản trị' })).toBeTruthy();
     });
   });
 });
