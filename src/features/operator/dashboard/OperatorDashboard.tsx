@@ -63,6 +63,7 @@ export function OperatorDashboard() {
               ['Kết nối payOS', 'Thiết lập kênh nhận thanh toán của doanh nghiệp trước khi gửi tour xét duyệt.', '/partner/payment-settings', 'account_balance'],
               ['Hoa hồng & Thanh toán', 'Xem đối soát tháng và thanh toán hoa hồng cho TripMate.', '/partner/commission-statements', 'payments'],
               ['Gói tour', 'Quản lý danh sách tour, trạng thái xét duyệt và lịch khởi hành.', '/partner/tours', 'tour'],
+              ['Nhóm tour & Tin nhắn', 'Nhắn tin với khách hàng và quản lý các nhóm tour theo đợt khởi hành.', '/partner/messages', 'groups'],
               ['Mã ưu đãi', 'Tạo và quản lý ưu đãi dành cho khách hàng.', '/partner/coupons', 'confirmation_number'],
               ['Hồ sơ doanh nghiệp', 'Cập nhật thông tin hiển thị của doanh nghiệp.', '/partner/profile', 'domain'],
             ].map(([title, desc, href, icon]) => (
