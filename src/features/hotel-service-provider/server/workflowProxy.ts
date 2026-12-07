@@ -8,7 +8,7 @@ import { BANK_TRANSFER_REFERENCE_MAX_LENGTH } from '../types';
 const PROVIDER_PATH = '/api/v1/provider/service-booking-requests';
 const PROVIDER_STATEMENTS_PATH = '/api/v1/provider/commission-statements';
 const STAFF_RECONCILIATION_PATH = '/api/v1/admin/commercial-settlements/reconciliation';
-const SAFE_CODES = new Set(['MSG01', 'MSG05', 'MSG34', 'MSG123', 'MSG126', 'MSG127', 'MSG133', 'MSG143', 'MSG172', 'MSG202', 'MSG207', 'MSG208', 'MSG209', 'MSG210', 'auth.password_change_required', 'MSG_PHONE_DUP', 'ServiceProviderRequest.Forbidden', 'ServiceProviderRequest.NotFound', 'ServiceProviderRequest.InvalidInput', 'ServiceProviderRequest.InvalidState', 'ServiceProviderRequest.VersionConflict', 'ServiceProviderRequest.IdempotencyMismatch', 'CommissionStatement.Forbidden', 'CommissionStatement.NotFound', 'CommissionStatement.InvalidInput', 'CommissionStatement.InvalidState', 'CommissionStatement.MissingBankReference', 'CommissionStatement.AlreadyPaid', 'CommissionStatement.SystemError']);
+const SAFE_CODES = new Set(['MSG01', 'MSG05', 'MSG34', 'MSG123', 'MSG126', 'MSG127', 'MSG133', 'MSG143', 'MSG172', 'MSG202', 'MSG207', 'MSG208', 'MSG209', 'MSG210', 'auth.password_change_required', 'MSG_PHONE_DUP', 'ServiceProviderRequest.Forbidden', 'ServiceProviderRequest.NotFound', 'ServiceProviderRequest.InvalidInput', 'ServiceProviderRequest.InvalidState', 'ServiceProviderRequest.VersionConflict', 'ServiceProviderRequest.IdempotencyMismatch', 'CommissionStatement.Forbidden', 'CommissionStatement.NotFound', 'CommissionStatement.InvalidInput', 'CommissionStatement.InvalidState', 'CommissionStatement.MissingBankReference', 'CommissionStatement.AlreadyPaid', 'CommissionStatement.SystemError', 'ProviderService.Forbidden', 'ProviderService.NotFound', 'ProviderService.InvalidInput', 'ProviderService.CategoryNotSupported', 'ProviderService.InvalidPhoto', 'ProviderService.PhotoStorageUnavailable']);
 const QUERY_KEYS = ['status', 'requestedDateFrom', 'requestedDateTo', 'keyword', 'pageNumber', 'pageSize'];
 const STATEMENT_QUERY_KEYS = ['status', 'period', 'keyword', 'pageNumber', 'pageSize'];
 const RECONCILIATION_QUERY_KEYS = ['providerId', 'status', 'period', 'keyword', 'pageNumber', 'pageSize'];
@@ -23,7 +23,14 @@ function json(body: unknown, status = 200): Response {
 function failure(status: number, body?: unknown): Response {
   const source = body && typeof body === 'object' ? body as Record<string, unknown> : {};
   const code = typeof source.errorCode === 'string' && SAFE_CODES.has(source.errorCode) ? source.errorCode : 'MSG127';
-  return json({ errorCode: status === 401 || status === 403 ? 'MSG126' : code }, status);
+  const title = typeof source.title === 'string' && source.title.trim() && status < 500 ? source.title.trim() : undefined;
+  return json(
+    {
+      errorCode: status === 401 || status === 403 ? 'MSG126' : code,
+      ...(title ? { title } : {}),
+    },
+    status
+  );
 }
 
 export async function providerServerContext() {
@@ -122,6 +129,113 @@ export async function proxyProviderAvailability(request: Request, serviceId?: st
   }
 }
 
+export async function proxyProviderProfile(request: Request): Promise<Response> {
+  if (request.method !== 'GET') return failure(405);
+  try {
+    const session = await providerServerContext();
+    if (!session) return failure(401);
+    if (session.role !== 'ServiceProvider' || session.mustChangePassword) return failure(403);
+    const response = await fetchBackend('/api/v1/provider/profile', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${session.token}` },
+      signal: request.signal,
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) return failure(response.status, result);
+    return json(result, response.status);
+  } catch {
+    return failure(503);
+  }
+}
+
+export async function proxyProviderManagedServices(
+  request: Request,
+  serviceId?: string,
+  listManaged = false
+): Promise<Response> {
+  if (serviceId !== undefined && !/^[1-9]\d{0,18}$/.test(serviceId)) return failure(400);
+  const method = request.method;
+  const expected = listManaged ? 'GET' : serviceId ? 'PUT' : 'POST';
+  if (method !== expected) return failure(405);
+  if (method !== 'GET' && !isSameOriginRequest(request)) return failure(403);
+  try {
+    const session = await providerServerContext();
+    if (!session) return failure(401);
+    if (session.role !== 'ServiceProvider' || session.mustChangePassword) return failure(403);
+
+    const headers: Record<string, string> = { Authorization: `Bearer ${session.token}` };
+    const base = '/api/v1/provider/commercial-services';
+    const path = listManaged ? `${base}/manage` : serviceId ? `${base}/${serviceId}` : base;
+    let body: string | undefined;
+
+    if (method !== 'GET') {
+      const input = await readBody(request);
+      if (input instanceof Response) return input;
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(input);
+    }
+
+    const response = await fetchBackend(path, {
+      method,
+      headers,
+      body,
+      signal: request.signal,
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) return failure(response.status, result);
+    return json(result, response.status);
+  } catch {
+    return failure(503);
+  }
+}
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+export async function proxyProviderServiceCoverImage(request: Request, serviceId: string): Promise<Response> {
+  if (!/^[1-9]\d{0,18}$/.test(serviceId)) return failure(400);
+  if (request.method !== 'POST') return failure(405);
+  if (!isSameOriginRequest(request)) return failure(403);
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data')) {
+    return failure(415, {
+      errorCode: 'ProviderService.InvalidPhoto',
+      title: 'Định dạng yêu cầu tải ảnh không hợp lệ.',
+    });
+  }
+  try {
+    const session = await providerServerContext();
+    if (!session) return failure(401);
+    if (session.role !== 'ServiceProvider' || session.mustChangePassword) return failure(403);
+
+    const incomingForm = await request.formData();
+    const file = incomingForm.get('file');
+    if (
+      !(file instanceof File) ||
+      file.size <= 0 ||
+      file.size > 5 * 1024 * 1024 ||
+      (file.type && !ALLOWED_IMAGE_MIME_TYPES.has(file.type.toLowerCase()))
+    ) {
+      return failure(400, {
+        errorCode: 'ProviderService.InvalidPhoto',
+        title: 'Vui lòng tải ảnh JPG, PNG hoặc WebP dung lượng tối đa 5 MB.',
+      });
+    }
+
+    const outbound = new FormData();
+    outbound.append('file', file, file.name);
+    const response = await fetchBackend(`/api/v1/provider/commercial-services/${serviceId}/cover-image`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.token}` },
+      body: outbound,
+      signal: request.signal,
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) return failure(response.status, result);
+    return json(result, response.status);
+  } catch {
+    return failure(503);
+  }
+}
+
 export async function proxyProviderWorkflow(request: Request, id?: string, operation?: 'decision' | 'outcome'): Promise<Response> {
   if (id !== undefined && !/^[1-9]\d{0,18}$/.test(id)) return failure(400);
   if (request.method !== (operation ? 'POST' : 'GET')) return failure(405);
@@ -182,7 +296,20 @@ export async function proxyProvisionAccount(request: Request, kind: 'staff' | 'p
       if (kind === 'provider' && (typeof businessName !== 'string' || !businessName.trim() || !['Hotel', 'VehicleRental', 'Restaurant'].includes(category as string) || !Array.isArray(linkedPoiIds) || !linkedPoiIds.length || !linkedPoiIds.every(id => Number.isSafeInteger(id) && id > 0))) return failure(400, { errorCode: 'MSG34' });
       payload = JSON.stringify({ fullName, email, phoneNumber, ...(kind === 'provider' ? { businessName, category: category === 'VehicleRental' ? 'Vehicle Rental' : category, linkedPoiIds } : {}) });
     }
-    const path = kind === 'staff' ? '/api/v1/admin/staff-accounts' : `/api/v1/admin/service-provider-accounts${kind === 'pois' ? '/available-pois' : ''}`;
+    let path = kind === 'staff' ? '/api/v1/admin/staff-accounts' : `/api/v1/admin/service-provider-accounts${kind === 'pois' ? '/available-pois' : ''}`;
+    if (kind === 'pois') {
+      const rawCategory = new URL(request.url).searchParams.get('category');
+      if (rawCategory) {
+        const mapped =
+          rawCategory === 'VehicleRental' || rawCategory === 'Vehicle Rental' || rawCategory === 'Vehicle'
+            ? 'Vehicle Rental'
+            : rawCategory === 'Hotel' || rawCategory === 'Restaurant'
+            ? rawCategory
+            : null;
+        if (!mapped) return failure(400, { errorCode: 'MSG143' });
+        path += `?category=${encodeURIComponent(mapped)}`;
+      }
+    }
     const response = await fetchBackend(path, {
       method: request.method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: payload, signal: request.signal,
     });

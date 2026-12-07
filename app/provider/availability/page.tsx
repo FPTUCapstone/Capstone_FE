@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useProviderLocale } from '@/features/hotel-service-provider/components/common/ProviderLocaleContext';
+import { ROUTES } from '@/lib/routes';
 
 type Service = { id: number; name: string };
 type Slot = { startsAt: string; quantity: number; remainingQuantity: number };
@@ -109,7 +111,12 @@ export default function ProviderAvailabilityPage() {
         if (!controller.signal.aborted) {
           setServices(items);
           setReading(items.length > 0);
-          setSelected(items[0] ? String(items[0].id) : '');
+          const requestedId =
+            typeof window !== 'undefined'
+              ? new URLSearchParams(window.location.search).get('serviceId')
+              : null;
+          const matched = requestedId ? items.find((item) => String(item.id) === requestedId) : null;
+          setSelected(matched ? String(matched.id) : items[0] ? String(items[0].id) : '');
         }
       })
       .catch((failure: Error) => {
@@ -385,12 +392,23 @@ export default function ProviderAvailabilityPage() {
       )}
 
       {services?.length === 0 && (
-        <div className="rounded-2xl border border-[#DCE2DD] bg-white p-14 text-center shadow-xs">
-          <span className="material-symbols-outlined mx-auto mb-2 block text-[36px] text-[#8E9E9B]">
+        <div className="rounded-2xl border border-[#DCE2DD] bg-white p-14 text-center shadow-xs space-y-3">
+          <span className="material-symbols-outlined mx-auto block text-[36px] text-[#8E9E9B]">
             event_busy
           </span>
           <h2 className="text-sm font-bold text-[#1C2928]">{ui.noServicesTitle}</h2>
-          <p className="mt-1 text-xs text-[#5B6E69]">{ui.noServicesBody}</p>
+          <p className="text-xs text-[#5B6E69]">{ui.noServicesBody}</p>
+          <div className="pt-1">
+            <Link
+              href={ROUTES.provider.services}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                add_business
+              </span>
+              {isVi ? 'Tạo dịch vụ đầu tiên' : 'Create your first service'}
+            </Link>
+          </div>
         </div>
       )}
 

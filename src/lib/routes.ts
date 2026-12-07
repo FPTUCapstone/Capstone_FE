@@ -51,6 +51,8 @@ export const ROUTES = {
   },
   provider: {
     dashboard: '/provider/bookings',
+    stays: '/provider/stays',
+    services: '/provider/services',
     bookings: '/provider/bookings',
     bookingDetail: (id: string | number) => `/provider/bookings/${encodeURIComponent(id)}`,
     availability: '/provider/availability',

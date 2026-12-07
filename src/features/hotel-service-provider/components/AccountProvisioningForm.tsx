@@ -32,7 +32,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
   useEffect(() => {
     if (!provider) return;
     let active = true;
-    StaffProviderService.fetchCommercialPois()
+    StaffProviderService.fetchCommercialPois(category)
       .then((items) => {
         if (active) {
           setPois(items);
@@ -45,7 +45,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
     return () => {
       active = false;
     };
-  }, [provider, poiRetry]);
+  }, [provider, category, poiRetry]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -359,7 +359,11 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                       Service Category
                       <select
                         value={category}
-                        onChange={(event) => setCategory(event.target.value as ServiceCategory)}
+                        onChange={(event) => {
+                          setCategory(event.target.value as ServiceCategory);
+                          setSelectedIds([]);
+                          setPoiState('loading');
+                        }}
                         className={INPUT}
                       >
                         <option value="Hotel">Hotel</option>
