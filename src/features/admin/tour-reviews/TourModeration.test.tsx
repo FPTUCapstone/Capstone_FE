@@ -278,7 +278,7 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
     render(<TourReview id={FIRST_TOUR.id} />);
     fireEvent.click(screen.getByRole('button', { name: tourModerationEn.decision.rejectButton }));
 
-    const reasonDialog = screen.getByRole('dialog', { name: 'Reject tour post' });
+    const reasonDialog = screen.getByRole('dialog', { name: 'Từ chối tour' });
     const descriptionId = reasonDialog.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(descriptionId)?.textContent).toBe(
       'Provide a reason for this simulated rejection. No message will be sent to the operator.',
@@ -286,27 +286,27 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
     expect(within(reasonDialog).getByText('Required. This reason is recorded for this demo only.')).toBeTruthy();
     expect(document.body.textContent).not.toContain('The operator will see this reason');
 
-    const reason = within(reasonDialog).getByLabelText('Detailed reason / revision notes');
+    const reason = within(reasonDialog).getByLabelText('Lý do chi tiết hoặc nội dung cần sửa');
     expect(reason.getAttribute('aria-describedby')).toBe('reject-tour-reason-hint');
     expect(document.getElementById('reject-tour-reason-hint')?.textContent).toBe(
       'Required. This reason is recorded for this demo only.',
     );
 
     fireEvent.change(reason, { target: { value: '   ' } });
-    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Confirm Rejection' }));
-    expect(within(reasonDialog).getByRole('alert').textContent).toBe('This field is required.');
+    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Xác nhận từ chối' }));
+    expect(within(reasonDialog).getByRole('alert').textContent).toBe('Trường này là bắt buộc.');
     expect(reason.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.queryByRole('dialog', { name: 'Reject this tour post?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Từ chối tour này?' })).toBeNull();
 
     fireEvent.change(reason, { target: { value: 'Itinerary timing is not feasible.' } });
-    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Confirm Rejection' }));
+    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Xác nhận từ chối' }));
 
-    const confirmDialog = screen.getByRole('dialog', { name: 'Reject this tour post?' });
+    const confirmDialog = screen.getByRole('dialog', { name: 'Từ chối tour này?' });
     expect(confirmDialog.getAttribute('aria-modal')).toBe('true');
     expect(confirmDialog.textContent).toContain(
       'In Demo mode the rejection is simulated in this browser only. Nothing is stored and the operator is not notified.',
     );
-    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Reject tour post' }));
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Từ chối tour' }));
 
     const result = screen.getByRole('status');
     expect(result.textContent).toContain(
@@ -320,7 +320,7 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
   it('discards the demo rejection reason when the dialog is closed with Escape', () => {
     render(<TourReview id={FIRST_TOUR.id} />);
     fireEvent.click(screen.getByRole('button', { name: tourModerationEn.decision.rejectButton }));
-    fireEvent.change(screen.getByLabelText('Detailed reason / revision notes'), {
+    fireEvent.change(screen.getByLabelText('Lý do chi tiết hoặc nội dung cần sửa'), {
       target: { value: 'Missing images.' },
     });
     fireEvent.keyDown(document, { key: 'Escape' });
