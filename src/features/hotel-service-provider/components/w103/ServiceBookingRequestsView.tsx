@@ -650,7 +650,7 @@ export function ServiceBookingRequestsView() {
             </span>
             <h3 className="mb-1 text-sm font-bold text-[#1C2928]">{res.w103.emptyTitle}</h3>
             <p className="mx-auto max-w-sm text-[#5B6E69]">{res.w103.emptySubtitle}</p>
-            {hasActiveFilters && (
+            {hasActiveFilters ? (
               <button
                 type="button"
                 onClick={handleReset}
@@ -658,6 +658,27 @@ export function ServiceBookingRequestsView() {
               >
                 {ui.resetFiltersLabel}
               </button>
+            ) : (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <Link
+                  href={ROUTES.provider.services}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    storefront
+                  </span>
+                  <span>{isVi ? 'Tạo / Chỉnh sửa dịch vụ & ảnh' : 'Manage Services & Photos'}</span>
+                </Link>
+                <Link
+                  href={ROUTES.provider.availability}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    calendar_month
+                  </span>
+                  <span>{isVi ? 'Mở lịch dịch vụ' : 'Publish Availability'}</span>
+                </Link>
+              </div>
             )}
           </div>
         ) : (

@@ -12,8 +12,9 @@ async function create(path: string, payload: CreateStaffPayload) {
 }
 
 export const StaffProviderService = {
-  async fetchCommercialPois(): Promise<CommercialPoiItem[]> {
-    const data = await workflowRequest('/api/admin/service-provider-accounts/available-pois');
+  async fetchCommercialPois(category?: string): Promise<CommercialPoiItem[]> {
+    const query = category ? `?category=${encodeURIComponent(category)}` : '';
+    const data = await workflowRequest(`/api/admin/service-provider-accounts/available-pois${query}`);
     if (!Array.isArray(data)) throw new WorkflowError();
     return data.map(value => {
       const poi = record(value);

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { errorText } from '@/lib/vietnameseText';
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   countStayNights,
   formatStayDate,
@@ -56,11 +56,61 @@ function OperatorStatusBadge({ status }: { status: StayInquiry['status'] }) {
   );
 }
 
-function ListingEditor({ facility }: { facility: StayFacility }) {
+function ListingEditor({
+  facility,
+  onUpdated,
+}: {
+  facility: StayFacility;
+  onUpdated?: (updated: StayFacility) => void;
+}) {
   const [published, setPublished] = useState(facility.published);
   const [accepting, setAccepting] = useState(facility.acceptingRequests);
+  const [imageUrl, setImageUrl] = useState<string | null>(facility.imageUrl ?? null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setFeedback({ ok: false, text: 'Ảnh vượt quá 5 MB. Vui lòng chọn ảnh nhỏ hơn.' });
+      event.target.value = '';
+      return;
+    }
+    setUploadingPhoto(true);
+    setFeedback(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file, file.name);
+      const response = await fetch(`/api/provider/stays/listings/${facility.poiId}/photo`, {
+        method: 'POST',
+        body: formData,
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message =
+          payload && typeof payload === 'object' && typeof payload.title === 'string' && payload.title.trim()
+            ? payload.title.trim()
+            : 'Không thể tải ảnh lên lúc này. Vui lòng thử lại.';
+        throw new Error(message);
+      }
+      if (payload && typeof payload === 'object' && typeof payload.poiId === 'number') {
+        const updated = payload as StayFacility;
+        setImageUrl(updated.imageUrl ?? null);
+        onUpdated?.(updated);
+      } else if (payload && typeof payload.imageUrl === 'string') {
+        setImageUrl(payload.imageUrl);
+        onUpdated?.({ ...facility, published, acceptingRequests: accepting, imageUrl: payload.imageUrl });
+      }
+      setFeedback({ ok: true, text: 'Đã cập nhật ảnh đại diện cho cơ sở lưu trú.' });
+    } catch (reason) {
+      setFeedback({ ok: false, text: errorText(reason, 'Không tải được ảnh. Vui lòng thử lại.') });
+    } finally {
+      setUploadingPhoto(false);
+      event.target.value = '';
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,7 +118,7 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
     setBusy(true);
     setFeedback(null);
     try {
-      await stayRequest<StayFacility>(`/api/provider/stays/listings/${facility.poiId}`, {
+      const updated = await stayRequest<StayFacility>(`/api/provider/stays/listings/${facility.poiId}`, {
         method: 'PUT',
         body: JSON.stringify({
           description: values.get('description'),
@@ -76,6 +126,12 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
           acceptingRequests: values.has('acceptingRequests'),
         }),
       });
+      setPublished(updated.published);
+      setAccepting(updated.acceptingRequests);
+      if (updated.imageUrl !== undefined) {
+        setImageUrl(updated.imageUrl ?? null);
+      }
+      onUpdated?.(updated);
       setFeedback({ ok: true, text: 'Đã lưu cập nhật bài cơ sở lưu trú.' });
     } catch (reason) {
       setFeedback({ ok: false, text: errorText(reason, 'Không lưu được thay đổi. Vui lòng thử lại.') });
@@ -121,6 +177,49 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
         </span>
       </div>
 
+      {/* Ảnh đại diện cơ sở lưu trú */}
+      <div className="space-y-2.5 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold text-[#1C2928]">Ảnh đại diện cơ sở lưu trú</p>
+            <p className="text-[11px] text-[#5B6E69]">
+              Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Ảnh hiển thị công khai trên trang Lưu trú cho du khách.
+            </p>
+          </div>
+          <label
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#174B4A] bg-white px-3 py-1.5 text-xs font-bold text-[#174B4A] transition hover:bg-[#E8F0EA] ${
+              uploadingPhoto || busy ? 'pointer-events-none opacity-50' : ''
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              upload
+            </span>
+            <span>{uploadingPhoto ? 'Đang tải ảnh…' : imageUrl ? 'Đổi ảnh đại diện' : 'Tải ảnh cơ sở'}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploadingPhoto || busy}
+              onChange={handlePhotoUpload}
+              className="sr-only"
+            />
+          </label>
+        </div>
+
+        {imageUrl ? (
+          <div className="h-44 w-full overflow-hidden rounded-xl border border-[#DCE2DD] bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imageUrl} alt={facility.name} className="h-full w-full object-cover" />
+          </div>
+        ) : (
+          <div className="flex h-28 flex-col items-center justify-center rounded-xl border border-dashed border-[#C2D6CC] bg-white text-xs text-[#5B6E69]">
+            <span className="material-symbols-outlined text-[26px] text-[#8E9E9B]" aria-hidden="true">
+              add_photo_alternate
+            </span>
+            <span className="mt-1">Chưa có ảnh hiển thị — tải ảnh để du khách dễ nhận diện cơ sở của bạn</span>
+          </div>
+        )}
+      </div>
+
       {/* Bật / Tắt công bố & nhận yêu cầu */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label
@@ -143,7 +242,11 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
               name="acceptingRequests"
               type="checkbox"
               checked={accepting}
-              onChange={(event) => setAccepting(event.target.checked)}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setAccepting(next);
+                if (next && !published) setPublished(true);
+              }}
               className="peer sr-only"
             />
             <span className="h-6 w-11 rounded-full bg-[#BFC9C3] transition-colors peer-checked:bg-[#174B4A] peer-focus-visible:ring-2 peer-focus-visible:ring-[#174B4A]/30" />
@@ -163,7 +266,11 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
               name="published"
               type="checkbox"
               checked={published}
-              onChange={(event) => setPublished(event.target.checked)}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setPublished(next);
+                if (!next && accepting) setAccepting(false);
+              }}
               className="peer sr-only"
             />
             <span className="h-6 w-11 rounded-full bg-[#BFC9C3] transition-colors peer-checked:bg-[#174B4A] peer-focus-visible:ring-2 peer-focus-visible:ring-[#174B4A]/30" />
@@ -199,8 +306,18 @@ function ListingEditor({ facility }: { facility: StayFacility }) {
         </div>
       )}
 
-      <div className="flex justify-end">
-        <button type="submit" className={BTN_PRIMARY} disabled={busy}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {published ? (
+          <Link href={`/stays/${facility.poiId}`} target="_blank" className={BTN_SECONDARY}>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              open_in_new
+            </span>
+            Xem trang công khai
+          </Link>
+        ) : (
+          <span />
+        )}
+        <button type="submit" className={BTN_PRIMARY} disabled={busy || uploadingPhoto}>
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
             save
           </span>
@@ -549,7 +666,11 @@ function ProviderStaysContent({ requestId }: { requestId?: number }) {
             </div>
           )}
           {listings.items?.map((facility) => (
-            <ListingEditor key={facility.poiId} facility={facility} />
+            <ListingEditor
+              key={facility.poiId}
+              facility={facility}
+              onUpdated={(updated) => listings.replace(updated)}
+            />
           ))}
           {listings.hasMore && (
             <div className="flex justify-center pt-2">

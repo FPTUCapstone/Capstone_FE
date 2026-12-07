@@ -16,6 +16,8 @@ export interface ProviderWorkspaceShellProps {
   children: ReactNode;
   userName?: string;
   userEmail?: string;
+  businessName?: string;
+  providerCategory?: string;
 }
 
 function useSafePathname(): string {
@@ -42,6 +44,8 @@ function ProviderWorkspaceShellInner({
   children,
   userName,
   userEmail,
+  businessName,
+  providerCategory,
 }: ProviderWorkspaceShellProps) {
   const router = nextNav.useRouter();
   const pathname = useSafePathname();
@@ -59,6 +63,7 @@ function ProviderWorkspaceShellInner({
         portalName: 'Cổng đối tác dịch vụ',
         providerTag: 'ĐỐI TÁC DỊCH VỤ',
         sectionOperations: 'Vận hành dịch vụ',
+        servicesLabel: 'Dịch vụ của tôi',
         bookingsLabel: 'Yêu cầu đặt dịch vụ',
         bookingDetailLabel: 'Chi tiết yêu cầu',
         availabilityLabel: 'Lịch dịch vụ',
@@ -83,6 +88,7 @@ function ProviderWorkspaceShellInner({
         portalName: 'Service Provider Portal',
         providerTag: 'Provider',
         sectionOperations: 'Service Operations',
+        servicesLabel: 'My Services',
         bookingsLabel: 'Booking Requests',
         bookingDetailLabel: 'Request Details',
         availabilityLabel: 'Service Availability',
@@ -104,20 +110,22 @@ function ProviderWorkspaceShellInner({
         langAria: 'Switch display language',
       };
 
-  const navItems = [
+  const allNavItems = [
     {
       href: '/provider/stays',
       label: locale === 'vi' ? 'Lưu trú' : 'Stays',
       icon: 'hotel',
       isActive: pathname.startsWith('/provider/stays'),
+      visible: !providerCategory || providerCategory === 'Hotel',
     },
     {
-      href: ROUTES.provider.bookings,
-      label: copy.bookingsLabel,
-      icon: 'inbox',
+      href: ROUTES.provider.services,
+      label: copy.servicesLabel,
+      icon: 'storefront',
       isActive:
-        pathname === ROUTES.provider.bookings ||
-        pathname.startsWith(`${ROUTES.provider.bookings}/`),
+        pathname === ROUTES.provider.services ||
+        pathname.startsWith(`${ROUTES.provider.services}/`),
+      visible: !providerCategory || providerCategory !== 'Hotel',
     },
     {
       href: ROUTES.provider.availability,
@@ -126,6 +134,16 @@ function ProviderWorkspaceShellInner({
       isActive:
         pathname === ROUTES.provider.availability ||
         pathname.startsWith(`${ROUTES.provider.availability}/`),
+      visible: !providerCategory || providerCategory !== 'Hotel',
+    },
+    {
+      href: ROUTES.provider.bookings,
+      label: copy.bookingsLabel,
+      icon: 'inbox',
+      isActive:
+        pathname === ROUTES.provider.bookings ||
+        pathname.startsWith(`${ROUTES.provider.bookings}/`),
+      visible: true,
     },
     {
       href: ROUTES.provider.statements,
@@ -134,8 +152,10 @@ function ProviderWorkspaceShellInner({
       isActive:
         pathname === ROUTES.provider.statements ||
         pathname.startsWith(`${ROUTES.provider.statements}/`),
+      visible: true,
     },
   ];
+  const navItems = allNavItems.filter((item) => item.visible);
 
   // Close mobile drawer on Escape
   useEffect(() => {
@@ -166,13 +186,30 @@ function ProviderWorkspaceShellInner({
   const initials = getInitials(userName, userEmail);
 
   const isStays = pathname.startsWith('/provider/stays');
+  const isServices = pathname.startsWith(ROUTES.provider.services);
   const isBookingDetail =
     pathname.startsWith(`${ROUTES.provider.bookings}/`) && pathname !== ROUTES.provider.bookings;
   const isAvailability = pathname.startsWith(ROUTES.provider.availability);
   const isStatements = pathname.startsWith(ROUTES.provider.statements);
   const staysLabel = isVi ? 'Lưu trú' : 'Stays';
-  const roleBadge = isStays ? 'ĐỐI TÁC LƯU TRÚ' : copy.providerTag;
-  const roleSubtitle = isStays ? 'Đối tác lưu trú' : copy.accountRole;
+  const categoryBadge =
+    providerCategory === 'Vehicle'
+      ? isVi ? 'ĐỐI TÁC THUÊ XE' : 'VEHICLE'
+      : providerCategory === 'Restaurant'
+      ? isVi ? 'ĐỐI TÁC NHÀ HÀNG' : 'RESTAURANT'
+      : providerCategory === 'Hotel' || isStays
+      ? isVi ? 'ĐỐI TÁC LƯU TRÚ' : 'STAYS'
+      : copy.providerTag;
+  const roleBadge = categoryBadge;
+  const roleSubtitle =
+    businessName ||
+    (providerCategory === 'Vehicle'
+      ? isVi ? 'Đối tác thuê xe' : 'Vehicle Provider'
+      : providerCategory === 'Restaurant'
+      ? isVi ? 'Đối tác nhà hàng' : 'Restaurant Provider'
+      : isStays
+      ? 'Đối tác lưu trú'
+      : copy.accountRole);
 
   const renderSidebar = (isMobile = false) => {
     const isCollapsedDesktop = collapsed && !isMobile;
@@ -368,6 +405,10 @@ function ProviderWorkspaceShellInner({
                 {isStays ? (
                   <li className="truncate font-bold text-[#1C2928]" aria-current="page">
                     {staysLabel}
+                  </li>
+                ) : isServices ? (
+                  <li className="truncate font-bold text-[#1C2928]" aria-current="page">
+                    {copy.servicesLabel}
                   </li>
                 ) : isAvailability ? (
                   <li className="truncate font-bold text-[#1C2928]" aria-current="page">

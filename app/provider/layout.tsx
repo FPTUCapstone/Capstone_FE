@@ -2,9 +2,29 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { fetchBackend } from '@/lib/server/backend';
 import { providerServerContext } from '@/features/hotel-service-provider/server/workflowProxy';
 import { ProviderWorkspaceShell } from '@/features/hotel-service-provider/components/ProviderWorkspaceShell';
 import { ROUTES } from '@/lib/routes';
+
+async function loadProviderProfile(token: string): Promise<{ businessName?: string; category?: string }> {
+  try {
+    const response = await fetchBackend('/api/v1/provider/profile', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    if (!response.ok) return {};
+    const data = await response.json().catch(() => null);
+    if (!data || typeof data !== 'object') return {};
+    return {
+      businessName: typeof data.businessName === 'string' && data.businessName.trim() ? data.businessName.trim() : undefined,
+      category: typeof data.category === 'string' && data.category.trim() ? data.category.trim() : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
 
 function ProviderAccessFallback({
   tone,
@@ -101,8 +121,14 @@ export default async function ProviderLayout({ children }: { children: ReactNode
     );
   }
   if (context.mustChangePassword) redirect('/first-password');
+  const profile = await loadProviderProfile(context.token);
   return (
-    <ProviderWorkspaceShell userName={context.fullName} userEmail={context.email}>
+    <ProviderWorkspaceShell
+      userName={context.fullName}
+      userEmail={context.email}
+      businessName={profile.businessName}
+      providerCategory={profile.category}
+    >
       {children}
     </ProviderWorkspaceShell>
   );
