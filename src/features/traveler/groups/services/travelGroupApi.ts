@@ -182,6 +182,24 @@ export interface GroupMessageApiDto {
 }
 
 let renewal: ReturnType<typeof webRefresh> | null = null;
+let bffBasePath: string | null = null;
+
+export function setChatBffBasePath(path: string | null): void {
+  bffBasePath = path ? path.replace(/\/+$/, '') : null;
+}
+
+export function getChatBffBasePath(): string | null {
+  return bffBasePath;
+}
+
+function resolveChatRequestUrl(url: string): string {
+  if (!bffBasePath) return url;
+  const apiBase = getApiBase();
+  if (url.startsWith(apiBase)) {
+    return `${bffBasePath}${url.slice(apiBase.length)}`;
+  }
+  return url;
+}
 
 export async function chatRequest<T>(
   url: string,
@@ -190,6 +208,55 @@ export async function chatRequest<T>(
   signal?: AbortSignal,
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
+  if (bffBasePath) {
+    let response: Response;
+    try {
+      response = await fetch(resolveChatRequestUrl(url), {
+        method,
+        credentials: 'include',
+        signal: signal ?? AbortSignal.timeout(20000),
+        headers: { ...extraHeaders, 'Content-Type': 'application/json', Accept: 'application/json' },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new TravelGroupHttpError(
+        503,
+        'TripMate tạm thời không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.',
+        'network.unavailable',
+      );
+    }
+
+    if (response.ok) {
+      if (response.status === 204) return {} as T;
+      try {
+        return (await response.json()) as T;
+      } catch {
+        throw new TravelGroupHttpError(502, 'Dữ liệu phản hồi từ máy chủ không hợp lệ.', 'server.malformed_response');
+      }
+    }
+
+    let errorPayload: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = await response.json();
+      errorPayload = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+    } catch {
+      // Non-json error
+    }
+    const errorCode = typeof errorPayload.errorCode === 'string' ? errorPayload.errorCode : undefined;
+    const messages: Record<number, string> = {
+      400: 'Thông tin không hợp lệ. Vui lòng kiểm tra lại.',
+      401: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      403: 'Bạn không còn quyền truy cập cuộc trò chuyện này.',
+      404: 'Cuộc trò chuyện hoặc tin nhắn không còn tồn tại.',
+      409: 'Nhóm đã đóng hoặc thao tác xung đột. Vui lòng tải lại.',
+      429: 'Bạn thao tác quá nhanh. Vui lòng đợi rồi thử lại.',
+    };
+    const message = errorCode === 'travel_group.group_closed' ? 'Nhóm đã đóng. Bạn chỉ có thể xem lịch sử.'
+      : messages[response.status] ?? 'Dịch vụ trò chuyện tạm thời không khả dụng. Vui lòng thử lại.';
+    throw new TravelGroupHttpError(response.status, message, errorCode ?? 'server.error');
+  }
+
   const owner = AuthStorage.getContext();
   if (!owner) throw new TravelGroupHttpError(401, 'Vui lòng đăng nhập để trò chuyện.', 'auth.unauthorized');
   const send = (token: string) => fetch(url, {

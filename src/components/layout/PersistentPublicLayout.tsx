@@ -38,7 +38,7 @@ export function PersistentPublicLayout({ children }: PersistentPublicLayoutProps
       <PersistentHeaderContext.Provider value={showHeader}>
         {children}
       </PersistentHeaderContext.Provider>
-      {((showHeader && pathname !== '/messages') || pathname === '/partner' || pathname?.startsWith('/partner/')) ? <SupportChat avoidMessenger={messengerOpen} /> : null}
+      {((showHeader && pathname !== '/messages') || pathname === '/partner' || (pathname?.startsWith('/partner/') && pathname !== '/partner/messages')) ? <SupportChat avoidMessenger={messengerOpen} /> : null}
     </>
   );
 }

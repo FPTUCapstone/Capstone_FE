@@ -81,6 +81,7 @@ export const ROUTES = {
     accountSecurity: '/admin/account/security',
     dashboard: '/admin',
     staffDashboard: '/admin/staff',
+    messages: '/admin/messages',
     staffPostTripComplaints: '/admin/staff/post-trip-complaints',
     staffPostTripComplaint: (id: string | number) => `/admin/staff/post-trip-complaints/${encodeURIComponent(id)}`,
     reports: '/admin/reports',
