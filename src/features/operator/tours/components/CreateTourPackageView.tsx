@@ -29,6 +29,7 @@ import {
   getLegWarnings,
   getStopWarnings,
   TourDepositFields,
+  TourLegConnector,
   TourLegWarningBanner,
   TourReadinessPanel,
   TourTermsFields,
@@ -42,9 +43,19 @@ import {
   type TourDepartureSchedule,
   type TourItineraryActivity,
   type TourItineraryDay,
+  type TourItineraryLeg,
   type TourTransportMode,
   type TourValidationErrors,
 } from '../types/tourLifecycle';
+import {
+  buildResolvedLegKey,
+  computeLegTiming,
+  findLegForStop,
+  formatTimeRange,
+  getLegTravelMinutes,
+  reflowDayActivities,
+  suggestNextStartTime,
+} from '../utils/itineraryTiming';
 import { scrollToFirstError } from '@/lib/scrollUtils';
 
 const TOUR_FIELD_MAP: Record<string, string> = {
@@ -137,7 +148,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
     isDemo ? 'Hoàn tiền 100% khi hủy trước ngày khởi hành ít nhất 24 giờ.' : ''
   );
   const [destinationIds, setDestinationIds] = useState<number[]>([]);
-  const [transportMode, setTransportMode] = useState<TourTransportMode | null>(null);
+  const [transportMode, setTransportMode] = useState<TourTransportMode | null>(!isDemo ? 'Car' : null);
   const catalogues = useTourCatalogues(isDemo);
   const availablePois = catalogues.pois;
   // One idempotency key per unchanged payload: a retry after a lost response must not create a second draft.
@@ -187,7 +198,8 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   const [activeDayIndex, setActiveDayIndex] = useState(0);
   const [showAllDays, setShowAllDays] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>('act-init-1');
-  const [autoShiftSubsequentStops, setAutoShiftSubsequentStops] = useState(false);
+  const [autoShiftSubsequentStops, setAutoShiftSubsequentStops] = useState(true);
+  const autoAppliedLegKeysRef = useRef<Set<string>>(new Set());
 
   const effectiveCancellationPolicy =
     cancellationPolicy ||
@@ -217,67 +229,6 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   const formatVndHint = (amount?: number | null) => {
     if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) return null;
     return `${amount.toLocaleString('vi-VN')} VNĐ`;
-  };
-
-  const parseMinutes = (hhmm: string) => {
-    const [h, m] = hhmm.split(':').map(Number);
-    if (!Number.isFinite(h) || !Number.isFinite(m)) return NaN;
-    return h * 60 + m;
-  };
-
-  const formatMinutes = (totalMinutes: number) => {
-    const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMinutes)));
-    const h = Math.floor(clamped / 60).toString().padStart(2, '0');
-    const m = (clamped % 60).toString().padStart(2, '0');
-    return `${h}:${m}`;
-  };
-
-  const suggestNextStartTime = (activities: TourItineraryActivity[]) => {
-    const last = activities[activities.length - 1];
-    if (!last) return '08:00';
-    const start = parseMinutes(last.time);
-    if (!Number.isFinite(start)) return '10:00';
-    const stay = Number(last.stayDurationMinutes) > 0 ? Number(last.stayDurationMinutes) : 60;
-    return formatMinutes(Math.min(start + stay, 22 * 60));
-  };
-
-  const getStopEndMinutes = (act: TourItineraryActivity): number => {
-    const start = parseMinutes(act.time);
-    if (!Number.isFinite(start)) return NaN;
-    const stay = Number(act.stayDurationMinutes) > 0 ? Number(act.stayDurationMinutes) : 0;
-    return Math.min(start + stay, 23 * 60 + 59);
-  };
-
-  const getLegOverlapMinutes = (
-    current: TourItineraryActivity,
-    next: TourItineraryActivity,
-  ): number => {
-    const prevEnd = getStopEndMinutes(current);
-    const nextStart = parseMinutes(next.time);
-    if (!Number.isFinite(prevEnd) || !Number.isFinite(nextStart)) return 0;
-    return Math.max(0, prevEnd - nextStart);
-  };
-
-  const cascadeOverlapsInActivities = (
-    activities: TourItineraryActivity[],
-    startIndex = 0,
-  ): TourItineraryActivity[] => {
-    const next = activities.map((act) => ({ ...act }));
-    for (let i = Math.max(0, startIndex); i < next.length - 1; i += 1) {
-      const prevEnd = getStopEndMinutes(next[i]);
-      const nextStart = parseMinutes(next[i + 1].time);
-      if (Number.isFinite(prevEnd) && Number.isFinite(nextStart) && nextStart < prevEnd) {
-        next[i + 1].time = formatMinutes(Math.min(prevEnd, 23 * 60 + 45));
-      }
-    }
-    return next;
-  };
-
-  const formatTimeRange = (startTime: string, stayMinutes: number) => {
-    const start = parseMinutes(startTime);
-    if (!Number.isFinite(start)) return startTime || '--:--';
-    const stay = Number(stayMinutes) > 0 ? Number(stayMinutes) : 0;
-    return `${startTime} – ${formatMinutes(Math.min(start + stay, 23 * 60 + 59))}`;
   };
 
   const buildInheritedSchedule = (
@@ -427,6 +378,36 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
     );
   };
 
+  const handleResolvedLegs = React.useCallback((resolvedLegs: TourItineraryLeg[]) => {
+    if (!autoShiftSubsequentStops) return;
+    const freshResolved = resolvedLegs.filter((leg) => {
+      const mins = getLegTravelMinutes(leg);
+      if (mins === null || mins <= 0) return false;
+      return !autoAppliedLegKeysRef.current.has(buildResolvedLegKey(leg));
+    });
+    if (freshResolved.length === 0) return;
+    for (const leg of freshResolved) {
+      autoAppliedLegKeysRef.current.add(buildResolvedLegKey(leg));
+    }
+    setItinerary((current) => {
+      let anyChanged = false;
+      const nextDays = current.map((day) => {
+        const dayLegs = resolvedLegs.filter((leg) => leg.dayNo === day.dayNo);
+        if (dayLegs.length === 0) return day;
+        const result = reflowDayActivities(day.activities, {
+          startIndex: 0,
+          dayNo: day.dayNo,
+          legs: dayLegs,
+          mode: 'pushOnly',
+        });
+        if (!result.changed) return day;
+        anyChanged = true;
+        return { ...day, activities: result.activities };
+      });
+      return anyChanged ? nextDays : current;
+    });
+  }, [autoShiftSubsequentStops]);
+
   const itineraryWarnings = useTourItineraryWarnings({
     enabled: !isDemo,
     itinerary,
@@ -434,6 +415,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
     timeZoneId: 'Asia/Ho_Chi_Minh',
     firstDepartureStartAtUtc: getFirstScheduledDepartureStartAtUtc(schedules),
     durationDays,
+    onResolvedLegs: handleResolvedLegs,
   });
 
   const handleAddDay = () => {
@@ -499,11 +481,21 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
 
   const handleRemoveActivity = (dayIndex: number, actIndex: number) => {
     setItinerary((current) =>
-      current.map((day, dIdx) =>
-        dIdx === dayIndex
-          ? { ...day, activities: day.activities.filter((_, aIdx) => aIdx !== actIndex) }
-          : day,
-      ),
+      current.map((day, dIdx) => {
+        if (dIdx !== dayIndex) return day;
+        const filtered = day.activities.filter((_, aIdx) => aIdx !== actIndex);
+        return {
+          ...day,
+          activities: autoShiftSubsequentStops
+            ? reflowDayActivities(filtered, {
+                startIndex: Math.max(0, actIndex - 1),
+                dayNo: day.dayNo,
+                legs: itineraryWarnings.legs,
+                mode: 'sync',
+              }).activities
+            : filtered,
+        };
+      }),
     );
   };
 
@@ -518,7 +510,14 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
         next.splice(toIndex, 0, moved);
         return {
           ...day,
-          activities: autoShiftSubsequentStops ? cascadeOverlapsInActivities(next, 0) : next,
+          activities: autoShiftSubsequentStops
+            ? reflowDayActivities(next, {
+                startIndex: 0,
+                dayNo: day.dayNo,
+                legs: itineraryWarnings.legs,
+                mode: 'sync',
+              }).activities
+            : next,
         };
       }),
     );
@@ -535,7 +534,14 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
           autoShiftSubsequentStops && (patch.time !== undefined || patch.stayDurationMinutes !== undefined);
         return {
           ...day,
-          activities: shouldCascade ? cascadeOverlapsInActivities(updated, actIndex) : updated,
+          activities: shouldCascade
+            ? reflowDayActivities(updated, {
+                startIndex: actIndex,
+                dayNo: day.dayNo,
+                legs: itineraryWarnings.legs,
+                mode: 'sync',
+              }).activities
+            : updated,
         };
       }),
     );
@@ -545,7 +551,15 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
     setItinerary((current) =>
       current.map((day, dIdx) =>
         dIdx === dayIndex
-          ? { ...day, activities: cascadeOverlapsInActivities(day.activities, fromActIndex) }
+          ? {
+              ...day,
+              activities: reflowDayActivities(day.activities, {
+                startIndex: fromActIndex,
+                dayNo: day.dayNo,
+                legs: itineraryWarnings.legs,
+                mode: 'sync',
+              }).activities,
+            }
           : day,
       ),
     );
@@ -991,7 +1005,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                     onChange={(event) => setAutoShiftSubsequentStops(event.target.checked)}
                     className="h-3.5 w-3.5 accent-[#174B4A]"
                   />
-                  <span>Tự động dời điểm sau khi trùng giờ</span>
+                  <span>Tự động khớp giờ điểm sau (gồm di chuyển)</span>
                 </label>
                 {itinerary.length > 1 && (
                   <button
@@ -1056,10 +1070,19 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                 {itinerary.map((day, dIdx) => {
                   const isActive = Math.min(activeDayIndex, Math.max(0, itinerary.length - 1)) === dIdx;
                   const hasDayWarning = day.activities.some(
-                    (act, aIdx) =>
-                      getStopWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0 ||
-                      getLegWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0 ||
-                      (aIdx < day.activities.length - 1 && getLegOverlapMinutes(act, day.activities[aIdx + 1]) > 0),
+                    (act, aIdx) => {
+                      const leg = aIdx < day.activities.length - 1
+                        ? findLegForStop(itineraryWarnings.legs, day.dayNo, aIdx + 1)
+                        : undefined;
+                      const timing = aIdx < day.activities.length - 1
+                        ? computeLegTiming(act, day.activities[aIdx + 1], leg)
+                        : null;
+                      return (
+                        getStopWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0 ||
+                        getLegWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0 ||
+                        Boolean(timing && (timing.overlapMinutes > 0 || timing.travelShortfallMinutes > 0))
+                      );
+                    },
                   );
                   return (
                     <button
@@ -1098,11 +1121,21 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
               ).map(({ day, dIdx }) => {
                 const dayOverlapCount = day.activities.reduce(
                   (count, act, idx) =>
-                    idx < day.activities.length - 1 && getLegOverlapMinutes(act, day.activities[idx + 1]) > 0
+                    idx < day.activities.length - 1 &&
+                    computeLegTiming(act, day.activities[idx + 1], findLegForStop(itineraryWarnings.legs, day.dayNo, idx + 1)).overlapMinutes > 0
                       ? count + 1
                       : count,
                   0,
                 );
+                const dayNeedsSync = day.activities.some((act, idx) => {
+                  if (idx >= day.activities.length - 1) return false;
+                  const timing = computeLegTiming(
+                    act,
+                    day.activities[idx + 1],
+                    findLegForStop(itineraryWarnings.legs, day.dayNo, idx + 1),
+                  );
+                  return timing.overlapMinutes > 0 || timing.travelShortfallMinutes > 0 || timing.idleGapMinutes > 0;
+                });
                 return (
                 <div key={day.dayNo} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
@@ -1120,11 +1153,15 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      {dayOverlapCount > 0 && (
+                      {dayNeedsSync && (
                         <button
                           type="button"
                           onClick={() => resolveDayOverlaps(dIdx, 0)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition"
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                            dayOverlapCount > 0
+                              ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                              : 'border-[#174B4A]/30 bg-white text-[#174B4A] hover:bg-[#174B4A]/5'
+                          }`}
                         >
                           Khớp lại giờ ngày {day.dayNo}
                         </button>
@@ -1161,12 +1198,11 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                       const isLastInDay = aIdx === day.activities.length - 1;
                       const isExpanded = expandedActivityId === act.id;
                       const hasStopWarning = stopWarnings.length > 0;
-                      const incomingOverlapMinutes = aIdx > 0 ? getLegOverlapMinutes(day.activities[aIdx - 1], act) : 0;
-                      const outgoingOverlapMinutes = !isLastInDay ? getLegOverlapMinutes(act, day.activities[aIdx + 1]) : 0;
-                      const currentEndMinutes = getStopEndMinutes(act);
-                      const currentEndFormatted = Number.isFinite(currentEndMinutes)
-                        ? formatMinutes(Math.min(currentEndMinutes, 23 * 60 + 45))
-                        : act.time;
+                      const incomingLeg = aIdx > 0 ? findLegForStop(itineraryWarnings.legs, day.dayNo, aIdx) : undefined;
+                      const outgoingLeg = !isLastInDay ? findLegForStop(itineraryWarnings.legs, day.dayNo, aIdx + 1) : undefined;
+                      const incomingOverlapMinutes = aIdx > 0
+                        ? computeLegTiming(day.activities[aIdx - 1], act, incomingLeg).overlapMinutes
+                        : 0;
                       const rawTransport = isDemo ? act.transport : act.transportModeToNext;
                       const transportChip = rawTransport
                         ? (formatTransportModeLabel(rawTransport) ?? rawTransport)
@@ -1410,27 +1446,16 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                               </div>
                             )}
                           </div>
-                          {outgoingOverlapMinutes > 0 && (
-                            <div
-                              role="alert"
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <p className="font-bold">
-                                  Giờ tham quan bị chồng chéo {outgoingOverlapMinutes} phút
-                                </p>
-                                <p className="mt-0.5 text-[11px] text-rose-800">
-                                  Điểm dừng {aIdx + 2} bắt đầu lúc {day.activities[aIdx + 1].time}, trước khi Điểm dừng {aIdx + 1} kết thúc ({currentEndFormatted}).
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => resolveDayOverlaps(dIdx, aIdx)}
-                                className="shrink-0 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition"
-                              >
-                                Dời điểm sau sang {currentEndFormatted}
-                              </button>
-                            </div>
+                          {!isLastInDay && (
+                            <TourLegConnector
+                              current={act}
+                              next={day.activities[aIdx + 1]}
+                              currentIndex={aIdx}
+                              leg={outgoingLeg}
+                              isChecking={itineraryWarnings.isChecking}
+                              isDemo={isDemo}
+                              onSyncFromHere={() => resolveDayOverlaps(dIdx, aIdx)}
+                            />
                           )}
                           {legWarnings.length > 0 && (
                             <div className="pl-2 sm:pl-4">

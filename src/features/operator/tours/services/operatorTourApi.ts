@@ -313,8 +313,26 @@ export interface ApiEvaluateItineraryWarningsRequest {
   durationDays: number;
 }
 
+export interface ApiTourItineraryLeg {
+  dayNo: number;
+  fromSequenceNo: number;
+  toSequenceNo: number;
+  fromPoiId: number;
+  toPoiId: number;
+  fromPoiName?: string | null;
+  toPoiName?: string | null;
+  transportMode?: TourTransportMode | null;
+  status: 'Resolved' | 'Unreachable' | 'Unverifiable' | string;
+  travelMinutes?: number | null;
+  availableMinutes?: number | null;
+  idleMinutes?: number | null;
+  durationSource?: string | null;
+  reason?: string | null;
+}
+
 export interface ApiEvaluateItineraryWarningsResponse {
   warnings: ApiTourWarning[];
+  legs?: ApiTourItineraryLeg[];
 }
 
 export const getTour = (id: number) => request<ApiTourDetail>(`/operator/tours/${id}`);

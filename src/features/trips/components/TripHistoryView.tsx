@@ -246,6 +246,7 @@ export function TripHistoryView() {
                 item={item}
                 onOpenDetail={(opened, focus) => setOpenDetail({ item: opened, focus })}
                 isDemo={showDemoBanner}
+                onBookingCancelled={handleRetry}
               />
             ))}
           </div>

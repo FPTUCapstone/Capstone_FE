@@ -8,6 +8,7 @@ vi.mock('@/lib/apiBase', () => ({ getApiBase: () => 'http://api.test/api/v1' }))
 import {
   addOperatorTourDeparture,
   createTourPackage,
+  evaluateItineraryPreview,
   evaluateItineraryWarningsPreview,
   evaluateTourCompleteness,
   formatTourWarningMessage,
@@ -690,6 +691,63 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     expect(previewWarnings).toHaveLength(1);
     expect(formatTourWarningMessage(previewWarnings[0])).toContain('Chưa thể kiểm tra thời gian di chuyển của chặng Chợ Hàn → Ngũ Hành Sơn');
     expect(formatTourWarningMessage(previewWarnings[0])).not.toContain('public_transit_route_unavailable');
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        warnings: [],
+        legs: [
+          {
+            dayNo: 1,
+            fromSequenceNo: 1,
+            toSequenceNo: 2,
+            fromPoiId: 11,
+            toPoiId: 12,
+            fromPoiName: 'Chợ Hàn',
+            toPoiName: 'Ngũ Hành Sơn',
+            transportMode: 'Car',
+            status: 'Resolved',
+            travelMinutes: 15,
+            availableMinutes: 50,
+            idleMinutes: 35,
+            durationSource: 'Mapbox',
+            reason: null,
+          },
+        ],
+      }),
+    );
+
+    const fullPreview = await evaluateItineraryPreview({
+      itinerary: [
+        {
+          dayNo: 1,
+          activities: [
+            { id: 'a1', time: '08:00', poiId: 11, poiName: 'Chợ Hàn', stayDurationMinutes: 10, transport: '', transportModeToNext: null },
+            { id: 'a2', time: '09:00', poiId: 12, poiName: 'Ngũ Hành Sơn', stayDurationMinutes: 60, transport: '', transportModeToNext: null },
+          ],
+        },
+      ],
+      transportMode: 'Car',
+      durationDays: 1,
+    });
+
+    expect(fullPreview.warnings).toEqual([]);
+    expect(fullPreview.legs).toEqual([
+      {
+        dayNo: 1,
+        fromSequenceNo: 1,
+        toSequenceNo: 2,
+        fromPoiId: 11,
+        toPoiId: 12,
+        fromPoiName: 'Chợ Hàn',
+        toPoiName: 'Ngũ Hành Sơn',
+        transportMode: 'Car',
+        status: 'Resolved',
+        travelMinutes: 15,
+        availableMinutes: 50,
+        idleMinutes: 35,
+        durationSource: 'Mapbox',
+      },
+    ]);
   });
 
   it('updates tour image caption via PATCH metadata endpoint', async () => {

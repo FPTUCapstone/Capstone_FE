@@ -4,6 +4,7 @@ import Link from 'next/link';
 import React, { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LegalModal } from '@/components/ui/LegalModal';
+import { BookingCancelDialog } from '@/features/bookings/components/BookingCancelDialog';
 import { InlineBookingRefund } from '@/features/bookings/components/InlineBookingRefund';
 
 import { ROUTES } from '@/lib/routes';
@@ -23,6 +24,8 @@ interface TripCardProps {
    * open the detail dialog on the refund instead of the live refund-progress page.
    */
   isDemo?: boolean;
+  /** Called after a Traveler cancels an upcoming booking from this card so the list can refresh. */
+  onBookingCancelled?: () => void;
 }
 
 function formatVnd(amount: number): string {
@@ -39,12 +42,21 @@ const SECONDARY_ACTION =
 const SOFT_ACTION =
   'inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-4 py-2 text-xs font-semibold text-[#174B4A] transition hover:bg-[#EDEAE1]';
 
-export function TripCard({ item, onOpenDetail, isDemo = false }: TripCardProps) {
+export function TripCard({ item, onOpenDetail, isDemo = false, onBookingCancelled }: TripCardProps) {
   const titleId = useId();
   const refundPanelId = useId();
   const [refundExpanded, setRefundExpanded] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const isItinerary = item.kind === 'itinerary';
   const isCancelled = item.tab === 'Cancelled';
+  const canCancelBooking =
+    !isDemo &&
+    item.kind === 'commerceBooking' &&
+    item.tab === 'Upcoming' &&
+    (item.status === 'Confirmed' ||
+      item.status === 'DepositPaid' ||
+      item.status === 'Paid' ||
+      item.status === 'PendingPayment');
   const statusLabel = tripReviewEn.tripHistory.statusLabels[item.status] ?? item.status;
   const displayTitle = isItinerary
     ? formatTripDisplayTitle(item.title, item.departureAtUtc)
@@ -177,6 +189,16 @@ export function TripCard({ item, onOpenDetail, isDemo = false }: TripCardProps) 
             </Link>
           )}
 
+          {canCancelBooking && (
+            <button
+              type="button"
+              onClick={() => setCancelOpen(true)}
+              className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+            >
+              Hủy đặt tour
+            </button>
+          )}
+
           {canWriteReview && (
             <Link
               href={reviewHref}
@@ -208,6 +230,17 @@ export function TripCard({ item, onOpenDetail, isDemo = false }: TripCardProps) 
         <LegalModal title="Chi tiết hoàn tiền" size="wide" onClose={() => setRefundExpanded(false)} showDismissAction={false}>
           <div id={refundPanelId}><InlineBookingRefund bookingId={item.id} /></div>
         </LegalModal>,
+        document.body,
+      )}
+      {canCancelBooking && cancelOpen && createPortal(
+        <BookingCancelDialog
+          bookingId={item.id}
+          onClose={() => setCancelOpen(false)}
+          onCancelled={() => {
+            setCancelOpen(false);
+            onBookingCancelled?.();
+          }}
+        />,
         document.body,
       )}
     </article>

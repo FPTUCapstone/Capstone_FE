@@ -360,4 +360,35 @@ describe('draft-version functions against the TM-82 backend contract', () => {
       meetingLongitude: 108.202167,
     });
   });
+
+  it('retains live schedules added after an open draft pending-change snapshot was created', async () => {
+    const liveWithNewDeparture: TourPackageDto = {
+      ...liveTour,
+      schedules: [
+        ...liveTour.schedules,
+        {
+          id: '31006',
+          departureDate: '2026-12-22',
+          returnDate: '2026-12-22',
+          totalCapacity: 20,
+          reservedCapacity: 2,
+          isCompleted: false,
+          status: 'Scheduled',
+        },
+      ],
+    };
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 55, tourId: 42, status: 'Draft', isNew: false }, 200));
+    fetchMock.mockResolvedValueOnce(jsonResponse(pendingChange));
+
+    const loaded = await createOrResumeDraftVersion('42', liveWithNewDeparture);
+
+    expect(loaded.schedules.map((s) => s.id)).toEqual(['5', '31006']);
+    expect(loaded.schedules[1]).toMatchObject({
+      id: '31006',
+      departureDate: '2026-12-22',
+      reservedCapacity: 2,
+      status: 'Scheduled',
+    });
+  });
 });

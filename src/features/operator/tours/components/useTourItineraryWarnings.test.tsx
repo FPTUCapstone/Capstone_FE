@@ -8,6 +8,7 @@ vi.mock('../services/operatorTourService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/operatorTourService')>();
   return {
     ...actual,
+    evaluateItineraryPreview: (...args: unknown[]) => evaluateMock(...args),
     evaluateItineraryWarningsPreview: (...args: unknown[]) => evaluateMock(...args),
   };
 });

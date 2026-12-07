@@ -65,6 +65,10 @@ describe('WorkspaceNotificationBell', () => {
     expect(resolveNotificationHref('TourOperator', baseItem({ type: 'TourPendingChangeApproved', relatedEntityType: 'TourPendingChangeSet', relatedEntityId: 99 }))).toBe('/partner/tours');
     expect(resolveNotificationHref('TourOperator', baseItem({ type: 'TourPendingChangeRejected', relatedEntityType: 'TourPendingChangeSet', relatedEntityId: 99 }))).toBe('/partner/tours');
     expect(resolveNotificationHref('Traveler', baseItem({ type: 'TourRejected', relatedEntityType: 'Tour', relatedEntityId: 42 }))).toBeUndefined();
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'EmergencyDepartureCancelled', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/account/trips');
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'EmergencyDepartureStopped', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/account/trips');
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'BookingCancelledByOperator', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/account/trips');
+    expect(resolveNotificationHref('TourOperator', baseItem({ type: 'BookingCancelledByTraveler', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/partner/bookings');
   });
 
   it('navigates TourOperator to tour edit on TourRejected and to tours list on TourPendingChangeRejected with TourPendingChangeSet (A-13)', async () => {
@@ -92,6 +96,7 @@ describe('WorkspaceNotificationBell', () => {
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/partner/tours/42/edit'));
     expect(mocks.markRead).toHaveBeenCalledWith(71);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
     fireEvent.click(screen.getByRole('button', { name: /Bản nháp thay đổi bị từ chối/ }));
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/partner/tours'));
     expect(mocks.markRead).toHaveBeenCalledWith(72);

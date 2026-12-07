@@ -16,9 +16,21 @@ const OPERATOR_TOUR_NOTIFICATION_TYPES = new Set([
   'TourPendingChangeRejected',
 ]);
 
+const TRAVELER_CANCELLED_BOOKING_TYPES = new Set([
+  'EmergencyDepartureCancelled',
+  'EmergencyDepartureStopped',
+  'BookingCancelledByOperator',
+]);
+
 export function resolveNotificationHref(role: AuthRole, item: NotificationInboxItem): string | undefined {
   const id = item.relatedEntityId;
-  if (role === 'Traveler' && item.relatedEntityType === 'Booking' && id) return ROUTES.bookingTicket(id);
+  if (role === 'Traveler' && item.relatedEntityType === 'Booking' && id) {
+    if (TRAVELER_CANCELLED_BOOKING_TYPES.has(item.type)) return ROUTES.account.trips;
+    return ROUTES.bookingTicket(id);
+  }
+  if (role === 'TourOperator' && item.type === 'BookingCancelledByTraveler' && item.relatedEntityType === 'Booking') {
+    return ROUTES.partner.bookings;
+  }
   if (role === 'TourOperator' && OPERATOR_TOUR_NOTIFICATION_TYPES.has(item.type)) {
     if (item.relatedEntityType === 'Tour' && id) return OPERATOR_TOUR_ROUTES.edit(id);
     if (item.relatedEntityType === 'TourPendingChangeSet') return OPERATOR_TOUR_ROUTES.list;

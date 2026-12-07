@@ -9,6 +9,8 @@ import {
   type TourCompletenessCheckItem,
   type TourCompletenessResult,
   type TourDepartureSchedule,
+  type TourItineraryLeg,
+  type TourItineraryLegStatus,
   type TourPackageDto,
   type TourTransportMode,
   type TourValidationErrors,
@@ -43,6 +45,7 @@ import {
   type ApiCreateTour,
   type ApiEvaluateItineraryWarningsRequest,
   type ApiItineraryItem,
+  type ApiTourItineraryLeg,
   type ApiPendingChange,
   type ApiPendingChangeSaveBody,
   type ApiPendingChangeScheduleItem,
@@ -106,6 +109,17 @@ const TOUR_WARNING_UNVERIFIABLE_REASON_MESSAGES: Record<string, string> = {
 export function formatTransportModeLabel(mode?: TourTransportMode | string | null): string | null {
   if (!mode) return null;
   return TOUR_TRANSPORT_MODE_LABELS[mode as TourTransportMode] ?? null;
+}
+
+const TOUR_DURATION_SOURCE_LABELS: Record<string, string> = {
+  Catalog: 'Danh mục tuyến',
+  Mapbox: 'Mapbox',
+  SameLocation: 'Cùng địa điểm',
+};
+
+export function formatDurationSourceLabel(source?: string | null): string | null {
+  if (!source) return null;
+  return TOUR_DURATION_SOURCE_LABELS[source] ?? source;
 }
 
 export function isTravelTimeWarningCode(code: string): boolean {
@@ -1411,6 +1425,17 @@ function mapPendingChangeToDto(pendingChange: ApiPendingChange, liveTour: TourPa
     day.activities.push(mapPendingChangeItineraryItem(item, index, livePoiNames));
     itinerary.set(item.dayNo, day);
   });
+  const mappedPendingSchedules = pendingChange.schedules.map((schedule) =>
+    mapPendingChangeSchedule(schedule, liveSchedulesById, tz),
+  );
+  const includedLiveIds = new Set(
+    pendingChange.schedules
+      .map((schedule) => (schedule.scheduleId === null ? null : String(schedule.scheduleId)))
+      .filter((id): id is string => id !== null),
+  );
+  const additionalLiveSchedules = (liveTour.schedules ?? []).filter(
+    (schedule) => !includedLiveIds.has(schedule.id),
+  );
   return {
     ...liveTour,
     id: String(pendingChange.id),
@@ -1438,7 +1463,7 @@ function mapPendingChangeToDto(pendingChange: ApiPendingChange, liveTour: TourPa
     rejectionReason: pendingChange.rejectionReason ?? undefined,
     submittedAtUtc: pendingChange.submittedAtUtc,
     itinerary: [...itinerary.values()].sort((a, b) => a.dayNo - b.dayNo),
-    schedules: pendingChange.schedules.map((schedule) => mapPendingChangeSchedule(schedule, liveSchedulesById, tz)),
+    schedules: [...mappedPendingSchedules, ...additionalLiveSchedules],
     createdAt: pendingChange.createdAtUtc,
     updatedAt: pendingChange.updatedAtUtc,
     isDemo: false,
@@ -1762,11 +1787,40 @@ export function getFirstScheduledDepartureStartAtUtc(
   return starts.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
 }
 
-/** Calls the lightweight preview endpoint to evaluate same-day travel-time and opening-hour warnings. */
-export async function evaluateItineraryWarningsPreview(
+export interface TourItineraryPreviewResult {
+  warnings: TourWarning[];
+  legs: TourItineraryLeg[];
+}
+
+function mapApiLeg(leg: ApiTourItineraryLeg): TourItineraryLeg {
+  const status: TourItineraryLegStatus =
+    leg.status === 'Resolved' || leg.status === 'Unreachable' || leg.status === 'Unverifiable'
+      ? leg.status
+      : 'Unverifiable';
+  const mapped: TourItineraryLeg = {
+    dayNo: leg.dayNo,
+    fromSequenceNo: leg.fromSequenceNo,
+    toSequenceNo: leg.toSequenceNo,
+    fromPoiId: leg.fromPoiId,
+    toPoiId: leg.toPoiId,
+    status,
+  };
+  if (leg.fromPoiName) mapped.fromPoiName = leg.fromPoiName;
+  if (leg.toPoiName) mapped.toPoiName = leg.toPoiName;
+  if (leg.transportMode) mapped.transportMode = leg.transportMode;
+  if (leg.travelMinutes !== null && leg.travelMinutes !== undefined) mapped.travelMinutes = leg.travelMinutes;
+  if (leg.availableMinutes !== null && leg.availableMinutes !== undefined) mapped.availableMinutes = leg.availableMinutes;
+  if (leg.idleMinutes !== null && leg.idleMinutes !== undefined) mapped.idleMinutes = leg.idleMinutes;
+  if (leg.durationSource) mapped.durationSource = leg.durationSource;
+  if (leg.reason) mapped.reason = leg.reason;
+  return mapped;
+}
+
+/** Calls the lightweight preview endpoint to evaluate same-day travel legs, durations, and warnings. */
+export async function evaluateItineraryPreview(
   input: EvaluateItineraryWarningsInput,
   options?: { signal?: AbortSignal },
-): Promise<TourWarning[]> {
+): Promise<TourItineraryPreviewResult> {
   const itineraryItems = input.itinerary.flatMap((day) =>
     day.activities.flatMap((activity, index) => {
       const poiId = Number(activity.poiId);
@@ -1785,7 +1839,7 @@ export async function evaluateItineraryWarningsPreview(
     }),
   );
 
-  if (itineraryItems.length === 0) return [];
+  if (itineraryItems.length === 0) return { warnings: [], legs: [] };
 
   const maxDayNo = itineraryItems.reduce((max, item) => Math.max(max, item.dayNo), 1);
   const body: ApiEvaluateItineraryWarningsRequest = {
@@ -1797,5 +1851,17 @@ export async function evaluateItineraryWarningsPreview(
   };
 
   const response = await evaluateTourItineraryWarnings(body, options?.signal);
-  return (response.warnings ?? []).map(mapApiWarning);
+  return {
+    warnings: (response.warnings ?? []).map(mapApiWarning),
+    legs: (response.legs ?? []).map(mapApiLeg),
+  };
+}
+
+/** Calls the lightweight preview endpoint to evaluate same-day travel-time and opening-hour warnings. */
+export async function evaluateItineraryWarningsPreview(
+  input: EvaluateItineraryWarningsInput,
+  options?: { signal?: AbortSignal },
+): Promise<TourWarning[]> {
+  const result = await evaluateItineraryPreview(input, options);
+  return result.warnings;
 }
