@@ -1,6 +1,6 @@
 import type { InterestOption } from '../travelPreferencesTypes';
 
-export type InterestGroupId = 'culture' | 'nature' | 'culinary' | 'activities' | 'style' | 'other';
+export type InterestGroupId = 'culture' | 'nature' | 'activities' | 'other';
 
 export interface InterestGroupMeta {
   id: InterestGroupId;
@@ -20,9 +20,7 @@ export interface InterestGroupSection extends InterestGroupMeta {
 export const INTEREST_GROUP_ORDER: readonly InterestGroupMeta[] = [
   { id: 'culture', label: 'Văn hóa & Di sản', icon: 'museum' },
   { id: 'nature', label: 'Thiên nhiên & Biển', icon: 'landscape' },
-  { id: 'culinary', label: 'Ẩm thực & Đồ uống', icon: 'restaurant' },
-  { id: 'activities', label: 'Hoạt động & Khám phá', icon: 'explore' },
-  { id: 'style', label: 'Đồng hành & Phong cách', icon: 'groups' },
+  { id: 'activities', label: 'Ẩm thực & Trải nghiệm', icon: 'explore' },
   { id: 'other', label: 'Chủ đề khác', icon: 'sell' },
 ];
 
@@ -57,9 +55,26 @@ const GROUP_TOKENS: Record<Exclude<InterestGroupId, 'other'>, readonly string[]>
     'da ngoai',
     'di bo',
   ],
-  culinary: [
+  activities: [
     'culinary',
     'am thuc',
+    'adventure',
+    'photography',
+    'shopping',
+    'relaxation',
+    'phieu luu',
+    'chup anh',
+    'mua sam',
+    'thu gian',
+    'giai tri',
+    'kham pha',
+    'tham quan',
+    'cheo sup',
+    'hoat dong duoi nuoc',
+    'the thao',
+    've dem',
+    'trong nha',
+    'noi bat',
     'hai san',
     'banh mi',
     'banh xeo',
@@ -79,36 +94,6 @@ const GROUP_TOKENS: Record<Exclude<InterestGroupId, 'other'>, readonly string[]>
     'tra sua',
     'nhau',
     'duong pho',
-  ],
-  activities: [
-    'adventure',
-    'photography',
-    'shopping',
-    'relaxation',
-    'phieu luu',
-    'chup anh',
-    'mua sam',
-    'thu gian',
-    'giai tri',
-    'kham pha',
-    'tham quan',
-    'cheo sup',
-    'hoat dong duoi nuoc',
-    'the thao',
-    've dem',
-    'trong nha',
-    'noi bat',
-  ],
-  style: [
-    'gia dinh',
-    'cap doi',
-    'nhom ban',
-    'du lich mot minh',
-    'tre em',
-    'de tiep can',
-    'mien phi',
-    'tiet kiem',
-    'sang trong',
   ],
 };
 

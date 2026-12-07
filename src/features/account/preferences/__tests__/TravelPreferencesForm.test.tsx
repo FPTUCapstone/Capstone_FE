@@ -322,9 +322,9 @@ describe('TravelPreferencesForm', () => {
     expect(screen.getByRole('button', { name: 'Bỏ chọn Văn hóa' })).toBeDefined();
 
     // Category tabs filter groups
-    const culinaryTab = screen.getByRole('tab', { name: /Ẩm thực & Đồ uống/ });
-    fireEvent.click(culinaryTab);
-    expect(screen.getByRole('button', { name: 'Hải sản' })).toBeDefined();
+    const activitiesTab = screen.getByRole('tab', { name: /Ẩm thực & Trải nghiệm/ });
+    fireEvent.click(activitiesTab);
+    expect(screen.getByRole('button', { name: 'Ẩm thực' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Biển' })).toBeNull();
 
     // Switch back to All and search without diacritics
