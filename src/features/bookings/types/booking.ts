@@ -61,6 +61,7 @@ export interface BookingQuoteDto {
   totalAmount: number;
   remainingSlots: number;
   appliedVoucher?: QuoteAppliedVoucherDto | null;
+  availableVouchers?: { code: string; name: string; discountAmount: number }[];
   allowDeposit?: boolean;
   depositEligible?: boolean;
   depositIneligibleReason?: string | null;

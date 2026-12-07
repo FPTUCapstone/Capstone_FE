@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { AdminDashboard } from './AdminDashboard';
 import { adminDashboardEn } from './resources/en';
 
-const VIETNAMESE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹĐ]/i;
 
 function collectResourceStrings(value: unknown, into: Set<string>): Set<string> {
   if (typeof value === 'string') into.add(value);
@@ -38,6 +37,21 @@ function routeFileExists(href: string): boolean {
 }
 
 describe('AdminDashboard (Screen #5)', () => {
+  it('renders counts and distinguishes zero from a failed request', () => {
+    const { rerender } = render(<AdminDashboard summary={{
+      travelers: 1240, newTravelers: 20, publicTours: 7, totalTours: 9,
+      activeOperators: 2, pendingOperators: 1, confirmedBookings: 0,
+      windowStartUtc: '2026-11-07T12:00:00Z', asOfUtc: '2026-12-07T12:00:00Z',
+    }} />);
+    const summary = screen.getByRole('region', { name: 'Tổng quan nền tảng' });
+    expect(within(summary).getByText('1.240')).toBeTruthy();
+    expect(within(summary).getByText('0')).toBeTruthy();
+
+    rerender(<AdminDashboard summary={null} />);
+    expect(screen.getByText('Không tải được số liệu tổng quan.')).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
   it('renders no synthetic KPI, percentage, city, map or queue figures', () => {
     const { container } = render(<AdminDashboard />);
     const text = container.textContent ?? '';
@@ -49,14 +63,13 @@ describe('AdminDashboard (Screen #5)', () => {
     expect(container.querySelector('[style*="background-image"]')).toBeNull();
   });
 
-  it('renders English copy that comes from the resource file only', () => {
+  it('renders Vietnamese copy that comes from the resource file only', () => {
     const { container } = render(<AdminDashboard />);
     const resourceStrings = collectResourceStrings(adminDashboardEn, new Set());
 
     for (const text of visibleTextNodes(container)) {
       expect(resourceStrings.has(text), `"${text}" is not resource-backed`).toBe(true);
     }
-    expect(container.textContent).not.toMatch(VIETNAMESE);
     expect(container.textContent).not.toMatch(/\b(MSG|BR)-?\d+/);
   });
 
@@ -76,10 +89,10 @@ describe('AdminDashboard (Screen #5)', () => {
     render(<AdminDashboard />);
 
     const expectations: Record<string, string> = {
-      'Statistical Reports': adminDashboardEn.statusLabels.available,
-      'User Governance': adminDashboardEn.statusLabels.available,
-      'POI Master Data': adminDashboardEn.statusLabels.available,
-      'Audit Logs': adminDashboardEn.statusLabels.available,
+      'Báo cáo thống kê': adminDashboardEn.statusLabels.available,
+      'Quản lý người dùng': adminDashboardEn.statusLabels.available,
+      'Danh mục điểm tham quan': adminDashboardEn.statusLabels.available,
+      'Nhật ký hệ thống': adminDashboardEn.statusLabels.available,
     };
 
     for (const [title, status] of Object.entries(expectations)) {

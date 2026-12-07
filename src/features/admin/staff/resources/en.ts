@@ -1,3 +1,5 @@
+import { ROUTES } from '@/lib/routes';
+
 export const adminStaffEn = {
   login: {
     backLabel: 'Return to TripMate',
@@ -14,7 +16,7 @@ export const adminStaffEn = {
     footerNote:
       'Sign in with an active Administrator or Staff account. You will be asked to sign in again when your session expires.',
     invalidEmailError: 'Enter a valid email address.',
-    requiredFieldError: 'This field is required.',
+    requiredFieldError: 'Trường này là bắt buộc.',
     unavailableError: 'Sign in is temporarily unavailable. Please try again.',
     connectionError: 'Unable to connect. Please check your connection and try again.',
     logoutError: 'Unable to sign out of the administration workspace. Please try again.',
@@ -25,7 +27,7 @@ export const adminStaffEn = {
     adminDashboard: 'System Overview',
     staffDashboard: 'Staff Workspace',
     tourReviews: 'Tour Reviews',
-    createPoi: 'POI Catalog',
+    createPoi: 'Danh mục điểm tham quan',
     statisticalReports: 'Statistical Reports',
     algorithmSettings: 'Algorithm Settings',
     auditLogs: 'Audit Logs',
@@ -60,145 +62,98 @@ export const adminStaffEn = {
     returnToAdminSignInButton: 'Go to Administration Sign In',
   },
   staffDashboard: {
-    eyebrow: 'Operational Administration Workspace',
-    title: 'Staff Operations Dashboard',
+    eyebrow: 'Không gian vận hành',
+    title: 'Tổng quan vận hành',
     subtitle:
-      'Coordinate partner verification, tour moderation, catalog maintenance, and traveler operational support across the TripMate platform.',
-    roleBadge: 'Staff Actor',
-    securityActionLabel: 'Account Security',
-    readinessBannerTitle: 'Operational Workspace Readiness',
-    readinessBannerBody:
-      'Modules below reflect canonical TripMate operational workflows. Live queues are linked directly where available; modules awaiting backend contracts or specification alignment remain safely disabled without synthetic metrics.',
-    availableSectionTitle: 'Active Operational Modules',
-    availableSectionSubtitle:
-      'Modules currently connected in the web administration console.',
-    pendingSectionTitle: 'Scheduled & Pending Operational Modules',
-    pendingSectionSubtitle:
-      'Modules awaiting backend API endpoints or specification alignment before interactive rollout.',
-    analyticsNoticeTitle: 'Operational Analytics Overview',
-    analyticsNoticeStatus: 'Pending Specification Alignment',
-    analyticsNoticeBody:
-      'Operational throughput charts and moderation turnaround summaries will be enabled once reporting aggregation endpoints are finalized. No synthetic chart figures are displayed.',
-    openModuleLabel: 'Open Workspace',
-    unavailableModuleLabel: 'Module Unavailable',
-    tabs: {
-      overview: 'Overview',
-      analytics: 'Analytics',
-    },
-    analyticsBadge: 'New',
-    statusBadges: {
-      available: 'Available in Console',
-      pendingBackend: 'Pending Backend Contract',
-      scheduledBatch: 'Scheduled in Upcoming Batch',
-    },
+      'Xét duyệt đối tác, kiểm duyệt tour, quản lý danh mục và hỗ trợ du khách trên TripMate.',
+    roleBadge: 'Nhân viên',
+    securityActionLabel: 'Bảo mật tài khoản',
+    availableSectionTitle: 'Chức năng đang hoạt động',
+    availableSectionSubtitle: 'Mở các màn hình nghiệp vụ dành cho nhân viên.',
     modules: [
       {
         id: 'account-security',
-        title: 'Administration Account Security',
-        category: 'Account Governance',
+        title: 'Bảo mật tài khoản quản trị',
+        category: 'Quản lý tài khoản',
         description:
-          'Manage your Staff administration credentials and review password security requirements.',
-        status: 'available' as const,
+          'Quản lý thông tin đăng nhập và xem yêu cầu bảo mật mật khẩu.',
         href: '/admin/account/security',
-        actionLabel: 'Open Security Settings',
+        actionLabel: 'Mở cài đặt bảo mật',
       },
       {
         id: 'tour-package-moderation',
-        title: 'Tour Package Moderation',
-        category: 'Content & Partner Quality',
-        description:
-          'Review submitted operator tour packages, inspect itinerary schedules, and record approval or rejection decisions.',
-        status: 'pendingBackend' as const,
-        availabilityNote:
-          'Listed under Staff in the Report 3 V2 use-case catalogue (UC-60 / UC-61) while detailed §3.9.7.1–§3.9.7.2 specifies Administrator authorization (SRS_INTERNAL_CONFLICT_TOUR_MODERATION_ACTOR); awaiting specification adjudication, Backend tour moderation endpoints (/api/v1/admin/tours/pending and review decision actions), and role policy alignment.',
+        title: 'Kiểm duyệt gói tour',
+        category: 'Nội dung và chất lượng đối tác',
+        description: 'Xem gói tour đã gửi, kiểm tra lịch trình và ghi nhận quyết định kiểm duyệt.',
+        href: ROUTES.admin.tourReviews,
+        actionLabel: 'Mở danh sách kiểm duyệt',
       },
       {
         id: 'operator-application-review',
-        title: 'Operator Application Review',
-        category: 'Partner Onboarding',
-        description:
-          'Verify Tour Operator registration documents, business credentials, and onboarding eligibility.',
-        status: 'pendingBackend' as const,
-        availabilityNote:
-          'Listed under Staff in the Report 3 V2 use-case catalogue (UC-50 / UC-51) while detailed §3.9.2.1–§3.9.2.2 specifies Administrator authorization (SRS_INTERNAL_CONFLICT_OPERATOR_REVIEW_ACTOR); awaiting specification adjudication, Backend application queue contract, and role policy alignment.',
+        title: 'Xét duyệt hồ sơ điều hành tour',
+        category: 'Tiếp nhận đối tác',
+        description: 'Xem và xét duyệt hồ sơ đăng ký của đơn vị điều hành tour.',
+        href: ROUTES.admin.tourOperatorApplications,
+        actionLabel: 'Mở danh sách hồ sơ',
       },
       {
         id: 'poi-catalog-operations',
-        title: 'POI Catalog Operations',
-        category: 'Catalog & Spatial Data',
+        title: 'Quản lý điểm tham quan',
+        category: 'Danh mục và dữ liệu bản đồ',
         description:
-          'Create and configure Points of Interest with coordinates, operating hours, and visit attributes.',
-        status: 'available' as const,
+          'Tạo điểm tham quan và thiết lập tọa độ, giờ mở cửa, thông tin ghé thăm.',
         href: '/admin/catalogue/points-of-interest/new',
-        actionLabel: 'Open POI Creator',
+        actionLabel: 'Mở trang tạo điểm tham quan',
       },
       {
         id: 'user-account-management',
-        title: 'User Account Management',
-        category: 'Account Governance',
-        description:
-          'Search traveler and operator accounts, inspect profile details, and manage account lock or unlock states.',
-        status: 'pendingBackend' as const,
-        availabilityNote:
-          'Assigned to Staff and Administrator in Report 3 V2 (UC-47 / UC-48 / UC-49); awaiting user account directory and lock/unlock status management endpoints.',
+        title: 'Quản lý tài khoản người dùng',
+        category: 'Quản lý tài khoản',
+        description: 'Tìm kiếm và xem thông tin tài khoản người dùng.',
+        href: ROUTES.admin.users,
+        actionLabel: 'Mở danh sách người dùng',
       },
       {
         id: 'route-segment-maintenance',
-        title: 'Route & Segment Maintenance',
-        category: 'Catalog & Spatial Data',
-        description:
-          'Maintain road segments, transport durations, and spatial connectivity between Points of Interest.',
-        status: 'pendingBackend' as const,
-        availabilityNote: 'Awaiting route catalog management endpoints and actor scope alignment.',
+        title: 'Quản lý tuyến và đoạn đường',
+        category: 'Danh mục và dữ liệu bản đồ',
+        description: 'Xem và quản lý các tuyến đường trong danh mục bản đồ.',
+        href: ROUTES.admin.routesList,
+        actionLabel: 'Mở danh mục tuyến đường',
       },
       {
         id: 'active-trip-monitoring',
-        title: 'Active Trip Monitoring',
-        category: 'Live Operations',
-        description:
-          'Monitor active traveler itineraries and review operational alerts across regions.',
-        status: 'pendingBackend' as const,
-        availabilityNote:
-          'Screen and BFF are integrated in console navigation (/admin/trips/active); awaiting real-time WebSocket alerts and streaming events integration.',
+        title: 'Theo dõi chuyến đi đang diễn ra',
+        category: 'Vận hành trực tiếp',
+        description: 'Theo dõi chuyến đi đang diễn ra và xem các cảnh báo hiện có.',
+        href: ROUTES.admin.activeTrips,
+        actionLabel: 'Mở danh sách chuyến đi',
       },
       {
         id: 'platform-booking-oversight',
-        title: 'Platform Booking & Refund Operations',
-        category: 'Commercial Operations',
+        title: 'Quản lý đặt chỗ và hoàn tiền',
+        category: 'Vận hành thương mại',
         description:
-          'Inspect platform-wide tour bookings and verify booking and payment states without exposing payment credentials.',
-        status: 'available' as const,
+          'Xem đơn đặt tour trên nền tảng và kiểm tra trạng thái đặt chỗ, thanh toán.',
         href: '/admin/bookings',
-        actionLabel: 'Open Booking Register',
+        actionLabel: 'Mở danh sách đặt chỗ',
       },
       {
         id: 'refund-return-reconciliation',
-        title: 'Refund Return Reconciliation',
-        category: 'Commercial Operations',
+        title: 'Đối soát tiền hoàn trả',
+        category: 'Vận hành thương mại',
         description:
-          'Confirm that a Tour Operator’s reported refund return has reached the TripMate bank account.',
-        status: 'available' as const,
+          'Xác nhận khoản hoàn trả do đơn vị điều hành tour báo cáo đã vào tài khoản TripMate.',
         href: '/admin/refund-reconciliation',
-        actionLabel: 'Open Reconciliation Queue',
-      },
-      {
-        id: 'payout-settlement-review',
-        title: 'Payout Settlement Review',
-        category: 'Commercial Operations',
-        description:
-          'Verify Tour Operator payout settlement requests and coordinate disbursement processing.',
-        status: 'pendingBackend' as const,
-        availabilityNote:
-          'Superseded by the automatic daily settlement run (DAILY-PAYOUT-TRANSFER, SRS v11 UC-71 to UC-74); the Tour Operator payout-request review model this card described no longer exists.',
+        actionLabel: 'Mở danh sách đối soát',
       },
       {
         id: 'landing-content-management',
-        title: 'Landing Content Management',
-        category: 'Platform Merchandising',
-        description:
-          'Curate featured destinations, promotional banners, and editorial highlights for the public landing page.',
-        status: 'scheduledBatch' as const,
-        availabilityNote: 'Scheduled for upcoming content management workspace rollout.',
+        title: 'Quản lý nội dung trang chủ',
+        category: 'Nội dung quảng bá',
+        description: 'Quản lý nội dung giới thiệu và các điểm đến nổi bật trên trang chủ.',
+        href: ROUTES.admin.landingContent,
+        actionLabel: 'Mở nội dung trang chủ',
       },
     ],
   },

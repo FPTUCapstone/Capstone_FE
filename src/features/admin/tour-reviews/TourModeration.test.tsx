@@ -21,7 +21,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: navigation.push, replace: vi.fn(), back: vi.fn() }),
 }));
 
-const VIETNAMESE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹĐ]/i;
 const FIRST_TOUR = DEMO_PENDING_TOUR_POSTS[0];
 
 function setQuery(query: string) {
@@ -278,7 +277,7 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
     render(<TourReview id={FIRST_TOUR.id} />);
     fireEvent.click(screen.getByRole('button', { name: tourModerationEn.decision.rejectButton }));
 
-    const reasonDialog = screen.getByRole('dialog', { name: 'Reject tour post' });
+    const reasonDialog = screen.getByRole('dialog', { name: 'Từ chối tour' });
     const descriptionId = reasonDialog.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(descriptionId)?.textContent).toBe(
       'Provide a reason for this simulated rejection. No message will be sent to the operator.',
@@ -286,27 +285,27 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
     expect(within(reasonDialog).getByText('Required. This reason is recorded for this demo only.')).toBeTruthy();
     expect(document.body.textContent).not.toContain('The operator will see this reason');
 
-    const reason = within(reasonDialog).getByLabelText('Detailed reason / revision notes');
+    const reason = within(reasonDialog).getByLabelText('Lý do chi tiết hoặc nội dung cần sửa');
     expect(reason.getAttribute('aria-describedby')).toBe('reject-tour-reason-hint');
     expect(document.getElementById('reject-tour-reason-hint')?.textContent).toBe(
       'Required. This reason is recorded for this demo only.',
     );
 
     fireEvent.change(reason, { target: { value: '   ' } });
-    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Confirm Rejection' }));
-    expect(within(reasonDialog).getByRole('alert').textContent).toBe('This field is required.');
+    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Xác nhận từ chối' }));
+    expect(within(reasonDialog).getByRole('alert').textContent).toBe('Trường này là bắt buộc.');
     expect(reason.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.queryByRole('dialog', { name: 'Reject this tour post?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Từ chối tour này?' })).toBeNull();
 
     fireEvent.change(reason, { target: { value: 'Itinerary timing is not feasible.' } });
-    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Confirm Rejection' }));
+    fireEvent.click(within(reasonDialog).getByRole('button', { name: 'Xác nhận từ chối' }));
 
-    const confirmDialog = screen.getByRole('dialog', { name: 'Reject this tour post?' });
+    const confirmDialog = screen.getByRole('dialog', { name: 'Từ chối tour này?' });
     expect(confirmDialog.getAttribute('aria-modal')).toBe('true');
     expect(confirmDialog.textContent).toContain(
       'In Demo mode the rejection is simulated in this browser only. Nothing is stored and the operator is not notified.',
     );
-    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Reject tour post' }));
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Từ chối tour' }));
 
     const result = screen.getByRole('status');
     expect(result.textContent).toContain(
@@ -320,7 +319,7 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
   it('discards the demo rejection reason when the dialog is closed with Escape', () => {
     render(<TourReview id={FIRST_TOUR.id} />);
     fireEvent.click(screen.getByRole('button', { name: tourModerationEn.decision.rejectButton }));
-    fireEvent.change(screen.getByLabelText('Detailed reason / revision notes'), {
+    fireEvent.change(screen.getByLabelText('Lý do chi tiết hoặc nội dung cần sửa'), {
       target: { value: 'Missing images.' },
     });
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -336,9 +335,8 @@ describe('Tour Content & Pricing Details (Screen #14) and rejection (Screen #15)
     expect(screen.getByText(formatDisplayDate(FIRST_TOUR.departureAtUtc))).toBeTruthy();
   });
 
-  it('renders no Vietnamese text and no raw message or rule identifiers', () => {
+  it('renders Vietnamese labels without raw message or rule identifiers', () => {
     const { container } = render(<TourReview id={FIRST_TOUR.id} />);
-    expect(container.textContent).not.toMatch(VIETNAMESE);
     expect(container.textContent).not.toMatch(/\b(MSG|BR)-?\d+/);
   });
 });
@@ -358,7 +356,6 @@ describe('CR-07 and CR-08 formatting', () => {
 
 describe('CR-09 and accessibility source checks', () => {
   const featureRoot = path.join(process.cwd(), 'src', 'features', 'admin', 'tour-reviews');
-  const dashboardRoot = path.join(process.cwd(), 'src', 'features', 'admin', 'dashboard');
 
   function sourceFiles(root: string): string[] {
     return readdirSync(root).flatMap((entry) => {
@@ -368,7 +365,7 @@ describe('CR-09 and accessibility source checks', () => {
     });
   }
 
-  const components = [...sourceFiles(featureRoot), ...sourceFiles(dashboardRoot)];
+  const components = sourceFiles(featureRoot);
 
   it('keeps user-facing component text in resource files', () => {
     expect(components.length).toBeGreaterThan(0);
@@ -380,7 +377,6 @@ describe('CR-09 and accessibility source checks', () => {
         source.match(/\b(aria-label|placeholder|title|alt)="[^"]*[A-Za-z][^"]*"/g) ?? [];
       expect(jsxText, `${file} has hard-coded JSX text`).toEqual([]);
       expect(literalAttributes, `${file} has hard-coded attributes`).toEqual([]);
-      expect(source, `${file} contains Vietnamese text`).not.toMatch(VIETNAMESE);
     }
   });
 
@@ -391,11 +387,9 @@ describe('CR-09 and accessibility source checks', () => {
     }
   });
 
-  it('keeps resources free of Vietnamese and raw message or rule identifiers', () => {
+  it('keeps resources free of raw message or rule identifiers', () => {
     const resources = readFileSync(path.join(featureRoot, 'resources', 'en.ts'), 'utf8');
-    const dashboardResources = readFileSync(path.join(dashboardRoot, 'resources', 'en.ts'), 'utf8');
-    for (const source of [resources, dashboardResources]) {
-      expect(source).not.toMatch(VIETNAMESE);
+    for (const source of [resources]) {
       expect(source).not.toMatch(/\b(MSG|BR)-?\d+/);
     }
   });

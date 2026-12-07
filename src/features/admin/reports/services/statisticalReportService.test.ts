@@ -174,10 +174,10 @@ describe('statisticalReportService & statisticalReportAuth (UC-63)', () => {
   describe('Production Filter Truthfulness & Period Authority Separation', () => {
     it('separates PRODUCTION_FILTER_OPTIONS (zero fixture operators/destinations) from DEMO_FILTER_FIXTURES', () => {
       expect(PRODUCTION_FILTER_OPTIONS.operators).toEqual([
-        { id: 'ALL', label: 'All Tour Operators' },
+        { id: 'ALL', label: 'Tất cả đơn vị điều hành tour' },
       ]);
       expect(PRODUCTION_FILTER_OPTIONS.destinations).toEqual([
-        { id: 'ALL', label: 'All Destinations' },
+        { id: 'ALL', label: 'Tất cả điểm đến' },
       ]);
       expect(PRODUCTION_FILTER_OPTIONS.bookingTypes.map((b) => b.id)).toEqual([
         'ALL',
@@ -301,7 +301,7 @@ describe('statisticalReportService & statisticalReportAuth (UC-63)', () => {
       );
       expect(csvArtifact.csvContent).toContain('"880,588,800 VND"');
       expect(csvArtifact.contentPreview).toContain('Operator=OP-102');
-      expect(csvArtifact.contentPreview).toContain('Destination=DEST-HOI');
+      expect(csvArtifact.contentPreview).toContain('Điểm đến=DEST-HOI');
       expect(csvArtifact.auditEventSummary).toContain('StatisticalReportExported');
 
       for (const binaryFormat of ['EXCEL'] as const) {
