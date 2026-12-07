@@ -267,7 +267,7 @@ export function CheckoutResultView() {
               </p>
             </div>
 
-            <div className="flex flex-col justify-center gap-3 sm:flex-row">
+            <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
               {statusDto.canPayBalance !== false && (
                 <button
                   type="button"
@@ -279,6 +279,13 @@ export function CheckoutResultView() {
                   <span>{retrying ? 'Đang tạo liên kết…' : 'Thanh toán số dư ngay'}</span>
                 </button>
               )}
+              <Link
+                href={ROUTES.bookingInvoice(bookingId)}
+                className="flex items-center justify-center gap-2 rounded-2xl border border-[#103B39]/30 bg-teal-50/70 px-6 py-3.5 text-xs font-bold text-[#103B39] hover:bg-teal-100/80 transition text-center"
+              >
+                <span className="material-symbols-outlined text-sm" aria-hidden="true">receipt_long</span>
+                <span>Xem hoá đơn đặt cọc</span>
+              </Link>
               <Link
                 href={ROUTES.account.trips}
                 className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-3.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition text-center"
@@ -336,13 +343,20 @@ export function CheckoutResultView() {
               </div>
             </div>
 
-            <div className="flex flex-col justify-center gap-3 sm:flex-row">
+            <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
               <Link
                 href={ROUTES.bookingTicket(bookingId)}
                 className="flex items-center justify-center gap-2 rounded-2xl bg-[#103B39] px-6 py-3.5 text-xs font-bold text-white shadow-md hover:bg-[#174B4A] transition text-center"
               >
                 <span className="material-symbols-outlined text-sm" aria-hidden="true">qr_code_2</span>
                 <span>Xem vé điện tử</span>
+              </Link>
+              <Link
+                href={ROUTES.bookingInvoice(bookingId)}
+                className="flex items-center justify-center gap-2 rounded-2xl border border-[#103B39]/30 bg-teal-50/70 px-6 py-3.5 text-xs font-bold text-[#103B39] hover:bg-teal-100/80 transition text-center"
+              >
+                <span className="material-symbols-outlined text-sm" aria-hidden="true">receipt_long</span>
+                <span>Xem hoá đơn</span>
               </Link>
               <Link
                 href={ROUTES.home}
