@@ -1,12 +1,107 @@
-/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState, useRef, useEffect, useCallback, useId, useSyncExternalStore, useMemo } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
-import { VERIFIED_TOURS, VerifiedTour } from '@/data/landingData';
-import { ScrollReveal } from '@/components/ui/ScrollReveal';
-import { LandingEyebrow } from './LandingEyebrow';
+import { getTourDetail, searchTours } from '@/features/public/tours/services/tourApi';
+import { TourThumbnail } from '@/features/public/tours/components/TourThumbnail';
+import { TourApiError, type TourSearchItemDto } from '@/features/public/tours/types/tour';
+import { formatVndPrice } from '@/features/public/tours/utils/tourQuery';
+
+type LandingTour = Pick<TourSearchItemDto,
+  'tourId' | 'title' | 'operatorName' | 'destinations' | 'durationDays' | 'basePrice' | 'currency' | 'thumbnailUrl'>;
+
+const cities = ['Đà Nẵng', 'Hội An', 'Huế'];
+const previewSize = 6;
+
+async function readTours(city: string, ids: string[] | undefined, signal: AbortSignal): Promise<LandingTour[]> {
+  if (ids === undefined) {
+    const query = new URLSearchParams({ page: '1', pageSize: String(previewSize) });
+    if (city) query.set('destination', city);
+    return (await searchTours(query, signal)).items;
+  }
+
+  const picks = await Promise.all(ids.slice(0, previewSize).map(async (id) => {
+    try {
+      const tour = await getTourDetail(id, { signal });
+      const thumbnailUrl = tour.imageDetails?.find(image => image.isPrimary)?.url ?? tour.images[0] ?? null;
+      return { ...tour, thumbnailUrl };
+    } catch (error) {
+      // A published selection may refer to a tour that has since been withdrawn.
+      if (error instanceof TourApiError && error.status === 404) return null;
+      throw error;
+    }
+  }));
+  return picks.filter(tour => tour !== null);
+}
+
+export function FeaturedToursSection({ featuredTourIds }: { featuredTourIds?: string[] }) {
+  const [city, setCity] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  return (
+    <section id="tours" className="scroll-mt-20 border-b border-brand-border bg-background px-4 py-12 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-7xl">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div>
+            <h2 className="text-balance text-3xl font-black leading-tight tracking-tight text-text-primary sm:text-4xl">Tour trải nghiệm bản địa</h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-text-secondary sm:text-base">
+              Xem lịch trình, giá tour và ngày khởi hành của từng chuyến.
+            </p>
+          </div>
+          <Link href={ROUTES.tours} className="inline-flex min-h-11 items-center gap-2 rounded-lg font-bold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary focus-visible:outline-2">
+            Xem tất cả tour <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
+
+        {featuredTourIds === undefined && (
+          <div role="group" aria-label="Lọc tour theo điểm đến" className="mt-5 flex flex-wrap gap-2">
+            {['', ...cities].map(value => (
+              <button type="button" key={value} aria-pressed={city === value} onClick={() => setCity(value)}
+                className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary ${city === value ? 'border-primary bg-primary text-white' : 'border-brand-border bg-surface text-text-secondary hover:border-primary'}`}>
+                {value || 'Tất cả'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-6">
+          {featuredTourIds?.length === 0 ? (
+            <p className="rounded-xl border border-brand-border bg-white p-5 text-text-secondary">Chưa có tour nổi bật.</p>
+          ) : (
+            <TourResults key={JSON.stringify([city, featuredTourIds, attempt])} city={city} ids={featuredTourIds} retry={() => setAttempt(value => value + 1)} />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TourResults({ city, ids, retry }: { city: string; ids?: string[]; retry: () => void }) {
+  const [result, setResult] = useState<LandingTour[] | 'error' | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    readTours(city, ids, controller.signal).then(
+      tours => { if (!controller.signal.aborted) setResult(tours); },
+      () => { if (!controller.signal.aborted) setResult('error'); },
+    );
+    return () => controller.abort();
+  }, [city, ids]);
+
+  if (result === null) return <p role="status" className="rounded-xl border border-brand-border bg-white p-5 text-text-secondary">Đang tải danh sách tour…</p>;
+  if (result === 'error') {
+    return (
+      <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-white px-5 py-3">
+        <p className="text-text-secondary">Chưa thể tải danh sách tour.</p>
+        <button type="button" onClick={retry} className="min-h-11 cursor-pointer rounded-lg px-3 font-bold text-primary underline underline-offset-4">Thử lại</button>
+      </div>
+    );
+  }
+  if (result.length === 0) {
+    return <p role="status" className="rounded-xl border border-brand-border bg-white p-5 text-text-secondary">{city ? `Chưa có tour cho điểm đến ${city}.` : 'Chưa có tour để hiển thị.'}</p>;
+  }
+  return <TourCarousel tours={result} />;
+}
 
 function subscribeReducedMotion(callback: () => void) {
   if (typeof window === 'undefined' || !window.matchMedia) return () => {};
@@ -24,15 +119,7 @@ function getReducedMotionServerSnapshot() {
   return false;
 }
 
-export function FeaturedToursSection() {
-  const [filterCity, setFilterCity] = useState<'all' | 'Đà Nẵng' | 'Hội An' | 'Huế'>('all');
-  const [selectedTour, setSelectedTour] = useState<VerifiedTour | null>(null);
-
-  const filtered = useMemo(() => {
-    if (filterCity === 'all') return VERIFIED_TOURS;
-    return VERIFIED_TOURS.filter((t) => t.city === filterCity);
-  }, [filterCity]);
-
+function TourCarousel({ tours }: { tours: LandingTour[] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [withTransition, setWithTransition] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
@@ -107,7 +194,7 @@ export function FeaturedToursSection() {
       observer?.disconnect();
       window.removeEventListener('resize', updateDimensions);
     };
-  }, [updateDimensions, filtered.length]);
+  }, [updateDimensions, tours.length]);
 
   // Determine whether scrolling is possible and compute maxIndex
   const canScroll = useMemo(() => {
@@ -115,8 +202,8 @@ export function FeaturedToursSection() {
       return maxScroll > 10;
     }
     // Fallback for SSR / test environments (e.g. jsdom where clientWidth is 0)
-    return filtered.length > 3;
-  }, [isMeasured, maxScroll, filtered.length]);
+    return tours.length > 3;
+  }, [isMeasured, maxScroll, tours.length]);
 
   const maxIndex = useMemo(() => {
     if (!canScroll) return 0;
@@ -124,8 +211,8 @@ export function FeaturedToursSection() {
       return Math.ceil(maxScroll / stepSize);
     }
     // Fallback when DOM measurement is not available (e.g. jsdom)
-    return filtered.length > 3 ? filtered.length - 1 : 0;
-  }, [canScroll, stepSize, maxScroll, filtered.length]);
+    return tours.length > 3 ? tours.length - 1 : 0;
+  }, [canScroll, stepSize, maxScroll, tours.length]);
 
   // Tab visibility: pause autoplay when tab hidden
   useEffect(() => {
@@ -173,13 +260,6 @@ export function FeaturedToursSection() {
     return () => clearInterval(timer);
   }, [canScroll, isHovered, isFocused, isDragging, prefersReducedMotion, handleNext]);
 
-  // Filter change handler: resets active slide
-  function handleFilterChange(city: 'all' | 'Đà Nẵng' | 'Hội An' | 'Huế') {
-    setFilterCity(city);
-    setCurrentIndex(0);
-    setDragOffset(0);
-  }
-
   // Pointer / drag handlers
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (!canScroll) return;
@@ -193,11 +273,6 @@ export function FeaturedToursSection() {
     setIsDragging(true);
     setDragOffset(0);
 
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    } catch {
-      // Ignored
-    }
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
@@ -206,6 +281,7 @@ export function FeaturedToursSection() {
 
     const delta = e.clientX - dragStartX.current;
     if (Math.abs(delta) > 6) {
+      if (!hasDraggedSignificantly.current) e.currentTarget.setPointerCapture?.(e.pointerId);
       hasDraggedSignificantly.current = true;
     }
     dragOffsetRef.current = delta;
@@ -269,15 +345,6 @@ export function FeaturedToursSection() {
     }
   }
 
-  function handleOpenTour(tour: VerifiedTour) {
-    if (hasDraggedSignificantly.current) return;
-    setSelectedTour(tour);
-  }
-
-  function handleCloseModal() {
-    setSelectedTour(null);
-  }
-
   // Calculate translation offset clamped within boundaries
   const step = stepSize || 360;
   const targetOffset = canScroll
@@ -296,369 +363,116 @@ export function FeaturedToursSection() {
   const activeSlideIndex = Math.min(currentIndex, maxIndex);
 
   return (
-    <section id="tours" className="scroll-mt-20 py-16 sm:py-24 bg-[#f8fafc] px-3 sm:px-6 lg:px-8 border-b border-slate-200">
-      <div className="mx-auto max-w-7xl xl:max-w-[1440px]">
-        {/* Section Header */}
-        <ScrollReveal animation="fade-up">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10">
-            <div className="max-w-2xl">
-              <LandingEyebrow icon="verified" className="mb-3">
-                Tour bản địa được bảo chứng
-              </LandingEyebrow>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#1C2928] tracking-tight">
-                Tour Trải Nghiệm Bản Địa <span className="text-[#103B39]">Đã Kiểm Duyệt</span>
-              </h2>
-              <p className="mt-3 text-slate-500 text-sm sm:text-base leading-relaxed text-pretty">
-                Khám phá các tour du lịch tiêu biểu từ những đối tác lữ hành uy tín tại Miền Trung.
-                Tích hợp lịch khởi hành chi tiết và bảo chứng thanh toán an toàn.
-              </p>
-            </div>
-
-            {/* Filter Pills & View All Link: Clean single row anchored to Top-Right Corner */}
-            <div className="flex flex-wrap items-center justify-start lg:justify-end gap-3 sm:gap-4 shrink-0">
-              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white rounded-2xl border border-slate-200 shadow-xs">
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange('all')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    filterCity === 'all'
-                      ? 'bg-[#103B39] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Tất cả ({VERIFIED_TOURS.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange('Đà Nẵng')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    filterCity === 'Đà Nẵng'
-                      ? 'bg-[#103B39] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Đà Nẵng
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange('Hội An')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    filterCity === 'Hội An'
-                      ? 'bg-[#d97706] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Hội An
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange('Huế')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    filterCity === 'Huế'
-                      ? 'bg-[#7c3aed] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Cố Đô Huế
-                </button>
-              </div>
-
-              <Link
-                href={ROUTES.tours}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#103B39] hover:text-teal-800 transition group shrink-0"
-              >
-                <span>Xem tất cả tour</span>
-                <span className="material-symbols-outlined text-sm group-hover:translate-x-0.5 transition-transform">
-                  arrow_forward
-                </span>
-              </Link>
-            </div>
-          </div>
-        </ScrollReveal>
-
-        {/* Tours Carousel Container */}
-        <ScrollReveal animation="fade-up" duration={600}>
-          <div className="relative group/carousel">
-            <div
-              ref={containerRef}
-              id={carouselId}
-              role="region"
-              aria-roledescription="carousel"
-              aria-label="Tour Trải Nghiệm Bản Địa Đã Kiểm Duyệt"
-              tabIndex={0}
-              onKeyDown={handleKeyDown}
-              onMouseEnter={() => setIsHovered(true)}
-              onMouseLeave={() => setIsHovered(false)}
-              onFocus={() => setIsFocused(true)}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) {
-                  setIsFocused(false);
-                }
-              }}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerCancel}
-              className="relative w-full overflow-hidden select-none touch-pan-y focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#103B39] focus-visible:ring-offset-4 rounded-3xl cursor-grab active:cursor-grabbing py-2 px-1"
-            >
-              <div
-                ref={trackRef}
-                style={{
-                  transform: `translateX(-${visualOffset}px)`,
-                  transition: transitionStyle,
-                }}
-                className="flex gap-4 sm:gap-5 lg:gap-6 will-change-transform"
-              >
-                {filtered.map((tour, idx) => (
-                  <div
-                    key={tour.id}
-                    role="group"
-                    aria-roledescription="slide"
-                    aria-label={`${idx + 1} / ${filtered.length}: ${tour.title}`}
-                    className="shrink-0 flex flex-col w-[calc((100%-1rem)/1.1)] sm:w-[calc((100%-2*1.25rem)/2.2)] lg:w-[calc((100%-3*1.5rem)/3.2)]"
-                  >
-                    <div className="relative h-full group">
-                      <div className="relative z-10 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg hover:border-teal-300 hover:-translate-y-1 transition-all duration-300 flex flex-col h-full">
-                        {/* Tour Thumbnail Image */}
-                        <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
-                          <img
-                            src={tour.image}
-                            alt={tour.title}
-                            loading="lazy"
-                            decoding="async"
-                            draggable={false}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out pointer-events-none select-none"
-                          />
-                          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-white/95 text-slate-900 backdrop-blur-md shadow-xs">
-                            {tour.tag}
-                          </span>
-                          <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#103B39]/80 text-teal-300 backdrop-blur-md shadow-xs flex items-center gap-1">
-                            <span className="material-symbols-outlined text-xs text-teal-300">verified</span>
-                            <span>Đã kiểm duyệt</span>
-                          </span>
-                        </div>
-
-                        {/* Tour Body */}
-                        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                          <div>
-                            <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                              <span className="font-semibold text-slate-600 flex items-center gap-1">
-                                <span className="material-symbols-outlined text-sm text-[#103B39]">storefront</span>
-                                {tour.operator}
-                              </span>
-                              <span className="text-amber-500 font-bold flex items-center gap-0.5">
-                                ★ {tour.rating}
-                              </span>
-                            </div>
-
-                            <h3 className="text-sm font-bold text-[#1C2928] line-clamp-2 group-hover:text-[#103B39] transition-colors leading-snug">
-                              {tour.title}
-                            </h3>
-
-                            <div className="mt-3 flex items-center gap-3 text-xs text-slate-500">
-                              <span className="flex items-center gap-1">
-                                <span className="material-symbols-outlined text-sm">schedule</span>
-                                {tour.duration}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <span className="material-symbols-outlined text-sm">pin_drop</span>
-                                {tour.city}
-                              </span>
-                            </div>
-
-                            {/* Highlights */}
-                            <div className="mt-3 flex flex-wrap gap-1">
-                              {tour.highlights.slice(0, 2).map((h) => (
-                                <span key={h} className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
-                                  ✓ {h}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Price & CTA */}
-                          <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                            <div>
-                              <span className="text-[10px] text-slate-400 block font-medium">Giá từ:</span>
-                              <span className="text-base font-black text-[#103B39]">{tour.price}</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenTour(tour)}
-                              className="px-3.5 py-2 rounded-xl bg-[#103B39] hover:bg-[#103B39] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98"
-                            >
-                              Xem chi tiết
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+    <div className="@container relative">
+      <div
+        ref={containerRef}
+        id={carouselId}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Tour trải nghiệm bản địa"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onFocus={() => setIsFocused(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            setIsFocused(false);
+          }
+        }}
+        onClickCapture={event => {
+          if (hasDraggedSignificantly.current) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        className="relative w-full overflow-hidden select-none touch-pan-y focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#103B39] focus-visible:ring-offset-4 rounded-3xl cursor-grab active:cursor-grabbing py-2 px-1"
+      >
+        <div
+          ref={trackRef}
+          style={{
+            transform: `translateX(-${visualOffset}px)`,
+            transition: transitionStyle,
+          }}
+          className="flex gap-4 will-change-transform"
+        >
+          {tours.map((tour, idx) => (
+            <div key={tour.tourId} role="group" aria-roledescription="slide" aria-label={`${idx + 1} / ${tours.length}`}
+              className="flex min-w-0 shrink-0 basis-[88%] @min-[560px]:basis-[calc((100%-1rem)/2)] @min-[880px]:basis-[calc((100%-2rem)/3)]">
+              <article className="group relative flex w-full flex-col overflow-hidden rounded-2xl border border-brand-border bg-white">
+                <div className="relative aspect-[16/9] overflow-hidden bg-soft-accent">
+                  <TourThumbnail title={tour.title} url={tour.thumbnailUrl} />
+                </div>
+                <div className="flex flex-1 flex-col p-5">
+                  <p className="mb-2 text-xs font-semibold text-text-secondary">{[tour.destinations.join(', '), `${tour.durationDays} ngày`].filter(Boolean).join(' · ')}</p>
+                  <h3 className="text-lg font-bold leading-snug tracking-tight text-text-primary">
+                    <Link href={`${ROUTES.tours}/${encodeURIComponent(tour.tourId)}`} draggable={false}
+                      className="after:absolute after:inset-0 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+                      {tour.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-2 text-sm text-text-secondary">{tour.operatorName}</p>
+                  <div className="mt-auto flex items-end justify-between gap-2 pt-5">
+                    <p className="text-sm text-text-secondary">Từ <strong className="text-lg font-extrabold text-primary">{tour.currency === 'VND' ? formatVndPrice(tour.basePrice) : `${tour.basePrice.toLocaleString('vi-VN')} ${tour.currency}`}</strong></p>
+                    <span aria-hidden="true" className="text-xl text-primary">↗</span>
                   </div>
-                ))}
-              </div>
+                </div>
+              </article>
             </div>
-
-            {/* Subtle Floating Navigation Chevrons: Automatically disappear when no more cards in that direction */}
-            {canScroll && (
-              <>
-                {currentIndex > 0 && (
-                  <button
-                    type="button"
-                    onClick={handlePrev}
-                    aria-label="Tour trước đó"
-                    className="flex absolute -left-3 sm:-left-5 lg:-left-6 top-[130px] -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white text-slate-800 border border-slate-200/90 shadow-md items-center justify-center transition hover:scale-110 active:scale-95 cursor-pointer hover:border-[#103B39] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#103B39]"
-                  >
-                    <span className="material-symbols-outlined text-xl">chevron_left</span>
-                  </button>
-                )}
-                {currentIndex < maxIndex && (
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    aria-label="Tour tiếp theo"
-                    className="flex absolute -right-3 sm:-right-5 lg:-right-6 top-[130px] -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white text-slate-800 border border-slate-200/90 shadow-md items-center justify-center transition hover:scale-110 active:scale-95 cursor-pointer hover:border-[#103B39] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#103B39]"
-                  >
-                    <span className="material-symbols-outlined text-xl">chevron_right</span>
-                  </button>
-                )}
-              </>
-            )}
-
-            {/* Subtle Pagination Indicators */}
-            {canScroll && (
-              <div className="mt-8 flex items-center justify-center gap-1.5" role="tablist" aria-label="Các trang tour">
-                {Array.from({ length: maxIndex + 1 }).map((_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeSlideIndex === i}
-                    aria-label={`Trang tour ${i + 1} / ${maxIndex + 1}`}
-                    onClick={() => handleSelectTour(i)}
-                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                      activeSlideIndex === i
-                        ? 'w-6 bg-[#103B39]'
-                        : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </ScrollReveal>
+          ))}
+        </div>
       </div>
 
-      {/* Tour Detail & Informational Modal */}
-      {selectedTour && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col animate-in zoom-in-95 duration-200">
-            {/* Modal Header Image */}
-            <div className="relative aspect-video overflow-hidden rounded-t-3xl bg-slate-100">
-              <img
-                src={selectedTour.image}
-                alt={selectedTour.title}
-                className="w-full h-full object-cover"
-              />
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center transition cursor-pointer"
-                aria-label="Đóng cửa sổ"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-              </button>
-              <div className="absolute bottom-4 left-4 right-4 text-white">
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase bg-teal-600 text-white shadow-xs">
-                  {selectedTour.operatorBadge}
-                </span>
-                <h3 className="text-lg font-black mt-2 leading-tight drop-shadow-md">
-                  {selectedTour.title}
-                </h3>
-              </div>
-            </div>
+      {/* Subtle Floating Navigation Chevrons: Automatically disappear when no more cards in that direction */}
+      {canScroll && (
+        <>
+          {currentIndex > 0 && (
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label="Tour trước đó"
+              className="flex absolute -left-3 sm:-left-5 lg:-left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white text-slate-800 border border-slate-200/90 shadow-md items-center justify-center transition hover:scale-110 active:scale-95 cursor-pointer hover:border-[#103B39] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#103B39]"
+            >
+              <span aria-hidden="true">‹</span>
+            </button>
+          )}
+          {currentIndex < maxIndex && (
+            <button
+              type="button"
+              onClick={handleNext}
+              aria-label="Tour tiếp theo"
+              className="flex absolute -right-3 sm:-right-5 lg:-right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white text-slate-800 border border-slate-200/90 shadow-md items-center justify-center transition hover:scale-110 active:scale-95 cursor-pointer hover:border-[#103B39] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#103B39]"
+            >
+              <span aria-hidden="true">›</span>
+            </button>
+          )}
+        </>
+      )}
 
-            {/* Modal Body */}
-            <div className="p-6 flex flex-col gap-5">
-              {/* Meta stats */}
-              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
-                <div>
-                  <span className="text-slate-400 block text-[10px]">Đơn vị tổ chức:</span>
-                  <strong className="text-slate-900 font-bold">{selectedTour.operator}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[10px]">Thời lượng:</span>
-                  <strong className="text-slate-900 font-bold">{selectedTour.duration}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[10px]">Đánh giá:</span>
-                  <strong className="text-amber-600 font-bold">
-                    ★ {selectedTour.rating} ({selectedTour.reviewCount})
-                  </strong>
-                </div>
-              </div>
-
-              {/* Highlights */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Trải nghiệm bao gồm:
-                </h4>
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
-                  {selectedTour.highlights.map((h) => (
-                    <div
-                      key={h}
-                      className="flex items-center gap-1.5 p-2 rounded-xl bg-teal-50/60 border border-teal-100 font-medium"
-                    >
-                      <span className="material-symbols-outlined text-sm text-[#103B39]">check_circle</span>
-                      <span>{h}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Escrow Capability Note */}
-              <div className="p-4 rounded-2xl bg-[#103B39] text-white flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="material-symbols-outlined text-3xl text-teal-300">verified_user</span>
-                  <div>
-                    <p className="text-xs font-bold text-white">Bảo chứng tạm giữ TripMate</p>
-                    <p className="text-[11px] text-slate-300">
-                      Thanh toán bảo đảm qua cổng đối tác • Hoàn tiền theo chính sách khi hủy chuyến do thời tiết
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-1 rounded bg-teal-400/20 text-teal-300 border border-teal-400/30 shrink-0">
-                  Đã kiểm duyệt
-                </span>
-              </div>
-
-              {/* Price & Action */}
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
-                <div>
-                  <span className="text-xs text-slate-400 block">Giá từ:</span>
-                  <span className="text-2xl font-black text-[#103B39]">{selectedTour.price}</span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCloseModal}
-                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                  >
-                    Đóng
-                  </button>
-                  <Link
-                    href={ROUTES.tours}
-                    className="px-6 py-2.5 rounded-xl bg-[#103B39] hover:bg-[#174B4A] text-white text-xs font-bold transition shadow-md shadow-teal-700/25 cursor-pointer flex items-center gap-2"
-                  >
-                    <span>Khám phá tour &amp; Lịch khởi hành</span>
-                    <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
+      {/* Subtle Pagination Indicators */}
+      {canScroll && (
+        <div className="mt-8 flex items-center justify-center gap-1.5" role="tablist" aria-label="Các trang tour">
+          {Array.from({ length: maxIndex + 1 }).map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              aria-selected={activeSlideIndex === i}
+              aria-label={`Trang tour ${i + 1} / ${maxIndex + 1}`}
+              onClick={() => handleSelectTour(i)}
+              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                activeSlideIndex === i
+                  ? 'w-6 bg-[#103B39]'
+                  : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+              }`}
+            />
+          ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

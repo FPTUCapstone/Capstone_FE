@@ -3,6 +3,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import type { HeroContent } from '@/features/admin/landing-content/landingContent';
+import { safeLandingUrl } from '../landingUrl';
 import { ROUTES } from '@/lib/routes';
 import {
   canAccessTravelerActions,
@@ -22,6 +24,7 @@ if (typeof window !== 'undefined') {
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface LandingHeroProps {
+  hero?: HeroContent;
   activeCity?: 'danang' | 'hoian' | 'hue';
   onSelectCity?: (city: 'danang' | 'hoian' | 'hue') => void;
 }
@@ -140,24 +143,22 @@ function getVideoEligibilityServerSnapshot(): boolean {
  * A. Cinematic Masked Line Reveal for Headline via GSAP SplitText
  * B. Son Tra Cinematic Aerial Drone Video Background with instant-loading image poster fallback
  */
-export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHeroProps) {
+export function LandingHero({ hero }: LandingHeroProps) {
+  const publishedImage = safeLandingUrl(hero?.backgroundImage?.url);
+  const publishedTarget = safeLandingUrl(hero?.ctaTarget);
+  const title = hero?.headline.trim() || 'Một ngày ở miền Trung.';
+  const description = hero ? hero.subHeadline.trim() : 'Dạo qua chợ Cồn, ghé làng mộc Kim Bồng hay đón gió ở Mỹ Khê. Chọn điểm bạn thích và xếp thành lịch trình một ngày.';
   const authContext = useAuthContext();
   const showPlanCta = canAccessTravelerActions(
     authContext ? 'authenticated' : 'unauthenticated',
     authContext,
   );
   const workspaceAction = authContext ? getWorkspaceActionMeta(authContext) : null;
-  // Preserve callback compatibility if needed by parent
-  if (activeCity !== 'danang' && onSelectCity) {
-    // Graceful no-op to maintain type and prop interface without unexpected state mutations
-  }
-
   const sectionRef = useRef<HTMLElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
   const eyebrowRef = useRef<HTMLDivElement>(null);
   const descRef = useRef<HTMLParagraphElement>(null);
   const ctaContainerRef = useRef<HTMLDivElement>(null);
-  const trustContainerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const isReducedMotion = useSyncExternalStore(
@@ -166,11 +167,13 @@ export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHero
     getReducedMotionServerSnapshot
   );
 
-  const isVideoEligible = useSyncExternalStore(
+  const deviceAllowsVideo = useSyncExternalStore(
     subscribeVideoEligibility,
     getVideoEligibilitySnapshot,
     getVideoEligibilityServerSnapshot
   );
+
+  const isVideoEligible = deviceAllowsVideo && !publishedImage;
 
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [isVideoReady, setIsVideoReady] = useState(false);
@@ -293,7 +296,6 @@ export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHero
     const eyebrowEl = eyebrowRef.current;
     const descEl = descRef.current;
     const ctaEl = ctaContainerRef.current;
-    const trustEl = trustContainerRef.current;
     const containerEl = sectionRef.current;
 
     if (!headlineEl || !containerEl) return;
@@ -362,39 +364,30 @@ export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHero
           );
         }
 
-        // Stage 5: Trust indicators gentle fade (1.25 - 1.75s)
-        if (trustEl) {
-          tl.fromTo(
-            trustEl,
-            { y: 10, opacity: 0 },
-            { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' },
-            1.25
-          );
-        }
       } catch {
         // Fallback: If SplitText or GSAP encounter an issue, guarantee full visibility
-        gsap.set([headlineEl, eyebrowEl, descEl, ctaEl, trustEl], { opacity: 1, y: 0 });
+        gsap.set([headlineEl, eyebrowEl, descEl, ctaEl], { opacity: 1, y: 0 });
       }
     }, containerEl);
 
     return () => {
       ctx.revert();
     };
-  }, [isReducedMotion]);
+  }, [isReducedMotion, title]);
 
   return (
     <section
       ref={sectionRef}
-      aria-label="Đà Nẵng — Nơi hành trình bắt đầu"
-      className="relative w-full overflow-hidden min-h-[580px] sm:min-h-[660px] lg:h-[780px] xl:h-[840px] flex items-center bg-[#F8F6F1]"
+      aria-labelledby="landing-hero-title"
+      className="relative isolate flex min-h-[540px] w-full items-end overflow-hidden bg-brand-navy text-white sm:min-h-[590px] lg:min-h-[min(680px,82svh)]"
     >
       {/* Layer 0 (z-0): Full-Bleed Edge-to-Edge Static Da Nang Poster (Instant LCP & Fallback) */}
       <div className="absolute inset-0 z-0">
         <img
           data-testid="hero-poster"
-          src="/images/landing/hero-danang-sontra.jpg"
-          alt="Toàn cảnh bán đảo Sơn Trà và vịnh biển Đà Nẵng dưới ánh nắng sớm"
-          className="h-full w-full object-cover object-[70%_center] sm:object-[68%_center] lg:object-[center_55%] transition-transform duration-1000 ease-out will-change-transform"
+          src={publishedImage ?? '/images/landing/hero-danang-sontra.jpg'}
+          alt={publishedImage ? '' : 'Toàn cảnh bán đảo Sơn Trà và vịnh biển Đà Nẵng dưới ánh nắng sớm'}
+          className="h-full w-full object-cover object-[58%_center] sm:object-center transition-transform duration-1000 ease-out will-change-transform"
           loading="eager"
           fetchPriority="high"
         />
@@ -416,7 +409,7 @@ export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHero
               setIsVideoReady(true);
               setIsVideoPlaying(true);
             }}
-            className={`h-full w-full object-cover object-[70%_center] sm:object-[68%_center] lg:object-[center_55%] transition-opacity duration-700 ease-out ${
+            className={`h-full w-full object-cover object-[58%_center] sm:object-center transition-opacity duration-700 ease-out ${
               isVideoReady && isVideoPlaying ? 'opacity-100' : 'opacity-0'
             }`}
           >
@@ -426,144 +419,54 @@ export function LandingHero({ activeCity = 'danang', onSelectCity }: LandingHero
         </div>
       )}
 
-      {/* Layer 2 (z-10): Ultra-Delicate, Natural Scrim (Not milky, crisp image preservation) */}
-      {/* Desktop: Gentle soft light gradient on the left 42% only, fading completely into vivid natural scenery */}
-      <div
-        className="absolute inset-0 z-10 hidden md:block bg-gradient-to-r from-white/75 via-white/35 via-38% to-transparent pointer-events-none"
-        aria-hidden="true"
-      />
-      {/* Mobile: Soft light top-left gradient maintaining legibility without clouding the landscape */}
-      <div
-        className="absolute inset-0 z-10 md:hidden bg-gradient-to-b from-white/85 via-white/50 via-55% to-transparent pointer-events-none"
-        aria-hidden="true"
-      />
-      {/* Subtle bottom grounding gradient */}
-      <div
-        className="absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-black/15 to-transparent pointer-events-none"
-        aria-hidden="true"
-      />
-
-      {/* Layer 3 (z-20): Editorial Content Layer Directly Over Image/Video */}
-      <div className="relative z-20 mx-auto w-full max-w-[1680px] px-5 sm:px-12 md:px-16 lg:px-20 xl:px-24 py-12 sm:py-16 lg:py-24">
-        <div className="max-w-xl lg:max-w-2xl xl:max-w-3xl">
-          {/* Eyebrow Label */}
-          <div
-            ref={eyebrowRef}
-            className="inline-flex items-center gap-2 self-start rounded-full bg-white/90 backdrop-blur-md px-3.5 py-1.5 border border-white/80 shadow-xs"
-          >
-            <span className="h-2 w-2 rounded-full bg-[#103B39] animate-pulse" aria-hidden="true" />
-            <span className="font-[family-name:var(--font-manrope)] text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#174B4A]">
-              TripMate · Khám phá miền Trung
-            </span>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-linear-to-t from-brand-navyContainer/95 via-black/30 to-transparent sm:bg-linear-to-r sm:from-brand-navyContainer/90 sm:via-brand-navyContainer/50 sm:via-45% sm:to-transparent" />
+      <div className="relative z-20 mx-auto w-full max-w-[1500px] px-6 pb-12 pt-28 sm:px-12 sm:py-20 lg:px-20 lg:py-24">
+        <div className="max-w-2xl">
+          <div ref={eyebrowRef} className="mb-5 flex items-center gap-3 text-sm font-semibold text-white">
+            <span aria-hidden="true" className="h-px w-8 bg-white/75" /> Cẩm nang TripMate
           </div>
-
-          {/* Display Headline — Bricolage Grotesque with Cinematic Masked Line Reveal */}
-          <h1
-            ref={headlineRef}
-            className="mt-4 sm:mt-6 font-[family-name:var(--font-bricolage)] text-[32px] sm:text-5xl md:text-[56px] lg:text-[66px] xl:text-[74px] font-extrabold tracking-[-0.035em] leading-[1.12] sm:leading-[1.08] text-[#1C2928] drop-shadow-[0_1px_2px_rgba(255,255,255,0.6)]"
-          >
-            Đà Nẵng, nơi <br />
-            hành trình bắt đầu.
+          <h1 id="landing-hero-title" ref={headlineRef} className="max-w-[14ch] break-words font-[family-name:var(--font-bricolage)] text-[clamp(3.25rem,6.7vw,6.4rem)] font-extrabold leading-[1.08] tracking-[-0.05em] text-balance">
+            {title}
           </h1>
-
-          {/* Supporting Description — Manrope */}
-          <p
-            ref={descRef}
-            className="mt-4 sm:mt-6 font-[family-name:var(--font-manrope)] text-sm sm:text-lg md:text-xl font-medium leading-[1.6] text-slate-800 drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)] max-w-xl"
-          >
-            Khám phá những điểm đến đáng nhớ, trải nghiệm tour bản địa và lên lịch trình phù hợp với chuyến đi của bạn.
-          </p>
-
-          {/* Two Prominent Contrasting CTA Buttons */}
-          <div
-            ref={ctaContainerRef}
-            className="mt-6 sm:mt-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4"
-          >
-            {/* Primary CTA: Plan for Guest/Traveler, or Workspace CTA for management/partner roles */}
+          {description && (
+            <p ref={descRef} className="mt-5 max-w-[48ch] break-words font-[family-name:var(--font-manrope)] text-base leading-relaxed text-white sm:text-lg">
+              {description}
+            </p>
+          )}
+          <div ref={ctaContainerRef} className="mt-8 flex flex-wrap items-center gap-3">
             {showPlanCta ? (
-              <Link
-                href={ROUTES.plan}
-                className="group inline-flex min-h-[48px] sm:min-h-[54px] items-center justify-center gap-2.5 rounded-xl bg-[#103B39] px-7 sm:px-8 py-3.5 text-sm sm:text-base font-bold text-white shadow-lg shadow-[#103B39]/30 hover:bg-[#174B4A] hover:shadow-xl hover:shadow-[#103B39]/40 transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99]"
-              >
-                <span>Lập lịch trình</span>
-                <span
-                  className="material-symbols-outlined text-lg transition-transform duration-200 group-hover:translate-x-1"
-                  aria-hidden="true"
-                >
-                  arrow_forward
-                </span>
+              <Link href={publishedTarget ?? ROUTES.plan} className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-white px-5 py-3 text-sm font-bold text-brand-navy hover:bg-soft-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                {publishedTarget && hero?.ctaLabel.trim() ? hero.ctaLabel : 'Lập lịch trình'}
+                <span aria-hidden="true">↗</span>
               </Link>
             ) : workspaceAction ? (
-              <Link
-                href={workspaceAction.href}
-                className="group inline-flex min-h-[48px] sm:min-h-[54px] items-center justify-center gap-2.5 rounded-xl bg-[#103B39] px-7 sm:px-8 py-3.5 text-sm sm:text-base font-bold text-white shadow-lg shadow-[#103B39]/30 hover:bg-[#174B4A] hover:shadow-xl hover:shadow-[#103B39]/40 transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99]"
-              >
-                <span>{workspaceAction.label}</span>
-                <span
-                  className="material-symbols-outlined text-lg transition-transform duration-200 group-hover:translate-x-1"
-                  aria-hidden="true"
-                >
-                  arrow_forward
-                </span>
+              <Link href={workspaceAction.href} className="inline-flex min-h-12 items-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-brand-navy hover:bg-soft-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                {workspaceAction.label}
               </Link>
             ) : null}
-
-            {/* Secondary CTA: Clean Dark Navy Button */}
-            <Link
-              href={ROUTES.tours}
-              className="inline-flex min-h-[48px] sm:min-h-[54px] items-center justify-center gap-2 rounded-xl bg-white/90 hover:bg-[#103B39] text-[#1C2928] hover:text-white border border-white/80 px-7 sm:px-8 py-3.5 text-sm sm:text-base font-bold backdrop-blur-md shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99]"
-            >
-              <span>Khám phá tour</span>
-              <span className="material-symbols-outlined text-lg opacity-70" aria-hidden="true">
-                explore
-              </span>
-            </Link>
-          </div>
-
-          {/* Trust Indicators */}
-          <div
-            ref={trustContainerRef}
-            className="mt-7 sm:mt-10 pt-4 flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-semibold text-slate-800 border-t border-slate-900/15 max-w-lg"
-          >
-            <div className="inline-flex items-center gap-1.5 rounded-md bg-white/60 px-2 py-1 backdrop-blur-xs">
-              <span className="material-symbols-outlined text-base text-[#103B39]" aria-hidden="true">
-                verified
-              </span>
-              <span>Tour xác thực bản địa</span>
-            </div>
-            <div className="inline-flex items-center gap-1.5 rounded-md bg-white/60 px-2 py-1 backdrop-blur-xs">
-              <span className="material-symbols-outlined text-base text-[#103B39]" aria-hidden="true">
-                map
-              </span>
-              <span>Lịch trình tối ưu thời gian</span>
-            </div>
+            {(!showPlanCta || publishedTarget !== ROUTES.tours) && (
+              <Link href={ROUTES.tours} className="inline-flex min-h-12 items-center rounded-xl border border-white/65 bg-black/20 px-5 py-3 text-sm font-bold text-white hover:bg-black/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                Khám phá tour
+              </Link>
+            )}
+            <a href="#android-download" className="inline-flex min-h-12 items-center px-1.5 text-sm font-semibold text-white underline decoration-white/65 underline-offset-4 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+              Ứng dụng Android
+            </a>
           </div>
         </div>
       </div>
-
-      {/* Layer 4: Location Badge & Accessible Video Playback Controls on Bottom Right */}
-      <div className="hidden md:flex absolute bottom-6 right-8 z-20 items-center gap-3">
-        {isVideoEligible && (
-          <button
-            type="button"
-            data-testid="hero-playback-toggle"
-            onClick={togglePlayback}
-            aria-label={isVideoPlaying ? 'Tạm dừng video nền' : 'Phát video nền'}
-            className="group inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/85 hover:bg-white text-slate-800 hover:text-[#103B39] backdrop-blur-md border border-white/80 shadow-md transition-all duration-200 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#103B39] focus-visible:ring-offset-2 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">
-              {isVideoPlaying ? 'pause' : 'play_arrow'}
-            </span>
-          </button>
-        )}
-
-        <div className="flex items-center gap-2 rounded-full bg-white/85 backdrop-blur-md px-4 py-2 text-[11px] sm:text-xs font-semibold text-slate-800 border border-white/80 shadow-md">
-          <span className="material-symbols-outlined text-sm text-[#103B39]" aria-hidden="true">
-            location_on
-          </span>
-          <span>Bán đảo Sơn Trà & Chùa Linh Ứng · Đà Nẵng</span>
+      {!publishedImage && (
+        <div className="absolute right-6 top-5 z-20 flex items-center gap-2 rounded-full bg-brand-navyContainer/70 px-3 text-xs font-semibold text-white sm:top-auto sm:bottom-6 sm:right-8">
+          <span className="py-2">Bán đảo Sơn Trà, Đà Nẵng</span>
+          {isVideoEligible && (
+            <button type="button" data-testid="hero-playback-toggle" onClick={togglePlayback}
+              aria-label={isVideoPlaying ? 'Tạm dừng video nền' : 'Phát video nền'}
+              className="inline-flex h-11 w-11 items-center justify-center border-l border-white/30 text-base focus-visible:outline-2 focus-visible:outline-white">
+              <span aria-hidden="true">{isVideoPlaying ? 'Ⅱ' : '▶'}</span>
+            </button>
+          )}
         </div>
-      </div>
+      )}
     </section>
   );
 }

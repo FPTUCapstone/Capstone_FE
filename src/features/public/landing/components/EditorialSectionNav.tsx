@@ -8,10 +8,10 @@ export interface NavSection {
 }
 
 export const NAV_SECTIONS: NavSection[] = [
-  { id: 'destinations', number: '01', label: 'Điểm Đến Biểu Tượng', subtitle: 'Đà Nẵng • Hội An • Huế' },
-  { id: 'how-it-works', number: '02', label: 'Cách Thức Hoạt Động', subtitle: 'Lộ trình tối ưu CSP' },
-  { id: 'tours', number: '03', label: 'Tour Bản Địa Chọn Lọc', subtitle: 'Bảo chứng an toàn' },
-  { id: 'final-cta', number: '04', label: 'Khởi Hành Ngay', subtitle: 'Lên lịch trình thông minh' },
+  { id: 'destinations', number: '01', label: 'Điểm Đến Biểu Tượng', subtitle: 'Gợi ý khám phá' },
+  { id: 'how-it-works', number: '02', label: 'Cách Thức Hoạt Động', subtitle: 'Chuẩn bị chuyến đi' },
+  { id: 'tours', number: '03', label: 'Tour Bản Địa Chọn Lọc', subtitle: 'Lịch khởi hành và giá' },
+  { id: 'final-cta', number: '04', label: 'Khởi Hành Ngay', subtitle: 'Ứng dụng Android' },
 ];
 
 export interface EditorialSectionNavProps {

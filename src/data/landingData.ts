@@ -1,16 +1,14 @@
 export interface DestinationHighlight {
-  id: string;
+  id: 'danang' | 'hoian' | 'hue';
   name: string;
-  tagline: string;
-  badge: string;
-  weather: string;
-  temp: string;
-  poisCount: number;
-  toursCount: number;
-  image: string;
   description: string;
   topPois: string[];
-  accentColor: string;
+  image: string;
+  imageAlt: string;
+  photographer: string;
+  source: string;
+  license: string;
+  licenseUrl: string;
 }
 
 export interface CspPresetItem {
@@ -33,23 +31,6 @@ export interface CspPreset {
   feasibilityScore: number;
   sunsetEvent: string;
   schedule: CspPresetItem[];
-}
-
-export interface VerifiedTour {
-  id: string;
-  title: string;
-  operator: string;
-  operatorBadge: string;
-  city: string;
-  price: string;
-  originalPrice?: string;
-  duration: string;
-  rating: number;
-  reviewCount: number;
-  aiMatchScore: number;
-  image: string;
-  highlights: string[];
-  tag: string;
 }
 
 export interface FeatureComparison {
@@ -98,44 +79,38 @@ export const CENTRAL_DESTINATIONS: DestinationHighlight[] = [
   {
     id: 'danang',
     name: 'Đà Nẵng',
-    tagline: 'Thành phố Biển & Những Cây Cầu Biểu Tượng',
-    badge: 'Tâm điểm Miền Trung',
-    weather: 'Nắng nhẹ • Biển êm',
-    temp: '28°C',
-    poisCount: 48,
-    toursCount: 18,
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDSsQeV_BefjZ5QiBZ3PmO-CDVT3IBy5NXfoZ2VHn0M58mlOxXhD9GRDIkIWHrTt3kfJMoxkQj7H_KtkjV1X-FklLOtTQWnZ8G2tgGNAZtjmPLf6Gb0sD4jzcK6xC6sEKHZZH6R2a9sAuExeiHmokXHQRUKZvySbdk51tmeQVI8hAKaFh9BXdO6733zhohdI_FJTSGah_gvVppbxkDUlnE-LbiGEP_woNGqE00KWQfAejQA0kQjrl4',
-    description: 'Nổi bật với Bãi biển Mỹ Khê top thế giới, Bán đảo Sơn Trà nguyên sơ, danh thắng Ngũ Hành Sơn huyền bí và Cầu Rồng phun lửa ấn tượng.',
-    topPois: ['Bán đảo Sơn Trà & Chùa Linh Ứng', 'Bãi biển Mỹ Khê', 'Cầu Rồng & Sông Hàn', 'Ngũ Hành Sơn', 'Bảo tàng Điêu khắc Chăm'],
-    accentColor: '#103B39',
+    description: 'Bắt đầu bên bờ sông Hàn, qua cầu Rồng sang phía biển. Trên đường về, ghé chợ Cồn tìm món ăn cho bữa chiều.',
+    topPois: ['Cầu Rồng', 'Bãi biển Mỹ Khê', 'Chợ Cồn'],
+    image: '/images/landing/danang_dragon_bridge.jpg',
+    imageAlt: 'Cầu Rồng bắc qua sông Hàn ở Đà Nẵng',
+    photographer: 'Person-with-No Name',
+    source: 'https://commons.wikimedia.org/wiki/File:Da_Nang_Dragon_Bridge.jpg',
+    license: 'CC BY 2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
   },
   {
     id: 'hoian',
     name: 'Hội An',
-    tagline: 'Di Sản Văn Hóa Thế Giới & Phố Cổ Đèn Lồng',
-    badge: 'Di sản UNESCO',
-    weather: 'Mát mẻ • Gió nhẹ',
-    temp: '29°C',
-    poisCount: 36,
-    toursCount: 14,
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDTerZgbvmAXswccfESZeuJuWp4SDcxQBYD3V2y_faDAANthMPtHEqT9PBTXMyymEBFncjvOZpGpYPVKh5cqW7ZnKCyvtmlgxmPRXXYdbnWQ2-tD3We8VoDVCUXYS6JI_pi5_bHJa8WS5YefC6mTyiWoO-nq7kNZslYheOsY2gsx-zkrTvob1nPXlVtHfZ55jPzkiUhnhK-odHavZT19lyo-munVOvsXghbFO_6Oc23dCrGYew37tM',
-    description: 'Bảo tàng sống động của kiến trúc thương cảng châu Á thế kỷ 17. Trải nghiệm thả đèn hoa đăng sông Hoài, chèo thuyền thúng Rừng dừa Bảy Mẫu và ẩm thực Cao lầu.',
-    topPois: ['Chùa Cầu & Phố cổ Hội An', 'Rừng dừa Bảy Mẫu Cẩm Thanh', 'Làng gốm Thanh Hà', 'Biển An Bàng', 'Chợ đêm Nguyễn Hoàng'],
-    accentColor: '#d97706',
+    description: 'Đi bộ qua những dãy nhà vàng và Chùa Cầu trong phố cổ. Dành thêm một buổi để ghé làng mộc Kim Bồng bên kia sông Thu Bồn.',
+    topPois: ['Phố cổ Hội An', 'Chùa Cầu', 'Làng mộc Kim Bồng'],
+    image: '/images/landing/hoian_ancient_town.jpg',
+    imageAlt: 'Phố cổ Hội An với những ngôi nhà quét vôi vàng',
+    photographer: 'Steffen Schmitz',
+    source: 'https://commons.wikimedia.org/wiki/File:H%E1%BB%99i_An,_Ancient_Town,_2020-01_CN-05.jpg',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
   },
   {
     id: 'hue',
-    name: 'Cố Đô Huế',
-    tagline: 'Quần Thể Di Tích Triều Nguyễn & Ẩm Thực Cung Đình',
-    badge: 'Cố đô Ngàn năm',
-    weather: 'Dịu mát • Mây rải rác',
-    temp: '27°C',
-    poisCount: 42,
-    toursCount: 12,
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDvlzZ40Hx7i1FbtOob_foIQBimfPh5rFUCt3BvN5X9Sj0NS5BD1p3_b6kRz-pSG5J75nVfmuqFGTuOx0Av1FCTy0pkHzqa2XdsaSHA4j-WpoISWpmBTm7xVFCpW35bHqj0E8xN1uZ7UCbsW8qAsVX5g4fwvyjOD-y-3igiwtWpSiN60kLSSHJjmWT1MP6fuXzHBdvQwDfgzrhodjxwqBgNJKu7O2LUDP7FpsStnwwjI7iW9c-kmJk',
-    description: 'Kinh đô lịch sử tráng lệ bên dòng sông Hương hiền hòa, nơi lưu giữ tinh hoa nhã nhạc cung đình, lăng tẩm hoàng gia và di sản ẩm thực phong phú bậc nhất.',
-    topPois: ['Đại Nội Hoàng thành Huế', 'Lăng Khải Định & Lăng Tự Đức', 'Chùa Thiên Mụ', 'Sông Hương & Nghe Ca Huế', 'Chợ Đông Ba'],
-    accentColor: '#7c3aed',
+    name: 'Huế',
+    description: 'Qua Ngọ Môn vào Đại Nội, rồi dành buổi chiều dạo bên sông Hương. Đây là gợi ý cho một ngày tìm hiểu kiến trúc và đời sống cố đô.',
+    topPois: ['Ngọ Môn', 'Đại Nội', 'Sông Hương'],
+    image: '/images/landing/hue_ngo_mon.jpg',
+    imageAlt: 'Ngọ Môn nhìn từ phía trước Hoàng thành Huế',
+    photographer: 'Chainwit.',
+    source: 'https://commons.wikimedia.org/wiki/File:Hu%E1%BA%BF_(2024)_-_Meridian_Gate_-_Ng%E1%BB%8D_M%C3%B4n_(Ho%C3%A0ng_th%C3%A0nh_Hu%E1%BA%BF)_-_img_02.jpg',
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
   },
 ];
 
@@ -411,73 +386,6 @@ export const WEATHER_SCENARIOS: WeatherScenario[] = [
       { time: '14:00:02', type: 'engine', message: 'Đang tìm phương án thay thế: Định tuyến vào bảo tàng/cung điện kiên cố gần nhất.' },
       { time: '14:00:03', type: 'resolved', message: 'Lựa chọn tối ưu: Bảo tàng Cổ vật Cung đình Huế (Cách 500m, an toàn tuyệt đối) ✓ Đã cập nhật!' },
     ],
-  },
-];
-
-export const VERIFIED_TOURS: VerifiedTour[] = [
-  {
-    id: 'tour-dn-01',
-    title: 'Tour Bán Đảo Sơn Trà: Lặn Ngắm San Hô & Hoàng Hôn Bãi Bụt',
-    operator: 'Danang Green Travel',
-    operatorBadge: 'Đối tác đã xác minh ★',
-    city: 'Đà Nẵng',
-    price: '550.000đ',
-    originalPrice: '690.000đ',
-    duration: '4.5 giờ',
-    rating: 4.9,
-    reviewCount: 128,
-    aiMatchScore: 96,
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCvQhPFR13r5IPAmTJ8qELZlJ8OtpnWg1TgDouF6aGXjlpvEbDVecNILx3YEEQZWrjuWZMrjt4F0135DvADS_DjY8avxb0MFAc-z3Y2gWvjHrdc-I8IqAXtcsbls8NOLBuDumrIdvkATk8rwRr-XeaneTr04i4H8xJJ6lL-HdfQAxAWMgRDxe79oVVMx6kJvHQNBL0vvMuUqezZDWWtVYhBnXcOZXJYlrWMxOneVow5JXfjXq_ZouQ',
-    highlights: ['Bảo hiểm trọn gói', 'Vé QR động', 'Cano cao tốc & kính lặn', 'Hướng dẫn viên bản địa'],
-    tag: 'Bán chạy nhất',
-  },
-  {
-    id: 'tour-ha-01',
-    title: 'Trải Nghiệm Rừng Dừa Bảy Mẫu & Đi Thuyền Thả Hoa Đăng Phố Cổ',
-    operator: 'Hoi An Eco Heritage',
-    operatorBadge: 'Đối tác đã xác minh ★',
-    city: 'Hội An',
-    price: '420.000đ',
-    originalPrice: '520.000đ',
-    duration: '5.0 giờ',
-    rating: 5.0,
-    reviewCount: 210,
-    aiMatchScore: 95,
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDTerZgbvmAXswccfESZeuJuWp4SDcxQBYD3V2y_faDAANthMPtHEqT9PBTXMyymEBFncjvOZpGpYPVKh5cqW7ZnKCyvtmlgxmPRXXYdbnWQ2-tD3We8VoDVCUXYS6JI_pi5_bHJa8WS5YefC6mTyiWoO-nq7kNZslYheOsY2gsx-zkrTvob1nPXlVtHfZ55jPzkiUhnhK-odHavZT19lyo-munVOvsXghbFO_6Oc23dCrGYew37tM',
-    highlights: ['Biểu diễn múa thúng', 'Thả đèn hoa đăng sông Hoài', 'Thưởng thức trà thảo mộc Mót', 'Check-in tức thì bằng QR'],
-    tag: 'Đặc sắc văn hóa',
-  },
-  {
-    id: 'tour-hue-01',
-    title: 'Di Sản Cố Đô Huế: Đại Nội, Lăng Khải Định & Du Thuyền Ca Huế',
-    operator: 'Huế Heritage Discovery',
-    operatorBadge: 'Đối tác đã xác minh ★',
-    city: 'Huế',
-    price: '680.000đ',
-    originalPrice: '790.000đ',
-    duration: '6.0 giờ',
-    rating: 4.8,
-    reviewCount: 86,
-    aiMatchScore: 92,
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDvlzZ40Hx7i1FbtOob_foIQBimfPh5rFUCt3BvN5X9Sj0NS5BD1p3_b6kRz-pSG5J75nVfmuqFGTuOx0Av1FCTy0pkHzqa2XdsaSHA4j-WpoISWpmBTm7xVFCpW35bHqj0E8xN1uZ7UCbsW8qAsVX5g4fwvyjOD-y-3igiwtWpSiN60kLSSHJjmWT1MP6fuXzHBdvQwDfgzrhodjxwqBgNJKu7O2LUDP7FpsStnwwjI7iW9c-kmJk',
-    highlights: ['Vé vào cổng Đại Nội', 'Thuyền rồng sông Hương', 'Nghe ca Huế truyền thống', 'Thuyết minh viên chuyên nghiệp'],
-    tag: 'Tour di sản',
-  },
-  {
-    id: 'tour-dn-02',
-    title: 'Food Tour Đà Nẵng Về Đêm: Khám Phá Ẩm Thực Chợ Cồn & Phố Ăn Vặt',
-    operator: 'Taste of Da Nang',
-    operatorBadge: 'Đối tác đã xác minh ★',
-    city: 'Đà Nẵng',
-    price: '380.000đ',
-    originalPrice: '450.000đ',
-    duration: '3.0 giờ',
-    rating: 4.9,
-    reviewCount: 94,
-    aiMatchScore: 89,
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuD_d8ZDvnb-DHqTvEowePFerSaSc1Gq0XofTEi5D5XZ9WFEXjRVnNeQHIbdAD0zkh4qFUTJOH35SiKdTlVeSoWw1VJ25wAGsGAy7IzSUEy2KTgh_Mlz_tIu4IDhEEMn_qqR0K-RJ2rIzoiPe8ylfCdVetk-x28pFxazFK4Ni9VHyaeAihGMrMYASNDacCMdW_G2OdZ5tUX7W1CxXL-v6HHA2a0rzwH6qGS0WE1kSEIqmwBXU52_rao',
-    highlights: ['Thử 7 món đặc sản', 'Xe đưa đón phố cổ', 'Ăn vặt Cầu Rồng', 'Nhóm nhỏ tối đa 8 khách'],
-    tag: 'Ẩm thực đường phố',
   },
 ];
 
