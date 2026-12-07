@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { consumeTourRecommendationsStale } from '@/features/public/tours/utils/recommendationSync';
+
 import { preferenceMessages } from '../resources/messages';
 import { TravelPreferencesForm } from '../TravelPreferencesForm';
 import * as api from '../travelPreferencesApi';
@@ -277,5 +279,69 @@ describe('TravelPreferencesForm', () => {
 
     expect(screen.getByText(preferenceMessages.catalog.emptyInterests)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Đi bộ' })).toBeDefined();
+  });
+
+  it('marks tour recommendations stale after a successful save', async () => {
+    consumeTourRecommendationsStale();
+    vi.mocked(api.updateTravelPreferences).mockResolvedValue({ ok: true, data: saved });
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Biển' }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(screen.getByText(preferenceMessages.locked.MSG21)).toBeDefined());
+    expect(consumeTourRecommendationsStale()).toBe(true);
+    expect(consumeTourRecommendationsStale()).toBe(false);
+  });
+
+  it('renders grouped sections, category tabs, diacritic-insensitive search, and selected summary tray for large catalogs', () => {
+    const largeCatalog: TravelPreferenceOptions = {
+      ...options,
+      interests: [
+        { key: 'culture', source: 'Tag', label: 'Văn hóa' },
+        { key: 'heritage', source: 'Tag', label: 'Di sản' },
+        { key: 'museum', source: 'Tag', label: 'Bảo tàng' },
+        { key: 'beach', source: 'Tag', label: 'Biển' },
+        { key: 'Ngắm hoàng hôn', source: 'Tag', label: 'Ngắm hoàng hôn' },
+        { key: 'Ngắm bình minh', source: 'Tag', label: 'Ngắm bình minh' },
+        { key: 'culinary', source: 'Tag', label: 'Ẩm thực' },
+        { key: 'Hải sản', source: 'Tag', label: 'Hải sản' },
+        { key: 'Cà phê', source: 'Tag', label: 'Cà phê' },
+        { key: 'Bánh mì', source: 'Tag', label: 'Bánh mì' },
+        { key: 'photography', source: 'Tag', label: 'Chụp ảnh' },
+        { key: 'Chèo SUP', source: 'Tag', label: 'Chèo SUP' },
+        { key: 'Cặp đôi', source: 'Tag', label: 'Cặp đôi' },
+        { key: 'Gia đình', source: 'Tag', label: 'Gia đình' },
+      ],
+    };
+
+    render(<TravelPreferencesForm options={largeCatalog} initialPreferences={{ ...EMPTY_PREFERENCES, interests: ['culture'] }} />);
+
+    // Selected summary tray shows current selection and supports quick remove
+    expect(screen.getByText('Đang chọn (1)')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Bỏ chọn Văn hóa' })).toBeDefined();
+
+    // Category tabs filter groups
+    const culinaryTab = screen.getByRole('tab', { name: /Ẩm thực & Đồ uống/ });
+    fireEvent.click(culinaryTab);
+    expect(screen.getByRole('button', { name: 'Hải sản' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Biển' })).toBeNull();
+
+    // Switch back to All and search without diacritics
+    fireEvent.click(screen.getByRole('tab', { name: /Tất cả/ }));
+    const searchInput = screen.getByLabelText('Tìm kiếm sở thích');
+    fireEvent.change(searchInput, { target: { value: 'hoang hon' } });
+    expect(screen.getByRole('button', { name: 'Ngắm hoàng hôn' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Hải sản' })).toBeNull();
+
+    // Empty search state offers reset button
+    fireEvent.change(searchInput, { target: { value: 'khong-ton-tai' } });
+    expect(screen.getByText(/Không tìm thấy sở thích phù hợp/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa từ khóa' }));
+    expect(screen.getByRole('button', { name: 'Hải sản' })).toBeDefined();
+
+    // Remove via summary tray
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn Văn hóa' }));
+    expect(screen.queryByText(/Đang chọn \(/)).toBeNull();
   });
 });
