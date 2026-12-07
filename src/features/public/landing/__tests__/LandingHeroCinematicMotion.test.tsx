@@ -64,30 +64,11 @@ describe('Homepage Hero: Cinematic Da Nang Video & Editorial Masked Reveal', () 
     vi.restoreAllMocks();
   });
 
-  it('1. Preserves existing headline content, typography contract, and branding', () => {
+  it('1. Gives the hero a clear travel introduction and a labeled location', () => {
     render(<LandingHero />);
-
-    const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toBeDefined();
-    expect(h1.textContent).toContain('Đà Nẵng, nơi');
-    expect(h1.textContent).toContain('hành trình bắt đầu.');
-
-    // Supporting copy
-    expect(
-      screen.getByText(
-        /Khám phá những điểm đến đáng nhớ, trải nghiệm tour bản địa và lên lịch trình phù hợp với chuyến đi của bạn/i
-      )
-    ).toBeDefined();
-
-    // Eyebrow label
-    expect(screen.getByText(/TripMate · Khám phá miền Trung/i)).toBeDefined();
-
-    // Trust indicators
-    expect(screen.getByText('Tour xác thực bản địa')).toBeDefined();
-    expect(screen.getByText('Lịch trình tối ưu thời gian')).toBeDefined();
-
-    // Location badge
-    expect(screen.getByText('Bán đảo Sơn Trà & Chùa Linh Ứng · Đà Nẵng')).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Một ngày ở miền Trung.' })).toBeDefined();
+    expect(screen.getByText(/chọn điểm bạn thích và xếp thành lịch trình một ngày/i)).toBeDefined();
+    expect(screen.getByText('Bán đảo Sơn Trà, Đà Nẵng')).toBeDefined();
   });
 
   it('2. Preserves verified destination CTA links and accessible names', () => {
@@ -177,7 +158,7 @@ describe('Homepage Hero: Cinematic Da Nang Video & Editorial Masked Reveal', () 
 
     // Headline is immediately visible without split line mutations
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1.textContent).toContain('Đà Nẵng, nơi');
+    expect(h1.textContent).toContain('Một ngày ở miền Trung.');
     expect(container.querySelector('.editorial-split-line')).toBeNull();
     expect(contextSpy).not.toHaveBeenCalled();
   });
@@ -280,7 +261,7 @@ describe('Homepage Hero: Cinematic Da Nang Video & Editorial Masked Reveal', () 
     expect(poster).not.toBeNull();
 
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1.textContent).toContain('Đà Nẵng, nơi');
+    expect(h1.textContent).toContain('Một ngày ở miền Trung.');
 
     const toggleBtn = screen.getByTestId('hero-playback-toggle');
     expect(toggleBtn.getAttribute('aria-label')).toBe('Phát video nền');

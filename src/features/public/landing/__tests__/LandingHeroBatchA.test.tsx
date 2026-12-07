@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, act } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LandingHero } from '../components/LandingHero';
 import { CentralVietnamShowcase } from '../components/CentralVietnamShowcase';
@@ -28,134 +28,59 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Homepage v2.0: LandingHero Modern Explorer Da Nang Travel Hero', () => {
-  it('renders correct Da Nang headline and editorial travel copy', () => {
-    const handleSelectCity = vi.fn();
-    const { container } = render(
-      <LandingHero activeCity="danang" onSelectCity={handleSelectCity} />
-    );
-
-    // 1. Correct Da Nang headline
-    const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1.textContent).toContain('Đà Nẵng, nơi');
-    expect(h1.textContent).toContain('hành trình bắt đầu.');
-
-    // 2. Supporting copy is clear and inviting
-    expect(
-      screen.getByText(
-        /Khám phá những điểm đến đáng nhớ, trải nghiệm tour bản địa và lên lịch trình phù hợp với chuyến đi của bạn/i
-      )
-    ).toBeDefined();
-
-    // 3. Location eyebrow label
-    expect(screen.getByText(/TripMate · Khám phá miền Trung/i)).toBeDefined();
-
-    // 4. Section container has full-bleed layout
-    const heroSection = container.querySelector('section')!;
-    expect(heroSection.getAttribute('aria-label')).toBe('Đà Nẵng — Nơi hành trình bắt đầu');
+describe('Landing content for travelers', () => {
+  it('shows the regional guide, working travel links and an Android entry point', () => {
+    render(<LandingHero />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Một ngày ở miền Trung');
+    expect(screen.getByRole('link', { name: 'Lập lịch trình' }).getAttribute('href')).toBe(ROUTES.plan);
+    expect(screen.getByRole('link', { name: 'Khám phá tour' }).getAttribute('href')).toBe(ROUTES.tours);
+    expect(screen.getByRole('link', { name: 'Ứng dụng Android' }).getAttribute('href')).toBe('#android-download');
   });
 
-  it('renders signature Da Nang photography with descriptive alt text and high priority', () => {
-    const { container } = render(<LandingHero activeCity="danang" onSelectCity={vi.fn()} />);
-
-    const img = container.querySelector('img')!;
-    expect(img).not.toBeNull();
-    expect(img.getAttribute('src')).toBe('/images/landing/hero-danang-sontra.jpg');
-    expect(img.getAttribute('alt')).toBe(
-      'Toàn cảnh bán đảo Sơn Trà và vịnh biển Đà Nẵng dưới ánh nắng sớm'
-    );
-    expect(img.getAttribute('loading')).toBe('eager');
+  it('uses published hero content without playing the unrelated Sơn Trà video', () => {
+    render(<LandingHero hero={{
+      headline: 'Một ngày bên sông Hoài', subHeadline: 'Tản bộ qua phố cổ',
+      backgroundImage: { mediaId: 'photo', url: 'https://example.org/hoi-an.jpg' },
+      ctaLabel: 'Xem phố cổ', ctaTarget: '/pois?search=Hội%20An',
+    }} />);
+    expect(screen.getByRole('heading', { name: 'Một ngày bên sông Hoài' })).toBeDefined();
+    expect(screen.getByText('Tản bộ qua phố cổ')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Xem phố cổ' }).getAttribute('href')).toBe('/pois?search=Hội%20An');
+    expect(screen.getByTestId('hero-poster').getAttribute('src')).toBe('https://example.org/hoi-an.jpg');
+    expect(screen.queryByTestId('hero-video')).toBeNull();
   });
 
-  it('renders text content directly layered over image with scrim and trust badges', () => {
-    render(<LandingHero activeCity="danang" onSelectCity={vi.fn()} />);
-
-    // Trust indicators
-    expect(screen.getByText('Tour xác thực bản địa')).toBeDefined();
-    expect(screen.getByText('Lịch trình tối ưu thời gian')).toBeDefined();
-
-    // Photo credit tag
-    expect(screen.getByText('Bán đảo Sơn Trà & Chùa Linh Ứng · Đà Nẵng')).toBeDefined();
+  it('falls back to a local travel action when a published target is malformed', () => {
+    render(<LandingHero hero={{
+      headline: 'Hội An', subHeadline: '', backgroundImage: null,
+      ctaLabel: 'Xem', ctaTarget: 'javascript:void(0)',
+    }} />);
+    expect(screen.getByRole('link', { name: 'Lập lịch trình' }).getAttribute('href')).toBe(ROUTES.plan);
   });
 
-  it('exposes dominant travel CTAs with verified routes and accessible names', () => {
-    render(<LandingHero activeCity="danang" onSelectCity={vi.fn()} />);
-
-    // Primary CTA: Lập lịch trình -> /plan
-    const planLink = screen.getByRole('link', { name: /lập lịch trình/i });
-    expect(planLink.getAttribute('href')).toBe(ROUTES.plan);
-
-    // Secondary CTA: Khám phá tour -> /tours
-    const toursLink = screen.getByRole('link', { name: /khám phá tour/i });
-    expect(toursLink.getAttribute('href')).toBe(ROUTES.tours);
+  it('shows curated points of interest without illustrative counts or simulated weather', () => {
+    render(<CentralVietnamShowcase />);
+    expect(screen.getByRole('heading', { name: 'Chọn điểm dừng chân' })).toBeDefined();
+    expect(screen.getByText('Cầu Rồng')).toBeDefined();
+    expect(screen.getByText('Bãi biển Mỹ Khê')).toBeDefined();
+    expect(screen.queryByText(/°C/)).toBeNull();
+    expect(screen.queryByText('48')).toBeNull();
   });
 
-  it('is static and does not automatically rotate away from Da Nang', () => {
-    vi.useFakeTimers();
-    try {
-      const handleSelectCity = vi.fn();
-      const { container } = render(
-        <LandingHero activeCity="danang" onSelectCity={handleSelectCity} />
-      );
-
-      // Advance by 8000ms, then 16000ms
-      act(() => {
-        vi.advanceTimersByTime(24000);
-      });
-
-      // Headline and image remain Đà Nẵng
-      const h1 = screen.getByRole('heading', { level: 1 });
-      expect(h1.textContent).toContain('Đà Nẵng, nơi');
-
-      const img = container.querySelector('img')!;
-      expect(img.getAttribute('src')).toBe('/images/landing/hero-danang-sontra.jpg');
-      expect(handleSelectCity).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+  it('can browse CMS destinations without static city names or hardcoded city IDs', () => {
+    render(<CentralVietnamShowcase destinations={[
+      { id: '1', name: 'Thanh Hà', image: null, description: 'Tham quan làng gốm.' },
+      { id: '2', name: 'Kim Bồng', image: null, description: 'Ghé xưởng mộc.' },
+    ]} />);
+    expect(screen.getByText('Tham quan làng gốm.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn điểm đến Kim Bồng' }));
+    expect(screen.getByText('Ghé xưởng mộc.')).toBeDefined();
+    expect(screen.queryByText('Đà Nẵng')).toBeNull();
   });
 
-  it('retains Da Nang photo composition when activeCity prop changes externally', () => {
-    const { container, rerender } = render(
-      <LandingHero activeCity="danang" onSelectCity={vi.fn()} />
-    );
-
-    // Initial Da Nang state
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(
-      '/images/landing/hero-danang-sontra.jpg'
-    );
-
-    // Rerender with 'hoian' - Hero intentionally stays Da Nang signature
-    rerender(<LandingHero activeCity="hoian" onSelectCity={vi.fn()} />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(
-      '/images/landing/hero-danang-sontra.jpg'
-    );
-  });
-});
-
-describe('Homepage v2.0: CentralVietnamShowcase Refinement', () => {
-  it('renders verified destination cards with top POIs without decorative coordinate clutter', () => {
-    render(<CentralVietnamShowcase onSelectCity={vi.fn()} />);
-
-    expect(screen.getByText('Ba Điểm Đến Biểu Tượng Miền Trung')).toBeDefined();
-    expect(screen.getByText('Đà Nẵng')).toBeDefined();
-    expect(screen.getByText('Hội An')).toBeDefined();
-    expect(screen.getByText('Cố Đô Huế')).toBeDefined();
-  });
-
-  it('supports keyboard navigation (Enter/Space) on destination cards', () => {
-    const handleSelectCity = vi.fn();
-    render(<CentralVietnamShowcase onSelectCity={handleSelectCity} />);
-
-    const hoianCard = screen.getByRole('button', { name: 'Chọn điểm đến Hội An' });
-
-    // Press Enter to activate
-    fireEvent.keyDown(hoianCard, { key: 'Enter' });
-    expect(handleSelectCity).toHaveBeenCalledWith('hoian');
-
-    // Press Space to activate
-    const hueCard = screen.getByRole('button', { name: 'Chọn điểm đến Cố Đô Huế' });
-    fireEvent.keyDown(hueCard, { key: ' ' });
-    expect(handleSelectCity).toHaveBeenCalledWith('hue');
+  it('uses the catalog link when the published selection is empty', () => {
+    render(<CentralVietnamShowcase destinations={[]} />);
+    expect(screen.getByRole('link', { name: 'Khám phá địa điểm' }).getAttribute('href')).toBe(ROUTES.pois);
+    expect(screen.queryByRole('button', { name: /Chọn điểm đến/ })).toBeNull();
   });
 });

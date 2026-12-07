@@ -34,23 +34,8 @@ export function PublicFooter() {
                 <BrandLogo size={26} inverse />
               </div>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-sm">
-                Nền tảng công nghệ du lịch thông minh Miền Trung Việt Nam.
-                Kết nối du khách với mạng lưới trải nghiệm bản địa chuẩn xác, minh bạch với cơ chế ký quỹ an toàn.
+                Khám phá điểm đến, tìm tour và lên lịch trình cho chuyến đi miền Trung cùng TripMate.
               </p>
-              <div className="space-y-2 text-xs text-slate-400 pt-2">
-                <p className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-sm text-[#E8F0EA]" aria-hidden="true">
-                    support_agent
-                  </span>
-                  <span>Hỗ trợ: <strong className="text-white">1900 8899</strong> | <strong className="text-white">hotro@tripmate.vn</strong></span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-sm text-[#E8F0EA]" aria-hidden="true">
-                    location_on
-                  </span>
-                  <span>Trụ sở vận hành: <strong className="text-white">Đà Nẵng, Việt Nam</strong></span>
-                </p>
-              </div>
             </div>
 
             {/* Col 2: Dịch vụ & Trải nghiệm */}
@@ -66,13 +51,13 @@ export function PublicFooter() {
                 </li>
                 <li>
                   <Link href={ROUTES.tours} className="hover:text-teal-300 transition">
-                    Tour kiểm duyệt bản địa
+                    Tour du lịch
                   </Link>
                 </li>
                 {showPlanLink && (
                   <li>
                     <Link href={ROUTES.plan} className="hover:text-teal-300 transition">
-                      Lập lịch trình thông minh (CSP)
+                      Lập lịch trình thông minh
                     </Link>
                   </li>
                 )}
@@ -111,8 +96,8 @@ export function PublicFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link href={`${ROUTES.about}#mobile`} className="hover:text-teal-300 transition">
-                    Ứng dụng di động TripMate
+                  <Link href={`${ROUTES.home}#android-download`} className="hover:text-teal-300 transition">
+                    TripMate cho Android
                   </Link>
                 </li>
                 {!isAuthenticated ? (
@@ -267,14 +252,8 @@ export function PublicFooter() {
 
           {/* Bottom Copyright & Central Vietnam Regional Alignment */}
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-            <p>© 2026 TripMate Technologies Vietnam. Tất cả các quyền được bảo lưu.</p>
-            <div className="flex items-center gap-4">
-              <span>Đà Nẵng • Hội An • Cố Đô Huế</span>
-              <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                Hệ thống vận hành ổn định
-              </span>
-            </div>
+            <p>© 2026 TripMate</p>
+            <span>Đà Nẵng · Hội An · Huế</span>
           </div>
         </div>
       </ScrollReveal>

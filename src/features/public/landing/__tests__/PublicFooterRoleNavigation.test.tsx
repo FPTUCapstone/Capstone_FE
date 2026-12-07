@@ -56,6 +56,11 @@ describe('Role-aware PublicFooter & PartnerEcosystemSection', () => {
     AuthStorage.clear();
   });
 
+  it('links guests to the Android download section', () => {
+    render(<PublicFooter />);
+    expect(screen.getByRole('link', { name: 'TripMate cho Android' }).getAttribute('href')).toBe('/#android-download');
+  });
+
   it('opens an interactive Become Partner dialog for authenticated Traveler instead of dead redirect loop', async () => {
     makeContext({ role: 'Traveler' });
     render(<PublicFooter />);
