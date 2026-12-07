@@ -374,11 +374,15 @@ export async function uploadTourMedia(
   altText: string,
   isPrimary: boolean,
   idempotencyKey: string,
+  caption?: string | null,
 ): Promise<ApiTourMedia> {
   const form = new FormData();
   form.append('file', file);
   form.append('altText', altText);
   form.append('isPrimary', String(isPrimary));
+  if (caption && caption.trim()) {
+    form.append('caption', caption.trim());
+  }
   const base = headers({ 'Idempotency-Key': idempotencyKey }) as Record<string, string>;
   delete base['Content-Type'];
   let response: Response;

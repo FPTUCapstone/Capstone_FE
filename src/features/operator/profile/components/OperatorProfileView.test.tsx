@@ -78,10 +78,11 @@ describe('OperatorProfileView Component (UC-34 Real Integration)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Lưu thông tin$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/MSG01/)).toBeDefined();
-      expect(screen.getByText(/MSG04/)).toBeDefined();
-      expect(screen.getByText(/MSG02/)).toBeDefined();
+      expect(screen.getByText(/Trường thông tin này là bắt buộc/i)).toBeDefined();
+      expect(screen.getByText(/10 chữ số bắt đầu bằng 0/i)).toBeDefined();
+      expect(screen.getByText(/địa chỉ email hợp lệ/i)).toBeDefined();
       expect(screen.getByText(/http:\/\/.*https:\/\//i)).toBeDefined();
+      expect(screen.queryByText(/MSG01|MSG02|MSG04/)).toBeNull();
     });
   });
 

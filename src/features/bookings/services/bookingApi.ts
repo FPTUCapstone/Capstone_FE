@@ -170,14 +170,14 @@ export async function getBooking(
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new BookingApiError(
-      'Thông tin đơn đặt tour đang chờ hoàn tất kết nối API từ máy chủ (UC-28 — PENDING_BE_INTEGRATION).',
+      'Thông tin đơn đặt tour đang chờ hoàn tất kết nối API từ máy chủ.',
       501,
       { errorCode: 'PENDING_BE_INTEGRATION' },
     );
   }
 
   throw new BookingApiError(
-    'Thông tin đơn đặt tour đang chờ hoàn tất kết nối API từ máy chủ (UC-28 — PENDING_BE_INTEGRATION).',
+    'Thông tin đơn đặt tour đang chờ hoàn tất kết nối API từ máy chủ.',
     501,
     { errorCode: 'PENDING_BE_INTEGRATION' },
   );
@@ -216,14 +216,14 @@ export async function initiatePayment(
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new BookingApiError(
-      'Cổng thanh toán điện tử đang chờ hoàn tất kết nối API từ máy chủ (UC-28 — PENDING_BE_INTEGRATION).',
+      'Cổng thanh toán điện tử đang chờ hoàn tất kết nối API từ máy chủ.',
       501,
       { errorCode: 'PENDING_BE_INTEGRATION' },
     );
   }
 
   throw new BookingApiError(
-    'Cổng thanh toán điện tử đang chờ hoàn tất kết nối API từ máy chủ (UC-28 — PENDING_BE_INTEGRATION).',
+    'Cổng thanh toán điện tử đang chờ hoàn tất kết nối API từ máy chủ.',
     501,
     { errorCode: 'PENDING_BE_INTEGRATION' },
   );
@@ -285,14 +285,14 @@ export async function verifyPayment(
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new BookingApiError(
-      'Xác thực kết quả thanh toán điện tử đang chờ kết nối API từ máy chủ (UC-28 — PENDING_BE_INTEGRATION). Cần xác thực chữ ký số từ máy chủ để đảm bảo an toàn giao dịch.',
+      'Xác thực kết quả thanh toán điện tử đang chờ kết nối API từ máy chủ. Cần xác thực chữ ký số từ máy chủ để đảm bảo an toàn giao dịch.',
       501,
       { errorCode: 'PENDING_BE_INTEGRATION' },
     );
   }
 
   throw new BookingApiError(
-    'Xác thực kết quả thanh toán điện tử đang chờ kết nối API từ máy chủ (UC-28 — PENDING_BE_INTEGRATION). Cần xác thực chữ ký số từ máy chủ để đảm bảo an toàn giao dịch.',
+    'Xác thực kết quả thanh toán điện tử đang chờ kết nối API từ máy chủ. Cần xác thực chữ ký số từ máy chủ để đảm bảo an toàn giao dịch.',
     501,
     { errorCode: 'PENDING_BE_INTEGRATION' },
   );

@@ -52,11 +52,65 @@ describe('CreateTourPackageView (UC-35 Screen #41)', () => {
     expect(screen.queryByText(/đang chờ kết nối/i)).toBeNull();
   });
 
-  it('is honest that cover-photo upload is not available in real mode', () => {
-    render(<CreateTourPackageView isDemo={false} />);
+  it('allows selecting, promoting primary, and removing cover photos in real mode', () => {
+    let seq = 0;
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:preview-${++seq}`);
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
-    expect(screen.queryByLabelText(/Tải lên hình ảnh/i)).toBeNull();
-    expect(screen.getByText(/Hãy lưu bản nháp trước/i)).toBeDefined();
+    try {
+      render(<CreateTourPackageView isDemo={false} />);
+
+      const fileInput = screen.getByLabelText(/Tải lên hình ảnh/i) as HTMLInputElement;
+      const first = new File(['img-1'], 'cover-1.jpg', { type: 'image/jpeg' });
+      const second = new File(['img-2'], 'cover-2.png', { type: 'image/png' });
+
+      fireEvent.change(fileInput, { target: { files: [first, second] } });
+
+      expect(screen.getByText('2/10 ảnh')).toBeDefined();
+      expect(screen.getByText('Ảnh đại diện')).toBeDefined();
+      expect(screen.getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual([
+        'blob:preview-1',
+        'blob:preview-2',
+      ]);
+
+      fireEvent.click(screen.getByRole('button', { name: /Đặt làm ảnh đại diện/i }));
+      expect(screen.getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual([
+        'blob:preview-2',
+        'blob:preview-1',
+      ]);
+
+      fireEvent.click(screen.getByRole('button', { name: /Xóa ảnh 1/i }));
+      expect(revokeUrlSpy).toHaveBeenCalledWith('blob:preview-2');
+      expect(screen.getByText('1/10 ảnh')).toBeDefined();
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
+  });
+
+  it('rejects non-image, oversized, or more than 10 images locally in real mode', () => {
+    let seq = 0;
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:limit-${++seq}`);
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    try {
+      render(<CreateTourPackageView isDemo={false} />);
+      const fileInput = screen.getByLabelText(/Tải lên hình ảnh/i) as HTMLInputElement;
+
+      fireEvent.change(fileInput, {
+        target: { files: [new File(['doc'], 'notes.pdf', { type: 'application/pdf' })] },
+      });
+      expect(screen.getByRole('alert').textContent).toMatch(/5MB|định dạng/i);
+      expect(screen.queryAllByRole('img')).toHaveLength(0);
+
+      const elevenFiles = Array.from({ length: 11 }, (_, idx) => new File(['x'], `p${idx}.jpg`, { type: 'image/jpeg' }));
+      fireEvent.change(fileInput, { target: { files: elevenFiles } });
+      expect(screen.getByRole('alert').textContent).toMatch(/Tối đa 10 hình ảnh/i);
+      expect(screen.queryAllByRole('img')).toHaveLength(0);
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
   });
 
   it('validates mandatory fields on submit and displays error alerts', async () => {

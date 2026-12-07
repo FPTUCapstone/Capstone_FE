@@ -1035,7 +1035,10 @@ export async function createTourPackage(
   try {
     for (let index = 0; index < (payload.mediaFiles?.length ?? 0); index += 1) {
       const file = payload.mediaFiles![index];
-      await uploadTourMedia(created.tourId, file, `${payload.title} - ${file.name}`.slice(0, 500), index === 0, crypto.randomUUID());
+      const meta = payload.mediaMetadata?.[index];
+      const caption = meta?.caption?.trim() || null;
+      const altText = (meta?.altText?.trim() || caption || `${payload.title} - ${file.name}`).slice(0, 500);
+      await uploadTourMedia(created.tourId, file, altText, index === 0, crypto.randomUUID(), caption);
     }
   } catch {
     return { status: 'SUCCESS', data: await loadTourDetail(created.tourId), message: 'Đã lưu bản nháp. Hình ảnh chưa tải được, bạn có thể thử lại trong màn hình chỉnh sửa.', isDemo: false };

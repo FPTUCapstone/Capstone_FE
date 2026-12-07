@@ -99,9 +99,10 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
       expect(Object.keys(errors)).toHaveLength(0);
     });
 
-    it('requires businessName (MSG01) and rejects length > 200', () => {
+    it('requires businessName and rejects length > 200', () => {
       const emptyErr = validateOperatorProfile({ ...validPayload, businessName: '   ' });
-      expect(emptyErr.businessName).toContain('MSG01');
+      expect(emptyErr.businessName).toBe(OPERATOR_PROFILE_MESSAGES.REQUIRED_FIELD);
+      expect(emptyErr.businessName).not.toContain('MSG01');
 
       const longErr = validateOperatorProfile({
         ...validPayload,
@@ -120,7 +121,7 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
       expect(errors.businessAddress).toBeDefined();
     });
 
-    it('validates contactPhone against ^0\\d{9}$ (MSG04) after trimming', () => {
+    it('validates contactPhone against ^0\\d{9}$ after trimming', () => {
       expect(
         validateOperatorProfile({ ...validPayload, contactPhone: '  0901234567  ' }).contactPhone
       ).toBeUndefined();
@@ -129,19 +130,20 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
         ...validPayload,
         contactPhone: '0236 388 1234',
       });
-      expect(invalidSpaces.contactPhone).toContain('MSG04');
+      expect(invalidSpaces.contactPhone).toBe(OPERATOR_PROFILE_MESSAGES.INVALID_PHONE);
+      expect(invalidSpaces.contactPhone).not.toContain('MSG04');
 
       const wrongPrefix = validateOperatorProfile({
         ...validPayload,
         contactPhone: '1901234567',
       });
-      expect(wrongPrefix.contactPhone).toContain('MSG04');
+      expect(wrongPrefix.contactPhone).toBe(OPERATOR_PROFILE_MESSAGES.INVALID_PHONE);
     });
 
-    it('validates contactEmail format (MSG02) and max length (200)', () => {
+    it('validates contactEmail format and max length (200)', () => {
       const bad = validateOperatorProfile({ ...validPayload, contactEmail: 'not-an-email' });
       expect(bad.contactEmail).toBe(OPERATOR_PROFILE_MESSAGES.INVALID_EMAIL);
-      expect(bad.contactEmail).toContain('MSG02');
+      expect(bad.contactEmail).not.toContain('MSG02');
 
       const tooLong = validateOperatorProfile({
         ...validPayload,
@@ -174,19 +176,21 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
       expect(tooLong.website).toBeDefined();
     });
 
-    it('validates logoFile MIME (jpeg/png/webp) and size (1 byte to 5 MB) with MSG19', () => {
+    it('validates logoFile MIME (jpeg/png/webp) and size (1 byte to 5 MB) without leaking SRS codes', () => {
       const pdfFile = new File(['dummy'], 'doc.pdf', { type: 'application/pdf' });
-      expect(validateOperatorProfile({ ...validPayload, logoFile: pdfFile }).logo).toContain('MSG19');
+      expect(validateOperatorProfile({ ...validPayload, logoFile: pdfFile }).logo).toMatch(/5MB/);
 
       const gifFile = new File(['dummy'], 'anim.gif', { type: 'image/gif' });
-      expect(validateOperatorProfile({ ...validPayload, logoFile: gifFile }).logo).toContain('MSG19');
+      expect(validateOperatorProfile({ ...validPayload, logoFile: gifFile }).logo).toMatch(/5MB/);
 
       const emptyFile = new File([], 'empty.png', { type: 'image/png' });
-      expect(validateOperatorProfile({ ...validPayload, logoFile: emptyFile }).logo).toContain('MSG19');
+      expect(validateOperatorProfile({ ...validPayload, logoFile: emptyFile }).logo).toMatch(/5MB/);
 
       const bigFile = new File(['dummy'], 'logo.jpg', { type: 'image/jpeg' });
       Object.defineProperty(bigFile, 'size', { value: 5 * 1024 * 1024 + 1 });
-      expect(validateOperatorProfile({ ...validPayload, logoFile: bigFile }).logo).toContain('MSG19');
+      const bigError = validateOperatorProfile({ ...validPayload, logoFile: bigFile }).logo ?? '';
+      expect(bigError).toMatch(/5MB/);
+      expect(bigError).not.toMatch(/MSG19|BR-16/);
 
       const okWebp = new File(['dummy'], 'logo.webp', { type: 'image/webp' });
       Object.defineProperty(okWebp, 'size', { value: 1024 * 1024 });
@@ -264,16 +268,19 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
         (err: unknown) =>
           err instanceof OperatorProfileApiError &&
           err.statusCode === 403 &&
-          err.message.includes('MSG126')
+          err.message === OPERATOR_PROFILE_MESSAGES.NOT_APPROVED_OPERATOR &&
+          !err.message.includes('MSG126')
       );
     });
 
-    it('maps 503 and network errors to MSG127', async () => {
+    it('maps 503 and network errors to SYSTEM_FAILURE without leaking MSG127', async () => {
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
       await expect(getOperatorProfile({ allowDemo: false })).rejects.toSatisfy(
         (err: unknown) =>
-          err instanceof OperatorProfileApiError && err.message.includes('MSG127')
+          err instanceof OperatorProfileApiError &&
+          err.message === OPERATOR_PROFILE_MESSAGES.SYSTEM_FAILURE &&
+          !err.message.includes('MSG127')
       );
     });
   });
@@ -412,20 +419,20 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
       await expect(updateOperatorProfile(validPayload, { allowDemo: false })).rejects.toSatisfy(
         (err: unknown) =>
           err instanceof OperatorProfileValidationError &&
-          Boolean(err.errors.businessName?.includes('MSG01')) &&
-          Boolean(err.errors.contactPhone?.includes('MSG04')) &&
-          Boolean(err.errors.contactEmail?.includes('MSG02')) &&
+          err.errors.businessName === OPERATOR_PROFILE_MESSAGES.REQUIRED_FIELD &&
+          err.errors.contactPhone === OPERATOR_PROFILE_MESSAGES.INVALID_PHONE &&
+          err.errors.contactEmail === OPERATOR_PROFILE_MESSAGES.INVALID_EMAIL &&
           Boolean(err.errors.website?.match(/http:\/\//i)) &&
           Boolean(err.errors.removeLogo)
       );
     });
 
-    it('treats both 413 and 400-without-errors as oversized logo (MSG19)', async () => {
+    it('treats both 413 and 400-without-errors as oversized logo without leaking SRS codes', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 413 })));
       await expect(updateOperatorProfile(validPayload, { allowDemo: false })).rejects.toSatisfy(
         (err: unknown) =>
           err instanceof OperatorProfileValidationError &&
-          Boolean(err.errors.logo?.includes('MSG19'))
+          Boolean(err.errors.logo?.includes('5MB'))
       );
 
       vi.stubGlobal(
@@ -437,11 +444,11 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
       await expect(updateOperatorProfile(validPayload, { allowDemo: false })).rejects.toSatisfy(
         (err: unknown) =>
           err instanceof OperatorProfileValidationError &&
-          Boolean(err.errors.logo?.includes('MSG19'))
+          Boolean(err.errors.logo?.includes('5MB'))
       );
     });
 
-    it('maps 503 operator_profile.unavailable to MSG127', async () => {
+    it('maps 503 operator_profile.unavailable without leaking MSG127', async () => {
       vi.stubGlobal(
         'fetch',
         vi.fn().mockResolvedValue(
@@ -455,7 +462,8 @@ describe('operatorProfileService (UC-34 Real Integration & Validation)', () => {
         (err: unknown) =>
           err instanceof OperatorProfileApiError &&
           err.statusCode === 503 &&
-          err.message.includes('MSG127')
+          err.message.includes('kết nối và thử lại') &&
+          !err.message.includes('MSG127')
       );
     });
 

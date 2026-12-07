@@ -137,7 +137,7 @@ function TourBookingContent({ id }: TourBookingPageProps) {
               Tài khoản không thuộc phạm vi Đặt tour
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed mb-6">
-              Tính năng Đặt tour và Vé điện tử (UC-27, UC-28, UC-29) chỉ dành riêng cho tài khoản
+              Tính năng Đặt tour và Vé điện tử chỉ dành riêng cho tài khoản
               Du khách. Bạn hiện đang đăng nhập với vai trò{' '}
               <strong className="text-slate-900">{roleLabel(context.role)}</strong>.
             </p>

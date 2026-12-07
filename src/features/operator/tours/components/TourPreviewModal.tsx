@@ -38,13 +38,20 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
 
   useEffect(() => {
     if (!open) return;
-    setActivePhotoIndex(0);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        setActivePhotoIndex(0);
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const handleClose = () => {
+    setActivePhotoIndex(0);
+    onClose();
+  };
 
   if (!open) return null;
 
@@ -78,7 +85,7 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Đóng xem trước"
             className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
           >
@@ -304,7 +311,7 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
         <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-6 py-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-xl bg-[#174B4A] px-5 py-2 text-xs font-bold text-white hover:bg-[#103B39]"
           >
             Đóng xem trước

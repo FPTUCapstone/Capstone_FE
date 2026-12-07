@@ -335,9 +335,11 @@ export function OperatorBookingListView({
             <h1 className="text-xl font-bold text-[#1C2928] sm:text-2xl">
               {bookingEn.header.title}
             </h1>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
-              {bookingEn.header.useCaseTag}
-            </span>
+            {bookingEn.header.useCaseTag && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                {bookingEn.header.useCaseTag}
+              </span>
+            )}
           </div>
           <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             {bookingEn.header.subtitle}

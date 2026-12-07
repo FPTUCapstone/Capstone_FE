@@ -441,17 +441,19 @@ describe('tourApi service', () => {
 
       expect(failure).toBeInstanceOf(TourApiError);
       expect((failure as TourApiError).status).toBe(404);
-      expect((failure as TourApiError).message).toContain('MSG65');
+      expect((failure as TourApiError).message).toContain('không tồn tại hoặc đã ngừng hiển thị công khai');
+      expect((failure as TourApiError).message).not.toContain('MSG65');
     });
 
-    it.each([500, 502, 503])('maps a %i response to the unavailable error (MSG127)', async (status) => {
+    it.each([500, 502, 503])('maps a %i response to the unavailable error cleanly', async (status) => {
       globalThis.fetch = vi.fn().mockResolvedValue(jsonResponse({ status, title: 'boom' }, status));
 
       const failure = await getTourDetail('15').catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(TourApiError);
       expect((failure as TourApiError).status).toBe(status);
-      expect((failure as TourApiError).message).toContain('MSG127');
+      expect((failure as TourApiError).message).toContain('không thể tải chi tiết tour');
+      expect((failure as TourApiError).message).not.toContain('MSG127');
     });
 
     it('maps a network failure to the unavailable error', async () => {
@@ -461,7 +463,8 @@ describe('tourApi service', () => {
 
       expect(failure).toBeInstanceOf(TourApiError);
       expect((failure as TourApiError).status).toBe(0);
-      expect((failure as TourApiError).message).toContain('MSG127');
+      expect((failure as TourApiError).message).toContain('không thể tải chi tiết tour');
+      expect((failure as TourApiError).message).not.toContain('MSG127');
     });
 
     it('rejects a malformed 200 body instead of rendering it', async () => {
@@ -472,7 +475,8 @@ describe('tourApi service', () => {
       const failure = await getTourDetail('15').catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(TourApiError);
-      expect((failure as TourApiError).message).toContain('MSG127');
+      expect((failure as TourApiError).message).toContain('không thể tải chi tiết tour');
+      expect((failure as TourApiError).message).not.toContain('MSG127');
     });
 
     it('rejects a 200 response that is not JSON', async () => {

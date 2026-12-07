@@ -13,6 +13,7 @@ import {
   getFirstScheduledDepartureStartAtUtc,
   OperatorTourValidationError,
   validateCreateTourPackage,
+  validateTourImage,
 } from '../services/operatorTourService';
 import {
   CancellationPolicySelect,
@@ -174,8 +175,11 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   ]);
 
   // Media state
+  const MAX_TOUR_IMAGES = 10;
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [mediaPreviews, setMediaPreviews] = useState<string[]>([]);
+  const [mediaCaptions, setMediaCaptions] = useState<string[]>([]);
+  const [isDraggingMedia, setIsDraggingMedia] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   // Option 1 Itinerary UX state (Day tabs + collapsible timeline stops)
@@ -183,11 +187,9 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   const [showAllDays, setShowAllDays] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>('act-init-1');
 
-  useEffect(() => {
-    if (!isDemo && !cancellationPolicy && catalogues.policies.length === 1) {
-      setCancellationPolicy(String(catalogues.policies[0].id));
-    }
-  }, [isDemo, cancellationPolicy, catalogues.policies]);
+  const effectiveCancellationPolicy =
+    cancellationPolicy ||
+    (!isDemo && catalogues.policies.length === 1 ? String(catalogues.policies[0].id) : '');
 
   const INCLUSION_CHIPS = [
     'Xe du lịch đời mới đưa đón',
@@ -270,9 +272,9 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   const stepStatuses = [
     Boolean(title.trim() && (isDemo ? destination.trim() : destinationIds.length > 0) && description.trim()),
     itinerary.length > 0 && itinerary.some((d) => d.activities.some((a) => a.poiName.trim() || a.poiId)),
-    Boolean(inclusions.trim() && cancellationPolicy),
+    Boolean(inclusions.trim() && effectiveCancellationPolicy),
     basePrice > 0 && durationDays >= 1 && schedules.length > 0 && schedules.every((s) => s.departureDate && s.totalCapacity > 0),
-    ...(isDemo ? [mediaFiles.length > 0] : []),
+    mediaFiles.length > 0,
   ];
   const completedStepsCount = stepStatuses.filter(Boolean).length;
   const totalStepsCount = stepStatuses.length;
@@ -527,18 +529,85 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   };
 
   // Handlers for Media
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
-    const filesArray = Array.from(e.target.files);
-    setMediaFiles([...mediaFiles, ...filesArray]);
+  const processSelectedFiles = (filesArray: File[]) => {
+    if (filesArray.length === 0) return;
 
+    for (const file of filesArray) {
+      const invalid = validateTourImage(file);
+      if (invalid) {
+        setErrors((prev) => ({ ...prev, media: invalid }));
+        return;
+      }
+    }
+
+    if (mediaFiles.length + filesArray.length > MAX_TOUR_IMAGES) {
+      setErrors((prev) => ({
+        ...prev,
+        media: `Tối đa ${MAX_TOUR_IMAGES} hình ảnh cho mỗi gói tour.`,
+      }));
+      return;
+    }
+
+    setErrors((prev) => {
+      if (!prev.media) return prev;
+      const next = { ...prev };
+      delete next.media;
+      return next;
+    });
     const newPreviews = filesArray.map((file) => URL.createObjectURL(file));
-    setMediaPreviews([...mediaPreviews, ...newPreviews]);
+    setMediaFiles((current) => [...current, ...filesArray]);
+    setMediaPreviews((current) => [...current, ...newPreviews]);
+    setMediaCaptions((current) => [...current, ...filesArray.map(() => '')]);
   };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const filesArray = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    processSelectedFiles(filesArray);
+  };
+
+  const handleMediaDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDraggingMedia(false);
+    if (submitting) return;
+    processSelectedFiles(Array.from(e.dataTransfer.files ?? []));
+  };
+
+  const setPrimaryQueuedImage = (index: number) => {
+    if (index <= 0 || index >= mediaFiles.length) return;
+    setMediaFiles((files) => [files[index], ...files.filter((_, i) => i !== index)]);
+    setMediaPreviews((previews) => [previews[index], ...previews.filter((_, i) => i !== index)]);
+    setMediaCaptions((captions) => [captions[index] ?? '', ...captions.filter((_, i) => i !== index)]);
+  };
+
+  const moveQueuedImage = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= mediaFiles.length) return;
+    const reorder = <T,>(items: T[]) => {
+      const next = [...items];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    };
+    setMediaFiles(reorder);
+    setMediaPreviews(reorder);
+    setMediaCaptions(reorder);
+  };
+
   const removeQueuedImage = (index: number) => {
-    URL.revokeObjectURL(mediaPreviews[index]);
+    const targetUrl = mediaPreviews[index];
+    if (targetUrl && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(targetUrl);
+    }
     setMediaFiles((files) => files.filter((_, candidate) => candidate !== index));
     setMediaPreviews((previews) => previews.filter((_, candidate) => candidate !== index));
+    setMediaCaptions((captions) => captions.filter((_, candidate) => candidate !== index));
+    setErrors((prev) => {
+      if (!prev.media) return prev;
+      const next = { ...prev };
+      delete next.media;
+      return next;
+    });
   };
 
   // Submission handler
@@ -569,10 +638,11 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
       allowDeposit,
       depositPercent: allowDeposit ? depositPercent : null,
       balanceDueDaysBeforeDeparture: allowDeposit ? balanceDueDaysBeforeDeparture : null,
-      cancellationPolicy,
+      cancellationPolicy: effectiveCancellationPolicy,
       itinerary,
       schedules,
       mediaFiles,
+      mediaMetadata: mediaCaptions.map((caption) => ({ caption: caption.trim() || undefined })),
     };
 
     // Client-side pre-validation
@@ -603,12 +673,16 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
       if (result.status === 'SUCCESS' && result.data) {
         createAttempt.current = null;
         setSuccessMessage(result.message || OPERATOR_TOUR_MESSAGES.CREATE_SUCCESS);
-        if (andSubmitApproval) {
+        const mediaUploadFailed =
+          !isDemo &&
+          mediaFiles.length > 0 &&
+          Array.isArray(result.data.media) &&
+          result.data.media.length === 0;
+        if (andSubmitApproval && !mediaUploadFailed) {
           router.push(withTourDemoMode(OPERATOR_TOUR_ROUTES.submit(result.data.id), isDemo));
         } else if (isDemo) {
           router.push(withTourDemoMode(OPERATOR_TOUR_ROUTES.list, isDemo));
         } else {
-          // A saved draft still needs its cover photo, which is managed on the edit screen.
           router.push(OPERATOR_TOUR_ROUTES.edit(result.data.id));
         }
       } else if (result.status === 'PENDING_BE_INTEGRATION') {
@@ -718,7 +792,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                 { href: '#tour-itinerary', label: '2. Lịch trình', done: stepStatuses[1] },
                 { href: '#tour-policies', label: '3. Dịch vụ & Lưu ý', done: stepStatuses[2] },
                 { href: '#tour-schedules-section', label: '4. Giá & Khởi hành', done: stepStatuses[3] },
-                ...(isDemo ? [{ href: '#media-upload', label: '5. Hình ảnh', done: stepStatuses[4] }] : []),
+                { href: '#media-upload', label: '5. Hình ảnh', done: stepStatuses[4] },
               ].map((step) => (
                 <a
                   key={step.href}
@@ -1341,7 +1415,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                 ) : (
                   <CancellationPolicySelect
                     options={catalogues.policies}
-                    value={cancellationPolicy}
+                    value={effectiveCancellationPolicy}
                     onChange={setCancellationPolicy}
                     hasError={Boolean(errors.cancellationPolicy)}
                   />
@@ -1510,61 +1584,129 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
 
           {/* Card: Cover Photos / Media */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-            <h3 className="text-base font-extrabold text-[#1C2928] border-b border-slate-100 pb-3">
-              Hình ảnh giới thiệu
-            </h3>
-            <p className="mt-1 text-[11px] text-slate-500">
-              Tệp hình ảnh dung lượng tối đa 5MB mỗi ảnh.
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h3 className="text-base font-extrabold text-[#1C2928]">
+                Hình ảnh giới thiệu
+              </h3>
+              {mediaPreviews.length > 0 && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                  {mediaPreviews.length}/{MAX_TOUR_IMAGES} ảnh
+                </span>
+              )}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+              Hỗ trợ JPG, PNG, WebP (tối đa 5MB/ảnh, tối đa {MAX_TOUR_IMAGES} ảnh). Kéo thả hoặc bấm để chọn; ảnh đầu tiên là ảnh đại diện.
             </p>
 
-            {!isDemo ? (
-              <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                Hãy lưu bản nháp trước. Hệ thống sẽ chuyển bạn tới màn hình chỉnh sửa để tải ảnh; gói tour cần có ảnh đại diện
-                đang hoạt động trước khi gửi xét duyệt.
-              </p>
-            ) : (
-              <div className="mt-3">
-                <label
-                  htmlFor="media-upload"
-                  className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-4 text-center cursor-pointer hover:bg-slate-50 transition"
-                >
-                  <span className="material-symbols-outlined text-[28px] text-slate-400">add_photo_alternate</span>
-                  <span className="mt-1 text-xs font-bold text-slate-700">Tải lên hình ảnh</span>
-                  <span className="text-[10px] text-slate-400">Chọn ảnh từ thiết bị</span>
-                  <input
-                    id="media-upload"
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
+            <div className="mt-3">
+              <label
+                htmlFor="media-upload"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!submitting) setIsDraggingMedia(true);
+                }}
+                onDragLeave={() => setIsDraggingMedia(false)}
+                onDrop={handleMediaDrop}
+                className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center cursor-pointer transition ${
+                  isDraggingMedia
+                    ? 'border-[#174B4A] bg-emerald-50/40'
+                    : 'border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[28px] text-slate-400" aria-hidden="true">add_photo_alternate</span>
+                <span className="mt-1 text-xs font-bold text-slate-700">Tải lên hình ảnh</span>
+                <span className="text-[10px] text-slate-400">Kéo thả hoặc chọn nhiều ảnh từ thiết bị</span>
+                <input
+                  id="media-upload"
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={submitting}
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
 
-                {errors.media && (
-                  <p role="alert" className="mt-2 text-xs font-semibold text-rose-600">
-                    {errors.media}
-                  </p>
-                )}
+              {errors.media && (
+                <p role="alert" className="mt-2 text-xs font-semibold text-rose-600">
+                  {errors.media}
+                </p>
+              )}
 
-                {mediaPreviews.length > 0 && (
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {mediaPreviews.map((src, pIdx) => (
-                      <div key={src} className="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-1.5 shadow-xs">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={src} alt={`Ảnh tải lên ${pIdx + 1}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
-                        <div className="flex items-center justify-between px-1 pt-1.5">
-                          <span className="text-[11px] font-medium text-slate-500">Ảnh {pIdx + 1}</span>
-                          <button type="button" aria-label={`Xóa ảnh ${pIdx + 1}`} onClick={() => removeQueuedImage(pIdx)} className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:bg-rose-50 focus-visible:text-rose-600" title="Xóa ảnh">
+              {mediaPreviews.length > 0 && (
+                <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-2">
+                  {mediaPreviews.map((src, pIdx) => (
+                    <li key={src} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-1.5 shadow-xs">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={`Ảnh tải lên ${pIdx + 1}`} className="aspect-[4/3] w-full rounded-lg object-cover" />
+                      <input
+                        type="text"
+                        value={mediaCaptions[pIdx] ?? ''}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setMediaCaptions((current) => current.map((c, idx) => (idx === pIdx ? value : c)));
+                        }}
+                        placeholder="Chú thích ảnh (tùy chọn)"
+                        aria-label={`Chú thích ảnh ${pIdx + 1}`}
+                        className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700 placeholder:text-slate-400 focus:border-[#174B4A] focus:outline-hidden"
+                      />
+                      <div className="flex min-h-9 flex-wrap items-center justify-between gap-1 px-1 pt-1.5 text-[11px]">
+                        {pIdx === 0 ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
+                            Ảnh đại diện
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => setPrimaryQueuedImage(pIdx)}
+                            className="font-bold text-[#174B4A] hover:underline disabled:opacity-50"
+                          >
+                            Đặt làm ảnh đại diện
+                          </button>
+                        )}
+                        <div className="flex items-center gap-0.5">
+                          {mediaPreviews.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={submitting || pIdx === 0}
+                                aria-label={`Di chuyển ảnh ${pIdx + 1} lên`}
+                                onClick={() => moveQueuedImage(pIdx, -1)}
+                                className="grid h-7 w-6 place-items-center rounded text-slate-600 hover:bg-slate-200/70 disabled:opacity-30"
+                                title="Di chuyển lên"
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                disabled={submitting || pIdx === mediaPreviews.length - 1}
+                                aria-label={`Di chuyển ảnh ${pIdx + 1} xuống`}
+                                onClick={() => moveQueuedImage(pIdx, 1)}
+                                className="grid h-7 w-6 place-items-center rounded text-slate-600 hover:bg-slate-200/70 disabled:opacity-30"
+                                title="Di chuyển xuống"
+                              >
+                                ↓
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            aria-label={`Xóa ảnh ${pIdx + 1}`}
+                            onClick={() => removeQueuedImage(pIdx)}
+                            className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:bg-rose-50 focus-visible:text-rose-600 disabled:opacity-50"
+                            title="Xóa ảnh"
+                          >
                             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
                           </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
 
           {/* Amber Alert Notice from Screen #41 */}
@@ -1640,10 +1782,10 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
           depositPercent,
           balanceDueDaysBeforeDeparture,
           cancellationPolicy: isDemo
-            ? cancellationPolicy
+            ? effectiveCancellationPolicy
             : (() => {
-                const found = catalogues.policies.find((p) => String(p.id) === cancellationPolicy);
-                return found ? getCancellationPolicyDisplay(found).name : cancellationPolicy;
+                const found = catalogues.policies.find((p) => String(p.id) === effectiveCancellationPolicy);
+                return found ? getCancellationPolicyDisplay(found).name : effectiveCancellationPolicy;
               })(),
           itinerary,
           schedules,

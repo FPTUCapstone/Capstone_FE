@@ -331,11 +331,9 @@ export function UpdateTourPackageView({
   });
   const isDirty = currentSnapshot !== savedSnapshot;
 
-  useEffect(() => {
-    if (!isDemo && !cancellationPolicy && catalogues.policies.length === 1) {
-      setCancellationPolicy(String(catalogues.policies[0].id));
-    }
-  }, [isDemo, cancellationPolicy, catalogues.policies]);
+  const effectiveCancellationPolicy =
+    cancellationPolicy ||
+    (!isDemo && catalogues.policies.length === 1 ? String(catalogues.policies[0].id) : '');
 
   useEffect(() => {
     if (!isDirty || isReadOnly || submitting) return;
@@ -562,7 +560,7 @@ export function UpdateTourPackageView({
       allowDeposit,
       depositPercent: allowDeposit ? depositPercent : null,
       balanceDueDaysBeforeDeparture: allowDeposit ? balanceDueDaysBeforeDeparture : null,
-      cancellationPolicy,
+      cancellationPolicy: effectiveCancellationPolicy,
       itinerary,
       schedules: schedulesForSave,
     };
@@ -1115,7 +1113,7 @@ export function UpdateTourPackageView({
                 ) : (
                   <CancellationPolicySelect
                     options={catalogues.policies}
-                    value={cancellationPolicy}
+                    value={effectiveCancellationPolicy}
                     onChange={setCancellationPolicy}
                     disabled={isReadOnly}
                     hasError={Boolean(errors.cancellationPolicy)}
@@ -1720,10 +1718,10 @@ export function UpdateTourPackageView({
           depositPercent,
           balanceDueDaysBeforeDeparture,
           cancellationPolicy: isDemo
-            ? cancellationPolicy
+            ? effectiveCancellationPolicy
             : (() => {
-                const found = catalogues.policies.find((p) => String(p.id) === cancellationPolicy);
-                return found ? getCancellationPolicyDisplay(found).name : cancellationPolicy;
+                const found = catalogues.policies.find((p) => String(p.id) === effectiveCancellationPolicy);
+                return found ? getCancellationPolicyDisplay(found).name : effectiveCancellationPolicy;
               })(),
           itinerary,
           schedules,
