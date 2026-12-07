@@ -1787,12 +1787,13 @@ export async function evaluateItineraryWarningsPreview(
 
   if (itineraryItems.length === 0) return [];
 
+  const maxDayNo = itineraryItems.reduce((max, item) => Math.max(max, item.dayNo), 1);
   const body: ApiEvaluateItineraryWarningsRequest = {
     itineraryItems,
     transportMode: input.transportMode ?? null,
     timeZoneId: input.timeZoneId?.trim() || 'Asia/Ho_Chi_Minh',
     firstDepartureStartAtUtc: input.firstDepartureStartAtUtc ?? null,
-    durationDays: Math.max(1, input.durationDays || 1),
+    durationDays: Math.max(1, input.durationDays || 1, maxDayNo),
   };
 
   const response = await evaluateTourItineraryWarnings(body, options?.signal);

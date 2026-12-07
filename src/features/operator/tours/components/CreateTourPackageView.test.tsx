@@ -232,5 +232,37 @@ describe('CreateTourPackageView (UC-35 Screen #41)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Xem tất cả ngày/i }));
       expect(screen.getByRole('button', { name: /Xem theo tab ngày/i })).toBeTruthy();
     });
+
+    it('detects overlapping stop times, shifts subsequent stops in one click, and renders Vietnamese transport labels', () => {
+      render(<CreateTourPackageView isDemo={false} />);
+
+      // Set Stop 1 (starts at 08:00) stay duration to 60 minutes -> ends at 09:00
+      fireEvent.click(screen.getByRole('button', { name: '60p' }));
+
+      // Add Stop 2 (starts at 09:00 by default)
+      fireEvent.click(screen.getByRole('button', { name: /Thêm điểm dừng vào Ngày 1/i }));
+
+      // Choose Car on Stop 1's leg selector -> summary badge must render Vietnamese label
+      fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[0]);
+      fireEvent.change(screen.getByLabelText('Phương tiện chặng tiếp theo điểm dừng 1'), {
+        target: { value: 'Car' },
+      });
+      expect(screen.getByText('Ô tô / Xe du lịch', { selector: 'span' })).toBeTruthy();
+
+      // Re-open Stop 2 and set start time to 08:30 -> creates a 30-minute overlap with Stop 1
+      fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[0]);
+      fireEvent.change(screen.getByLabelText('Giờ bắt đầu điểm dừng 2'), {
+        target: { value: '08:30' },
+      });
+
+      expect(screen.getByText('Giờ tham quan bị chồng chéo 30 phút')).toBeTruthy();
+      expect(screen.getByText('Trùng 30p')).toBeTruthy();
+      expect(screen.getByText('1 điểm trùng giờ')).toBeTruthy();
+
+      // 1-click resolution shifts Stop 2 to 09:00 and clears overlap warnings
+      fireEvent.click(screen.getByRole('button', { name: 'Dời điểm sau sang 09:00' }));
+      expect(screen.queryByText('Giờ tham quan bị chồng chéo 30 phút')).toBeNull();
+      expect((screen.getByLabelText('Giờ bắt đầu điểm dừng 2') as HTMLSelectElement).value).toBe('09:00');
+    });
   });
 });

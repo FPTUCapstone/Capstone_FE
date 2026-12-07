@@ -10,6 +10,7 @@ import { OPERATOR_TOUR_ROUTES, withTourDemoMode } from '../routes';
 import { getCancellationPolicyDisplay } from '../utils/cancellationPolicyLabels';
 import {
   createTourPackage,
+  formatTransportModeLabel,
   getFirstScheduledDepartureStartAtUtc,
   OperatorTourValidationError,
   validateCreateTourPackage,
@@ -186,6 +187,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
   const [activeDayIndex, setActiveDayIndex] = useState(0);
   const [showAllDays, setShowAllDays] = useState(false);
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>('act-init-1');
+  const [autoShiftSubsequentStops, setAutoShiftSubsequentStops] = useState(false);
 
   const effectiveCancellationPolicy =
     cancellationPolicy ||
@@ -237,6 +239,38 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
     if (!Number.isFinite(start)) return '10:00';
     const stay = Number(last.stayDurationMinutes) > 0 ? Number(last.stayDurationMinutes) : 60;
     return formatMinutes(Math.min(start + stay, 22 * 60));
+  };
+
+  const getStopEndMinutes = (act: TourItineraryActivity): number => {
+    const start = parseMinutes(act.time);
+    if (!Number.isFinite(start)) return NaN;
+    const stay = Number(act.stayDurationMinutes) > 0 ? Number(act.stayDurationMinutes) : 0;
+    return Math.min(start + stay, 23 * 60 + 59);
+  };
+
+  const getLegOverlapMinutes = (
+    current: TourItineraryActivity,
+    next: TourItineraryActivity,
+  ): number => {
+    const prevEnd = getStopEndMinutes(current);
+    const nextStart = parseMinutes(next.time);
+    if (!Number.isFinite(prevEnd) || !Number.isFinite(nextStart)) return 0;
+    return Math.max(0, prevEnd - nextStart);
+  };
+
+  const cascadeOverlapsInActivities = (
+    activities: TourItineraryActivity[],
+    startIndex = 0,
+  ): TourItineraryActivity[] => {
+    const next = activities.map((act) => ({ ...act }));
+    for (let i = Math.max(0, startIndex); i < next.length - 1; i += 1) {
+      const prevEnd = getStopEndMinutes(next[i]);
+      const nextStart = parseMinutes(next[i + 1].time);
+      if (Number.isFinite(prevEnd) && Number.isFinite(nextStart) && nextStart < prevEnd) {
+        next[i + 1].time = formatMinutes(Math.min(prevEnd, 23 * 60 + 45));
+      }
+    }
+    return next;
   };
 
   const formatTimeRange = (startTime: string, stayMinutes: number) => {
@@ -482,19 +516,36 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
         const next = [...day.activities];
         const [moved] = next.splice(fromIndex, 1);
         next.splice(toIndex, 0, moved);
-        return { ...day, activities: next };
+        return {
+          ...day,
+          activities: autoShiftSubsequentStops ? cascadeOverlapsInActivities(next, 0) : next,
+        };
       }),
     );
   };
 
   const updateActivity = (dayIndex: number, actIndex: number, patch: Partial<TourItineraryActivity>) => {
     setItinerary((current) =>
+      current.map((day, dIdx) => {
+        if (dIdx !== dayIndex) return day;
+        const updated = day.activities.map((act, aIdx) =>
+          aIdx === actIndex ? { ...act, ...patch } : act,
+        );
+        const shouldCascade =
+          autoShiftSubsequentStops && (patch.time !== undefined || patch.stayDurationMinutes !== undefined);
+        return {
+          ...day,
+          activities: shouldCascade ? cascadeOverlapsInActivities(updated, actIndex) : updated,
+        };
+      }),
+    );
+  };
+
+  const resolveDayOverlaps = (dayIndex: number, fromActIndex = 0) => {
+    setItinerary((current) =>
       current.map((day, dIdx) =>
         dIdx === dayIndex
-          ? {
-              ...day,
-              activities: day.activities.map((act, aIdx) => (aIdx === actIndex ? { ...act, ...patch } : act)),
-            }
+          ? { ...day, activities: cascadeOverlapsInActivities(day.activities, fromActIndex) }
           : day,
       ),
     );
@@ -932,7 +983,16 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                   Chọn từng ngày theo tab, đóng/mở từng điểm dừng và chọn nhanh thời lượng để sắp xếp lịch trình gọn gàng.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+                  <input
+                    type="checkbox"
+                    checked={autoShiftSubsequentStops}
+                    onChange={(event) => setAutoShiftSubsequentStops(event.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#174B4A]"
+                  />
+                  <span>Tự động dời điểm sau khi trùng giờ</span>
+                </label>
                 {itinerary.length > 1 && (
                   <button
                     type="button"
@@ -996,9 +1056,10 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                 {itinerary.map((day, dIdx) => {
                   const isActive = Math.min(activeDayIndex, Math.max(0, itinerary.length - 1)) === dIdx;
                   const hasDayWarning = day.activities.some(
-                    (_, aIdx) =>
+                    (act, aIdx) =>
                       getStopWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0 ||
-                      getLegWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0,
+                      getLegWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1).length > 0 ||
+                      (aIdx < day.activities.length - 1 && getLegOverlapMinutes(act, day.activities[aIdx + 1]) > 0),
                   );
                   return (
                     <button
@@ -1034,18 +1095,40 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                     const target = itinerary[safeIdx];
                     return target ? [{ day: target, dIdx: safeIdx }] : [];
                   })()
-              ).map(({ day, dIdx }) => (
+              ).map(({ day, dIdx }) => {
+                const dayOverlapCount = day.activities.reduce(
+                  (count, act, idx) =>
+                    idx < day.activities.length - 1 && getLegOverlapMinutes(act, day.activities[idx + 1]) > 0
+                      ? count + 1
+                      : count,
+                  0,
+                );
+                return (
                 <div key={day.dayNo} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-extrabold text-[#1C2928]">
                         {dayHeading(day)}
                       </span>
                       <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-bold text-slate-700">
                         {day.activities.length} điểm dừng
                       </span>
+                      {dayOverlapCount > 0 && (
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                          {dayOverlapCount} điểm trùng giờ
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {dayOverlapCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => resolveDayOverlaps(dIdx, 0)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition"
+                        >
+                          Khớp lại giờ ngày {day.dayNo}
+                        </button>
+                      )}
                       {itinerary.length > 1 && (
                         <button
                           type="button"
@@ -1078,11 +1161,16 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                       const isLastInDay = aIdx === day.activities.length - 1;
                       const isExpanded = expandedActivityId === act.id;
                       const hasStopWarning = stopWarnings.length > 0;
-                      const transportChip = isDemo
-                        ? act.transport
-                        : act.transportModeToNext
-                          ? act.transportModeToNext
-                          : null;
+                      const incomingOverlapMinutes = aIdx > 0 ? getLegOverlapMinutes(day.activities[aIdx - 1], act) : 0;
+                      const outgoingOverlapMinutes = !isLastInDay ? getLegOverlapMinutes(act, day.activities[aIdx + 1]) : 0;
+                      const currentEndMinutes = getStopEndMinutes(act);
+                      const currentEndFormatted = Number.isFinite(currentEndMinutes)
+                        ? formatMinutes(Math.min(currentEndMinutes, 23 * 60 + 45))
+                        : act.time;
+                      const rawTransport = isDemo ? act.transport : act.transportModeToNext;
+                      const transportChip = rawTransport
+                        ? (formatTransportModeLabel(rawTransport) ?? rawTransport)
+                        : null;
 
                       return (
                         <React.Fragment key={act.id}>
@@ -1090,55 +1178,73 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                             id={`stop-day-${day.dayNo}-seq-${aIdx + 1}`}
                             tabIndex={-1}
                             className={`relative rounded-xl border bg-white p-3 outline-none transition ${
-                              isExpanded
-                                ? 'border-[#174B4A]/45 shadow-xs'
-                                : 'border-slate-200 hover:border-slate-300'
+                              incomingOverlapMinutes > 0
+                                ? 'border-rose-300 shadow-xs'
+                                : isExpanded
+                                  ? 'border-[#174B4A]/45 shadow-xs'
+                                  : 'border-slate-200 hover:border-slate-300'
                             }`}
                           >
                             <span
                               aria-hidden="true"
                               className={`absolute -left-[23px] sm:-left-[27px] top-4 h-3 w-3 rounded-full border-2 ${
-                                hasStopWarning
-                                  ? 'border-amber-500 bg-amber-100'
-                                  : isExpanded
-                                    ? 'border-[#174B4A] bg-[#174B4A]'
-                                    : 'border-[#174B4A] bg-white'
+                                incomingOverlapMinutes > 0
+                                  ? 'border-rose-500 bg-rose-100'
+                                  : hasStopWarning
+                                    ? 'border-amber-500 bg-amber-100'
+                                    : isExpanded
+                                      ? 'border-[#174B4A] bg-[#174B4A]'
+                                      : 'border-[#174B4A] bg-white'
                               }`}
                             />
 
                             {/* Compact Timeline Header */}
-                            <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-start justify-between gap-2 sm:items-center">
                               <button
                                 type="button"
                                 aria-expanded={isExpanded}
                                 onClick={() => setExpandedActivityId(isExpanded ? null : act.id)}
-                                className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
+                                className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 text-left sm:flex-nowrap"
                               >
-                                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#174B4A]/10 px-1.5 text-[11px] font-extrabold text-[#174B4A]">
+                                <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#174B4A]/10 px-1.5 text-[11px] font-extrabold text-[#174B4A]">
                                   {aIdx + 1}
                                 </span>
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+                                <span
+                                  className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${
+                                    incomingOverlapMinutes > 0
+                                      ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                                      : 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
                                   {formatTimeRange(act.time, act.stayDurationMinutes)}
                                 </span>
-                                <span className={`truncate text-xs font-bold ${act.poiName ? 'text-[#1C2928]' : 'italic text-slate-400'}`}>
+                                <span
+                                  title={act.poiName || undefined}
+                                  className={`min-w-0 truncate text-xs font-bold ${act.poiName ? 'text-[#1C2928]' : 'italic text-slate-400'}`}
+                                >
                                   {act.poiName || 'Chưa chọn điểm tham quan'}
                                 </span>
-                                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                <span className="shrink-0 whitespace-nowrap rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                                   {act.stayDurationMinutes || 60} phút
                                 </span>
                                 {transportChip && (
-                                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  <span className="shrink-0 whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                                     {transportChip}
                                   </span>
                                 )}
+                                {incomingOverlapMinutes > 0 && (
+                                  <span className="shrink-0 whitespace-nowrap rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                    Trùng {incomingOverlapMinutes}p
+                                  </span>
+                                )}
                                 {hasStopWarning && (
-                                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                  <span className="shrink-0 whitespace-nowrap rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                                     Có lưu ý
                                   </span>
                                 )}
                               </button>
 
-                              <div className="flex items-center gap-1">
+                              <div className="flex shrink-0 items-center gap-1">
                                 <button
                                   type="button"
                                   disabled={aIdx === 0}
@@ -1203,7 +1309,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                                   </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start">
                                   <div className="md:col-span-3">
                                     <label className="block text-[11px] font-semibold text-slate-600">
                                       Giờ bắt đầu <span className="text-rose-500" aria-hidden="true">*</span>
@@ -1221,40 +1327,38 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                                     </select>
                                   </div>
 
-                                  <div className="md:col-span-5">
+                                  <div className="md:col-span-4">
                                     <label className="block text-[11px] font-semibold text-slate-600">
                                       Lưu lại (phút) <span className="text-rose-500" aria-hidden="true">*</span>
                                     </label>
-                                    <div className="mt-1 flex items-center gap-1.5">
-                                      <input
-                                        aria-label={`Thời lượng điểm dừng ${aIdx + 1}`}
-                                        type="number"
-                                        min="10"
-                                        step="10"
-                                        value={act.stayDurationMinutes}
-                                        onChange={(e) => updateActivity(dIdx, aIdx, { stayDurationMinutes: Number(e.target.value) })}
-                                        className="h-10 w-24 shrink-0 rounded-lg border border-slate-300 px-2.5 text-xs"
-                                      />
-                                      <div className="flex flex-wrap gap-1" role="group" aria-label={`Chọn nhanh thời lượng điểm dừng ${aIdx + 1}`}>
-                                        {DURATION_PRESETS.map((mins) => (
-                                          <button
-                                            key={mins}
-                                            type="button"
-                                            onClick={() => updateActivity(dIdx, aIdx, { stayDurationMinutes: mins })}
-                                            className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
-                                              act.stayDurationMinutes === mins
-                                                ? 'border-[#174B4A] bg-[#174B4A] text-white'
-                                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                                            }`}
-                                          >
-                                            {mins}p
-                                          </button>
-                                        ))}
-                                      </div>
+                                    <input
+                                      aria-label={`Thời lượng điểm dừng ${aIdx + 1}`}
+                                      type="number"
+                                      min="10"
+                                      step="10"
+                                      value={act.stayDurationMinutes}
+                                      onChange={(e) => updateActivity(dIdx, aIdx, { stayDurationMinutes: Number(e.target.value) })}
+                                      className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
+                                    />
+                                    <div className="mt-1.5 grid grid-cols-4 gap-1" role="group" aria-label={`Chọn nhanh thời lượng điểm dừng ${aIdx + 1}`}>
+                                      {DURATION_PRESETS.map((mins) => (
+                                        <button
+                                          key={mins}
+                                          type="button"
+                                          onClick={() => updateActivity(dIdx, aIdx, { stayDurationMinutes: mins })}
+                                          className={`rounded-lg border py-1 text-[11px] font-bold transition ${
+                                            act.stayDurationMinutes === mins
+                                              ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          {mins}p
+                                        </button>
+                                      ))}
                                     </div>
                                   </div>
 
-                                  <div className="md:col-span-4">
+                                  <div className="md:col-span-5">
                                     {isDemo ? (
                                       <>
                                         <label className="block text-[11px] font-semibold text-slate-600">
@@ -1306,6 +1410,28 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                               </div>
                             )}
                           </div>
+                          {outgoingOverlapMinutes > 0 && (
+                            <div
+                              role="alert"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="font-bold">
+                                  Giờ tham quan bị chồng chéo {outgoingOverlapMinutes} phút
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-rose-800">
+                                  Điểm dừng {aIdx + 2} bắt đầu lúc {day.activities[aIdx + 1].time}, trước khi Điểm dừng {aIdx + 1} kết thúc ({currentEndFormatted}).
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => resolveDayOverlaps(dIdx, aIdx)}
+                                className="shrink-0 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition"
+                              >
+                                Dời điểm sau sang {currentEndFormatted}
+                              </button>
+                            </div>
+                          )}
                           {legWarnings.length > 0 && (
                             <div className="pl-2 sm:pl-4">
                               <TourLegWarningBanner
@@ -1328,7 +1454,8 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 
