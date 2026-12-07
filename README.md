@@ -10,6 +10,10 @@
 
 TripMate is a smart travel planning and travel services platform. This repository contains its responsive Next.js Web application.
 
+## Android app download
+
+The landing page links to the demo APK from `TRIPMATE_ANDROID_APK_URL` when configured. Use a direct public HTTPS download, such as an APK asset on a public GitHub Release. For a local demo, download the Android build from the mobile repository's CD workflow, extract its APK and place it at `public/downloads/tripmate-demo.apk` before starting or building the web app. When neither source is available, the page shows the Android release status and keeps the web links available.
+
 ## Engineering Documentation
 
 The canonical team guideline is [Frontend Engineering Convention](docs/FRONTEND_ENGINEERING_CONVENTION.md). It defines architecture, routing, UI, state/API boundaries, security, testing, review, and incremental migration. Its dated audit distinguishes existing implementation from proposed standards and branch-specific work; older implementation inventories below may lag source changes. Product scope remains governed by the approved SRS and [Web scope matrix](docs/WEB_SCOPE_MATRIX.md).
