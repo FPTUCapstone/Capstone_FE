@@ -21,6 +21,8 @@ import { hotelProviderVi } from '../../resources/vi';
 import { WorkflowError } from '../../services/workflowClient';
 import { ROUTES } from '@/lib/routes';
 
+const BOOKING_REQUESTS_TIMEOUT_MS = 20_000;
+
 const VALID_STATUSES: BookingRequestStatus[] = [
   'PendingConfirmation',
   'Confirmed',
@@ -79,12 +81,22 @@ export function ServiceBookingRequestsView() {
 
   const [requests, setRequests] = useState<BookingRequestItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  // Loading is derived: a request is in flight until its key has settled (success, error or timeout).
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const requestKey = JSON.stringify([appliedFilters, page, reloadToken]);
+  const isLoading = settledKey !== requestKey;
 
   useEffect(() => {
     let active = true;
+    // Avoid an endless spinner when the BFF/BE never answers: surface the retry state instead.
+    const timeoutId = window.setTimeout(() => {
+      if (!active) return;
+      active = false;
+      setErrorMessage(res.messages.MSG127);
+      setSettledKey(requestKey);
+    }, BOOKING_REQUESTS_TIMEOUT_MS);
     ProviderBookingService.fetchBookingRequests({
       status: appliedFilters.status,
       startDate: appliedFilters.startDate,
@@ -94,6 +106,7 @@ export function ServiceBookingRequestsView() {
       pageSize,
     })
       .then((data) => {
+        window.clearTimeout(timeoutId);
         if (!active) return;
         const lastPage = Math.max(1, Math.ceil(data.totalCount / pageSize));
         if (page > lastPage) {
@@ -102,18 +115,21 @@ export function ServiceBookingRequestsView() {
         }
         setRequests(data.items);
         setTotalCount(data.totalCount);
-        setIsLoading(false);
+        setErrorMessage(null);
+        setSettledKey(requestKey);
       })
       .catch((error: unknown) => {
+        window.clearTimeout(timeoutId);
         if (!active) return;
         setErrorMessage(error instanceof WorkflowError ? error.message : res.messages.MSG127);
-        setIsLoading(false);
+        setSettledKey(requestKey);
       });
 
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
     };
-  }, [appliedFilters, page, pageSize, reloadToken, res.messages.MSG127]);
+  }, [appliedFilters, page, pageSize, reloadToken, requestKey, res.messages.MSG127]);
 
   // Sync applied state to URL without reloading
   useEffect(() => {
@@ -140,7 +156,6 @@ export function ServiceBookingRequestsView() {
       );
       return;
     }
-    setIsLoading(true);
     setErrorMessage(null);
     setPage(1);
     setAppliedFilters({
@@ -154,7 +169,6 @@ export function ServiceBookingRequestsView() {
   const handleQuickTab = (nextStatus: BookingRequestStatus | 'All') => {
     if (appliedFilters.status === nextStatus && selectedStatus === nextStatus) return;
     setSelectedStatus(nextStatus);
-    setIsLoading(true);
     setErrorMessage(null);
     setPage(1);
     setAppliedFilters((prev) => ({
@@ -164,7 +178,6 @@ export function ServiceBookingRequestsView() {
   };
 
   const handleReset = () => {
-    setIsLoading(true);
     setErrorMessage(null);
     setSelectedStatus('All');
     setStartDate('');
@@ -180,7 +193,6 @@ export function ServiceBookingRequestsView() {
   };
 
   const handleRefresh = () => {
-    setIsLoading(true);
     setErrorMessage(null);
     setReloadToken((n) => n + 1);
   };
@@ -463,7 +475,7 @@ export function ServiceBookingRequestsView() {
             <span className="material-symbols-outlined text-[15px] text-[#174B4A]" aria-hidden="true">
               inventory_2
             </span>
-            <span>{res.w103.totalRequestsCount(totalCount)}</span>
+            <span>{isLoading ? '…' : res.w103.totalRequestsCount(totalCount)}</span>
           </span>
         </div>
 
@@ -980,7 +992,6 @@ export function ServiceBookingRequestsView() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => {
-                  setIsLoading(true);
                   setErrorMessage(null);
                   setPage((p) => Math.max(1, p - 1));
                 }}
@@ -1001,7 +1012,6 @@ export function ServiceBookingRequestsView() {
                 type="button"
                 disabled={isLoading || page >= totalPages}
                 onClick={() => {
-                  setIsLoading(true);
                   setErrorMessage(null);
                   setPage((p) => Math.min(totalPages, p + 1));
                 }}

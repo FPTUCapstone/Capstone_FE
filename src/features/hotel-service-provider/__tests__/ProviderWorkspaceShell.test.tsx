@@ -64,7 +64,8 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
     // All 3 workspace routes and real notification bell present
     expect(screen.getByRole('link', { name: /Yêu cầu đặt dịch vụ/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /Lịch dịch vụ/i })).toBeDefined();
-    expect(screen.getByRole('link', { name: /Bảng kê hoa hồng/i })).toBeDefined();
+    // Commission statements (UC-82 / #105) are hidden unless the feature flag is on.
+    expect(screen.queryByRole('link', { name: /Bảng kê hoa hồng/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Notifications for ServiceProvider' })).toBeDefined();
 
     // Default inside workspace shell is 100% Vietnamese (headings + StatusBadge + nav)
@@ -81,6 +82,37 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
       expect(screen.getAllByText('Pending Confirmation').length).toBeGreaterThan(0);
       expect(screen.queryByText('Chờ xác nhận')).toBeNull();
     });
+  });
+
+  it('shows the commission statements link only when the feature flag is enabled', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PROVIDER_COMMISSION_STATEMENTS_ENABLED', 'true');
+    try {
+      render(
+        <ProviderWorkspaceShell>
+          <div />
+        </ProviderWorkspaceShell>
+      );
+      expect(screen.getByRole('link', { name: /Bảng kê hoa hồng/i })).toBeDefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('does not show a misleading zero request count while loading and shows retry after a timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(ProviderBookingService.fetchBookingRequests).mockReturnValue(new Promise(() => {}));
+      render(<ServiceBookingRequestsView />);
+
+      expect(screen.queryByText(/^0 yêu cầu/i)).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(screen.getByRole('alert')).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks for confirmation before signing out (audit 2026-12-02 bug #3)', async () => {
