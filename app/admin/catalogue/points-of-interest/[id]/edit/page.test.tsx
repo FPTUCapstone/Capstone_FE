@@ -122,7 +122,7 @@ describe('EditPoiPage (/admin/catalogue/points-of-interest/[id]/edit, Screen #18
       expect(mocks.redirect).not.toHaveBeenCalled();
       expect(screen.queryByTestId('update-poi-page')).toBeNull();
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBeTruthy();
-      expect(screen.getByRole('link', { name: /sign in/i }).getAttribute('href')).toBe('/admin/login');
+      expect(screen.getByRole('link', { name: /đăng nhập quản trị/i }).getAttribute('href')).toBe('/admin/login');
     },
   );
 });

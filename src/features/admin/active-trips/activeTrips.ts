@@ -4,12 +4,12 @@ export const ALERT_STATES = ['WithOpenAlerts', 'WithoutOpenAlerts'] as const;
 export const ACTIVE_TRIPS_PAGE_SIZE = 20;
 
 export const ACTIVE_TRIPS_MESSAGES = {
-  invalidDates: 'The submitted Start Date range is logically invalid.',
-  invalidFilter: 'One or more filters are invalid. Please review and try again.',
-  forbidden: 'You do not have permission to access this function.',
-  unavailable: 'TripMate is temporarily unable to process your request. Please check your connection and try again.',
-  empty: 'No data is available for the selected criteria.',
-  refundReviewRequired: 'Refund review needed',
+  invalidDates: 'Khoảng ngày bắt đầu không hợp lệ.',
+  invalidFilter: 'Vui lòng kiểm tra lại các bộ lọc.',
+  forbidden: 'Bạn không có quyền truy cập chức năng này.',
+  unavailable: 'TripMate chưa thể xử lý yêu cầu. Vui lòng kiểm tra kết nối và thử lại.',
+  empty: 'Không có chuyến đi phù hợp với bộ lọc.',
+  refundReviewRequired: 'Cần xét hoàn tiền',
 } as const;
 
 export function getVietnamTodayDate(now: Date = new Date()): string {

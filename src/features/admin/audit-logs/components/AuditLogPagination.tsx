@@ -33,7 +33,7 @@ export function AuditLogPagination({
       {/* Items count summary */}
       <div className="flex items-center gap-3">
         <span>
-          Showing <strong className="text-[#1C2928]">{startItem}</strong> to{' '}
+          Hiển thị <strong className="text-[#1C2928]">{startItem}</strong> đến{' '}
           <strong className="text-[#1C2928]">{endItem}</strong> of{' '}
           <strong className="text-[#1C2928]">{totalCount}</strong> entries
         </span>
@@ -41,7 +41,7 @@ export function AuditLogPagination({
         {/* Page size select */}
         <div className="flex items-center gap-1.5 border-l border-[#DCE2DD] pl-3">
           <label htmlFor="audit-page-size" className="text-[#5B6E69]">
-            Per page:
+            Mỗi trang:
           </label>
           <select
             id="audit-page-size"
@@ -66,11 +66,11 @@ export function AuditLogPagination({
           className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-bold text-[#1C2928] transition hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <span className="material-symbols-outlined text-sm">chevron_left</span>
-          Previous
+          Trang trước
         </button>
 
         <span className="px-2 font-semibold text-[#1C2928]">
-          Page {pageNumber} of {totalPages || 1}
+          Trang {pageNumber}/{totalPages || 1}
         </span>
 
         <button
@@ -79,7 +79,7 @@ export function AuditLogPagination({
           disabled={!hasNextPage}
           className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-bold text-[#1C2928] transition hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Next
+          Trang sau
           <span className="material-symbols-outlined text-sm">chevron_right</span>
         </button>
       </div>

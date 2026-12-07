@@ -8,7 +8,7 @@ import type {
   OperatorDocumentDto,
   TourOperatorApplicationDetailDto,
 } from '@/types/tour-operator-application';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 import { DocumentsGrid } from './DocumentsGrid';
 import { RejectModal } from './RejectModal';
 import { TourOperatorApplicationDetailView } from './TourOperatorApplicationDetailView';
@@ -137,7 +137,7 @@ describe('T1 — rejection reason validation (UC-51)', () => {
     fireEvent.change(reason, { target: { value: `  ${'a'.repeat(500)}  ` } });
     fireEvent.click(confirm);
 
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(rejectedResult.message));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(copy.reject.successFallback('Hoi An Travel')));
     expect(api.reject).toHaveBeenCalledWith(3, 'a'.repeat(500));
   });
 
@@ -227,7 +227,7 @@ describe('T2 — authoritative refresh after approval (UC-50)', () => {
     expect(within(documents).queryByText(copy.documents.status.approved)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: copy.header.approve })).toBeNull();
-    expect(screen.getByRole('status').textContent).toContain(approvedResult.message);
+    expect(screen.getByRole('status').textContent).toContain(copy.approve.successFallback('Hoi An Travel'));
   });
 
   it('warns that the screen is not synchronized when the refresh fails, and retries', async () => {
@@ -242,7 +242,7 @@ describe('T2 — authoritative refresh after approval (UC-50)', () => {
 
     const warning = await screen.findByRole('heading', { name: copy.reconcile.title });
     const panel = warning.closest('section') as HTMLElement;
-    expect(panel.textContent).toContain(approvedResult.message);
+    expect(panel.textContent).toContain(copy.approve.successFallback('Hoi An Travel'));
     expect(panel.textContent).toContain(copy.reconcile.body);
     expect(screen.queryByRole('button', { name: copy.header.approve })).toBeNull();
     expect(screen.queryByRole('button', { name: copy.header.reject })).toBeNull();
@@ -336,12 +336,12 @@ describe('T3 — CR-07 and CR-09', () => {
     expect(document.body.textContent).not.toMatch(/Invalid Date|1970/);
   });
 
-  it('renders no Vietnamese text and hides decorative icons from assistive technology', async () => {
+  it('renders Vietnamese text without decorative emoji', async () => {
     api.fetchDetail.mockResolvedValueOnce(pendingApplication);
     const { container } = render(<TourOperatorApplicationDetailView userId={3} />);
     await screen.findByRole('heading', { name: 'Hoi An Travel' });
 
-    expect(container.textContent).not.toMatch(VIETNAMESE);
+    expect(container.textContent).toMatch(VIETNAMESE);
     const pictographs = Array.from(container.querySelectorAll('*')).filter(
       (element) => element.children.length === 0 && /^\p{Extended_Pictographic}/u.test(element.textContent?.trim() ?? ''),
     );
@@ -365,8 +365,8 @@ describe('T3 — CR-07 and CR-09', () => {
       expect(literalAttributes, `${file} has hard-coded attributes`).toEqual([]);
       expect(source, `${file} contains Vietnamese text`).not.toMatch(VIETNAMESE);
     }
-    const resources = readFileSync(path.join(root, '..', 'resources', 'en.ts'), 'utf8');
-    expect(resources).not.toMatch(VIETNAMESE);
+    const resources = readFileSync(path.join(root, '..', 'resources', 'vi.ts'), 'utf8');
+    expect(resources).toMatch(VIETNAMESE);
     expect(resources).not.toMatch(/\bMSG-?\d+/);
   });
 });

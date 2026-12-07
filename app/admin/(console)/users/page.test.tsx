@@ -72,7 +72,7 @@ describe('UC-46 User Accounts Directory page route', () => {
   it('offers the persisted waiting-signature status without changing its filter value', async () => {
     mockSealedCookies();
     render(await UserAccountsPage({ searchParams: Promise.resolve({ status: 'PendingContractSignature' }) }));
-    const option = screen.getByRole('option', { name: 'Pending contract signature' }) as HTMLOptionElement;
+    const option = screen.getByRole('option', { name: 'Chờ ký hợp đồng' }) as HTMLOptionElement;
     expect(option.value).toBe('PendingContractSignature');
   });
 
@@ -158,11 +158,11 @@ describe('UC-46 User Accounts Directory page route', () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect(view).toBeTruthy();
     render(view!);
-    expect(screen.getByRole('link', { name: 'Create Staff Account' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: 'Tạo tài khoản nhân viên' }).getAttribute('href'))
       .toBe('/admin/users/create-staff');
     const markup = renderToStaticMarkup(view!);
-    expect(markup).toContain('<option>Staff</option>');
-    expect(markup).not.toContain('<option>Traveler</option>');
+    expect(markup).toContain('<option value="Staff">Nhân viên</option>');
+    expect(markup).not.toContain('<option value="Traveler">Du khách</option>');
   });
 
   it('renders user management with the Staff provisioning entrypoint', async () => {
@@ -173,12 +173,12 @@ describe('UC-46 User Accounts Directory page route', () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect(view).toBeTruthy();
     render(view!);
-    expect(screen.getByRole('link', { name: 'Create Service Provider Account' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: 'Tạo tài khoản nhà cung cấp' }).getAttribute('href'))
       .toBe('/admin/service-providers/create');
     const markup = renderToStaticMarkup(view!);
-    expect(markup).toContain('<option>ServiceProvider</option>');
-    expect(markup).not.toContain('<option>Administrator</option>');
-    expect(markup).not.toContain('<option>Staff</option>');
+    expect(markup).toContain('<option value="ServiceProvider">Đối tác dịch vụ</option>');
+    expect(markup).not.toContain('<option value="Administrator">Quản trị viên</option>');
+    expect(markup).not.toContain('<option value="Staff">Nhân viên</option>');
   });
 
   it('forwards scoped filters and the full Vietnam-local end date without rendering the token', async () => {
@@ -198,7 +198,7 @@ describe('UC-46 User Accounts Directory page route', () => {
     });
     expect(init.headers.get('Authorization')).toBe('Bearer backend-access-token');
     expect(markup).toContain('page=3');
-    expect(markup).toContain('No matching accounts.');
+    expect(markup).toContain('Không tìm thấy tài khoản phù hợp.');
     expect(markup).not.toContain('backend-access-token');
   });
 
@@ -223,8 +223,8 @@ describe('UC-46 User Accounts Directory page route', () => {
     );
 
     const markup = renderToStaticMarkup((await UserAccountsPage({}))!);
-    expect(markup).toContain('of <strong class="text-[#1D2D2B] font-bold">48</strong> total accounts');
-    expect(markup).toContain('Page <strong class="text-[#1D2D2B] font-bold">1</strong> of <strong class="text-[#1D2D2B] font-bold">5</strong>');
+    expect(markup).toContain('trên <strong class="text-[#1D2D2B] font-bold">48</strong> tài khoản');
+    expect(markup).toContain('Trang <strong class="text-[#1D2D2B] font-bold">1</strong> trên <strong class="text-[#1D2D2B] font-bold">5</strong>');
   });
 
   it('renders accurate message without misleading total when totalCount is not provided', async () => {
@@ -247,8 +247,8 @@ describe('UC-46 User Accounts Directory page route', () => {
     );
 
     const markup = renderToStaticMarkup((await UserAccountsPage({}))!);
-    expect(markup).toContain('Showing <strong class="text-[#1D2D2B] font-bold">1</strong> account');
-    expect(markup).not.toContain('total accounts');
+    expect(markup).toContain('Hiển thị <strong class="text-[#1D2D2B] font-bold">1</strong> tài khoản');
+    expect(markup).not.toMatch(/trên <strong[^>]*>[^<]+<\/strong> tài khoản/);
   });
 
   it('informs user with non-misleading notice when page has records outside user role management scope', async () => {
@@ -272,8 +272,8 @@ describe('UC-46 User Accounts Directory page route', () => {
     );
 
     const markup = renderToStaticMarkup((await UserAccountsPage({}))!);
-    expect(markup).toContain('No permitted accounts on this page.');
-    expect(markup).toContain('none match your Administrator management scope');
+    expect(markup).toContain('Trang này chưa có tài khoản thuộc phạm vi quản lý của bạn.');
+    expect(markup).toContain('Vui lòng chọn vai trò thuộc phạm vi quản lý của bạn trong bộ lọc.');
   });
 
   it.each([
@@ -290,7 +290,7 @@ describe('UC-46 User Accounts Directory page route', () => {
   it('shows a safe retrieval failure', async () => {
     mockSealedCookies();
     mocks.fetchBackend.mockResolvedValue(Response.json({ title: 'Internal error' }, { status: 500 }));
-    expect(renderToStaticMarkup((await UserAccountsPage({}))!)).toContain('User accounts could not be loaded.');
+    expect(renderToStaticMarkup((await UserAccountsPage({}))!)).toContain('Không tải được danh sách tài khoản.');
   });
 
   it('announces loading before the account route resolves', () => {

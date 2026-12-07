@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { approveOperatorApplication } from '../api/tourOperatorApplicationApi';
 import { ApproveOperatorApplicationResponseDto } from '@/types/tour-operator-application';
-import { tourOperatorApplicationEn as copy } from '../resources/en';
+import { tourOperatorApplicationVi as copy } from '../resources/vi';
 import { describeApplicationError } from '../utils/applicationErrors';
 import { useAccessibleDecisionDialog } from './useAccessibleDecisionDialog';
 
@@ -72,7 +72,6 @@ export function ApproveModal({
 
         {isMissingMandatory && (
           <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-bold text-rose-900 flex items-start gap-2.5">
-            <span className="text-base" aria-hidden="true">⚠️</span>
             <div>
               <p className="font-extrabold text-rose-950">{copy.approve.blockedTitle}</p>
               <p className="mt-0.5 font-medium text-rose-800">{copy.approve.blockedBody}</p>

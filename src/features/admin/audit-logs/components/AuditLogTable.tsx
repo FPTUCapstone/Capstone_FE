@@ -1,5 +1,7 @@
 'use client';
 
+import { roleLabel } from '@/lib/displayLabels';
+import { auditActionLabel, auditEntityLabel, auditResultLabel } from '../labels';
 import React from 'react';
 import { AuditLogSummaryDto } from '../types/auditLogAdmin';
 
@@ -63,31 +65,31 @@ export function AuditLogTable({ items, isLoading, onViewDetail }: AuditLogTableP
           <thead className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-[10.5px] font-bold uppercase tracking-wider text-[#5B6E69]">
             <tr>
               <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-3">
-                Timestamp (UTC+7)
+                Thời điểm (UTC+7)
               </th>
               <th scope="col" className="whitespace-nowrap px-2 py-3">
-                Event Type
+                Loại sự kiện
               </th>
               <th scope="col" className="whitespace-nowrap px-2 py-3">
-                Result
+                Kết quả
               </th>
               <th scope="col" className="whitespace-nowrap px-2 py-3">
-                Actor
+                Người thực hiện
               </th>
               <th scope="col" className="whitespace-nowrap px-2 py-3">
-                Role
+                Vai trò
               </th>
               <th scope="col" className="whitespace-nowrap px-2 py-3">
-                Affected Entity
+                Đối tượng liên quan
               </th>
               <th scope="col" className="whitespace-nowrap px-2 py-3">
-                Entity ID
+                Mã đối tượng
               </th>
               <th scope="col" className="whitespace-nowrap px-2 py-3">
-                IP Address
+                Địa chỉ IP
               </th>
               <th scope="col" className="whitespace-nowrap pl-2 pr-3.5 py-3 text-right">
-                Actions
+                Thao tác
               </th>
             </tr>
           </thead>
@@ -116,10 +118,10 @@ export function AuditLogTable({ items, isLoading, onViewDetail }: AuditLogTableP
                       find_in_page
                     </span>
                     <p className="text-sm font-bold text-[#1C2928]">
-                      No records found matching your criteria.
+                      Không tìm thấy nhật ký phù hợp.
                     </p>
                     <p className="text-xs text-[#5B6E69]">
-                      Try adjusting your search query, action type filter, or date range.
+                      Thử đổi từ khóa, loại thao tác hoặc khoảng ngày.
                     </p>
                   </div>
                 </td>
@@ -136,19 +138,19 @@ export function AuditLogTable({ items, isLoading, onViewDetail }: AuditLogTableP
                       title={log.actionType}
                       className="inline-block max-w-full truncate rounded-md border border-[#CBE0D4] bg-[#E8F0EA] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#103B39]"
                     >
-                      {log.actionType}
+                      {auditActionLabel(log.actionType)}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-2 py-3">
                     <span className={`inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${getResultBadgeClass(log.result)}`}>
-                      {log.result ?? '-'}
+                      {auditResultLabel(log.result)}
                     </span>
                   </td>
                   <td className="max-w-[155px] px-2 py-3">
                     {log.actorUserId === null ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2 py-0.5 text-[10.5px] font-semibold text-[#5B6E69]">
                         <span className="material-symbols-outlined text-xs">settings</span>
-                        System
+                        Hệ thống
                       </span>
                     ) : (
                       <div className="min-w-0">
@@ -162,14 +164,14 @@ export function AuditLogTable({ items, isLoading, onViewDetail }: AuditLogTableP
                   <td className="whitespace-nowrap px-2 py-3">
                     {log.actorRole ? (
                       <span className={`inline-block rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${getRoleBadgeClass(log.actorRole)}`}>
-                        {log.actorRole}
+                        {roleLabel(log.actorRole)}
                       </span>
                     ) : (
                       <span className="text-[#94A59F]">-</span>
                     )}
                   </td>
                   <td className="max-w-[108px] truncate px-2 py-3 font-semibold text-[#1C2928]" title={log.affectedEntity}>
-                    {log.affectedEntity}
+                    {auditEntityLabel(log.affectedEntity)}
                   </td>
                   <td className="max-w-[68px] truncate px-2 py-3 font-mono text-[11px] text-[#5B6E69]" title={log.affectedEntityId != null ? String(log.affectedEntityId) : undefined}>
                     {log.affectedEntityId ?? '-'}
@@ -185,7 +187,7 @@ export function AuditLogTable({ items, isLoading, onViewDetail }: AuditLogTableP
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-2 py-1 text-[11px] font-bold text-[#174B4A] transition hover:border-[#174B4A]/40 hover:bg-[#E8F0EA] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <span className="material-symbols-outlined text-[15px]">visibility</span>
-                      Details
+                       Chi tiết
                     </button>
                   </td>
                 </tr>

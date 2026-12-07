@@ -56,8 +56,8 @@ describe('UC-68 audit log management', () => {
     vi.mocked(auditLogService.getAuditLogs).mockResolvedValue(page(null));
     render(<AuditLogManagementView />);
     await screen.findByText('N/A');
-    expect(screen.getByRole('option', { name: 'Staff' })).toBeDefined();
-    fireEvent.change(screen.getByLabelText('Actor Role'), { target: { value: 'Staff' } });
+    expect(screen.getByRole('option', { name: 'Nhân viên' })).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Vai trò người thực hiện'), { target: { value: 'Staff' } });
     await waitFor(() => expect(auditLogService.getAuditLogs).toHaveBeenLastCalledWith(
       expect.objectContaining({ actorRole: 'Staff' }), expect.anything(),
     ));
@@ -75,7 +75,7 @@ describe('UC-68 audit log management', () => {
 
     render(<AuditLogManagementView />);
 
-    expect(await screen.findByText('Failure')).toBeDefined();
+    expect(await screen.findByText('Thất bại')).toBeDefined();
     expect(screen.getByText('N/A')).toBeDefined();
     expect(screen.queryByText(/MSG12[67]/)).toBeNull();
     expect(screen.queryByRole('button', { name: /view details/i })).toBeNull();
@@ -93,10 +93,10 @@ describe('UC-68 audit log management', () => {
     render(<AuditLogManagementView />);
     await screen.findByText('Initial result');
 
-    fireEvent.change(screen.getByLabelText('Search Keyword'), { target: { value: 'old' } });
+    fireEvent.change(screen.getByLabelText('Từ khóa tìm kiếm'), { target: { value: 'old' } });
     await act(async () => vi.advanceTimersByTime(400));
     await waitFor(() => expect(auditLogService.getAuditLogs).toHaveBeenCalledTimes(2));
-    fireEvent.change(screen.getByLabelText('Search Keyword'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText('Từ khóa tìm kiếm'), { target: { value: 'new' } });
     await act(async () => vi.advanceTimersByTime(400));
     await waitFor(() => expect(auditLogService.getAuditLogs).toHaveBeenCalledTimes(3));
 
@@ -115,7 +115,7 @@ describe('UC-68 audit log management', () => {
     render(<AuditLogManagementView />);
     await screen.findByText('Initial result');
 
-    const keyword = screen.getByLabelText('Search Keyword');
+    const keyword = screen.getByLabelText('Từ khóa tìm kiếm');
     fireEvent.change(keyword, { target: { value: 't' } });
     fireEvent.change(keyword, { target: { value: 'tr' } });
     fireEvent.change(keyword, { target: { value: 'trip' } });
@@ -151,7 +151,7 @@ describe('UC-68 audit log management', () => {
 
     expect(await screen.findByText('Access denied. Administrator role required.')).toBeDefined();
     expect(screen.queryByText(/MSG126/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
   });
 
   it('treats invalid filters as correctable input instead of a retryable outage', async () => {
@@ -162,8 +162,8 @@ describe('UC-68 audit log management', () => {
     render(<AuditLogManagementView />);
 
     expect(await screen.findByText('Please check the audit log filters and try again.')).toBeDefined();
-    expect(screen.getByText('Check Audit Log Filters')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByText('Kiểm tra bộ lọc nhật ký')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
   });
 
   it('retries the current filters after a service failure', async () => {
@@ -173,7 +173,7 @@ describe('UC-68 audit log management', () => {
 
     render(<AuditLogManagementView />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('Recovered result')).toBeDefined();
     expect(auditLogService.getAuditLogs).toHaveBeenCalledTimes(2);
   });

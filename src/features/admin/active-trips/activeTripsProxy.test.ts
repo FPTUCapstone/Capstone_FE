@@ -32,7 +32,7 @@ describe('active trips proxy', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       errorCode: 'ActiveTrips.InvalidDateRange',
-      title: 'The submitted Start Date range is logically invalid.',
+      title: 'Khoảng ngày bắt đầu không hợp lệ.',
       field: 'dates',
     });
   });
@@ -46,7 +46,7 @@ describe('active trips proxy', () => {
 
     expect(await response.json()).toEqual({
       errorCode: 'ActiveTrips.InvalidFilter',
-      title: 'One or more filters are invalid. Please review and try again.',
+      title: 'Vui lòng kiểm tra lại các bộ lọc.',
       field: 'filters',
     });
   });

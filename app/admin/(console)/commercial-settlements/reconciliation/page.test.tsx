@@ -18,7 +18,7 @@ describe('commission reconciliation direct URL', () => {
   it('denies an Administrator at the same URL', async () => {
     mocks.session.mockReturnValue({ role: 'Administrator' });
     const markup = renderToStaticMarkup((await CommissionReconciliationPage())!);
-    expect(markup).toContain('Staff Access Required');
+    expect(markup).toContain('Cần quyền nhân viên');
     expect(markup).not.toContain('Đối soát hoa hồng đối tác');
   });
 

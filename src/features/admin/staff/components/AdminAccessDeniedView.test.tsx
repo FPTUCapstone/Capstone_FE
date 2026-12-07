@@ -6,18 +6,18 @@ import { AdminAccessDeniedView } from './AdminAccessDeniedView';
 describe('AdminAccessDeniedView', () => {
   it('shows Administrator-required copy by default', () => {
     render(<AdminAccessDeniedView />);
-    expect(screen.getByText('Administrator Access Required')).not.toBeNull();
+    expect(screen.getByText('Cần quyền quản trị viên')).not.toBeNull();
   });
 
   it('shows Staff-required copy for requiredRole="Staff"', () => {
     render(<AdminAccessDeniedView requiredRole="Staff" />);
-    expect(screen.getByText('Staff Access Required')).not.toBeNull();
+    expect(screen.getByText('Cần quyền nhân viên')).not.toBeNull();
   });
 
   // DAILY-PAYOUT-TRANSFER plan Task 3a: UC-72 (Payout Settlements List) allows either role.
   it('shows "Staff or Administrator" copy when requiredRoles lists both', () => {
     render(<AdminAccessDeniedView requiredRoles={['Staff', 'Administrator']} />);
-    expect(screen.getByText('Staff or Administrator Access Required')).not.toBeNull();
+    expect(screen.getByText('Cần quyền nhân viên hoặc quản trị viên')).not.toBeNull();
   });
 
   it('links the dual-role denial to the administration sign-in page, not a role-specific dashboard', () => {

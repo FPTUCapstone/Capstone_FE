@@ -1,5 +1,7 @@
 'use client';
 
+import { roleLabel } from '@/lib/displayLabels';
+import { auditActionLabel, auditEntityLabel } from '../labels';
 import { formatDisplayUtcTimestamp } from '@/lib/displayDate';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -258,14 +260,14 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
             </span>
             <div>
               <h2 id="audit-log-detail-title" className="text-lg font-bold text-white flex items-center gap-2">
-                Audit Log Details
+                Chi tiết nhật ký
                 {logId && (
                   <span className="rounded bg-[#5B6E69] px-2 py-0.5 font-mono text-xs text-[#71f8e4]">
                     #{logId}
                   </span>
                 )}
               </h2>
-              <p id="audit-log-detail-description" className="text-xs text-[#9edbd2]">UC-69 Detailed Event Audit Trail</p>
+              <p id="audit-log-detail-description" className="text-xs text-[#9edbd2]">Thông tin sự kiện</p>
             </div>
           </div>
           <button
@@ -273,8 +275,8 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
             type="button"
             onClick={handleClose}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-[#5B6E69] hover:text-white transition-colors"
-            title="Close (ESC)"
-            aria-label="Close audit log details"
+            title="Đóng (Esc)"
+            aria-label="Đóng chi tiết nhật ký"
           >
             <span className="material-symbols-outlined text-xl">close</span>
           </button>
@@ -287,13 +289,13 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
               <span className="material-symbols-outlined text-4xl animate-spin text-[#71f8e4]">
                 progress_activity
               </span>
-              <p className="text-sm font-medium">Fetching log entry details...</p>
+              <p className="text-sm font-medium">Đang tải chi tiết nhật ký…</p>
             </div>
           ) : error ? (
             <div className="rounded-xl border border-red-800/60 bg-red-950/40 p-5 text-red-200 space-y-2">
               <div className="flex items-center gap-2 font-semibold text-red-400">
                 <span className="material-symbols-outlined text-xl">error</span>
-                <span>Unable to Load Log Details</span>
+                <span>Không tải được chi tiết nhật ký</span>
               </div>
               <p className="text-sm text-red-300">{error}</p>
               <button
@@ -301,7 +303,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                 onClick={handleClose}
                 className="mt-3 rounded-lg border border-red-700 bg-red-900/40 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
               >
-                Close Dialog
+                Đóng hộp thoại
               </button>
             </div>
           ) : detail ? (
@@ -309,29 +311,29 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
               {/* Event Overview Card */}
               <div className="rounded-xl border border-[#5B6E69] bg-[#103B39]/50 p-4 space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#9edbd2]">
-                  Event Info
+                  Thông tin sự kiện
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div>
-                    <span className="text-slate-400 block mb-1">Action Type</span>
+                    <span className="text-slate-400 block mb-1">Loại thao tác</span>
                     <span className="inline-block rounded border border-[#71f8e4]/30 bg-[#71f8e4]/10 px-2.5 py-1 font-semibold text-[#71f8e4]">
-                      {detail.actionType}
+                      {auditActionLabel(detail.actionType)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">IP Address</span>
+                    <span className="text-slate-400 block mb-1">Địa chỉ IP</span>
                     <span className="font-mono text-slate-200">
                       {detail.ipAddress || 'N/A'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Timestamp (UTC+7)</span>
+                    <span className="text-slate-400 block mb-1">Thời điểm (UTC+7)</span>
                     <span className="font-mono text-slate-200 font-semibold">
                       {detail.createdAtLocal}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Timestamp (UTC)</span>
+                    <span className="text-slate-400 block mb-1">Thời điểm (UTC)</span>
                     <span className="font-mono text-slate-400">
                       {formatUtcTimestamp(detail.createdAtUtc)}
                     </span>
@@ -342,15 +344,15 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
               {/* Actor Card */}
               <div className="rounded-xl border border-[#5B6E69] bg-[#103B39]/50 p-4 space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#9edbd2]">
-                  Actor Details
+                  Thông tin người thực hiện
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div>
-                    <span className="text-slate-400 block mb-1">Actor Name</span>
+                    <span className="text-slate-400 block mb-1">Tên người thực hiện</span>
                     {detail.actorUserId === null ? (
                       <span className="inline-flex items-center gap-1 rounded border border-slate-600 bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
                         <span className="material-symbols-outlined text-xs">settings</span>
-                        System
+                        Hệ thống
                       </span>
                     ) : (
                       <span className="font-semibold text-slate-200 text-sm">
@@ -362,7 +364,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                     <span className="text-slate-400 block mb-1">Role</span>
                     {detail.actorRole ? (
                       <span className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${getRoleBadgeClass(detail.actorRole)}`}>
-                        {detail.actorRole}
+                        {roleLabel(detail.actorRole)}
                       </span>
                     ) : (
                       <span className="text-slate-500">-</span>
@@ -375,28 +377,28 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">User ID</span>
+                    <span className="text-slate-400 block mb-1">Mã người dùng</span>
                     <span className="font-mono text-slate-300">
-                      {detail.actorUserId ?? 'System Action'}
+                      {detail.actorUserId ?? 'Thao tác hệ thống'}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Affected Entity Card */}
+              {/* Đối tượng liên quan Card */}
               <div className="rounded-xl border border-[#5B6E69] bg-[#103B39]/50 p-4 space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#9edbd2]">
-                  Target Object
+                  Đối tượng tác động
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div>
-                    <span className="text-slate-400 block mb-1">Affected Entity</span>
+                    <span className="text-slate-400 block mb-1">Đối tượng liên quan</span>
                     <span className="font-medium text-slate-200">
-                      {detail.affectedEntity}
+                      {auditEntityLabel(detail.affectedEntity)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-1">Entity ID</span>
+                    <span className="text-slate-400 block mb-1">Mã đối tượng</span>
                     <span className="font-mono text-slate-300 font-semibold">
                       {detail.affectedEntityId ?? 'N/A'}
                     </span>
@@ -409,7 +411,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                 <div className="rounded-xl border border-amber-700/50 bg-amber-950/30 p-4 space-y-2">
                   <div className="text-xs font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-base">comment</span>
-                    Supplied Reason / Action Note
+                    Lý do hoặc ghi chú
                   </div>
                   <p className="text-xs text-amber-100 italic bg-amber-950/60 p-3 rounded-lg border border-amber-800/40">
                     &ldquo;{reasonText}&rdquo;
@@ -420,7 +422,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
               {/* Before & After State Changes */}
               <div className="space-y-4">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#9edbd2] flex items-center justify-between">
-                  <span>State Audit Data</span>
+                  <span>Dữ liệu thay đổi</span>
                 </div>
 
                 {copyError && (
@@ -437,7 +439,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                   <div className="flex items-center justify-between border-b border-[#5B6E69] bg-[#103B39]/70 px-4 py-2.5 text-xs">
                     <span className="font-semibold text-amber-300 flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-base">history</span>
-                      Before Data State
+                      Dữ liệu trước thay đổi
                     </span>
                     {detail.beforeData && (
                       <button
@@ -458,7 +460,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                         {formatJson(detail.beforeData)}
                       </pre>
                     ) : (
-                      <p className="text-xs italic text-slate-500 py-1">(No prior state record)</p>
+                      <p className="text-xs italic text-slate-500 py-1">Chưa có dữ liệu trước thay đổi</p>
                     )}
                   </div>
                 </div>
@@ -468,7 +470,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                   <div className="flex items-center justify-between border-b border-[#5B6E69] bg-[#103B39]/70 px-4 py-2.5 text-xs">
                     <span className="font-semibold text-emerald-300 flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-base">update</span>
-                      After Data State
+                      Dữ liệu sau thay đổi
                     </span>
                     {detail.afterData && (
                       <button
@@ -489,7 +491,7 @@ function AuditLogDetailSession({ logId, isOpen, onClose }: AuditLogDetailDrawerP
                         {formatJson(detail.afterData)}
                       </pre>
                     ) : (
-                      <p className="text-xs italic text-slate-500 py-1">(No post state record)</p>
+                      <p className="text-xs italic text-slate-500 py-1">Chưa có dữ liệu sau thay đổi</p>
                     )}
                   </div>
                 </div>

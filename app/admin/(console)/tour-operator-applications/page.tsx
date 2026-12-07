@@ -8,8 +8,8 @@ import { ROUTES } from '@/lib/routes';
 import { verifyAdminSessionFromCookies } from '@/lib/server/adminSession';
 
 export const metadata: Metadata = {
-  title: 'Tour Operator Applications Queue | TripMate Admin',
-  description: 'UC-50: Operational review queue for tour operator business registrations.',
+  title: 'Hồ sơ nhà điều hành tour | TripMate',
+  description: 'Danh sách hồ sơ đăng ký của nhà điều hành tour.',
 };
 
 export default async function TourOperatorApplicationsPage() {

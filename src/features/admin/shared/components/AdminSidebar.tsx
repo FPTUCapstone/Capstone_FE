@@ -101,7 +101,6 @@ export function AdminSidebar({
         { href: ROUTES.admin.users, label: 'Quản trị người dùng', icon: 'manage_accounts' },
         { href: ROUTES.admin.reports, label: 'Báo cáo thống kê', icon: 'analytics' },
         { href: ROUTES.admin.tourCommissionStatements, label: 'Đối soát hoa hồng TO', icon: 'receipt_long' },
-        { href: ROUTES.admin.commissionReconciliation, label: 'Đối soát hoa hồng', icon: 'account_balance_wallet' },
         { href: ROUTES.admin.directRefundDisputes, label: 'Tranh chấp hoàn tiền trực tiếp', icon: 'gavel' },
       ],
     },

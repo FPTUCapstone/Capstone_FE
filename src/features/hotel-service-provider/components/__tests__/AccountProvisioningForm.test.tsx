@@ -25,26 +25,26 @@ describe('AccountProvisioningForm - Staff Mode', () => {
   it('renders all three required fields with correct labels and hints', () => {
     render(<AccountProvisioningForm kind="staff" />);
 
-    expect(screen.getByRole('heading', { name: 'Create Staff Account' })).toBeDefined();
-    expect(screen.getByLabelText(/Full Name/)).toBeDefined();
-    expect(screen.getByLabelText(/Account Email Address/)).toBeDefined();
-    expect(screen.getByLabelText(/Contact Phone Number/)).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Tạo tài khoản nhân viên' })).toBeDefined();
+    expect(screen.getByLabelText(/Họ tên/)).toBeDefined();
+    expect(screen.getByLabelText(/Địa chỉ email tài khoản/)).toBeDefined();
+    expect(screen.getByLabelText(/Số điện thoại liên hệ/)).toBeDefined();
 
     // Verify submit button in staff mode
-    expect(screen.getByRole('button', { name: 'Create Staff Account' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' })).toBeDefined();
 
     // Verify Cancel link points to /admin/users
-    expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/admin/users');
+    expect(screen.getByRole('link', { name: 'Hủy' }).getAttribute('href')).toBe('/admin/users');
 
     // Contextual information panel on desktop
-    expect(screen.getByRole('region', { name: 'Staff account information' })).toBeDefined();
-    expect(screen.getByText(/Staff Role Privileges/i)).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Thông tin tài khoản nhân viên' })).toBeDefined();
+    expect(screen.getByText(/Quyền của nhân viên/i)).toBeDefined();
   });
 
   it('validates empty inputs and shows inline validation error MSG01', async () => {
     render(<AccountProvisioningForm kind="staff" />);
 
-    const submitBtn = screen.getByRole('button', { name: 'Create Staff Account' });
+    const submitBtn = screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -58,11 +58,11 @@ describe('AccountProvisioningForm - Staff Mode', () => {
   it('validates invalid email format MSG143', async () => {
     render(<AccountProvisioningForm kind="staff" />);
 
-    fireEvent.change(screen.getByLabelText(/Full Name/), { target: { value: 'Tran Van Staff' } });
-    fireEvent.change(screen.getByLabelText(/Account Email Address/), { target: { value: 'invalid-email' } });
-    fireEvent.change(screen.getByLabelText(/Contact Phone Number/), { target: { value: '0912345678' } });
+    fireEvent.change(screen.getByLabelText(/Họ tên/), { target: { value: 'Tran Van Staff' } });
+    fireEvent.change(screen.getByLabelText(/Địa chỉ email tài khoản/), { target: { value: 'invalid-email' } });
+    fireEvent.change(screen.getByLabelText(/Số điện thoại liên hệ/), { target: { value: '0912345678' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Staff Account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' }));
 
     await waitFor(() => {
       expect(screen.getByText(hotelProviderEn.messages.MSG143)).toBeDefined();
@@ -89,11 +89,11 @@ describe('AccountProvisioningForm - Staff Mode', () => {
 
     render(<AccountProvisioningForm kind="staff" />);
 
-    fireEvent.change(screen.getByLabelText(/Full Name/), { target: { value: 'Tran Van Staff' } });
-    fireEvent.change(screen.getByLabelText(/Account Email Address/), { target: { value: 'staff@tripmate.com' } });
-    fireEvent.change(screen.getByLabelText(/Contact Phone Number/), { target: { value: '0912345678' } });
+    fireEvent.change(screen.getByLabelText(/Họ tên/), { target: { value: 'Tran Van Staff' } });
+    fireEvent.change(screen.getByLabelText(/Địa chỉ email tài khoản/), { target: { value: 'staff@tripmate.com' } });
+    fireEvent.change(screen.getByLabelText(/Số điện thoại liên hệ/), { target: { value: '0912345678' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Staff Account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' }));
 
     await waitFor(() => {
       expect(StaffProviderService.createStaffAccount).toHaveBeenCalledWith({
@@ -106,8 +106,8 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     // Check success status card
     await waitFor(() => {
       expect(screen.getByRole('status')).toBeDefined();
-      expect(screen.getByText(/Staff account created successfully/)).toBeDefined();
-      expect(screen.getByText(/The temporary password email has been sent/)).toBeDefined();
+      expect(screen.getByText(/Đã tạo tài khoản nhân viên/)).toBeDefined();
+      expect(screen.getByText(/Đã gửi email mật khẩu tạm thời/)).toBeDefined();
     });
   });
 
@@ -118,11 +118,11 @@ describe('AccountProvisioningForm - Staff Mode', () => {
 
     render(<AccountProvisioningForm kind="staff" />);
 
-    fireEvent.change(screen.getByLabelText(/Full Name/), { target: { value: 'Tran Van Staff' } });
-    fireEvent.change(screen.getByLabelText(/Account Email Address/), { target: { value: 'duplicate@tripmate.com' } });
-    fireEvent.change(screen.getByLabelText(/Contact Phone Number/), { target: { value: '0912345678' } });
+    fireEvent.change(screen.getByLabelText(/Họ tên/), { target: { value: 'Tran Van Staff' } });
+    fireEvent.change(screen.getByLabelText(/Địa chỉ email tài khoản/), { target: { value: 'duplicate@tripmate.com' } });
+    fireEvent.change(screen.getByLabelText(/Số điện thoại liên hệ/), { target: { value: '0912345678' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Staff Account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' }));
 
     await waitFor(() => {
       expect(screen.getAllByText(hotelProviderEn.messages.MSG05).length).toBeGreaterThanOrEqual(1);

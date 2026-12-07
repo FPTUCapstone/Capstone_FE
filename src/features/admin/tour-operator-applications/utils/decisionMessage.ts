@@ -16,6 +16,6 @@ export function usableDecisionMessage(value: unknown): string | null {
 }
 
 export function approvalDecisionMessage(result: { accountStatus: string; message: unknown }, companyName: string): string {
-  if (result.accountStatus === 'PendingContractSignature') return 'Application approved. Waiting for the operator to sign the contract before account activation.';
-  return usableDecisionMessage(result.message) ?? `Tour Operator "${companyName}" approved.`;
+  if (result.accountStatus === 'PendingContractSignature') return 'Đã duyệt hồ sơ. Nhà điều hành cần ký hợp đồng trước khi tài khoản được kích hoạt.';
+  return `Đã duyệt hồ sơ của "${companyName}".`;
 }

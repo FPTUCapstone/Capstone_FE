@@ -147,7 +147,7 @@ describe('Administration Console Route Access Control (Fail-Closed BFF Session)'
     mockSealedSession('Staff');
     const denied = render(await AlgorithmParametersPage());
     expect(mocks.redirect).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Administrator Access Required' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cần quyền quản trị viên' })).toBeTruthy();
     denied.unmount();
 
     mockSealedSession('Administrator');
@@ -158,20 +158,20 @@ describe('Administration Console Route Access Control (Fail-Closed BFF Session)'
   it('AdminTourReviewQueuePage and TourOperatorApplicationDetailPage block Administrator with AdminAccessDeniedView', async () => {
     mockSealedSession('Administrator');
     const reviewDenied = render(await AdminTourReviewQueuePage());
-    expect(screen.getByRole('heading', { name: 'Staff Access Required' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cần quyền nhân viên' })).toBeTruthy();
     reviewDenied.unmount();
 
     const appDenied = render(
       await TourOperatorApplicationDetailPage({ params: Promise.resolve({ userId: '2' }) }),
     );
-    expect(screen.getByRole('heading', { name: 'Staff Access Required' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cần quyền nhân viên' })).toBeTruthy();
     appDenied.unmount();
   });
 
   it('NewPoiPage allows Staff and blocks Administrator with the Staff-required view', async () => {
     mockSealedSession('Administrator');
     const denied = render(await NewPoiPage());
-    expect(screen.getByRole('heading', { name: 'Staff Access Required' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cần quyền nhân viên' })).toBeTruthy();
     expect(screen.queryByText('CreatePoiMock')).toBeNull();
     denied.unmount();
 

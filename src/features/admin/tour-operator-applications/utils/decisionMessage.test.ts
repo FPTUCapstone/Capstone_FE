@@ -4,7 +4,7 @@ import { approvalDecisionMessage, usableDecisionMessage } from './decisionMessag
 
 it('never reports activation for an approval that is waiting for contract signature', () => {
   expect(approvalDecisionMessage({ accountStatus: 'PendingContractSignature', message: 'Account activated.' }, 'Company'))
-    .toBe('Application approved. Waiting for the operator to sign the contract before account activation.');
+    .toBe('Đã duyệt hồ sơ. Nhà điều hành cần ký hợp đồng trước khi tài khoản được kích hoạt.');
 });
 
 describe('Backend decision message handling', () => {
