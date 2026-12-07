@@ -107,7 +107,7 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
     fireEvent.click(removeBtn);
 
     // Enter BANA15 and apply — this only stages the code; the next quote decides eligibility.
-    const input = screen.getByPlaceholderText(/Ví dụ: HOIAN15/);
+    const input = screen.getByRole('combobox', { name: 'Mã ưu đãi' });
     fireEvent.change(input, { target: { value: 'BANA15' } });
     fireEvent.click(screen.getByText('Áp dụng'));
 

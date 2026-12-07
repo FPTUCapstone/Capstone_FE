@@ -18,6 +18,7 @@ import type {
   BookingQuoteDto,
   ParticipantType,
 } from '../types/booking';
+import { DEMO_COUPON_CODES } from '../data/bookingDemoFixtures';
 import { errorText } from '@/lib/vietnameseText';
 
 interface TourBookingViewProps {
@@ -170,6 +171,13 @@ export function TourBookingView({
   const infantLine = findLine('Infant');
   const discountAmount = effectiveQuote?.discountAmount;
   const totalAmount = effectiveQuote?.totalAmount;
+  const voucherOptions = isDemo
+    ? Object.entries(DEMO_COUPON_CODES).map(([code, voucher]) => ({ code, label: voucher.label }))
+    : (effectiveQuote?.availableVouchers ?? []).map((voucher) => ({
+        code: voucher.code,
+        label: `${voucher.name} · Giảm ${formatCurrency(voucher.discountAmount)}`,
+      }));
+  const selectedCouponCode = voucherOptions.some((voucher) => voucher.code === couponCode) ? couponCode : '';
   const appliedVoucherLabel = effectiveQuote?.appliedVoucher?.code ?? null;
   const effectivePaymentPlan: BookingPaymentPlan =
     effectiveQuote?.selectedPaymentPlan === 'Deposit' && effectiveQuote.depositEligible
@@ -828,7 +836,7 @@ export function TourBookingView({
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
               <h3 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
                 <span className="material-symbols-outlined text-[#103B39] text-base">local_activity</span>
-                Mã ưu đãi / Ưu đãi
+                Mã ưu đãi
               </h3>
 
               {appliedVoucherCode ? (
@@ -861,17 +869,24 @@ export function TourBookingView({
               ) : (
                 <form onSubmit={handleApplyCoupon} className="flex gap-2">
                   <label htmlFor={couponInputId} className="sr-only">Mã ưu đãi</label>
-                  <input
+                  <select
                     id={couponInputId}
-                    type="text"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value)}
-                    placeholder="Ví dụ: HOIAN15 hoặc BANA15"
-                    className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs uppercase text-slate-900 focus:border-[#103B39] focus:outline-hidden"
-                  />
+                    value={selectedCouponCode}
+                    disabled={voucherOptions.length === 0}
+                    onChange={(event) => setCouponCode(event.target.value)}
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  >
+                    <option value="">
+                      {quoteLoading ? 'Đang tải ưu đãi…' : quoteError ? 'Không tải được ưu đãi' : voucherOptions.length ? 'Chọn mã ưu đãi' : 'Chưa có mã phù hợp'}
+                    </option>
+                    {voucherOptions.map(({ code, label }) => (
+                      <option key={code} value={code}>{code} · {label}</option>
+                    ))}
+                  </select>
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer"
+                    disabled={!selectedCouponCode || quoteLoading}
+                    className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
                   >
                     Áp dụng
                   </button>
