@@ -2,7 +2,7 @@ import type { PoiFormData, ValidationErrors } from '@/features/admin/create-poi/
 import { validatePoiForm } from '@/features/admin/create-poi/services/poi-contract';
 import type { AdminPoiDetail, UpdatePoiConfirmations, UpdatePoiRequest } from '../types/update-poi';
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_NAMES = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const timeOnly = (value: string) => (value.length === 5 ? `${value}:00` : value);
 // Browser <input type="time"> shows HH:mm; keep seconds only when they carry information.
 const toInputTime = (value: string | null) => (value ? (value.endsWith(':00') && value.length === 8 ? value.slice(0, 5) : value) : '');
@@ -21,7 +21,7 @@ export function detailToForm(detail: AdminPoiDetail): PoiFormData {
     tags: [...detail.tagIds],
     operating_schedule: detail.openingHours.map((hour) => ({
       day_of_week: hour.dayOfWeek,
-      day_name: DAY_NAMES[hour.dayOfWeek] ?? `Day ${hour.dayOfWeek}`,
+      day_name: DAY_NAMES[hour.dayOfWeek] ?? `Ngày ${hour.dayOfWeek}`,
       is_open: !hour.isClosed,
       open_time: toInputTime(hour.openTime),
       close_time: toInputTime(hour.closeTime),
@@ -33,13 +33,13 @@ export function detailToForm(detail: AdminPoiDetail): PoiFormData {
 export function validateUpdateForm(data: PoiFormData): ValidationErrors {
   const errors = validatePoiForm(data);
   if (!data.name.trim()) {
-    errors.name = 'This field is required.';
+    errors.name = 'Thông tin này là bắt buộc.';
   }
   if (!String(data.category_id).trim()) {
-    errors.category_id = 'This field is required.';
+    errors.category_id = 'Thông tin này là bắt buộc.';
   }
   if (String(data.avg_visit_duration_minutes).trim() === '') {
-    errors.avg_visit_duration_minutes = 'This field is required.';
+    errors.avg_visit_duration_minutes = 'Thông tin này là bắt buộc.';
   }
   return errors;
 }
@@ -57,7 +57,34 @@ const FIELD_MAP: Record<string, string> = {
   tagids: 'tags',
   openinghours: 'operating_schedule',
   expectedupdatedatutc: 'expectedUpdatedAtUtc',
+  photos: 'photos',
+  retainedphotoids: 'photos',
 };
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Tên địa điểm', category_id: 'Danh mục', address: 'Địa chỉ', description: 'Mô tả',
+  latitude: 'Vĩ độ', longitude: 'Kinh độ', environment_setting: 'Không gian',
+  avg_visit_duration_minutes: 'Thời gian tham quan', has_shelter: 'Thông tin nơi trú',
+  tags: 'Thẻ', operating_schedule: 'Giờ mở cửa', photos: 'Ảnh địa điểm',
+  expectedUpdatedAtUtc: 'Phiên bản dữ liệu',
+};
+
+function vietnameseValidationMessage(message: string, field: string): string {
+  if (/[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]/i.test(message)) return message;
+  const label = FIELD_LABELS[field.split('.')[0]] ?? 'Thông tin';
+  if (/is required|are required|must not be (?:empty|null)|field is required/i.test(message)) return `${label} là thông tin bắt buộc.`;
+  const length = /(?:must be\s+|maximum length[^\d]*)(\d+) characters?/i.exec(message);
+  if (length) return `${label} không được vượt quá ${length[1]} ký tự.`;
+  if (/closed|IsClosed/i.test(message)) return 'Ngày đóng cửa không được có giờ mở hoặc giờ đóng cửa.';
+  if (/invalid day|day invalid|dayofweek/i.test(message)) return 'Ngày trong tuần không hợp lệ.';
+  if (/one opening-hours entry|per day/i.test(message)) return 'Mỗi ngày chỉ được có một khung giờ mở cửa.';
+  if (/distinct/i.test(message)) return 'Không được chọn thẻ trùng lặp.';
+  if (/Indoor|Outdoor|Mixed/i.test(message)) return 'Vui lòng chọn Trong nhà, Ngoài trời hoặc Kết hợp.';
+  if (field === 'latitude' && /range|between/i.test(message)) return 'Vĩ độ phải từ -90 đến 90.';
+  if (field === 'longitude' && /range|between/i.test(message)) return 'Kinh độ phải từ -180 đến 180.';
+  if (/positive|greater than ['"]?0/i.test(message)) return `${label} phải lớn hơn 0.`;
+  return `${label} không hợp lệ. Vui lòng kiểm tra lại.`;
+}
 
 /** Maps ASP.NET ValidationProblemDetails keys case-insensitively onto form field keys. */
 export function mapUpdatePoiErrors(errors: Record<string, string[]>, data: PoiFormData): ValidationErrors {
@@ -75,7 +102,7 @@ export function mapUpdatePoiErrors(errors: Record<string, string[]>, data: PoiFo
     } else {
       target = FIELD_MAP[lower] ?? cleaned;
     }
-    mapped[target] = [mapped[target], ...messages].filter(Boolean).join(' ');
+    mapped[target] = [mapped[target], ...messages.map(message => vietnameseValidationMessage(message, target))].filter(Boolean).join(' ');
   }
   return mapped;
 }

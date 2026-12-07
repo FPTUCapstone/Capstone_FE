@@ -33,13 +33,13 @@ export function DuplicatePoiConfirmDialog({
         className="w-full max-w-md rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xl"
       >
         <h2 id="update-poi-duplicate-title" className="text-base font-bold text-[#1C2928]">
-          Possible Duplicate Point of Interest
+          Địa điểm có thể bị trùng
         </h2>
         <p className="mt-2 text-sm text-[#53665D]">
-          Another active point of interest{existingPoiId ? ` (#${existingPoiId})` : ''} already has the same name and coordinates.
+          Một địa điểm đang hoạt động khác{existingPoiId ? ` (#${existingPoiId})` : ''} đã có cùng tên và tọa độ.
         </p>
         <p className="mt-2 text-xs text-[#5B6E69]">
-          Confirm if you want to save these changes anyway.
+          Vui lòng xác nhận nếu bạn vẫn muốn lưu các thay đổi này.
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <button
@@ -48,7 +48,7 @@ export function DuplicatePoiConfirmDialog({
             onClick={onCancel}
             className="min-h-11 rounded-xl border border-[#DCE2DD] bg-white px-4 text-xs font-semibold text-[#1C2928] transition hover:bg-[#F7F5EF] disabled:opacity-50"
           >
-            Cancel
+            Hủy
           </button>
           <button
             type="button"
@@ -56,7 +56,7 @@ export function DuplicatePoiConfirmDialog({
             onClick={onConfirm}
             className="min-h-11 rounded-xl bg-[#103B39] px-4 text-xs font-bold text-white transition hover:bg-[#174B4A] disabled:opacity-50"
           >
-            {submitting ? 'Saving...' : 'Confirm and Save'}
+            {submitting ? 'Đang lưu...' : 'Xác nhận và lưu'}
           </button>
         </div>
       </div>
@@ -98,14 +98,14 @@ export function ReferenceImpactConfirmDialog({
         className="w-full max-w-md rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-xl"
       >
         <h2 id="update-poi-msg194-title" className="text-base font-bold text-[#1C2928]">
-          Confirm Planning-Affecting Changes (MSG194)
+          Xác nhận thay đổi ảnh hưởng đến lịch trình
         </h2>
         <p className="mt-2 text-sm text-[#53665D]">
-          This point of interest is currently referenced by{' '}
-          <strong className="text-[#1C2928]">{references.total}</strong> active itineraries, routes, or bookings.
+          Địa điểm đang được sử dụng trong{' '}
+          <strong className="text-[#1C2928]">{references.total}</strong> lịch trình, tuyến đường hoặc đặt chỗ đang hoạt động.
         </p>
         <p className="mt-2 text-xs text-[#5B6E69]">
-          Existing itineraries will keep their current snapshot, while future planning will use the updated data. Do you want to continue?
+          Lịch trình hiện có sẽ giữ nguyên dữ liệu; các lịch trình tạo sau sẽ sử dụng thông tin mới. Bạn có muốn tiếp tục không?
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <button
@@ -114,7 +114,7 @@ export function ReferenceImpactConfirmDialog({
             onClick={onCancel}
             className="min-h-11 rounded-xl border border-[#DCE2DD] bg-white px-4 text-xs font-semibold text-[#1C2928] transition hover:bg-[#F7F5EF] disabled:opacity-50"
           >
-            Cancel
+            Hủy
           </button>
           <button
             type="button"
@@ -122,7 +122,7 @@ export function ReferenceImpactConfirmDialog({
             onClick={onConfirm}
             className="min-h-11 rounded-xl bg-[#103B39] px-4 text-xs font-bold text-white transition hover:bg-[#174B4A] disabled:opacity-50"
           >
-            {submitting ? 'Saving...' : 'Confirm Changes'}
+            {submitting ? 'Đang lưu...' : 'Xác nhận thay đổi'}
           </button>
         </div>
       </div>

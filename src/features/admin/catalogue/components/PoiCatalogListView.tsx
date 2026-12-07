@@ -17,7 +17,7 @@ import type {
 } from '../types/poi-management';
 
 const PAGE_SIZE = 20;
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_NAMES = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
 type ViewState =
   | { kind: 'loading' }
@@ -29,7 +29,7 @@ function openingHoursSummary(hours: PoiManagementOpeningHour[]) {
   return hours.map((hour) => {
     const day = DAY_NAMES[hour.dayOfWeek];
     return hour.isClosed
-      ? `${day}: Closed`
+      ? `${day}: Đóng cửa`
       : `${day}: ${hour.openTime}–${hour.closeTime}`;
   }).join('; ');
 }
@@ -121,11 +121,11 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
           eyebrow={
             <>
               <span aria-hidden="true" className="material-symbols-outlined text-[14px]">location_on</span>
-              <span>Master Data Management</span>
+              <span>Quản lý dữ liệu danh mục</span>
             </>
           }
-          title="Points of Interest Catalog"
-          description="Screen #16: Manage tourist attractions, geo-coordinates, and operating schedules powering the TripMate routing engine."
+          title="Danh mục địa điểm tham quan"
+          description="Màn hình #16: Quản lý điểm tham quan, tọa độ địa lý và lịch hoạt động phục vụ bộ máy đề xuất lộ trình TripMate."
           actions={
             role === 'Staff' ? (
               <Link
@@ -133,7 +133,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
               >
                 <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add_location_alt</span>
-                <span>Create New POI</span>
+                <span>Tạo địa điểm mới</span>
               </Link>
             ) : undefined
           }
@@ -144,7 +144,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
             <div>
               <label htmlFor="poi-category-filter" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-                Category
+                Danh mục
               </label>
               <select
                 id="poi-category-filter"
@@ -157,7 +157,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                 }))}
                 className="min-h-11 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2 text-xs font-semibold text-[#1C2928] focus:border-[#174B4A] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
               >
-                <option value="">All</option>
+                <option value="">Tất cả</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -168,7 +168,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
 
             <div>
               <label htmlFor="poi-status-filter" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-                Status
+                Trạng thái
               </label>
               <select
                 id="poi-status-filter"
@@ -181,9 +181,9 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                 }))}
                 className="min-h-11 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2 text-xs font-semibold text-[#1C2928] focus:border-[#174B4A] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
               >
-                <option value="">All</option>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
+                <option value="">Tất cả</option>
+                <option value="Active">Đang hoạt động</option>
+                <option value="Inactive">Ngừng hoạt động</option>
               </select>
             </div>
 
@@ -192,7 +192,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
               onClick={resetFilters}
               className="min-h-11 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#1C2928] transition hover:bg-[#F7F5EF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
             >
-              Reset filters
+              Xóa bộ lọc
             </button>
           </div>
 
@@ -204,7 +204,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
             }}
           >
             <label htmlFor="poi-search" className="mb-1 block text-xs font-bold text-[#5B6E69]">
-              Search points of interest
+              Tìm địa điểm tham quan
             </label>
             <div className="flex gap-2">
               <div className="relative min-w-0 flex-1">
@@ -216,7 +216,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                   type="search"
                   value={draftSearch}
                   onChange={(event) => setDraftSearch(event.target.value)}
-                  placeholder="Search by name or address…"
+                  placeholder="Tìm theo tên hoặc địa chỉ…"
                   aria-invalid={Boolean(validationErrors.search)}
                   className="min-h-11 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] py-2 pl-9 pr-3 text-xs text-[#1C2928] placeholder-[#5B6E69] transition focus:border-[#174B4A] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
                 />
@@ -226,7 +226,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                 aria-busy={state.kind === 'loading'}
                 className="min-h-11 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40 focus-visible:ring-offset-2"
               >
-                Search
+                Tìm kiếm
               </button>
             </div>
           </form>
@@ -243,16 +243,16 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
         {/* POI Data Table */}
         <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#FFFFFF] shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-xs" aria-label="Points of Interest Data Table" aria-busy={state.kind === 'loading'}>
+            <table className="w-full min-w-[860px] text-left text-xs" aria-label="Bảng dữ liệu địa điểm tham quan" aria-busy={state.kind === 'loading'}>
               <thead className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
                 <tr>
                   <th scope="col" className="px-3.5 py-3 whitespace-nowrap">ID</th>
-                  <th scope="col" className="px-3.5 py-3">Point of Interest</th>
-                  <th scope="col" className="px-3.5 py-3 whitespace-nowrap">Category</th>
-                  <th scope="col" className="px-3.5 py-3 whitespace-nowrap">Spatial Coordinates</th>
-                  <th scope="col" className="px-3.5 py-3">Opening Schedule</th>
-                  <th scope="col" className="px-3.5 py-3 whitespace-nowrap">Status</th>
-                  <th scope="col" className="px-3.5 py-3 text-right whitespace-nowrap">Actions</th>
+                  <th scope="col" className="px-3.5 py-3">Địa điểm tham quan</th>
+                  <th scope="col" className="px-3.5 py-3 whitespace-nowrap">Danh mục</th>
+                  <th scope="col" className="px-3.5 py-3 whitespace-nowrap">Tọa độ địa lý</th>
+                  <th scope="col" className="px-3.5 py-3">Lịch hoạt động</th>
+                  <th scope="col" className="px-3.5 py-3 whitespace-nowrap">Trạng thái</th>
+                  <th scope="col" className="px-3.5 py-3 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCE2DD]">
@@ -283,7 +283,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                             }}
                             className="mt-4 min-h-11 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40 focus-visible:ring-offset-2"
                           >
-                            Retry
+                            Thử lại
                           </button>
                         ) : null}
                       </div>
@@ -320,12 +320,12 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                         {poi.status === 'Active' ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#BCE0CD] bg-[#E7F2EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#1B5E3C]">
                             <span aria-hidden="true" className="material-symbols-outlined text-[12px]">check_circle</span>
-                            <span>Active</span>
+                            <span>Đang hoạt động</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B6E69]">
                             <span aria-hidden="true" className="material-symbols-outlined text-[12px]">block</span>
-                            <span>Inactive</span>
+                            <span>Ngừng hoạt động</span>
                           </span>
                         )}
                       </td>
@@ -334,31 +334,31 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                           {(role === 'Staff' || role === 'Administrator') && poi.status === 'Active' && (
                             <Link
                               href={ROUTES.admin.editPoi(poi.id)}
-                              aria-label={`Edit ${poi.name}`}
+                              aria-label={`Chỉnh sửa ${poi.name}`}
                               className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#D0DFD6] bg-[#E8F0EA] px-2.5 py-1.5 text-xs font-semibold text-[#103B39] transition hover:bg-[#D8E7DC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
                             >
                               <span aria-hidden="true" className="material-symbols-outlined text-[14px]">edit</span>
-                              <span>Edit</span>
+                              <span>Chỉnh sửa</span>
                             </Link>
                           )}
                           <Link
                             href={`/pois/${poi.id}`}
                             target="_blank"
-                            aria-label={`Preview ${poi.name}`}
+                            aria-label={`Xem trước ${poi.name}`}
                             className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C2928] transition hover:bg-[#F7F5EF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
                           >
-                            <span>Preview</span>
+                            <span>Xem trước</span>
                             <span aria-hidden="true" className="material-symbols-outlined text-[14px]">open_in_new</span>
                           </Link>
                           {role === 'Administrator' && poi.status === 'Active' && (
                             <button
                               type="button"
                               onClick={() => setSelectedPoiForDeactivation(poi)}
-                              aria-label={`Deactivate ${poi.name}`}
+                              aria-label={`Ngừng hoạt động ${poi.name}`}
                               className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30"
                             >
                               <span aria-hidden="true" className="material-symbols-outlined text-[14px]">block</span>
-                              <span>Deactivate</span>
+                              <span>Ngừng hoạt động</span>
                             </button>
                           )}
                         </div>
@@ -389,18 +389,18 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                           <div className="mt-4 flex flex-wrap justify-center gap-2">
                             <button
                               type="button"
-                              aria-label="Previous page"
+                              aria-label="Trang trước"
                               onClick={() => submitQuery((current) => ({ ...current, page: Math.max(1, (current.page ?? 1) - 1) }))}
                               className="min-h-11 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#1C2928] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
                             >
-                              Previous
+                              Trước
                             </button>
                             <button
                               type="button"
                               onClick={() => submitQuery((current) => ({ ...current, page: 1 }))}
                               className="min-h-11 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40 focus-visible:ring-offset-2"
                             >
-                              Back to first page
+                              Về trang đầu
                             </button>
                           </div>
                         ) : hasFilters ? (
@@ -409,7 +409,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                             onClick={resetFilters}
                             className="mt-4 min-h-11 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#1C2928] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
                           >
-                            Reset filters
+                            Xóa bộ lọc
                           </button>
                         ) : role === 'Staff' ? (
                           <Link
@@ -417,7 +417,7 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
                             className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40 focus-visible:ring-offset-2"
                           >
                             <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add_location_alt</span>
-                            <span>Create New POI</span>
+                            <span>Tạo địa điểm mới</span>
                           </Link>
                         ) : null}
                       </div>
@@ -430,28 +430,28 @@ export function PoiCatalogListView({ role = 'Administrator' }: PoiCatalogListVie
         </div>
 
         {response && response.items.length > 0 ? (
-          <nav aria-label="POI catalogue pagination" className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+          <nav aria-label="Phân trang danh mục địa điểm" className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs font-semibold text-[#5B6E69]">
-              Page {response.page} of {Math.max(1, response.totalPages)} · {response.totalCount} total
+              Trang {response.page}/{Math.max(1, response.totalPages)} · Tổng cộng {response.totalCount} địa điểm
             </p>
             <div className="flex gap-2">
               <button
                 type="button"
-                aria-label="Previous page"
+                aria-label="Trang trước"
                 disabled={response.page <= 1}
                 onClick={() => submitQuery((current) => ({ ...current, page: Math.max(1, (current.page ?? 1) - 1) }))}
                 className="min-h-11 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#1C2928] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Previous
+                Trước
               </button>
               <button
                 type="button"
-                aria-label="Next page"
+                aria-label="Trang tiếp theo"
                 disabled={response.totalPages === 0 || response.page >= response.totalPages}
                 onClick={() => submitQuery((current) => ({ ...current, page: (current.page ?? 1) + 1 }))}
                 className="min-h-11 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Next
+                Tiếp theo
               </button>
             </div>
           </nav>

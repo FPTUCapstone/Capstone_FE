@@ -134,8 +134,8 @@ describe('AdminPoiCatalogPage (/admin/catalogue/points-of-interest, Screen #16)'
       render(result);
 
       expect(mocks.redirect).not.toHaveBeenCalled();
-      expect(screen.getByRole('heading', { level: 1, name: 'Points of Interest Catalog' })).toBeTruthy();
-      expect(screen.getByText('Master Data Management')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: 'Danh mục địa điểm tham quan' })).toBeTruthy();
+      expect(screen.getByText('Quản lý dữ liệu danh mục')).toBeTruthy();
       expect(screen.getAllByRole('main')).toHaveLength(1);
       expect(await screen.findByText('Client-backed Point of Interest')).toBeTruthy();
       await waitFor(() => expect(mocks.loadPoiManagement).toHaveBeenCalledTimes(1));
@@ -159,9 +159,9 @@ describe('AdminPoiCatalogPage (/admin/catalogue/points-of-interest, Screen #16)'
 
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'An active Administrator or Staff account is required.',
+      'Cần có tài khoản Quản trị viên hoặc Nhân viên đang hoạt động.',
     );
-    expect(screen.queryByText('No points of interest available')).toBeNull();
+    expect(screen.queryByText('Chưa có địa điểm nào')).toBeNull();
     expect(mocks.loadPoiManagement).toHaveBeenCalledTimes(1);
   });
 });

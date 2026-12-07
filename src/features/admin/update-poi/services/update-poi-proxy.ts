@@ -1,6 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { fetchBackend } from '@/lib/server/backend';
+import { maxPoiPhotoBatchBytes, validatePoiPhotos } from '@/features/admin/create-poi/services/poi-contract';
 import {
   ADMIN_ACCESS_TOKEN_COOKIE,
   clearAdminSession,
@@ -46,14 +47,14 @@ const validId = (id: string) => /^[1-9]\d{0,17}$/.test(id);
  * `updatedAtUtc` is an opaque 7-digit string: bodies are only JSON-parsed and re-serialised,
  * never converted to Date or number, so the string survives byte for byte.
  */
-async function forward(path: string, token: string, method: 'GET' | 'PUT', request: Request, body?: string): Promise<Response> {
+async function forward(path: string, token: string, method: 'GET' | 'PUT', request: Request, body?: string | FormData): Promise<Response> {
   try {
     const upstream = await fetchBackend(path, {
       method,
-      headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: `Bearer ${token}`, ...(typeof body === 'string' ? { 'Content-Type': 'application/json' } : {}) },
       body,
       signal: request.signal,
-    });
+    }, body instanceof FormData ? 90000 : undefined);
     if (upstream.status === 401) return clearAdminSession(accessRequired(401));
     if (upstream.status === 403) return accessRequired(403);
     const parsed: unknown = await upstream.json().catch(() => null);
@@ -79,6 +80,21 @@ export async function proxyPoiUpdate(request: Request, id: string): Promise<Resp
   const auth = await authorize();
   if ('response' in auth) return auth.response;
   if (!validId(id)) return notFound();
+  if (request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data;')) {
+    const invalid = () => jsonNoStore({ errorCode: 'Poi.InvalidPhoto' }, 400);
+    if (Number(request.headers.get('content-length')) > maxPoiPhotoBatchBytes + 64 * 1024) return invalid();
+    let form: FormData;
+    try { form = await request.formData(); } catch { return invalid(); }
+    const photos = form.getAll('photos');
+    const photoFiles = photos.filter((photo): photo is File => typeof photo !== 'string');
+    // The replacement count depends on persisted photos, so the backend remains authoritative.
+    if (photos.some(photo => typeof photo === 'string') ||
+        validatePoiPhotos(photoFiles, photoFiles.length)) return invalid();
+    let poi: unknown;
+    try { poi = JSON.parse(String(form.get('poi'))); } catch { return invalid(); }
+    if (!isRecord(poi)) return invalid();
+    return forward(`/api/v1/admin/pois/${id}/with-photos`, auth.token, 'PUT', request, form);
+  }
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
     return jsonNoStore({ title: 'JSON content is required.' }, 415);
   }

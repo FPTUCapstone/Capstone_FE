@@ -8,6 +8,13 @@ export interface PoiReferences {
   referenceSnapshotToken: string;
 }
 
+export interface AdminPoiPhoto {
+  id: number;
+  url: string;
+  caption: string | null;
+  sortOrder: number;
+}
+
 export interface AdminPoiDetail {
   id: number;
   name: string;
@@ -23,6 +30,7 @@ export interface AdminPoiDetail {
   status: 'Active' | 'Inactive';
   openingHours: PoiOpeningHour[];
   tagIds: number[];
+  photos: AdminPoiPhoto[];
   createdAtUtc: string;
   // Opaque concurrency token: keep the exact string from the server (7 fractional digits).
   updatedAtUtc: string;
@@ -31,6 +39,8 @@ export interface AdminPoiDetail {
 }
 
 export interface UpdatePoiRequest {
+  /** Omitted for metadata-only updates; [] explicitly replaces all existing photos. */
+  retainedPhotoIds?: number[];
   name: string;
   categoryId: number;
   latitude: number;

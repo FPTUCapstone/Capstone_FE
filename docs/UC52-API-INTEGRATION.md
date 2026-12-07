@@ -2,6 +2,29 @@
 
 ## Scope and acceptance
 
+### Administrator photo editing extension (2026-12-06)
+
+The POI editor now loads existing photos from the admin detail response and supports adding
+files, replacing an existing photo, and undoing an unsaved selection. Existing images remain
+until the update is saved. POI forms, catalogue messages, navigation, validation, and map-picker
+feedback use Vietnamese copy.
+
+Photo changes use `PUT /api/v1/admin/pois/{id}/with-photos` through the existing same-origin
+administrator proxy. The browser sends multipart field `poi` containing the ordinary update
+JSON plus `retainedPhotoIds`, and repeated file fields named `photos`. Metadata-only requests
+continue using the JSON update endpoint. Preserve POI/photo IDs without JavaScript number
+rounding and echo the original `updatedAtUtc` concurrency value verbatim.
+
+The editor allows `max(4, existing photo count)` total photos, so imported five-photo groups
+can be replaced without truncation. New files must be nonempty JPG, PNG, or WebP, with a
+combined browser/proxy limit of 4 MiB. The backend checks the context-dependent photo count
+against persisted data; the proxy checks file format and combined bytes. A saved group of five
+photos must therefore also allow selecting five replacement files within the byte limit.
+
+The backend retains the existing Staff/Administrator update authorization and stale-version
+handling. Catalogue creation remains Staff-only, and inactive POIs keep the existing edit
+restriction. This extension introduces no database schema or environment-variable changes.
+
 User approved integration of UC-52 and alignment with the existing TM-98 create contract.
 Preserve the current responsive form, replacing simulated saves with authenticated requests.
 Use the existing feature/admin-create-poi checkout, preserving the uncommitted screen and

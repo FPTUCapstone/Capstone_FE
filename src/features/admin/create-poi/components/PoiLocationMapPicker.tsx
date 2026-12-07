@@ -130,7 +130,7 @@ export function PoiLocationMapPicker({
         .catch(() => {
           if (cancelled) return;
           setSuggestions([]);
-          setSearchError('Could not search places right now. You can still click the map or enter coordinates.');
+          setSearchError('Hiện chưa thể tìm địa điểm. Bạn vẫn có thể nhấp vào bản đồ hoặc nhập tọa độ.');
           setSearchOpen(true);
         })
         .finally(() => {
@@ -207,6 +207,22 @@ export function PoiLocationMapPicker({
           style: MAPBOX_STYLE,
           center,
           zoom,
+          language: 'vi',
+          locale: {
+            'AttributionControl.ToggleAttribution': 'Bật/tắt thông tin ghi công',
+            'FullscreenControl.Enter': 'Vào chế độ toàn màn hình',
+            'FullscreenControl.Exit': 'Thoát chế độ toàn màn hình',
+            'GeolocateControl.FindMyLocation': 'Tìm vị trí của tôi',
+            'GeolocateControl.LocationNotAvailable': 'Không thể xác định vị trí',
+            'LogoControl.Title': 'Mapbox',
+            'Map.Title': 'Bản đồ',
+            'NavigationControl.ResetBearing': 'Đặt lại hướng bản đồ',
+            'NavigationControl.ZoomIn': 'Phóng to',
+            'NavigationControl.ZoomOut': 'Thu nhỏ',
+            'ScrollZoomBlocker.CtrlMessage': 'Dùng Ctrl + cuộn để phóng to bản đồ',
+            'ScrollZoomBlocker.CmdMessage': 'Dùng ⌘ + cuộn để phóng to bản đồ',
+            'TouchPanBlocker.Message': 'Dùng hai ngón tay để di chuyển bản đồ',
+          },
           attributionControl: true,
         });
         mapRef.current = map;
@@ -319,7 +335,7 @@ export function PoiLocationMapPicker({
       lastEmittedRef.current = { lat: nextLat, lng: nextLng };
       onSelectCoordinates(nextLat, nextLng, resolved.label);
     } catch {
-      setSearchError('Could not retrieve coordinates for that place. Please try another result or click the map.');
+      setSearchError('Không thể lấy tọa độ của địa điểm này. Hãy thử kết quả khác hoặc nhấp vào bản đồ.');
     } finally {
       setRetrievingId(null);
     }
@@ -333,7 +349,7 @@ export function PoiLocationMapPicker({
       >
         <span className="material-symbols-outlined text-[18px] text-[#174B4A] mt-0.5">map</span>
         <span>
-          Interactive map and place search are unavailable because Mapbox is not configured. Enter exact coordinates below.
+          Bản đồ tương tác và tìm kiếm địa điểm hiện không khả dụng vì chưa cấu hình Mapbox. Hãy nhập tọa độ chính xác bên dưới.
         </span>
       </div>
     );
@@ -344,7 +360,7 @@ export function PoiLocationMapPicker({
       {/* Mapbox Place / Address Search */}
       <div ref={searchWrapperRef} className="relative">
         <label htmlFor="poi-mapbox-search" className="sr-only">
-          Search place or address
+          Tìm địa điểm hoặc địa chỉ
         </label>
         <div className="relative">
           <span className="material-symbols-outlined text-[18px] text-[#5B6E69] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -354,7 +370,7 @@ export function PoiLocationMapPicker({
             id="poi-mapbox-search"
             type="text"
             role="combobox"
-            aria-label="Search place or address"
+            aria-label="Tìm địa điểm hoặc địa chỉ"
             aria-expanded={searchOpen && (suggestions.length > 0 || Boolean(searchError))}
             aria-controls="poi-mapbox-search-listbox"
             aria-autocomplete="list"
@@ -377,7 +393,7 @@ export function PoiLocationMapPicker({
                 setSearchOpen(false);
               }
             }}
-            placeholder="Search place or address on Mapbox (e.g. Dragon Bridge, My Khe Beach)..."
+            placeholder="Tìm địa điểm hoặc địa chỉ trên Mapbox (VD: Cầu Rồng, Bãi biển Mỹ Khê)..."
             className="w-full pl-9 pr-9 py-2.5 rounded-lg bg-[#F7F5EF] text-[#1C2928] text-sm border border-[#DCE2DD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20 focus:border-[#174B4A] transition-all disabled:opacity-60"
           />
           {searching ? (
@@ -391,7 +407,7 @@ export function PoiLocationMapPicker({
             <button
               type="button"
               disabled={disabled}
-              aria-label="Clear place search"
+              aria-label="Xóa nội dung tìm kiếm"
               onClick={() => {
                 setSearchQuery('');
                 setSuggestions([]);
@@ -446,7 +462,7 @@ export function PoiLocationMapPicker({
         >
           <span className="material-symbols-outlined text-[18px] text-[#174B4A] mt-0.5">warning</span>
           <span>
-            Interactive map could not be loaded. You can still enter exact coordinates below.
+            Không thể tải bản đồ tương tác. Bạn vẫn có thể nhập tọa độ chính xác bên dưới.
           </span>
         </div>
       ) : (
@@ -455,7 +471,7 @@ export function PoiLocationMapPicker({
             ref={containerRef}
             data-lenis-prevent
             role="region"
-            aria-label="Interactive Mapbox POI location picker"
+            aria-label="Bản đồ Mapbox chọn vị trí địa điểm"
             className="h-72 sm:h-80 w-full"
           />
           <div className="pointer-events-none absolute bottom-3 left-3 z-10 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-lg text-xs font-semibold text-[#1C2928] shadow-xs flex items-center gap-1.5 border border-[#DCE2DD]">
@@ -463,7 +479,7 @@ export function PoiLocationMapPicker({
             <span className="font-mono">
               {parsed
                 ? `${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}`
-                : 'Click map to drop pin'}
+                : 'Nhấp vào bản đồ để ghim vị trí'}
             </span>
           </div>
         </div>

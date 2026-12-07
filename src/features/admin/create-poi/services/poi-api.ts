@@ -6,12 +6,12 @@ export class PoiApiError extends Error {
 
 function messageFor(status: number): string {
   switch (status) {
-    case 400: return 'Some fields need attention. Review the highlighted fields.';
-    case 401: return 'Your session has expired. Sign in again to continue.';
-    case 403: return 'An active Staff account is required.';
-    case 404: return 'The selected category or tags are no longer available. Reload the catalogue and review your selections.';
-    case 409: return 'An active POI with the same name and coordinates already exists.';
-    default: return 'The save could not be confirmed. Check whether the POI was created before trying again.';
+    case 400: return 'Một số trường cần được kiểm tra. Vui lòng xem lại các trường được đánh dấu.';
+    case 401: return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
+    case 403: return 'Cần có tài khoản nhân viên đang hoạt động.';
+    case 404: return 'Danh mục hoặc thẻ đã chọn không còn khả dụng. Hãy tải lại danh mục và kiểm tra lựa chọn.';
+    case 409: return 'Đã có địa điểm đang hoạt động trùng tên và tọa độ.';
+    default: return 'Chưa thể xác nhận việc lưu. Hãy kiểm tra địa điểm đã được tạo chưa trước khi thử lại.';
   }
 }
 
@@ -32,11 +32,11 @@ async function request(path: string, init?: RequestInit): Promise<{ response: Re
     }
     const id = record(body) && typeof body.existingPoiId === 'number' && Number.isSafeInteger(body.existingPoiId) && body.existingPoiId > 0 ? body.existingPoiId : undefined;
     const message = errorCode === 'Poi.InvalidPhoto'
-      ? 'Upload up to four JPG, PNG or WebP images, 4 MB combined.'
+      ? 'Tải lên tối đa 4 ảnh JPG, PNG hoặc WebP, tổng dung lượng không quá 4 MB.'
       : errorCode === 'Poi.InvalidCommercialMetadata'
-        ? 'Enter a whole VND reference price and a valid source URL for a commercial category.'
+        ? 'Nhập giá tham khảo bằng VND (số nguyên) và URL nguồn hợp lệ cho danh mục thương mại.'
         : response.status === 404 && errorCode !== 'Poi.ReferenceNotFound'
-          ? 'The POI service endpoint is unavailable. Contact your administrator.'
+          ? 'Dịch vụ địa điểm hiện không khả dụng. Vui lòng liên hệ quản trị viên.'
           : messageFor(response.status);
     throw new PoiApiError(response.status, message, errors, id, errorCode);
   }
@@ -64,10 +64,10 @@ export async function loadCatalogue(signal?: AbortSignal): Promise<PoiCatalogue>
   let body: unknown;
   try { ({ body } = await request('/api/admin/pois/catalogue', { signal })); }
   catch (error) {
-    if (error instanceof PoiApiError && (error.status === 0 || error.status >= 500)) throw new PoiApiError(error.status, 'The catalogue could not be loaded. Please reload it or try again later.');
+    if (error instanceof PoiApiError && (error.status === 0 || error.status >= 500)) throw new PoiApiError(error.status, 'Không thể tải danh mục. Vui lòng tải lại hoặc thử lại sau.');
     throw error;
   }
   const options = (value: unknown): value is CatalogueOption[] => Array.isArray(value) && value.every(v => record(v) && typeof v.id === 'number' && Number.isInteger(v.id) && v.id > 0 && typeof v.name === 'string');
-  if (!record(body) || !options(body.categories) || !options(body.tags)) throw new PoiApiError(502, 'The catalogue response could not be read. Please try reloading it.');
+  if (!record(body) || !options(body.categories) || !options(body.tags)) throw new PoiApiError(502, 'Không thể đọc dữ liệu danh mục. Vui lòng tải lại.');
   return { categories: body.categories, tags: body.tags };
 }

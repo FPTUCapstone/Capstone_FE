@@ -43,7 +43,7 @@ async function openReady(role: 'Staff' | 'Administrator' = 'Staff') {
 }
 
 function clickSave() {
-  fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }));
 }
 
 describe('UpdatePoiPage submit flow', () => {
@@ -71,7 +71,7 @@ describe('UpdatePoiPage submit flow', () => {
     });
 
     await openReady();
-    fireEvent.change(screen.getByLabelText(/POI Name/), { target: { value: 'My Khe Beach Updated' } });
+    fireEvent.change(screen.getByLabelText(/Tên địa điểm/), { target: { value: 'My Khe Beach Updated' } });
     clickSave();
 
     await waitFor(() => expect(submitPoiUpdateMock).toHaveBeenCalledTimes(1));
@@ -83,21 +83,21 @@ describe('UpdatePoiPage submit flow', () => {
       referenceSnapshotToken: null,
     });
 
-    expect((await screen.findByRole('status')).textContent).toContain('Point of interest updated successfully.');
-    const area = screen.getByRole('region', { name: /current references/i });
-    expect(within(area).getByText(/Active itineraries/).textContent).toContain('Active itineraries: 5');
+    expect((await screen.findByRole('status')).textContent).toContain('Cập nhật địa điểm thành công.');
+    const area = screen.getByRole('region', { name: /Các liên kết hiện tại/i });
+    expect(within(area).getByText(/Lịch trình đang hoạt động/).textContent).toContain('Lịch trình đang hoạt động: 5');
 
     // Second save must use the NEW updatedAtUtc from the first response
     clickSave();
     await waitFor(() => expect(submitPoiUpdateMock).toHaveBeenCalledTimes(2));
     expect(submitPoiUpdateMock.mock.calls[1][1].expectedUpdatedAtUtc).toBe(NEXT_UPDATED_AT);
-    expect((await screen.findByRole('status')).textContent).toMatch(/no changes/i);
+    expect((await screen.findByRole('status')).textContent).toMatch(/Không có thay đổi/i);
   });
 
   it('blocks invalid form client-side (blank required field / out-of-range coordinate) without calling PUT', async () => {
     await openReady();
-    fireEvent.change(screen.getByLabelText(/POI Name/), { target: { value: '   ' } });
-    fireEvent.change(screen.getByLabelText(/Latitude/), { target: { value: '95' } });
+    fireEvent.change(screen.getByLabelText(/Tên địa điểm/), { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText(/Vĩ độ/), { target: { value: '95' } });
     clickSave();
 
     const alert = await screen.findByRole('alert');
@@ -114,10 +114,10 @@ describe('UpdatePoiPage submit flow', () => {
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Name is required.');
-    expect(alert.textContent).toContain('Day invalid.');
-    expect(alert.textContent).toContain('Bad tag.');
-    expect(screen.getByLabelText(/POI Name/).getAttribute('aria-invalid')).toBe('true');
+    expect(alert.textContent).toContain('Tên địa điểm là thông tin bắt buộc.');
+    expect(alert.textContent).toContain('Ngày trong tuần không hợp lệ.');
+    expect(alert.textContent).toContain('Thẻ không hợp lệ. Vui lòng kiểm tra lại.');
+    expect(screen.getByLabelText(/Tên địa điểm/).getAttribute('aria-invalid')).toBe('true');
   });
 
   it('handles 401 on PUT by prompting sign in', async () => {
@@ -126,7 +126,7 @@ describe('UpdatePoiPage submit flow', () => {
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByRole('link', { name: /sign in/i })).toBeTruthy();
+    expect(within(alert).getByRole('link', { name: /Đăng nhập/i })).toBeTruthy();
   });
 
   it('handles 403 on PUT using MSG126 permission message', async () => {
@@ -135,24 +135,24 @@ describe('UpdatePoiPage submit flow', () => {
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('You do not have permission to access this function.');
+    expect(alert.textContent).toContain('Bạn không có quyền sử dụng chức năng này.');
   });
 
   it('handles 404 Poi.ReferenceNotFound by offering catalogue reload while keeping user draft', async () => {
     submitPoiUpdateMock.mockRejectedValueOnce(new UpdatePoiApiError('referenceNotFound', 404));
     await openReady();
-    fireEvent.change(screen.getByLabelText(/POI Name/), { target: { value: 'Draft Name Kept' } });
+    fireEvent.change(screen.getByLabelText(/Tên địa điểm/), { target: { value: 'Draft Name Kept' } });
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/catalogue/i);
+    expect(alert.textContent).toMatch(/danh mục/i);
     loadCatalogueMock.mockResolvedValueOnce({
       categories: [{ id: 3, name: 'Beach' }, { id: 8, name: 'Park' }],
       tags: catalogue.tags,
     });
-    fireEvent.click(within(alert).getByRole('button', { name: /reload catalogue/i }));
+    fireEvent.click(within(alert).getByRole('button', { name: /Tải lại danh mục/i }));
     await waitFor(() => expect(loadCatalogueMock).toHaveBeenCalledTimes(2));
-    expect((screen.getByLabelText(/POI Name/) as HTMLInputElement).value).toBe('Draft Name Kept');
+    expect((screen.getByLabelText(/Tên địa điểm/) as HTMLInputElement).value).toBe('Draft Name Kept');
   });
 
   it('handles 409 Poi.Inactive on PUT by switching to read-only mode and hiding Save', async () => {
@@ -161,10 +161,10 @@ describe('UpdatePoiPage submit flow', () => {
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/inactive/i);
-    expect((screen.getByLabelText(/POI Name/) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.queryByRole('button', { name: /save changes/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /deactivate/i })).toBeNull();
+    expect(alert.textContent).toMatch(/ngừng hoạt động/i);
+    expect((screen.getByLabelText(/Tên địa điểm/) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Lưu thay đổi/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ngừng hoạt động/i })).toBeNull();
   });
 
   it('handles 409 Poi.CategoryChangeBlocked by locking category select and showing alert', async () => {
@@ -174,12 +174,12 @@ describe('UpdatePoiPage submit flow', () => {
     submitPoiUpdateMock.mockRejectedValueOnce(err);
 
     await openReady();
-    fireEvent.change(screen.getByLabelText(/^Category/), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText(/^Danh mục/), { target: { value: '5' } });
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/category cannot be changed/i);
-    const categorySelect = screen.getByLabelText(/^Category/) as HTMLSelectElement;
+    expect(alert.textContent).toMatch(/Không thể đổi danh mục/i);
+    const categorySelect = screen.getByLabelText(/^Danh mục/) as HTMLSelectElement;
     expect(categorySelect.disabled).toBe(true);
     expect(categorySelect.value).toBe('3');
   });
@@ -187,16 +187,16 @@ describe('UpdatePoiPage submit flow', () => {
   it('handles 409 Poi.StaleVersion by keeping user draft until user clicks Load latest version', async () => {
     submitPoiUpdateMock.mockRejectedValueOnce(new UpdatePoiApiError('stale', 409));
     await openReady();
-    fireEvent.change(screen.getByLabelText(/POI Name/), { target: { value: 'My Unsaved Draft' } });
+    fireEvent.change(screen.getByLabelText(/Tên địa điểm/), { target: { value: 'My Unsaved Draft' } });
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/changed/i);
+    expect(alert.textContent).toMatch(/cập nhật/i);
     // Draft is preserved before user chooses to reload
-    expect((screen.getByLabelText(/POI Name/) as HTMLInputElement).value).toBe('My Unsaved Draft');
+    expect((screen.getByLabelText(/Tên địa điểm/) as HTMLInputElement).value).toBe('My Unsaved Draft');
 
     loadPoiDetailMock.mockResolvedValueOnce(detail({ name: 'Server Latest Name', updatedAtUtc: NEXT_UPDATED_AT }));
-    fireEvent.click(within(alert).getByRole('button', { name: /load latest version/i }));
+    fireEvent.click(within(alert).getByRole('button', { name: /Tải phiên bản mới nhất/i }));
     await screen.findByDisplayValue('Server Latest Name');
   });
 
@@ -236,7 +236,7 @@ describe('UpdatePoiPage submit flow', () => {
       .mockResolvedValueOnce(okResult);
 
     await openReady();
-    fireEvent.change(screen.getByLabelText(/Latitude/), { target: { value: '16.07' } });
+    fireEvent.change(screen.getByLabelText(/Vĩ độ/), { target: { value: '16.07' } });
 
     // 1. Initial submit -> 409 PossibleDuplicate
     clickSave();
@@ -244,7 +244,7 @@ describe('UpdatePoiPage submit flow', () => {
     expect(dupDialog.textContent).toContain('#99');
 
     // Declining duplicate dialog sends nothing
-    fireEvent.click(within(dupDialog).getByRole('button', { name: /cancel/i }));
+    fireEvent.click(within(dupDialog).getByRole('button', { name: /Hủy/i }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(submitPoiUpdateMock).toHaveBeenCalledTimes(1);
 
@@ -259,7 +259,7 @@ describe('UpdatePoiPage submit flow', () => {
 
     clickSave();
     const dupDialog2 = await screen.findByRole('dialog');
-    fireEvent.click(within(dupDialog2).getByRole('button', { name: /confirm/i }));
+    fireEvent.click(within(dupDialog2).getByRole('button', { name: /Xác nhận/i }));
 
     // 2. Resubmit carried confirmDuplicate=true, token=null -> gets 409 ReferenceMismatch (total 6, TOKEN_FROM_409_V1)
     const msg194Dialog1 = await screen.findByRole('dialog');
@@ -271,7 +271,7 @@ describe('UpdatePoiPage submit flow', () => {
     expect(msg194Dialog1.textContent).toContain('6');
 
     // Declining MSG194 dialog sends nothing (SRS 6.a1)
-    fireEvent.click(within(msg194Dialog1).getByRole('button', { name: /cancel/i }));
+    fireEvent.click(within(msg194Dialog1).getByRole('button', { name: /Hủy/i }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(submitPoiUpdateMock).toHaveBeenCalledTimes(2);
 
@@ -285,7 +285,7 @@ describe('UpdatePoiPage submit flow', () => {
     clickSave();
     const msg194Dialog2 = await screen.findByRole('dialog');
     expect(msg194Dialog2.textContent).toContain('6');
-    fireEvent.click(within(msg194Dialog2).getByRole('button', { name: /confirm/i }));
+    fireEvent.click(within(msg194Dialog2).getByRole('button', { name: /Xác nhận/i }));
 
     // 3. Carries BOTH confirmDuplicate: true AND TOKEN_FROM_409_V1 -> gets second 409 ReferenceMismatch (total 7, TOKEN_FROM_409_V2)
     await waitFor(() => expect(submitPoiUpdateMock).toHaveBeenCalledTimes(2));
@@ -298,7 +298,7 @@ describe('UpdatePoiPage submit flow', () => {
 
     const msg194Dialog3 = await screen.findByRole('dialog');
     expect(msg194Dialog3.textContent).toContain('7');
-    fireEvent.click(within(msg194Dialog3).getByRole('button', { name: /confirm/i }));
+    fireEvent.click(within(msg194Dialog3).getByRole('button', { name: /Xác nhận/i }));
 
     // 4. Carries BOTH confirmDuplicate: true AND TOKEN_FROM_409_V2 -> 200 MSG192
     await waitFor(() => expect(submitPoiUpdateMock).toHaveBeenCalledTimes(3));
@@ -306,17 +306,17 @@ describe('UpdatePoiPage submit flow', () => {
       confirmDuplicate: true,
       referenceSnapshotToken: 'TOKEN_FROM_409_V2',
     });
-    expect((await screen.findByRole('status')).textContent).toContain('Point of interest updated successfully.');
+    expect((await screen.findByRole('status')).textContent).toContain('Cập nhật địa điểm thành công.');
   });
 
   it('handles 503 on PUT by displaying MSG127 and preserving draft', async () => {
     submitPoiUpdateMock.mockRejectedValueOnce(new UpdatePoiApiError('unavailable', 503));
     await openReady();
-    fireEvent.change(screen.getByLabelText(/POI Name/), { target: { value: 'Kept On 503' } });
+    fireEvent.change(screen.getByLabelText(/Tên địa điểm/), { target: { value: 'Kept On 503' } });
     clickSave();
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('TripMate is temporarily unable to process your request');
-    expect((screen.getByLabelText(/POI Name/) as HTMLInputElement).value).toBe('Kept On 503');
+    expect(alert.textContent).toContain('TripMate hiện chưa thể xử lý yêu cầu');
+    expect((screen.getByLabelText(/Tên địa điểm/) as HTMLInputElement).value).toBe('Kept On 503');
   });
 });

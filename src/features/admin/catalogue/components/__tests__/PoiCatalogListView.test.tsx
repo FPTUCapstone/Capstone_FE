@@ -77,7 +77,7 @@ function fullPage(prefix: string, offset = 0) {
 async function renderSuccess(value = response()) {
   loadPoiManagementMock.mockResolvedValueOnce(value);
   render(<PoiCatalogListView />);
-  await screen.findByText(value.items[0]?.name ?? 'No points of interest available');
+  await screen.findByText(value.items[0]?.name ?? 'Chưa có địa điểm nào');
 }
 
 describe('PoiCatalogListView (Screen #16)', () => {
@@ -90,8 +90,8 @@ describe('PoiCatalogListView (Screen #16)', () => {
     loadPoiManagementMock.mockReturnValueOnce(pending.promise);
     render(<PoiCatalogListView />);
 
-    expect(screen.getByRole('status').textContent).toContain('Loading points of interest');
-    expect(screen.queryByText('No points of interest available')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Đang tải danh sách địa điểm');
+    expect(screen.queryByText('Chưa có địa điểm nào')).toBeNull();
     expect(loadPoiManagementMock).toHaveBeenCalledWith({ page: 1, pageSize: 20 }, expect.any(AbortSignal));
 
     pending.resolve(response());
@@ -103,15 +103,15 @@ describe('PoiCatalogListView (Screen #16)', () => {
 
     expect(screen.getByText('#9007199254740993')).toBeTruthy();
     expect(screen.getByText('#9223372036854775807')).toBeTruthy();
-    expect(screen.getByText('Address not provided')).toBeTruthy();
-    expect(screen.getByText('Hours not provided')).toBeTruthy();
-    expect(screen.getByText(/Sunday: Closed/)).toBeTruthy();
-    expect(screen.getByText(/Monday: 08:00:00–17:00:00.0000001/)).toBeTruthy();
-    expect(screen.getAllByText('Active').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('Inactive').length).toBeGreaterThanOrEqual(2);
-    // Default role is Administrator (P2-TM39-1): Create New POI is Staff-only.
-    expect(screen.queryByRole('link', { name: /Create New POI/i })).toBeNull();
-    expect(screen.getByRole('link', { name: /Preview Marble Mountains/i }).getAttribute('href')).toBe('/pois/9007199254740993');
+    expect(screen.getByText('Chưa có địa chỉ')).toBeTruthy();
+    expect(screen.getByText('Chưa có giờ hoạt động')).toBeTruthy();
+    expect(screen.getByText(/Chủ nhật: Đóng cửa/)).toBeTruthy();
+    expect(screen.getByText(/Thứ Hai: 08:00:00–17:00:00.0000001/)).toBeTruthy();
+    expect(screen.getAllByText('Đang hoạt động').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Ngừng hoạt động').length).toBeGreaterThanOrEqual(2);
+    // Creation is Staff-only; Administrator retains the approved editing actions.
+    expect(screen.queryByRole('link', { name: /Tạo địa điểm mới/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /Xem trước Marble Mountains/i }).getAttribute('href')).toBe('/pois/9007199254740993');
     expect(screen.queryByText(/Remove/i)).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe('PoiCatalogListView (Screen #16)', () => {
       render(<PoiCatalogListView role="Staff" />);
       await screen.findByText('Marble Mountains');
 
-      expect(screen.getAllByRole('link', { name: /Create New POI/i })[0].getAttribute('href')).toBe(
+      expect(screen.getAllByRole('link', { name: /Tạo địa điểm mới/i })[0].getAttribute('href')).toBe(
         '/admin/catalogue/points-of-interest/new',
       );
     });
@@ -131,21 +131,21 @@ describe('PoiCatalogListView (Screen #16)', () => {
       render(<PoiCatalogListView role="Administrator" />);
       await screen.findByText('Marble Mountains');
 
-      expect(screen.queryByRole('link', { name: /Create New POI/i })).toBeNull();
+      expect(screen.queryByRole('link', { name: /Tạo địa điểm mới/i })).toBeNull();
     });
   });
 
   it('uses complete metadata for category choices and fetches only when search is explicitly submitted', async () => {
     await renderSuccess();
-    const category = screen.getByRole('combobox', { name: 'Category' });
+    const category = screen.getByRole('combobox', { name: 'Danh mục' });
     expect(within(category).getByRole('option', { name: 'Empty category' })).toBeTruthy();
 
-    const searchbox = screen.getByRole('searchbox', { name: 'Search points of interest' });
+    const searchbox = screen.getByRole('searchbox', { name: 'Tìm địa điểm tham quan' });
     fireEvent.change(searchbox, {
       target: { value: '  museum  ' },
     });
     expect(loadPoiManagementMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tìm kiếm' })).toBeTruthy();
 
     loadPoiManagementMock.mockResolvedValueOnce(response({ items: [response().items[1]], totalCount: 1 }));
     fireEvent.submit(searchbox.closest('form')!);
@@ -158,13 +158,13 @@ describe('PoiCatalogListView (Screen #16)', () => {
     await renderSuccess(response({ totalCount: 40, totalPages: 2, items: fullPage('Initial') }));
 
     loadPoiManagementMock.mockResolvedValueOnce(response());
-    fireEvent.change(screen.getByRole('combobox', { name: 'Category' }), { target: { value: '7' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Danh mục' }), { target: { value: '7' } });
     await waitFor(() => expect(loadPoiManagementMock).toHaveBeenLastCalledWith(
       { page: 1, pageSize: 20, categoryId: 7 }, expect.any(AbortSignal),
     ));
 
     loadPoiManagementMock.mockResolvedValueOnce(response({ totalCount: 40, totalPages: 2, items: fullPage('Filtered') }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'Inactive' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Trạng thái' }), { target: { value: 'Inactive' } });
     await waitFor(() => expect(loadPoiManagementMock).toHaveBeenLastCalledWith(
       { page: 1, pageSize: 20, categoryId: 7, status: 'Inactive' }, expect.any(AbortSignal),
     ));
@@ -172,13 +172,13 @@ describe('PoiCatalogListView (Screen #16)', () => {
     loadPoiManagementMock.mockResolvedValueOnce(response({
       page: 2, totalCount: 40, totalPages: 2, items: fullPage('Filtered page two', 20),
     }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trang tiếp theo' }));
     await waitFor(() => expect(loadPoiManagementMock).toHaveBeenLastCalledWith(
       { page: 2, pageSize: 20, categoryId: 7, status: 'Inactive' }, expect.any(AbortSignal),
     ));
 
     loadPoiManagementMock.mockResolvedValueOnce(response());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset filters' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0]);
     await waitFor(() => expect(loadPoiManagementMock).toHaveBeenLastCalledWith(
       { page: 1, pageSize: 20 }, expect.any(AbortSignal),
     ));
@@ -190,8 +190,8 @@ describe('PoiCatalogListView (Screen #16)', () => {
     const newer = deferred<PoiManagementResponse>();
     loadPoiManagementMock.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Category' }), { target: { value: '7' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'Inactive' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Danh mục' }), { target: { value: '7' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Trạng thái' }), { target: { value: 'Inactive' } });
     newer.resolve(response({ items: [{ ...response().items[1], name: 'Newest result' }], totalCount: 1 }));
     expect(await screen.findByText('Newest result')).toBeTruthy();
 
@@ -206,8 +206,8 @@ describe('PoiCatalogListView (Screen #16)', () => {
     const replacement = deferred<PoiManagementResponse>();
     loadPoiManagementMock.mockReturnValueOnce(obsolete.promise).mockReturnValueOnce(replacement.promise);
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Category' }), { target: { value: '7' } });
-    const status = screen.getByRole('combobox', { name: 'Status' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Danh mục' }), { target: { value: '7' } });
+    const status = screen.getByRole('combobox', { name: 'Trạng thái' });
     await act(async () => {
       fireEvent.change(status, { target: { value: 'Inactive' } });
       obsolete.resolve(response({
@@ -218,34 +218,34 @@ describe('PoiCatalogListView (Screen #16)', () => {
     });
 
     expect(screen.queryByText('Obsolete transition result')).toBeNull();
-    expect(screen.getByRole('status').textContent).toContain('Loading points of interest');
+    expect(screen.getByRole('status').textContent).toContain('Đang tải danh sách địa điểm');
   });
 
   it('distinguishes catalogue empty, filtered no-results and a representable page beyond the end', async () => {
     await renderSuccess(response({ totalCount: 0, totalPages: 0, items: [] }));
-    expect(screen.getByText('No points of interest available')).toBeTruthy();
+    expect(screen.getByText('Chưa có địa điểm nào')).toBeTruthy();
 
     loadPoiManagementMock.mockResolvedValueOnce(response({ totalCount: 0, totalPages: 0, items: [] }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'Inactive' } });
-    expect(await screen.findByText('No points of interest match these filters')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Trạng thái' }), { target: { value: 'Inactive' } });
+    expect(await screen.findByText('Không tìm thấy địa điểm phù hợp với bộ lọc')).toBeTruthy();
 
     loadPoiManagementMock.mockResolvedValueOnce(response({
       totalCount: 60, totalPages: 3, items: fullPage('First page'),
     }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset filters' })[0]);
-    await screen.findByRole('button', { name: 'Next page' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0]);
+    await screen.findByRole('button', { name: 'Trang tiếp theo' });
     loadPoiManagementMock.mockResolvedValueOnce(response({
       page: 2, totalCount: 60, totalPages: 3, items: fullPage('Second page', 20),
     }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trang tiếp theo' }));
     await waitFor(() => expect(loadPoiManagementMock).toHaveBeenLastCalledWith(
       { page: 2, pageSize: 20 }, expect.any(AbortSignal),
     ));
     loadPoiManagementMock.mockResolvedValueOnce(response({ page: 3, totalCount: 2, totalPages: 1, items: [] }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText('This page has no results')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Previous page' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Back to first page' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Trang tiếp theo' }));
+    expect(await screen.findByText('Trang này không có kết quả')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Trang trước' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Về trang đầu' })).toBeTruthy();
   });
 
   it('treats an empty total on page two as beyond-page rather than an empty catalogue', async () => {
@@ -254,17 +254,17 @@ describe('PoiCatalogListView (Screen #16)', () => {
       page: 2, totalCount: 0, totalPages: 0, items: [],
     }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText('This page has no results')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Previous page' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Back to first page' })).toBeTruthy();
-    expect(screen.queryByText('No points of interest available')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Trang tiếp theo' }));
+    expect(await screen.findByText('Trang này không có kết quả')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Trang trước' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Về trang đầu' })).toBeTruthy();
+    expect(screen.queryByText('Chưa có địa điểm nào')).toBeNull();
   });
 
   it.each([
-    [400, 'Some filters need attention. Review the highlighted fields.'],
-    [401, 'Your session has expired. Sign in again to continue.'],
-    [403, 'An active Administrator or Staff account is required.'],
+    [400, 'Một số bộ lọc chưa hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.'],
+    [401, 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.'],
+    [403, 'Cần có tài khoản Quản trị viên hoặc Nhân viên đang hoạt động.'],
   ])('shows the safe non-retryable %i error state instead of an empty catalogue', async (status, message) => {
     loadPoiManagementMock.mockRejectedValueOnce(new PoiManagementApiError(
       status, status === 400 ? 'POI_MANAGEMENT_INVALID_QUERY' : 'POI_MANAGEMENT_ACCESS_REQUIRED',
@@ -273,21 +273,21 @@ describe('PoiCatalogListView (Screen #16)', () => {
     render(<PoiCatalogListView />);
 
     expect((await screen.findByRole('alert')).textContent).toContain(message);
-    expect(screen.queryByText('No points of interest available')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByText('Chưa có địa điểm nào')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
     if (status === 400) {
-      expect(screen.getByRole('searchbox', { name: 'Search points of interest' }).getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByRole('searchbox', { name: 'Tìm địa điểm tham quan' }).getAttribute('aria-invalid')).toBe('true');
     }
   });
 
   it('retries an unavailable request with the same submitted filters', async () => {
     await renderSuccess();
     loadPoiManagementMock.mockRejectedValueOnce(new PoiManagementApiError(503, 'POI_MANAGEMENT_UNAVAILABLE'));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'Inactive' } });
-    expect((await screen.findByRole('alert')).textContent).toContain('The POI list could not be loaded');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Trạng thái' }), { target: { value: 'Inactive' } });
+    expect((await screen.findByRole('alert')).textContent).toContain('Không thể tải danh sách địa điểm');
 
     loadPoiManagementMock.mockResolvedValueOnce(response({ items: [response().items[1]], totalCount: 1 }));
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(loadPoiManagementMock).toHaveBeenLastCalledWith(
       { page: 1, pageSize: 20, status: 'Inactive' }, expect.any(AbortSignal),
     ));
@@ -296,10 +296,10 @@ describe('PoiCatalogListView (Screen #16)', () => {
 
   it('exposes labelled controls, a live result announcement and no mutation affordance', async () => {
     await renderSuccess();
-    expect(screen.getByRole('searchbox', { name: 'Search points of interest' })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Category' })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Status' })).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toContain('2 points of interest loaded');
+    expect(screen.getByRole('searchbox', { name: 'Tìm địa điểm tham quan' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Danh mục' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('Đã tải 2 địa điểm.');
     expect(screen.queryByRole('button', { name: /Remove/i })).toBeNull();
   });
 
@@ -311,8 +311,8 @@ describe('PoiCatalogListView (Screen #16)', () => {
 
       const rowMarble = screen.getByText('Marble Mountains').closest('tr');
       const rowMuseum = screen.getByText('Historic Museum').closest('tr');
-      expect(within(rowMarble!).queryByRole('button', { name: /Deactivate/i })).not.toBeNull();
-      expect(within(rowMuseum!).queryByRole('button', { name: /Deactivate/i })).toBeNull();
+      expect(within(rowMarble!).queryByRole('button', { name: /Ngừng hoạt động/i })).not.toBeNull();
+      expect(within(rowMuseum!).queryByRole('button', { name: /Ngừng hoạt động/i })).toBeNull();
     });
 
     it('does not show Deactivate button when role is Staff or omitted', async () => {
@@ -320,7 +320,7 @@ describe('PoiCatalogListView (Screen #16)', () => {
       render(<PoiCatalogListView role="Staff" />);
       await screen.findByText('Marble Mountains');
 
-      expect(screen.queryByRole('button', { name: /Deactivate/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Ngừng hoạt động/i })).toBeNull();
     });
 
     it('clicking Deactivate opens the deactivation dialog', async () => {
@@ -328,12 +328,12 @@ describe('PoiCatalogListView (Screen #16)', () => {
       render(<PoiCatalogListView role="Administrator" />);
       await screen.findByText('Marble Mountains');
 
-      const deactivateBtn = screen.getByRole('button', { name: /Deactivate/i });
+      const deactivateBtn = screen.getByRole('button', { name: /Ngừng hoạt động/i });
       fireEvent.click(deactivateBtn);
 
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toBeTruthy();
-      expect(within(dialog).getByText('Deactivate Point of Interest')).toBeTruthy();
+      expect(within(dialog).getByRole('heading', { name: 'Ngừng hoạt động địa điểm' })).toBeTruthy();
       expect(within(dialog).getByText(/Marble Mountains/)).toBeTruthy();
     });
   });
@@ -346,10 +346,10 @@ describe('PoiCatalogListView (Screen #16)', () => {
         render(<PoiCatalogListView role={role} />);
         await screen.findByText('Marble Mountains');
 
-        expect(screen.getByRole('link', { name: /Edit Marble Mountains/i }).getAttribute('href')).toBe(
+        expect(screen.getByRole('link', { name: /Chỉnh sửa Marble Mountains/i }).getAttribute('href')).toBe(
           '/admin/catalogue/points-of-interest/9007199254740993/edit',
         );
-        expect(screen.queryByRole('link', { name: /Edit Historic Museum/i })).toBeNull();
+        expect(screen.queryByRole('link', { name: /Chỉnh sửa Historic Museum/i })).toBeNull();
       },
     );
   });

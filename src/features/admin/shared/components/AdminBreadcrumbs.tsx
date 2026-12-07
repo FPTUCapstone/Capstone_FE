@@ -12,39 +12,40 @@ interface AdminBreadcrumbsProps {
 
 const ROUTE_LABELS: Record<string, string> = {
   'operator-payment-channels': 'Kênh thanh toán TO',
-  admin: 'Administration',
-  staff: 'Staff Operations',
+  admin: 'Quản trị',
+  staff: 'Vận hành nhân viên',
   'post-trip-complaints': 'Khiếu nại sau tour',
-  'tour-operator-applications': 'Tour Operator Applications',
-  tours: 'Tours',
-  reviews: 'Moderation Queue',
-  payouts: 'Payout Records',
-  'payout-settlements': 'Payout Settlements',
-  settlement: 'Settlement',
-  refunds: 'Refunds',
-  escalated: 'Escalated Refunds',
-  'refund-reconciliation': 'Refund Reconciliation',
-  bookings: 'Platform Bookings',
-  'commercial-settlements': 'Commercial Settlements',
-  reconciliation: 'Commission Reconciliation',
-  'service-providers': 'Service Providers',
-  'create-staff': 'Create Staff',
-  catalogue: 'Catalogue',
-  'points-of-interest': 'Points of Interest',
-  new: 'Create',
-  routes: 'Routes & Network',
-  create: 'Create',
-  trips: 'Trips',
-  active: 'Active Trips',
-  users: 'User Accounts',
-  'landing-content': 'Landing Content',
-  'contract-templates': 'Contract Templates',
-  settings: 'Settings',
-  'algorithm-parameters': 'Algorithm Configuration',
-  'audit-logs': 'Audit Logs',
-  reports: 'Statistical Reports',
-  account: 'Account',
-  security: 'Security Settings',
+  'tour-operator-applications': 'Hồ sơ nhà điều hành tour',
+  tours: 'Tour',
+  reviews: 'Hàng đợi kiểm duyệt',
+  payouts: 'Hồ sơ thanh toán',
+  'payout-settlements': 'Đối soát thanh toán',
+  settlement: 'Đối soát',
+  refunds: 'Hoàn tiền',
+  escalated: 'Hoàn tiền cần xử lý nâng cao',
+  'refund-reconciliation': 'Đối soát hoàn tiền',
+  bookings: 'Đặt chỗ trên nền tảng',
+  'commercial-settlements': 'Đối soát thương mại',
+  reconciliation: 'Đối soát hoa hồng',
+  'service-providers': 'Nhà cung cấp dịch vụ',
+  'create-staff': 'Tạo nhân viên',
+  catalogue: 'Danh mục',
+  'points-of-interest': 'Địa điểm tham quan',
+  new: 'Tạo mới',
+  edit: 'Chỉnh sửa',
+  routes: 'Tuyến đường & mạng lưới',
+  create: 'Tạo mới',
+  trips: 'Chuyến đi',
+  active: 'Chuyến đi đang hoạt động',
+  users: 'Tài khoản người dùng',
+  'landing-content': 'Nội dung trang chủ',
+  'contract-templates': 'Mẫu hợp đồng',
+  settings: 'Cài đặt',
+  'algorithm-parameters': 'Cấu hình thuật toán',
+  'audit-logs': 'Nhật ký kiểm tra',
+  reports: 'Báo cáo thống kê',
+  account: 'Tài khoản',
+  security: 'Cài đặt bảo mật',
 };
 
 function useSafePathname(): string {
@@ -64,7 +65,7 @@ export function AdminBreadcrumbs({ role = 'Administrator', className = '' }: Adm
   const routeWorkspace = segments[0] === 'admin' && segments[1] === 'routes';
 
   const homeHref = role === 'Staff' ? ROUTES.admin.staffDashboard : ROUTES.admin.dashboard;
-  const homeLabel = role === 'Staff' ? 'Staff Workspace' : 'Admin Workspace';
+  const homeLabel = role === 'Staff' ? 'Không gian nhân viên' : 'Không gian quản trị';
 
   const crumbs = [];
   let currentPath = '';
@@ -98,14 +99,14 @@ export function AdminBreadcrumbs({ role = 'Administrator', className = '' }: Adm
 
   if (crumbs.length <= 1) {
     return (
-      <nav aria-label="Breadcrumb" className={`flex items-center text-xs text-[#5B6E69] ${className}`}>
+      <nav aria-label="Đường dẫn" className={`flex items-center text-xs text-[#5B6E69] ${className}`}>
         <span className="font-semibold text-[#1C2928]">{homeLabel}</span>
       </nav>
     );
   }
 
   return (
-    <nav aria-label="Breadcrumb" className={`flex items-center text-xs text-[#5B6E69] ${className}`}>
+    <nav aria-label="Đường dẫn" className={`flex items-center text-xs text-[#5B6E69] ${className}`}>
       <ol className="flex items-center gap-1.5 flex-wrap">
         {crumbs.map((crumb, idx) => (
           <li key={crumb.href + idx} className={`${routeWorkspace && !crumb.isCurrent ? 'hidden lg:inline-flex' : 'inline-flex'} items-center gap-1.5`}>

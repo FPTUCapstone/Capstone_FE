@@ -98,14 +98,14 @@ function DeactivatePoiDialogModal({
     setConcurrencyNotice(false);
 
     try {
-      const result = await deactivatePoi({
+      await deactivatePoi({
         poiId: poi.id,
         reason: trimmedReason,
         referenceSnapshotToken: token,
         idempotencyKey: attempt.current.key,
       });
       setIsSubmitting(false);
-      onSuccess(result.message || poiManagementEn.msg193);
+      onSuccess(poiManagementEn.msg193);
       onClose();
     } catch (err: unknown) {
       setIsSubmitting(false);

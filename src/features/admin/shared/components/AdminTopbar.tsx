@@ -22,7 +22,7 @@ export function AdminTopbar({ role, notificationSessionKey, onOpenMobileSidebar 
         <button
           type="button"
           onClick={onOpenMobileSidebar}
-          aria-label="Open navigation drawer"
+          aria-label="Mở ngăn điều hướng"
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCE2DD] bg-[#F7F5EF] text-[#1C2928] hover:bg-[#E8F0EA] md:hidden transition"
         >
           <span className="material-symbols-outlined text-[20px]">menu</span>
@@ -43,12 +43,12 @@ export function AdminTopbar({ role, notificationSessionKey, onOpenMobileSidebar 
         <Link
           href={ROUTES.admin.accountSecurity}
           className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#DCE2DD] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-semibold text-[#1C2928] hover:bg-[#F7F5EF] hover:border-[#5B6E69] transition"
-          title="Account Security & Password"
+          title="Bảo mật tài khoản & mật khẩu"
         >
           <span className="material-symbols-outlined text-[16px] text-[#5B6E69]" aria-hidden="true">
             lock_reset
           </span>
-          <span className="hidden lg:inline">Security</span>
+          <span className="hidden lg:inline">Bảo mật</span>
         </Link>
 
         {/* Logout */}
