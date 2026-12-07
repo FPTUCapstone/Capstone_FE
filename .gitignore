@@ -17,3 +17,5 @@ reports/evidence_uc39/
 reports/uc39-live/**/*.png
 reports/uc39-live/**/*.json
 
+# Local installable Android demo from the mobile CD build.
+/public/downloads/tripmate-demo.apk

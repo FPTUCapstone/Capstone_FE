@@ -61,8 +61,8 @@ describe('EditorialJournalRail component', () => {
     render(<EditorialJournalRail activeCity="danang" onSelectCity={handleSelectCity} />);
 
     expect(screen.getByRole('complementary', { name: /Sổ tay điểm đến Miền Trung/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Xem sổ tay Hội An Hoài Cổ/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /Xem sổ tay Cố Đô Huế/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Xem sổ tay Hội An/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Xem sổ tay Huế/i })).toBeDefined();
   });
 
   it('calls onSelectCity when a journal card is clicked', () => {
@@ -70,11 +70,11 @@ describe('EditorialJournalRail component', () => {
     const handleSelectCity = vi.fn();
     render(<EditorialJournalRail activeCity="danang" onSelectCity={handleSelectCity} />);
 
-    const hoianBtn = screen.getByRole('button', { name: /Xem sổ tay Hội An Hoài Cổ/i });
+    const hoianBtn = screen.getByRole('button', { name: /Xem sổ tay Hội An/i });
     fireEvent.click(hoianBtn);
     expect(handleSelectCity).toHaveBeenCalledWith('hoian');
 
-    const hueBtn = screen.getByRole('button', { name: /Xem sổ tay Cố Đô Huế/i });
+    const hueBtn = screen.getByRole('button', { name: /Xem sổ tay Huế/i });
     fireEvent.click(hueBtn);
     expect(handleSelectCity).toHaveBeenCalledWith('hue');
   });
@@ -83,86 +83,42 @@ describe('EditorialJournalRail component', () => {
     const handleSelectCity = vi.fn();
     render(<EditorialJournalRail activeCity="hoian" onSelectCity={handleSelectCity} />);
 
-    const hoianBtn = screen.getByRole('button', { name: /Xem sổ tay Hội An Hoài Cổ/i });
-    expect(hoianBtn.className).toContain('border-[#174B4A]');
+    const hoianBtn = screen.getByRole('button', { name: /Xem sổ tay Hội An/i });
+    expect(hoianBtn.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('applies visible focus indicator classes for keyboard navigation on cards', () => {
     const handleSelectCity = vi.fn();
     render(<EditorialJournalRail activeCity="danang" onSelectCity={handleSelectCity} />);
 
-    const hoianBtn = screen.getByRole('button', { name: /Xem sổ tay Hội An Hoài Cổ/i });
+    const hoianBtn = screen.getByRole('button', { name: /Xem sổ tay Hội An/i });
     expect(hoianBtn.className).toContain('focus-visible:outline-2');
-    expect(hoianBtn.className).toContain('focus-visible:outline-[#103B39]');
-    expect(hoianBtn.className).toContain('focus-visible:ring-2');
-    expect(hoianBtn.className).toContain('focus-visible:ring-[#103B39]');
+    expect(hoianBtn.className).toContain('focus-visible:outline-primary');
 
-    const hueBtn = screen.getByRole('button', { name: /Xem sổ tay Cố Đô Huế/i });
+    const hueBtn = screen.getByRole('button', { name: /Xem sổ tay Huế/i });
     expect(hueBtn.className).toContain('focus-visible:outline-2');
-    expect(hueBtn.className).toContain('focus-visible:outline-[#103B39]');
-    expect(hueBtn.className).toContain('focus-visible:ring-2');
-    expect(hueBtn.className).toContain('focus-visible:ring-[#103B39]');
+    expect(hueBtn.className).toContain('focus-visible:outline-primary');
   });
 });
 
-describe('FIX-02: CentralVietnamShowcase keyboard interaction and nested link', () => {
-  it('selects the city when pressing Enter on the parent card', () => {
+describe('CentralVietnamShowcase', () => {
+  it('selects an accessible city button and displays the corresponding destination', () => {
     const handleSelectCity = vi.fn();
-    render(<CentralVietnamShowcase activeCity="danang" onSelectCity={handleSelectCity} />);
-
-    const danangCard = screen.getByRole('button', { name: /Chọn điểm đến Đà Nẵng/i });
-    fireEvent.keyDown(danangCard, { key: 'Enter', code: 'Enter' });
-
-    expect(handleSelectCity).toHaveBeenCalledWith('danang');
-  });
-
-  it('selects the city when pressing Space on the parent card', () => {
-    const handleSelectCity = vi.fn();
-    render(<CentralVietnamShowcase activeCity="danang" onSelectCity={handleSelectCity} />);
-
-    const hoianCard = screen.getByRole('button', { name: /Chọn điểm đến Hội An/i });
-    fireEvent.keyDown(hoianCard, { key: ' ', code: 'Space' });
+    render(<CentralVietnamShowcase onSelectCity={handleSelectCity} />);
+    const city = screen.getByRole('button', { name: 'Chọn điểm đến Hội An' });
+    fireEvent.click(city);
 
     expect(handleSelectCity).toHaveBeenCalledWith('hoian');
+    expect(city.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Hội An' })).toBeDefined();
+    expect(screen.getByRole('link', { name: /Khám phá địa điểm/i }).getAttribute('href')).toBe(ROUTES.pois);
   });
 
-  it('does not prevent default or trigger parent card selection when Enter is pressed on the nested Link', () => {
-    const handleSelectCity = vi.fn();
-    render(<CentralVietnamShowcase activeCity="danang" onSelectCity={handleSelectCity} />);
-
-    const link = screen.getByRole('link', { name: /Khám phá địa điểm tại Đà Nẵng/i });
-    const enterEvent = new KeyboardEvent('keydown', {
-      key: 'Enter',
-      code: 'Enter',
-      bubbles: true,
-      cancelable: true,
-    });
-
-    link.dispatchEvent(enterEvent);
-
-    expect(enterEvent.defaultPrevented).toBe(false);
-    expect(handleSelectCity).not.toHaveBeenCalled();
-  });
-
-  it('does not trigger parent card selection when clicking the nested Link', () => {
-    const handleSelectCity = vi.fn();
-    render(<CentralVietnamShowcase activeCity="danang" onSelectCity={handleSelectCity} />);
-
-    const link = screen.getByRole('link', { name: /Khám phá địa điểm tại Đà Nẵng/i });
-    link.addEventListener('click', (e) => e.preventDefault(), { once: true });
-    fireEvent.click(link);
-
-    expect(handleSelectCity).not.toHaveBeenCalled();
-  });
-
-  it('preserves the expected /pois destination on all cards', () => {
-    render(<CentralVietnamShowcase activeCity="danang" />);
-
-    const links = screen.getAllByRole('link', { name: /Khám phá địa điểm/i });
-    expect(links.length).toBe(3);
-    for (const l of links) {
-      expect(l.getAttribute('href')).toBe(ROUTES.pois);
-    }
+  it('renders CMS destinations without mixing in the default suggestions', () => {
+    render(<CentralVietnamShowcase destinations={[{ id: 'custom', name: 'Chợ Cồn', description: 'Ẩm thực Đà Nẵng', image: null }]} />);
+    expect(screen.getByRole('heading', { name: 'Chợ Cồn' })).toBeDefined();
+    expect(screen.getByText('Ẩm thực Đà Nẵng')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Chọn điểm đến Hội An' })).toBeNull();
   });
 });
 

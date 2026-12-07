@@ -83,6 +83,8 @@ describe('AboutTripMatePage integration & deep content architecture', () => {
     const mobileAnchor = document.getElementById('mobile');
     expect(mobileAnchor).not.toBeNull();
     expect(document.getElementById('mobile-app')).not.toBeNull();
+    const demoLink = within(mobileAnchor!).getByRole('link', { name: 'Xem bản demo Android' });
+    expect(demoLink.getAttribute('href')).toBe('/#android-download');
 
     // 4. Partner Ecosystem anchor
     const partnerAnchor = document.getElementById('partner-ecosystem');

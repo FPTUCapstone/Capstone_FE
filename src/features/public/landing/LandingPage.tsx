@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import type { PublishedLandingContent } from './publishedLanding.server';
 import { PageTransition } from '@/components/navigation/PageTransition';
 import { useSmoothScroll } from '@/components/providers/SmoothScrollProvider';
 import { LandingHero } from './components/LandingHero';
@@ -12,15 +13,20 @@ import { PublicFooter } from './components/PublicFooter';
 import { EditorialSectionNav } from './components/EditorialSectionNav';
 import { EditorialJournalRail } from './components/EditorialJournalRail';
 
-export function LandingPage() {
+interface LandingPageProps {
+  content?: PublishedLandingContent;
+  androidDownloadUrl?: string | null;
+}
+
+export function LandingPage(props: LandingPageProps) {
   return (
     <PageTransition>
-      <LandingContent />
+      <LandingContent {...props} />
     </PageTransition>
   );
 }
 
-function LandingContent() {
+function LandingContent({ content, androidDownloadUrl }: LandingPageProps) {
   const { scrollTo } = useSmoothScroll();
   const [activeCity, setActiveCity] = useState<'danang' | 'hoian' | 'hue'>('danang');
   const [activeSection, setActiveSection] = useState<string>('destinations');
@@ -96,9 +102,17 @@ function LandingContent() {
       <main>
         {/* 1. Calm Editorial Scenic Travel Hero */}
         <LandingHero
+          hero={content?.hero}
           activeCity={activeCity}
           onSelectCity={handleSelectCity}
         />
+
+        {content?.banner && (
+          <a href={content.banner.href} className="mx-auto mt-6 block max-w-7xl px-4 focus-visible:outline-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={content.banner.imageUrl} alt="Xem thông tin nổi bật từ TripMate" className="mx-auto max-h-72 max-w-full rounded-2xl object-contain" />
+          </a>
+        )}
 
         {/* 2. Editorial 3-Column Discovery Area (Bounded Rails) */}
         <div className="relative w-full max-w-[1880px] mx-auto px-2 sm:px-4 lg:px-6">
@@ -112,26 +126,25 @@ function LandingContent() {
 
             {/* Center Column: Preserved Landing Sections */}
             <div className="flex-1 min-w-0 max-w-[1440px] space-y-0">
-              <CentralVietnamShowcase activeCity={activeCity} onSelectCity={handleSelectCity} />
+              <CentralVietnamShowcase destinations={content?.destinations} activeCity={activeCity} onSelectCity={handleSelectCity} />
 
               <div id="how-it-works">
                 <HowItWorksPreviewSection />
               </div>
 
-              <FeaturedToursSection />
+              <FeaturedToursSection featuredTourIds={content?.featuredTourIds} />
             </div>
 
             {/* Right Rail: Travel Journal Vignettes */}
-            <EditorialJournalRail
-              activeCity={activeCity}
-              onSelectCity={handleSelectCity}
-            />
+            {!content && (
+              <EditorialJournalRail activeCity={activeCity} onSelectCity={handleSelectCity} />
+            )}
           </div>
         </div>
 
         {/* 3. Final Horizon CTA Section (100% Edge-to-Edge Full-Bleed) */}
         <div id="final-cta" className="w-full">
-          <FinalCtaSection />
+          <FinalCtaSection androidDownloadUrl={androidDownloadUrl} />
         </div>
       </main>
 
