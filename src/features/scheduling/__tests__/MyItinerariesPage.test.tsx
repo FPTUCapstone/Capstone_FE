@@ -313,8 +313,8 @@ describe('MyItinerariesPage (/itineraries)', () => {
       expect(screen.getByText(/Bạn đã tham gia "Đà Lạt Mộng Mơ"!/)).toBeDefined();
     });
 
-    // Re-fetched list
-    expect(listSpy).toHaveBeenCalledTimes(2);
+    // Re-fetched list (refetch runs in an effect after the success message renders)
+    await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2));
   });
 
   it('displays error in modal when join group fails', async () => {
