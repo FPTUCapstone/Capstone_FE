@@ -1,5 +1,8 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { ROUTES } from '@/lib/routes';
+import { isProviderCommissionStatementsEnabled } from '@/features/hotel-service-provider/featureFlags';
 import { CommissionStatementsView } from '@/features/hotel-service-provider/components/w105/CommissionStatementsView';
 
 export const metadata: Metadata = {
@@ -8,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function ProviderStatementsPage() {
+  if (!isProviderCommissionStatementsEnabled()) redirect(ROUTES.provider.bookings);
   return (
     <div className="space-y-5">
       <div

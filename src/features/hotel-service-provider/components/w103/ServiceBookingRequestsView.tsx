@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { StatusBadge } from '../common/StatusBadge';
 import { AccessibleSelect } from '../common/AccessibleSelect';
 import { useProviderLocale } from '../common/ProviderLocaleContext';
+import { isHotelProviderCategory, useProviderCategory } from '../common/ProviderCategoryContext';
 import { ProviderBookingService } from '../../services/providerBookingService';
 import type { BookingRequestItem, BookingRequestStatus } from '../../types';
 import {
@@ -20,6 +21,8 @@ import { hotelProviderEn } from '../../resources/en';
 import { hotelProviderVi } from '../../resources/vi';
 import { WorkflowError } from '../../services/workflowClient';
 import { ROUTES } from '@/lib/routes';
+
+const BOOKING_REQUESTS_TIMEOUT_MS = 20_000;
 
 const VALID_STATUSES: BookingRequestStatus[] = [
   'PendingConfirmation',
@@ -37,6 +40,7 @@ export function ServiceBookingRequestsView() {
   const { locale } = useProviderLocale('en');
   const isVi = locale === 'vi';
   const res = isVi ? hotelProviderVi : hotelProviderEn;
+  const isHotelProvider = isHotelProviderCategory(useProviderCategory());
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -79,12 +83,24 @@ export function ServiceBookingRequestsView() {
 
   const [requests, setRequests] = useState<BookingRequestItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  // Loading is derived: a request is in flight until its key has settled (success, error or timeout).
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const requestKey = JSON.stringify([appliedFilters, page, reloadToken]);
+  const isLoading = settledKey !== requestKey;
+  // Number of requests waiting for the provider's decision, independent of the active filters.
+  const [pendingCount, setPendingCount] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
+    // Avoid an endless spinner when the BFF/BE never answers: surface the retry state instead.
+    const timeoutId = window.setTimeout(() => {
+      if (!active) return;
+      active = false;
+      setErrorMessage(res.messages.MSG127);
+      setSettledKey(requestKey);
+    }, BOOKING_REQUESTS_TIMEOUT_MS);
     ProviderBookingService.fetchBookingRequests({
       status: appliedFilters.status,
       startDate: appliedFilters.startDate,
@@ -94,6 +110,7 @@ export function ServiceBookingRequestsView() {
       pageSize,
     })
       .then((data) => {
+        window.clearTimeout(timeoutId);
         if (!active) return;
         const lastPage = Math.max(1, Math.ceil(data.totalCount / pageSize));
         if (page > lastPage) {
@@ -102,18 +119,35 @@ export function ServiceBookingRequestsView() {
         }
         setRequests(data.items);
         setTotalCount(data.totalCount);
-        setIsLoading(false);
+        setErrorMessage(null);
+        setSettledKey(requestKey);
       })
       .catch((error: unknown) => {
+        window.clearTimeout(timeoutId);
         if (!active) return;
         setErrorMessage(error instanceof WorkflowError ? error.message : res.messages.MSG127);
-        setIsLoading(false);
+        setSettledKey(requestKey);
       });
 
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
     };
-  }, [appliedFilters, page, pageSize, reloadToken, res.messages.MSG127]);
+  }, [appliedFilters, page, pageSize, reloadToken, requestKey, res.messages.MSG127]);
+
+  useEffect(() => {
+    let active = true;
+    ProviderBookingService.fetchBookingRequests({ status: 'PendingConfirmation', page: 1, pageSize: 1 })
+      .then((data) => {
+        if (active) setPendingCount(data.totalCount);
+      })
+      .catch(() => {
+        if (active) setPendingCount(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadToken]);
 
   // Sync applied state to URL without reloading
   useEffect(() => {
@@ -140,7 +174,6 @@ export function ServiceBookingRequestsView() {
       );
       return;
     }
-    setIsLoading(true);
     setErrorMessage(null);
     setPage(1);
     setAppliedFilters({
@@ -154,7 +187,6 @@ export function ServiceBookingRequestsView() {
   const handleQuickTab = (nextStatus: BookingRequestStatus | 'All') => {
     if (appliedFilters.status === nextStatus && selectedStatus === nextStatus) return;
     setSelectedStatus(nextStatus);
-    setIsLoading(true);
     setErrorMessage(null);
     setPage(1);
     setAppliedFilters((prev) => ({
@@ -164,7 +196,6 @@ export function ServiceBookingRequestsView() {
   };
 
   const handleReset = () => {
-    setIsLoading(true);
     setErrorMessage(null);
     setSelectedStatus('All');
     setStartDate('');
@@ -180,7 +211,6 @@ export function ServiceBookingRequestsView() {
   };
 
   const handleRefresh = () => {
-    setIsLoading(true);
     setErrorMessage(null);
     setReloadToken((n) => n + 1);
   };
@@ -243,6 +273,9 @@ export function ServiceBookingRequestsView() {
       appliedFilters.startDate ||
       appliedFilters.endDate
   );
+
+  // KPI numbers are only meaningful once the list has loaded; never show a misleading 0 before that.
+  const kpiValue = (value: number): string | number => (isLoading ? '…' : errorMessage ? '—' : value);
 
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
   const startItem = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -338,13 +371,17 @@ export function ServiceBookingRequestsView() {
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href={ROUTES.provider.availability}
+            href={isHotelProvider ? ROUTES.provider.stays : ROUTES.provider.availability}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 text-xs font-bold text-[#1C2928] shadow-2xs transition hover:border-[#B8C4BE] hover:bg-[#F7F5EF]"
           >
             <span className="material-symbols-outlined text-[16px] text-[#174B4A]" aria-hidden="true">
-              calendar_month
+              {isHotelProvider ? 'hotel' : 'calendar_month'}
             </span>
-            <span>{isVi ? 'Quản lý lịch trống' : 'Manage Availability'}</span>
+            <span>
+              {isHotelProvider
+                ? isVi ? 'Quản lý lưu trú' : 'Manage Stays'
+                : isVi ? 'Quản lý lịch trống' : 'Manage Availability'}
+            </span>
           </Link>
           <button
             type="button"
@@ -375,7 +412,7 @@ export function ServiceBookingRequestsView() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">
-            {kpiStats.pending}
+            {kpiValue(kpiStats.pending)}
           </p>
           <p className="mt-1 text-[11px] font-semibold text-[#995436]">
             {ui.kpiPendingHint(kpiStats.urgentPending)}
@@ -392,7 +429,7 @@ export function ServiceBookingRequestsView() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">
-            {kpiStats.confirmed}
+            {kpiValue(kpiStats.confirmed)}
           </p>
           <p className="mt-1 text-[11px] font-medium text-[#5B6E69]">{ui.kpiConfirmedHint}</p>
         </div>
@@ -407,7 +444,7 @@ export function ServiceBookingRequestsView() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">
-            {kpiStats.readyOutcome}
+            {kpiValue(kpiStats.readyOutcome)}
           </p>
           <p className="mt-1 text-[11px] font-medium text-[#5B6E69]">{ui.kpiOutcomeHint}</p>
         </div>
@@ -421,12 +458,36 @@ export function ServiceBookingRequestsView() {
               </span>
             </span>
           </div>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">{totalCount}</p>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1C2928]">{kpiValue(totalCount)}</p>
           <p className="mt-1 text-[11px] font-medium text-[#5B6E69]">
             {ui.kpiTotalHint(pageSize)}
           </p>
         </div>
       </div>
+
+      {/* Needs-attention reminder: pending requests are not visible under other tabs/filters */}
+      {pendingCount !== null && pendingCount > 0 && appliedFilters.status !== 'PendingConfirmation' && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F3D1B0] bg-[#FFFBF7] px-4 py-3 text-xs text-[#854629]"
+        >
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <span className="material-symbols-outlined text-[18px] text-[#B96D4C]" aria-hidden="true">
+              notifications_active
+            </span>
+            {isVi
+              ? `Có ${pendingCount} yêu cầu đang chờ bạn xác nhận. Hãy phản hồi sớm để giữ chỗ cho khách.`
+              : `${pendingCount} request(s) are waiting for your decision. Respond early to secure the booking.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => handleQuickTab('PendingConfirmation')}
+            className="min-h-9 cursor-pointer rounded-lg bg-[#B96D4C] px-3.5 text-xs font-bold text-white transition hover:bg-[#995436]"
+          >
+            {isVi ? 'Xem yêu cầu chờ xác nhận' : 'Review pending requests'}
+          </button>
+        </div>
+      )}
 
       {/* Unified Operational Card: Quick Tabs + Filter Form + Data Table + Pagination */}
       <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_1px_2px_rgba(28,41,40,0.04),0_4px_16px_rgba(28,41,40,0.025)]">
@@ -449,6 +510,14 @@ export function ServiceBookingRequestsView() {
                   }`}
                 >
                   <span>{tab.label}</span>
+                  {tab.value === 'PendingConfirmation' && pendingCount !== null && pendingCount > 0 && (
+                    <span
+                      className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B96D4C] px-1.5 text-[10px] font-bold leading-5 text-white"
+                      aria-label={isVi ? `${pendingCount} yêu cầu chờ xác nhận` : `${pendingCount} pending requests`}
+                    >
+                      {pendingCount}
+                    </span>
+                  )}
                   {active && (
                     <span
                       className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-t-full bg-[#174B4A]"
@@ -463,7 +532,7 @@ export function ServiceBookingRequestsView() {
             <span className="material-symbols-outlined text-[15px] text-[#174B4A]" aria-hidden="true">
               inventory_2
             </span>
-            <span>{res.w103.totalRequestsCount(totalCount)}</span>
+            <span>{isLoading ? '…' : errorMessage ? '—' : res.w103.totalRequestsCount(totalCount)}</span>
           </span>
         </div>
 
@@ -660,6 +729,18 @@ export function ServiceBookingRequestsView() {
               </button>
             ) : (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                {isHotelProvider ? (
+                  <Link
+                    href={ROUTES.provider.stays}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      hotel
+                    </span>
+                    <span>{isVi ? 'Quản lý thông tin lưu trú' : 'Manage your stay listing'}</span>
+                  </Link>
+                ) : (
+                <>
                 <Link
                   href={ROUTES.provider.services}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
@@ -678,6 +759,8 @@ export function ServiceBookingRequestsView() {
                   </span>
                   <span>{isVi ? 'Mở lịch dịch vụ' : 'Publish Availability'}</span>
                 </Link>
+                </>
+                )}
               </div>
             )}
           </div>
@@ -980,7 +1063,6 @@ export function ServiceBookingRequestsView() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => {
-                  setIsLoading(true);
                   setErrorMessage(null);
                   setPage((p) => Math.max(1, p - 1));
                 }}
@@ -1001,7 +1083,6 @@ export function ServiceBookingRequestsView() {
                 type="button"
                 disabled={isLoading || page >= totalPages}
                 onClick={() => {
-                  setIsLoading(true);
                   setErrorMessage(null);
                   setPage((p) => Math.min(totalPages, p + 1));
                 }}

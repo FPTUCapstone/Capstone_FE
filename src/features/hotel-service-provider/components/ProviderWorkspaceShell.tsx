@@ -9,8 +9,10 @@ import { webLogout } from '@/lib/authApi';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { WebSessionNotificationBell } from '@/features/notifications/WorkspaceNotificationBell';
 import { ROUTES } from '@/lib/routes';
+import { isProviderCommissionStatementsEnabled } from '../featureFlags';
 import { ToastProvider } from './common/Toast';
 import { ProviderLocaleProvider, useProviderLocale } from './common/ProviderLocaleContext';
+import { ProviderCategoryProvider } from './common/ProviderCategoryContext';
 
 export interface ProviderWorkspaceShellProps {
   children: ReactNode;
@@ -152,7 +154,7 @@ function ProviderWorkspaceShellInner({
       isActive:
         pathname === ROUTES.provider.statements ||
         pathname.startsWith(`${ROUTES.provider.statements}/`),
-      visible: true,
+      visible: isProviderCommissionStatementsEnabled(),
     },
   ];
   const navItems = allNavItems.filter((item) => item.visible);
@@ -560,7 +562,9 @@ export function ProviderWorkspaceShell(props: ProviderWorkspaceShellProps) {
   return (
     <ProviderLocaleProvider defaultLocale="vi">
       <ToastProvider>
-        <ProviderWorkspaceShellInner {...props} />
+        <ProviderCategoryProvider category={props.providerCategory}>
+          <ProviderWorkspaceShellInner {...props} />
+        </ProviderCategoryProvider>
       </ToastProvider>
     </ProviderLocaleProvider>
   );
