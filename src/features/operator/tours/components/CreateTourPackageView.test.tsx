@@ -264,5 +264,34 @@ describe('CreateTourPackageView (UC-35 Screen #41)', () => {
       expect(screen.queryByText('Giờ tham quan bị chồng chéo 30 phút')).toBeNull();
       expect((screen.getByLabelText('Giờ bắt đầu điểm dừng 2') as HTMLSelectElement).value).toBe('09:00');
     });
+
+    it('auto-pulls Stop 2 earlier when Stop 1 shrinks from 60m to 10m, and offers 1-click pull-up when auto-sync is off', () => {
+      render(<CreateTourPackageView isDemo={false} />);
+
+      // Set Stop 1 (08:00) to 60 minutes -> ends 09:00, then add Stop 2 (starts 09:00)
+      fireEvent.click(screen.getByRole('button', { name: '60p' }));
+      fireEvent.click(screen.getByRole('button', { name: /Thêm điểm dừng vào Ngày 1/i }));
+
+      // Re-open Stop 1 and shrink stay duration from 60m -> 10m (08:00 - 08:10)
+      fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[0]);
+      fireEvent.change(screen.getByLabelText('Thời lượng điểm dừng 1'), { target: { value: '10' } });
+
+      // Auto-sync is ON by default -> Stop 2 automatically pulls up from 09:00 to 08:10 (no 50m gap)
+      expect(screen.getByText('08:10 – 09:10')).toBeTruthy();
+
+      // Turn OFF auto-sync, restore Stop 1 to 60m, then manually set Stop 2 to 09:00 and shrink Stop 1 back to 10m
+      fireEvent.click(screen.getByRole('checkbox', { name: /Tự động khớp giờ điểm sau/i }));
+      fireEvent.change(screen.getByLabelText('Thời lượng điểm dừng 1'), { target: { value: '60' } });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[0]);
+      fireEvent.change(screen.getByLabelText('Giờ bắt đầu điểm dừng 2'), { target: { value: '09:00' } });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Chỉnh sửa' })[0]);
+      fireEvent.change(screen.getByLabelText('Thời lượng điểm dừng 1'), { target: { value: '10' } });
+
+      // Shows 50-minute idle gap connector with 1-click pull-up button
+      expect(screen.getByText('Trống 50 phút giữa 2 điểm')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Kéo điểm sau lên 08:10' }));
+      expect(screen.queryByText('Trống 50 phút giữa 2 điểm')).toBeNull();
+      expect(screen.getByText('08:10 – 09:10')).toBeTruthy();
+    });
   });
 });

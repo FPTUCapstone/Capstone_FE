@@ -91,4 +91,26 @@ describe('NotificationBell', () => {
     fireEvent.click(bellButton);
     expect(screen.queryByText(unreadItem.title)).toBeNull();
   });
+
+  it('closes on outside click and executes the outside action in a single click', () => {
+    const onOutsideClick = vi.fn();
+    render(
+      <div>
+        <NotificationBell items={[unreadItem]} unreadCount={1} onMarkRead={vi.fn()} />
+        <button type="button" onClick={onOutsideClick}>
+          Hành động bên ngoài
+        </button>
+      </div>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /thông báo/i }));
+    expect(screen.getByText(unreadItem.title)).toBeDefined();
+
+    const outsideButton = screen.getByRole('button', { name: 'Hành động bên ngoài' });
+    fireEvent.mouseDown(outsideButton);
+    fireEvent.click(outsideButton);
+
+    expect(screen.queryByText(unreadItem.title)).toBeNull();
+    expect(onOutsideClick).toHaveBeenCalledTimes(1);
+  });
 });

@@ -4,11 +4,19 @@ import React from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
 import {
+  formatDurationSourceLabel,
   formatTourWarningMessage,
+  formatTransportModeLabel,
   isTravelTimeWarningCode,
   REVIEW_BLOCKER_MESSAGES,
 } from '../services/operatorTourService';
-import type { TourDepartureSchedule, TourWarning } from '../types/tourLifecycle';
+import type {
+  TourDepartureSchedule,
+  TourItineraryActivity,
+  TourItineraryLeg,
+  TourWarning,
+} from '../types/tourLifecycle';
+import { computeLegTiming } from '../utils/itineraryTiming';
 
 const inputClass =
   'mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm text-slate-900 focus:border-[#174B4A] focus:outline-hidden disabled:bg-slate-50';
@@ -573,6 +581,193 @@ export function TourLegWarningBanner({
       </ul>
     </div>
   );
+}
+
+export function TourLegConnector({
+  current,
+  next,
+  currentIndex,
+  leg,
+  isChecking = false,
+  isDemo = false,
+  readOnly = false,
+  onSyncFromHere,
+}: {
+  current: TourItineraryActivity;
+  next: TourItineraryActivity;
+  currentIndex: number;
+  leg?: TourItineraryLeg;
+  isChecking?: boolean;
+  isDemo?: boolean;
+  readOnly?: boolean;
+  onSyncFromHere?: () => void;
+}) {
+  const timing = computeLegTiming(current, next, leg);
+  const modeLabel = formatTransportModeLabel(leg?.transportMode ?? current.transportModeToNext ?? null);
+  const sourceLabel = formatDurationSourceLabel(leg?.durationSource ?? null);
+  const travelMetaParts = [modeLabel, sourceLabel].filter(Boolean);
+  const travelMeta = travelMetaParts.length > 0 ? ` (${travelMetaParts.join(' · ')})` : '';
+  const hasBothPois =
+    Number.isSafeInteger(Number(current.poiId)) &&
+    Number(current.poiId) > 0 &&
+    Number.isSafeInteger(Number(next.poiId)) &&
+    Number(next.poiId) > 0;
+
+  // 1. Overlap between stops (keeps exact Vietnamese copy for existing tests)
+  if (timing.overlapMinutes > 0) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="font-bold">
+            Giờ tham quan bị chồng chéo {timing.overlapMinutes} phút
+          </p>
+          <p className="mt-0.5 text-[11px] text-rose-800">
+            Điểm dừng {currentIndex + 2} bắt đầu lúc {next.time}, trước khi Điểm dừng {currentIndex + 1} kết thúc ({timing.prevEndFormatted}).
+            {timing.travelMinutes !== null && timing.travelMinutes > 0 && (
+              <> Cần thêm ~{timing.travelMinutes} phút di chuyển{travelMeta}.</>
+            )}
+          </p>
+        </div>
+        {!readOnly && onSyncFromHere && (
+          <button
+            type="button"
+            onClick={onSyncFromHere}
+            className="shrink-0 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition"
+          >
+            Dời điểm sau sang {timing.recommendedNextStartFormatted}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // 2. Insufficient travel time without overlap
+  if (timing.travelMinutes !== null && timing.travelShortfallMinutes > 0) {
+    return (
+      <div
+        role="status"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-950"
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <span className="material-symbols-outlined mt-0.5 text-[16px] text-amber-700" aria-hidden="true">
+            directions_car
+          </span>
+          <div className="min-w-0">
+            <p className="font-bold">
+              Di chuyển ~{timing.travelMinutes} phút{travelMeta}
+            </p>
+            <p className="mt-0.5 text-[11px] text-amber-900">
+              Hiện chỉ chừa {timing.availableMinutes} phút giữa 2 điểm (thiếu {timing.travelShortfallMinutes} phút).
+            </p>
+          </div>
+        </div>
+        {!readOnly && onSyncFromHere && (
+          <button
+            type="button"
+            onClick={onSyncFromHere}
+            className="shrink-0 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition"
+          >
+            Dời điểm sau sang {timing.recommendedNextStartFormatted}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // 3. Idle gap between stops (e.g. shortened stay duration from 60m -> 10m leaving 50m / 35m empty)
+  if (timing.idleGapMinutes > 0) {
+    return (
+      <div
+        role="status"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/90 bg-sky-50/70 px-3 py-2 text-xs text-sky-950"
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <span className="material-symbols-outlined mt-0.5 text-[16px] text-sky-700" aria-hidden="true">
+            schedule
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold">
+              {timing.travelMinutes !== null ? (
+                <>
+                  Di chuyển ~{timing.travelMinutes} phút{travelMeta} · Trống {timing.idleGapMinutes} phút chờ
+                </>
+              ) : (
+                <>Trống {timing.idleGapMinutes} phút giữa 2 điểm</>
+              )}
+            </p>
+            {timing.travelMinutes === null && !isDemo && hasBothPois && (
+              <p className="mt-0.5 text-[11px] text-sky-800">
+                {isChecking
+                  ? 'Đang tính thời gian di chuyển...'
+                  : leg?.reason === 'missing_transport_mode'
+                    ? 'Chọn phương tiện để hệ thống tính thêm thời gian di chuyển.'
+                    : leg?.status === 'Unverifiable'
+                      ? 'Chưa có dữ liệu tuyến để tính thời gian di chuyển cho chặng này.'
+                      : null}
+              </p>
+            )}
+          </div>
+        </div>
+        {!readOnly && onSyncFromHere && (
+          <button
+            type="button"
+            onClick={onSyncFromHere}
+            className="shrink-0 rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-sky-900 hover:bg-sky-100 transition"
+          >
+            Kéo điểm sau lên {timing.recommendedNextStartFormatted}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // 4. Exact fit with resolved travel time
+  if (timing.travelMinutes !== null) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3 py-1.5 text-[11px] text-emerald-950">
+        <span className="material-symbols-outlined text-[15px] text-emerald-700" aria-hidden="true">
+          directions_car
+        </span>
+        <span className="font-semibold">
+          {leg?.durationSource === 'SameLocation'
+            ? 'Cùng địa điểm · 0 phút di chuyển'
+            : `Di chuyển ~${timing.travelMinutes} phút${travelMeta}`}
+        </span>
+        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+          Khớp lịch trình
+        </span>
+      </div>
+    );
+  }
+
+  // 5. Loading travel time
+  if (!isDemo && isChecking && hasBothPois) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
+        <span className="material-symbols-outlined animate-spin text-[14px]" aria-hidden="true">
+          progress_activity
+        </span>
+        <span>Đang tính thời gian di chuyển giữa 2 điểm...</span>
+      </div>
+    );
+  }
+
+  // 6. Prompt to choose transport mode when both POIs are selected
+  if (!isDemo && hasBothPois && leg?.status === 'Unverifiable' && leg.reason === 'missing_transport_mode') {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600">
+        <span className="material-symbols-outlined text-[15px] text-slate-500" aria-hidden="true">
+          commute
+        </span>
+        <span>Chọn phương tiện để tính thời gian di chuyển giữa 2 điểm.</span>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 interface TourReadinessPanelProps {

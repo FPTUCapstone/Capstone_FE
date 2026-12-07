@@ -117,6 +117,18 @@ export function CheckoutResultView() {
     try {
       const res = await createOrReusePayment(bookingId);
       if (res.checkoutUrl.startsWith('http')) {
+        try {
+          const parsed = new URL(res.checkoutUrl);
+          if (
+            (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') &&
+            parsed.pathname === '/checkout/mock'
+          ) {
+            router.push(`${parsed.pathname}${parsed.search}`);
+            return;
+          }
+        } catch {
+          // Fall through to external redirect.
+        }
         window.location.href = res.checkoutUrl;
       } else {
         router.push(res.checkoutUrl);

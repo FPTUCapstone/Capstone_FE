@@ -3,18 +3,20 @@
 import { errorText } from '@/lib/vietnameseText';
 import React from 'react';
 import {
-  evaluateItineraryWarningsPreview,
+  evaluateItineraryPreview,
   type EvaluateItineraryWarningsInput,
 } from '../services/operatorTourService';
-import type { TourWarning } from '../types/tourLifecycle';
+import type { TourItineraryLeg, TourWarning } from '../types/tourLifecycle';
 
 interface UseTourItineraryWarningsOptions extends EvaluateItineraryWarningsInput {
   enabled: boolean;
   initialWarnings?: TourWarning[];
+  onResolvedLegs?: (legs: TourItineraryLeg[]) => void;
 }
 
 export interface UseTourItineraryWarningsResult {
   warnings: TourWarning[];
+  legs: TourItineraryLeg[];
   isChecking: boolean;
   checkError: string | null;
   retryCheck: () => void;
@@ -58,6 +60,7 @@ export function useTourItineraryWarnings(
   const {
     enabled,
     initialWarnings = [],
+    onResolvedLegs,
     itinerary,
     transportMode,
     timeZoneId,
@@ -65,12 +68,18 @@ export function useTourItineraryWarnings(
     durationDays,
   } = options;
 
+  const onResolvedLegsRef = React.useRef(onResolvedLegs);
+  React.useEffect(() => {
+    onResolvedLegsRef.current = onResolvedLegs;
+  }, [onResolvedLegs]);
+
   const serverInitialKey = React.useMemo(() => JSON.stringify(initialWarnings), [initialWarnings]);
   const [previewState, setPreviewState] = React.useState<{
     forServerKey: string;
     forSignature: string;
     forRetryToken: number;
     warnings: TourWarning[];
+    legs: TourItineraryLeg[];
     checkError: string | null;
   } | null>(null);
   const [retryToken, setRetryToken] = React.useState(0);
@@ -111,13 +120,14 @@ export function useTourItineraryWarnings(
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
-      setPreviewState({
+      setPreviewState((prev) => ({
         forServerKey: serverInitialKey,
         forSignature: signature,
         forRetryToken: retryToken,
         warnings: nextWarnings ?? [],
+        legs: prev?.forSignature === signature ? prev.legs : [],
         checkError: null,
-      });
+      }));
     },
     [serverInitialKey, signature, retryToken],
   );
@@ -152,18 +162,24 @@ export function useTourItineraryWarnings(
         // The serialized snapshot contains only fields that affect evaluation. Object identity
         // changes during a render must not abort or reissue an otherwise identical request.
         const input = JSON.parse(signature) as EvaluateItineraryWarningsInput;
-        const next = await evaluateItineraryWarningsPreview(
+        const next = await evaluateItineraryPreview(
           input,
           { signal: controller.signal },
         );
         if (latestSeqRef.current !== seq) return;
+        const nextWarnings = Array.isArray(next) ? next : (next?.warnings ?? []);
+        const nextLegs = Array.isArray(next) ? [] : (next?.legs ?? []);
         setPreviewState({
           forServerKey: serverInitialKey,
           forSignature: signature,
           forRetryToken: retryToken,
-          warnings: next,
+          warnings: nextWarnings,
+          legs: nextLegs,
           checkError: null,
         });
+        if (nextLegs.length > 0) {
+          onResolvedLegsRef.current?.(nextLegs);
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -173,6 +189,7 @@ export function useTourItineraryWarnings(
           forSignature: signature,
           forRetryToken: retryToken,
           warnings: [],
+          legs: [],
           checkError:
             errorText(error, 'Chưa thể kiểm tra thời gian di chuyển. Vui lòng thử lại.'),
         });
@@ -207,6 +224,7 @@ export function useTourItineraryWarnings(
     warnings: !enabled || !hasValidPoi
       ? (enabled ? [] : initialWarnings)
       : (activePreview?.warnings ?? (useServerWarnings ? initialWarnings : [])),
+    legs: !enabled || !hasValidPoi ? [] : (activePreview?.legs ?? []),
     isChecking: enabled && hasValidPoi && !activePreview && !useServerWarnings,
     checkError: enabled && hasValidPoi ? (activePreview?.checkError ?? null) : null,
     retryCheck,

@@ -29,6 +29,7 @@ vi.mock('../services/operatorTourService', async () => {
     saveDraftVersion: mocks.saveDraftVersion,
     submitDraftVersion: mocks.submitDraftVersion,
     discardDraftVersion: mocks.discardDraftVersion,
+    evaluateItineraryPreview: mocks.evaluateItineraryWarningsPreview,
     evaluateItineraryWarningsPreview: mocks.evaluateItineraryWarningsPreview,
   };
 });
@@ -671,5 +672,32 @@ describe('UpdateTourPackageView (UC-36 Screen #42)', () => {
     // Live bookings banner and schedule badge reflect reconciled reservedCapacity (5 + 10 + 0 + 12 = 27).
     expect(screen.getByText(/27 chỗ đã xác nhận đặt chỗ/i)).toBeDefined();
     expect(screen.getByText('Đã bán: 12')).toBeDefined();
+  });
+
+  it('shows Hủy chuyến button for persisted upcoming Scheduled departures on Approved tours and opens cancel modal', async () => {
+    const approvedWithNumericIds: TourPackageDto = {
+      ...approvedTourBase,
+      id: '42',
+      schedules: [
+        {
+          id: '901',
+          departureDate: '2026-12-20',
+          returnDate: '2026-12-21',
+          totalCapacity: 20,
+          reservedCapacity: 4,
+          status: 'Scheduled',
+          isCompleted: false,
+        },
+      ],
+    };
+    mocks.createOrResumeDraftVersion.mockResolvedValue(draftFor(approvedWithNumericIds));
+
+    render(<UpdateTourPackageView initialTour={approvedWithNumericIds} isDemo={false} />);
+    await waitFor(() => expect(mocks.createOrResumeDraftVersion).toHaveBeenCalledTimes(1));
+
+    const cancelBtn = screen.getByRole('button', { name: 'Hủy chuyến khởi hành 2026-12-20' });
+    fireEvent.click(cancelBtn);
+
+    expect(screen.getByRole('dialog', { name: 'Hủy / Dừng chuyến khởi hành' })).toBeDefined();
   });
 });

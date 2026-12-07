@@ -10,6 +10,23 @@ vi.mock('@/features/bookings/components/InlineBookingRefund', () => ({
   InlineBookingRefund: ({ bookingId }: { bookingId: string }) => <div>Inline refund {bookingId}</div>,
 }));
 
+vi.mock('@/features/bookings/components/BookingCancelDialog', () => ({
+  BookingCancelDialog: ({
+    bookingId,
+    onClose,
+    onCancelled,
+  }: {
+    bookingId: string;
+    onClose: () => void;
+    onCancelled: () => void;
+  }) => (
+    <div role="dialog" aria-label={`Hủy đơn ${bookingId}`}>
+      <button type="button" onClick={onCancelled}>Xác nhận hủy mock</button>
+      <button type="button" onClick={onClose}>Đóng mock</button>
+    </div>
+  ),
+}));
+
 const booking = (over: Partial<BookingTripItem> = {}): BookingTripItem => ({
   kind: 'commerceBooking',
   id: '123',
@@ -295,5 +312,47 @@ describe('TripCard — accessibility', () => {
     renderCard(booking());
 
     expect(screen.getByRole('article', { name: 'Hoi An Lantern Tour' })).toBeDefined();
+  });
+});
+
+describe('TripCard — Traveler booking cancellation', () => {
+  it('offers Hủy đặt tour for upcoming Confirmed and DepositPaid bookings and refreshes on cancel', () => {
+    const onBookingCancelled = vi.fn();
+    render(
+      <TripCard
+        item={booking({ id: '888', tab: 'Upcoming', status: 'DepositPaid' })}
+        onOpenDetail={vi.fn()}
+        onBookingCancelled={onBookingCancelled}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy đặt tour' }));
+    expect(screen.getByRole('dialog', { name: 'Hủy đơn 888' })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy mock' }));
+    expect(onBookingCancelled).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog', { name: 'Hủy đơn 888' })).toBeNull();
+  });
+
+  it('does not offer Hủy đặt tour for Completed, Cancelled, demo bookings or itineraries', () => {
+    const { rerender } = render(
+      <TripCard item={booking({ tab: 'Completed', status: 'Completed' })} onOpenDetail={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Hủy đặt tour' })).toBeNull();
+
+    rerender(
+      <TripCard item={booking({ tab: 'Cancelled', status: 'Cancelled' })} onOpenDetail={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Hủy đặt tour' })).toBeNull();
+
+    rerender(
+      <TripCard item={booking({ tab: 'Upcoming', status: 'Confirmed' })} onOpenDetail={vi.fn()} isDemo />,
+    );
+    expect(screen.queryByRole('button', { name: 'Hủy đặt tour' })).toBeNull();
+
+    rerender(
+      <TripCard item={itinerary({ tab: 'Upcoming', status: 'Active' })} onOpenDetail={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Hủy đặt tour' })).toBeNull();
   });
 });

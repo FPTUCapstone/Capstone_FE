@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { NotificationInboxItem } from './types';
 
 export interface NotificationBellProps {
@@ -36,11 +36,28 @@ export function NotificationBell({
 }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const badgeLabel = unreadCount > 9 ? '9+' : String(unreadCount);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (event: MouseEvent | PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && containerRef.current && !containerRef.current.contains(target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside, true);
+    document.addEventListener('mousedown', handleOutside, true);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true);
+      document.removeEventListener('mousedown', handleOutside, true);
+    };
+  }, [isOpen]);
+
   return (
-    <div className="relative" onKeyDown={(event) => {
+    <div ref={containerRef} className="relative" onKeyDown={(event) => {
       if (event.key === 'Escape' && isOpen) {
         event.stopPropagation();
         setIsOpen(false);
@@ -102,8 +119,12 @@ export function NotificationBell({
                     <button
                       type="button"
                       onClick={() => {
-                        if (onOpenItem) onOpenItem(item);
-                        else if (!item.isRead) onMarkRead(item.id);
+                        if (onOpenItem) {
+                          setIsOpen(false);
+                          onOpenItem(item);
+                        } else if (!item.isRead) {
+                          onMarkRead(item.id);
+                        }
                       }}
                       aria-label={`${item.title} · ${item.isRead ? 'Đã đọc' : 'Chưa đọc'}`}
                       className={`w-full text-left px-4 py-3 border-b border-slate-50 last:border-b-0 hover:bg-slate-50 transition-colors ${

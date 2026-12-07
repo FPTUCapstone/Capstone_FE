@@ -125,6 +125,27 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }, [secondsRemaining]);
 
+  const resolveCheckoutRedirect = (checkoutUrl: string): { internalPath?: string; externalUrl?: string } => {
+    if (checkoutUrl.startsWith('/')) {
+      return { internalPath: checkoutUrl };
+    }
+    if (checkoutUrl.startsWith('http')) {
+      try {
+        const parsed = new URL(checkoutUrl);
+        if (
+          (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]') &&
+          parsed.pathname === '/checkout/mock'
+        ) {
+          return { internalPath: `${parsed.pathname}${parsed.search}` };
+        }
+      } catch {
+        // Fall through to external redirect when URL cannot be parsed.
+      }
+      return { externalUrl: checkoutUrl };
+    }
+    return { internalPath: checkoutUrl };
+  };
+
   const handleProceedPayment = async () => {
     if (!booking || isSubmitting) return;
     setIsSubmitting(true);
@@ -132,10 +153,11 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
 
     try {
       const res = await createOrReusePayment(booking.bookingId);
-      if (res.checkoutUrl.startsWith('http')) {
-        window.location.href = res.checkoutUrl;
-      } else {
-        router.push(res.checkoutUrl);
+      const target = resolveCheckoutRedirect(res.checkoutUrl);
+      if (target.externalUrl) {
+        window.location.href = target.externalUrl;
+      } else if (target.internalPath) {
+        router.push(target.internalPath);
       }
     } catch (err: unknown) {
       const message =

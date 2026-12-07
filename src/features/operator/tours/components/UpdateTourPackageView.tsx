@@ -23,12 +23,15 @@ import {
   getLegWarnings,
   getStopWarnings,
   TourDepositFields,
+  TourLegConnector,
   TourLegWarningBanner,
   TourReadinessPanel,
   TourTermsFields,
 } from './TourExtraFields';
 import { TourMediaManager } from './TourMediaManager';
 import { TourPreviewModal } from './TourPreviewModal';
+import { ScheduleEmergencyActionModal } from '../emergency/components/ScheduleEmergencyActionModal';
+import type { EmergencyTourActionResponse } from '../emergency/types';
 import { useTourCatalogues } from './useTourCatalogues';
 import { useTourItineraryWarnings } from './useTourItineraryWarnings';
 import { getCancellationPolicyDisplay } from '../utils/cancellationPolicyLabels';
@@ -49,6 +52,7 @@ import {
   type TourDepartureSchedule,
   type TourItineraryActivity,
   type TourItineraryDay,
+  type TourItineraryLeg,
   type TourLifecycleStatus,
   type TourMediaItem,
   type TourPackageDto,
@@ -56,6 +60,14 @@ import {
   type TourValidationErrors,
   type UpdateTourPackagePayload,
 } from '../types/tourLifecycle';
+import {
+  buildResolvedLegKey,
+  computeLegTiming,
+  findLegForStop,
+  getLegTravelMinutes,
+  reflowDayActivities,
+  suggestNextStartTime,
+} from '../utils/itineraryTiming';
 
 interface UpdateTourPackageViewProps {
   initialTour: TourPackageDto;
@@ -146,6 +158,7 @@ function draftStatusDescription(status: TourLifecycleStatus): string {
 
 function historicalScheduleStatusLabel(sch: TourDepartureSchedule, todayYmd: string): string {
   if (sch.isCompleted || sch.status === 'Completed') return 'Đã hoàn thành';
+  if (sch.status === 'EmergencyStopped') return 'Đã dừng khẩn cấp';
   if (sch.status === 'Cancelled') return 'Đã hủy';
   if (sch.departureDate === todayYmd) return 'Khởi hành hôm nay';
   if (sch.returnDate >= todayYmd) return 'Đang diễn ra';
@@ -231,6 +244,40 @@ export function UpdateTourPackageView({
   );
   const [addDepartureOpen, setAddDepartureOpen] = useState(Boolean(initialOpenAddDeparture && isApproved));
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [emergencySchedule, setEmergencySchedule] = useState<TourDepartureSchedule | null>(null);
+  const [autoShiftSubsequentStops, setAutoShiftSubsequentStops] = useState(true);
+  const hasUserEditedItineraryRef = useRef(false);
+  const autoAppliedLegKeysRef = useRef<Set<string>>(new Set());
+
+  const handleResolvedLegs = React.useCallback((resolvedLegs: TourItineraryLeg[]) => {
+    if (isReadOnly || !autoShiftSubsequentStops || !hasUserEditedItineraryRef.current) return;
+    const freshResolved = resolvedLegs.filter((leg) => {
+      const mins = getLegTravelMinutes(leg);
+      if (mins === null || mins <= 0) return false;
+      return !autoAppliedLegKeysRef.current.has(buildResolvedLegKey(leg));
+    });
+    if (freshResolved.length === 0) return;
+    for (const leg of freshResolved) {
+      autoAppliedLegKeysRef.current.add(buildResolvedLegKey(leg));
+    }
+    setItinerary((current) => {
+      let anyChanged = false;
+      const nextDays = current.map((day) => {
+        const dayLegs = resolvedLegs.filter((leg) => leg.dayNo === day.dayNo);
+        if (dayLegs.length === 0) return day;
+        const result = reflowDayActivities(day.activities, {
+          startIndex: 0,
+          dayNo: day.dayNo,
+          legs: dayLegs,
+          mode: 'pushOnly',
+        });
+        if (!result.changed) return day;
+        anyChanged = true;
+        return { ...day, activities: result.activities };
+      });
+      return anyChanged ? nextDays : current;
+    });
+  }, [isReadOnly, autoShiftSubsequentStops]);
 
   const itineraryWarnings = useTourItineraryWarnings({
     enabled: !isDemo && !isReadOnly,
@@ -240,6 +287,7 @@ export function UpdateTourPackageView({
     timeZoneId,
     firstDepartureStartAtUtc: getFirstScheduledDepartureStartAtUtc(schedules, timeZoneId),
     durationDays,
+    onResolvedLegs: handleResolvedLegs,
   });
 
   // Total confirmed bookings calculation
@@ -450,6 +498,7 @@ export function UpdateTourPackageView({
   // Handlers for Itinerary
   const handleAddActivity = (dayIndex: number) => {
     if (isReadOnly) return;
+    hasUserEditedItineraryRef.current = true;
     const updated = itinerary.map((day) => ({ ...day, activities: [...day.activities] }));
     if (!updated[dayIndex]) {
       updated.push({ dayNo: 1, title: 'Ngày 1: Khám phá điểm đến', activities: [] });
@@ -457,7 +506,7 @@ export function UpdateTourPackageView({
     }
     const newAct: TourItineraryActivity = {
       id: `new-activity-${++activitySequence.current}`,
-      time: '16:00',
+      time: suggestNextStartTime(updated[dayIndex].activities),
       poiName: isDemo ? 'Điểm tham quan mới' : '',
       stayDurationMinutes: 45,
       transport: isDemo ? 'Đi bộ' : '',
@@ -469,10 +518,43 @@ export function UpdateTourPackageView({
   };
 
   const updateActivityField = (dayIndex: number, actIndex: number, patch: Partial<TourItineraryActivity>) => {
+    hasUserEditedItineraryRef.current = true;
+    setItinerary((current) =>
+      current.map((day, dIdx) => {
+        if (dIdx !== dayIndex) return day;
+        const updated = day.activities.map((a, aIdx) => (aIdx === actIndex ? { ...a, ...patch } : a));
+        const shouldCascade =
+          autoShiftSubsequentStops && (patch.time !== undefined || patch.stayDurationMinutes !== undefined);
+        return {
+          ...day,
+          activities: shouldCascade
+            ? reflowDayActivities(updated, {
+                startIndex: actIndex,
+                dayNo: day.dayNo,
+                legs: itineraryWarnings.legs,
+                mode: 'sync',
+              }).activities
+            : updated,
+        };
+      }),
+    );
+  };
+
+  const resolveDayTiming = (dayIndex: number, fromActIndex = 0) => {
+    if (isReadOnly) return;
+    hasUserEditedItineraryRef.current = true;
     setItinerary((current) =>
       current.map((day, dIdx) =>
         dIdx === dayIndex
-          ? { ...day, activities: day.activities.map((a, aIdx) => (aIdx === actIndex ? { ...a, ...patch } : a)) }
+          ? {
+              ...day,
+              activities: reflowDayActivities(day.activities, {
+                startIndex: fromActIndex,
+                dayNo: day.dayNo,
+                legs: itineraryWarnings.legs,
+                mode: 'sync',
+              }).activities,
+            }
           : day,
       ),
     );
@@ -494,14 +576,24 @@ export function UpdateTourPackageView({
 
   const handleRemoveActivity = (dayIndex: number, actIndex: number) => {
     if (isReadOnly) return;
+    hasUserEditedItineraryRef.current = true;
     const updated = itinerary.map((day) => ({ ...day, activities: [...day.activities] }));
     if (!updated[dayIndex]?.activities[actIndex]) return;
     updated[dayIndex].activities.splice(actIndex, 1);
+    if (autoShiftSubsequentStops) {
+      updated[dayIndex].activities = reflowDayActivities(updated[dayIndex].activities, {
+        startIndex: Math.max(0, actIndex - 1),
+        dayNo: updated[dayIndex].dayNo,
+        legs: itineraryWarnings.legs,
+        mode: 'sync',
+      }).activities;
+    }
     setItinerary(updated);
   };
 
   const moveActivity = (fromDayIndex: number, fromIndex: number, toDayIndex: number, toIndex: number) => {
     if (isReadOnly || (fromDayIndex === toDayIndex && fromIndex === toIndex)) return;
+    hasUserEditedItineraryRef.current = true;
     const updated = itinerary.map((day) => ({ ...day, activities: [...day.activities] }));
     if (!updated[fromDayIndex]?.activities[fromIndex] || !updated[toDayIndex]) return;
     const [activity] = updated[fromDayIndex].activities.splice(fromIndex, 1);
@@ -509,6 +601,22 @@ export function UpdateTourPackageView({
       updated[toDayIndex].activities.push(activity);
     } else {
       updated[toDayIndex].activities.splice(toIndex, 0, activity);
+    }
+    if (autoShiftSubsequentStops) {
+      updated[toDayIndex].activities = reflowDayActivities(updated[toDayIndex].activities, {
+        startIndex: 0,
+        dayNo: updated[toDayIndex].dayNo,
+        legs: itineraryWarnings.legs,
+        mode: 'sync',
+      }).activities;
+      if (fromDayIndex !== toDayIndex) {
+        updated[fromDayIndex].activities = reflowDayActivities(updated[fromDayIndex].activities, {
+          startIndex: 0,
+          dayNo: updated[fromDayIndex].dayNo,
+          legs: itineraryWarnings.legs,
+          mode: 'sync',
+        }).activities;
+      }
     }
     setItinerary(updated);
   };
@@ -778,6 +886,15 @@ export function UpdateTourPackageView({
 
   const todayYmd = defaultFutureYmd(0);
   const tomorrowYmd = defaultFutureYmd(1);
+  const numericTourId = Number(tour.id);
+  const canCancelPersistedSchedule = (sch: TourDepartureSchedule) =>
+    isApproved &&
+    !isDemo &&
+    Number.isSafeInteger(numericTourId) &&
+    numericTourId > 0 &&
+    /^\d+$/.test(sch.id) &&
+    sch.status === 'Scheduled' &&
+    !sch.isCompleted;
   const upcomingSchedules = schedules.filter((s) => !s.isCompleted && s.status === 'Scheduled' && s.departureDate >= tomorrowYmd);
   const historicalSchedules = schedules.filter((s) => s.isCompleted || s.status !== 'Scheduled' || s.departureDate < tomorrowYmd);
 
@@ -1150,13 +1267,24 @@ export function UpdateTourPackageView({
 
           {/* Card 2: Itinerary Changes comparison table (Screen #42) */}
           <section id="tour-itinerary" tabIndex={-1} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-[#1C2928]">Lịch trình & Điểm dừng <span className="text-rose-500" aria-hidden="true">*</span></h3>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Xem và điều chỉnh các điểm dừng trong chương trình tour.
                 </p>
               </div>
+              {!isReadOnly && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+                  <input
+                    type="checkbox"
+                    checked={autoShiftSubsequentStops}
+                    onChange={(event) => setAutoShiftSubsequentStops(event.target.checked)}
+                    className="h-3.5 w-3.5 accent-[#174B4A]"
+                  />
+                  <span>Tự động khớp giờ điểm sau (gồm di chuyển)</span>
+                </label>
+              )}
             </div>
 
             {!isDemo && (
@@ -1176,7 +1304,10 @@ export function UpdateTourPackageView({
                     placeholderLabel="Chưa chọn phương tiện"
                     value={transportMode}
                     disabled={isReadOnly}
-                    onChange={setTransportMode}
+                    onChange={(nextMode) => {
+                      hasUserEditedItineraryRef.current = true;
+                      setTransportMode(nextMode);
+                    }}
                   />
                 </div>
               </div>
@@ -1188,7 +1319,17 @@ export function UpdateTourPackageView({
                   {errors.itinerary}
                 </div>
               )}
-              {itinerary.map((day, dIdx) => (
+              {itinerary.map((day, dIdx) => {
+                const dayNeedsSync = day.activities.some((act, idx) => {
+                  if (idx >= day.activities.length - 1) return false;
+                  const timing = computeLegTiming(
+                    act,
+                    day.activities[idx + 1],
+                    findLegForStop(itineraryWarnings.legs, day.dayNo, idx + 1),
+                  );
+                  return timing.overlapMinutes > 0 || timing.travelShortfallMinutes > 0 || timing.idleGapMinutes > 0;
+                });
+                return (
                 <div
                   key={day.dayNo}
                   onDragOver={(event) => event.preventDefault()}
@@ -1198,12 +1339,27 @@ export function UpdateTourPackageView({
                   }}
                   className="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
                 >
-                  <div className="flex items-center justify-between gap-3"><p className="text-sm font-bold text-slate-800">Ngày {day.dayNo}</p>{!isReadOnly && <button type="button" onClick={() => handleAddActivity(dIdx)} className="inline-flex items-center gap-1 text-xs font-bold text-[#174B4A] hover:underline"><span className="material-symbols-outlined text-[17px]" aria-hidden="true">add_circle</span>Thêm điểm dừng</button>}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm font-bold text-slate-800">Ngày {day.dayNo}</p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {!isReadOnly && dayNeedsSync && (
+                        <button
+                          type="button"
+                          onClick={() => resolveDayTiming(dIdx, 0)}
+                          className="rounded-lg border border-[#174B4A]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#174B4A] hover:bg-[#174B4A]/5 transition"
+                        >
+                          Khớp lại giờ ngày {day.dayNo}
+                        </button>
+                      )}
+                      {!isReadOnly && <button type="button" onClick={() => handleAddActivity(dIdx)} className="inline-flex items-center gap-1 text-xs font-bold text-[#174B4A] hover:underline"><span className="material-symbols-outlined text-[17px]" aria-hidden="true">add_circle</span>Thêm điểm dừng</button>}
+                    </div>
+                  </div>
                   <div className="mt-3 space-y-3">
                     {day.activities.map((act, aIdx) => {
                       const stopWarnings = getStopWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1);
                       const legWarnings = getLegWarnings(itineraryWarnings.warnings, day.dayNo, aIdx + 1);
                       const isLastInDay = aIdx === day.activities.length - 1;
+                      const outgoingLeg = !isLastInDay ? findLegForStop(itineraryWarnings.legs, day.dayNo, aIdx + 1) : undefined;
                       return (
                         <React.Fragment key={act.id}>
                           <div id={`stop-day-${day.dayNo}-seq-${aIdx + 1}`} tabIndex={-1} draggable={!isReadOnly} onDragStart={() => setDraggedActivity({ dayIndex: dIdx, activityIndex: aIdx })} onDragEnd={() => setDraggedActivity(null)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
@@ -1271,6 +1427,20 @@ export function UpdateTourPackageView({
                               </div>
                             )}
                           </div>
+                          {!isLastInDay && (
+                            <div className="pl-3 sm:pl-6">
+                              <TourLegConnector
+                                current={act}
+                                next={day.activities[aIdx + 1]}
+                                currentIndex={aIdx}
+                                leg={outgoingLeg}
+                                isChecking={itineraryWarnings.isChecking}
+                                isDemo={isDemo}
+                                readOnly={isReadOnly}
+                                onSyncFromHere={() => resolveDayTiming(dIdx, aIdx)}
+                              />
+                            </div>
+                          )}
                           {legWarnings.length > 0 && (
                             <div className="pl-3 sm:pl-6">
                               <TourLegWarningBanner
@@ -1284,7 +1454,8 @@ export function UpdateTourPackageView({
                     })}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
@@ -1355,6 +1526,16 @@ export function UpdateTourPackageView({
                           >
                             Xem khách
                           </Link>
+                        )}
+                        {canCancelPersistedSchedule(sch) && (
+                          <button
+                            type="button"
+                            onClick={() => setEmergencySchedule(sch)}
+                            aria-label={`Hủy chuyến khởi hành ${sch.departureDate}`}
+                            className="rounded-md border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-50 transition"
+                          >
+                            Hủy chuyến
+                          </button>
                         )}
                         {!isApproved && !isReadOnly && schedules.length > 1 && sch.reservedCapacity === 0 && (
                           <button
@@ -1449,7 +1630,7 @@ export function UpdateTourPackageView({
                     {historicalSchedules.map((sch) => {
                       const badgeLabel = historicalScheduleStatusLabel(sch, todayYmd);
                       const badgeClass =
-                        sch.status === 'Cancelled'
+                        sch.status === 'Cancelled' || sch.status === 'EmergencyStopped'
                           ? 'bg-rose-50 text-rose-700'
                           : !sch.isCompleted && sch.status === 'Scheduled' && sch.returnDate >= todayYmd
                             ? 'bg-teal-50 text-teal-800'
@@ -1464,13 +1645,25 @@ export function UpdateTourPackageView({
                           </div>
                           <div className="mt-1 flex items-center justify-between gap-2">
                             <p>Đã bán: {sch.reservedCapacity}/{sch.totalCapacity} chỗ</p>
-                            <Link
-                              href={buildBookingListUrl({ tourId: tour.id, scheduleId: sch.id, isDemo })}
-                              aria-label={`Xem khách đăng ký đợt ${sch.departureDate}`}
-                              className="font-bold text-[#174B4A] hover:underline"
-                            >
-                              Xem khách
-                            </Link>
+                            <div className="flex items-center gap-2">
+                              <Link
+                                href={buildBookingListUrl({ tourId: tour.id, scheduleId: sch.id, isDemo })}
+                                aria-label={`Xem khách đăng ký đợt ${sch.departureDate}`}
+                                className="font-bold text-[#174B4A] hover:underline"
+                              >
+                                Xem khách
+                              </Link>
+                              {canCancelPersistedSchedule(sch) && sch.returnDate >= todayYmd && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEmergencySchedule(sch)}
+                                  aria-label={`Hủy hoặc dừng chuyến ${sch.departureDate}`}
+                                  className="rounded border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-50 transition"
+                                >
+                                  Hủy / Dừng chuyến
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </li>
                       );
@@ -1728,6 +1921,31 @@ export function UpdateTourPackageView({
           mediaUrls: media.map((m) => m.url),
         }}
       />
+
+      {emergencySchedule && Number.isSafeInteger(numericTourId) && /^\d+$/.test(emergencySchedule.id) && (
+        <ScheduleEmergencyActionModal
+          tourId={numericTourId}
+          tourTitle={tour.title}
+          scheduleId={Number(emergencySchedule.id)}
+          departureDate={emergencySchedule.departureDate}
+          onClose={() => setEmergencySchedule(null)}
+          onCompleted={(result: EmergencyTourActionResponse) => {
+            const nextStatus: TourDepartureSchedule['status'] =
+              result.scheduleStatus === 'EmergencyStopped' ? 'EmergencyStopped' : 'Cancelled';
+            setSchedules((current) =>
+              current.map((item) =>
+                item.id === emergencySchedule.id ? { ...item, status: nextStatus } : item,
+              ),
+            );
+            setSuccessMessage(
+              result.action === 'CancelBeforeDeparture'
+                ? 'Đã hủy lịch khởi hành và chuyển các đơn đặt chỗ liên quan sang trạng thái Đã hủy.'
+                : 'Đã dừng khẩn cấp chuyến khởi hành đang diễn ra.',
+            );
+            void refreshTourFromServer();
+          }}
+        />
+      )}
 
       {validationToast && (
         <div role="alert" className="fixed bottom-24 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-rose-900 shadow-lg">

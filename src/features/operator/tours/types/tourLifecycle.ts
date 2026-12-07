@@ -52,7 +52,7 @@ export interface TourDepartureSchedule {
   totalCapacity: number;
   reservedCapacity: number; // sold slots (BR-61)
   meetingPoint?: string;
-  status: 'Scheduled' | 'Cancelled' | 'Completed';
+  status: 'Scheduled' | 'Cancelled' | 'EmergencyStopped' | 'Completed';
   /** Selling terms. Undefined = not edited (use the server's value or a default); null = cleared. */
   minimumCapacity?: number;
   adultPrice?: number;
@@ -96,6 +96,25 @@ export interface TourWarning {
   requiredTravelMinutes?: number;
   availableMinutes?: number;
   shortfallMinutes?: number;
+  durationSource?: TourWarningDurationSource | string;
+  reason?: TourWarningReason | string;
+}
+
+export type TourItineraryLegStatus = 'Resolved' | 'Unreachable' | 'Unverifiable';
+
+export interface TourItineraryLeg {
+  dayNo: number;
+  fromSequenceNo: number;
+  toSequenceNo: number;
+  fromPoiId: number;
+  toPoiId: number;
+  fromPoiName?: string;
+  toPoiName?: string;
+  transportMode?: TourTransportMode;
+  status: TourItineraryLegStatus;
+  travelMinutes?: number;
+  availableMinutes?: number;
+  idleMinutes?: number;
   durationSource?: TourWarningDurationSource | string;
   reason?: TourWarningReason | string;
 }
