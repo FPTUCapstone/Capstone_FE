@@ -18,6 +18,8 @@ import {
   isValidItineraryId,
   isValidItinerarySuggestionsDto,
   parseWeatherTipsResponse,
+  parsePreTripCheckResponse,
+  PreTripCheckDto,
   WeatherTipsDto,
   isStopInfeasibleReason,
   ItineraryStopInput,
@@ -750,7 +752,7 @@ export async function getItinerarySuggestions(
   const search =
     query.kind === 'Food'
       ? `kind=Food&afterItemId=${query.afterItemId}`
-      : `kind=Replace&replaceItemId=${query.replaceItemId}`;
+      : `kind=Replace&replaceItemId=${query.replaceItemId}${query.indoorOnly ? '&indoorOnly=true' : ''}`;
 
   const response = await requestJson(`${getApiBase()}/itineraries/${itineraryId}/suggestions?${search}`, {
     accessToken: options?.accessToken ?? AuthStorage.getContext()?.accessToken,
@@ -804,6 +806,30 @@ export async function getItineraryWeatherTips(
     return null;
   }
   return response.status === 200 ? parseWeatherTipsResponse(response.body) : null;
+}
+
+/**
+ * TM-234: weather and closure risks of the current version, computed by the backend on demand. Like the weather tips,
+ * every HTTP, network or contract problem is `null` (nothing is shown); only an aborted request rejects.
+ */
+export async function getItineraryPreTripCheck(
+  itineraryId: number,
+  options?: { accessToken?: string; signal?: AbortSignal },
+): Promise<PreTripCheckDto | null> {
+  if (!isValidItineraryId(itineraryId)) return null;
+
+  let response: Awaited<ReturnType<typeof requestJson>>;
+  try {
+    response = await requestJson(`${getApiBase()}/itineraries/${itineraryId}/pre-trip-check`, {
+      accessToken: options?.accessToken ?? AuthStorage.getContext()?.accessToken,
+      signal: options?.signal,
+      networkError: networkUnavailable,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    return null;
+  }
+  return response.status === 200 ? parsePreTripCheckResponse(response.body) : null;
 }
 
 export type ItineraryListSort = 'priority' | 'newest';

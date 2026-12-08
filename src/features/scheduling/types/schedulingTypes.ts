@@ -602,7 +602,8 @@ export type SuggestionKind = 'Food' | 'Replace';
 
 export type SuggestionQuery =
   | { kind: 'Food'; afterItemId: number }
-  | { kind: 'Replace'; replaceItemId: number };
+  /** `indoorOnly` (TM-234): reviewed indoor attractions of any category, the bad-weather alternative. */
+  | { kind: 'Replace'; replaceItemId: number; indoorOnly?: boolean };
 
 export interface ItinerarySuggestionDto {
   poiId: number;
@@ -755,5 +756,84 @@ export function parseWeatherTipsResponse(body: unknown): WeatherTipsDto | null {
       maxUvIndex: summary.maxUvIndex,
     },
     tips: tips.tips.map((tip) => ({ code: tip.code, severity: tip.severity, text: tip.text })),
+  };
+}
+
+// ---------- TM-234 pre-trip readiness check (Capstone_BE specs/TM-234-spec.md §7.1) ----------
+
+export interface PreTripRiskDto {
+  /** `pre_trip.storm`, `pre_trip.poi_inactive` or `pre_trip.poi_closed`. */
+  code: string;
+  severity: 'Warning';
+  text: string;
+}
+
+export interface PreTripStopRiskDto {
+  itineraryItemId: number;
+  poiId: number;
+  name: string;
+  risks: PreTripRiskDto[];
+}
+
+export interface PreTripCheckDto {
+  itineraryId: number;
+  /** Local date of the first stop, `yyyy-MM-dd`; null when nothing was checked (finished, not Active, booked tour). */
+  date: string | null;
+  timeZoneId: string;
+  checkedAtUtc: string;
+  /** False when the forecast could not be used: only closures were checked. */
+  weatherAvailable: boolean;
+  /** Only the stops with at least one risk. */
+  stops: PreTripStopRiskDto[];
+  tips: WeatherTipDto[];
+}
+
+export const PRE_TRIP_STORM_CODE = 'pre_trip.storm';
+
+function isPreTripRisk(value: unknown): value is PreTripRiskDto {
+  return isRecord(value) && isString(value.code) && value.severity === 'Warning' && isString(value.text);
+}
+
+function isPreTripStop(value: unknown): value is PreTripStopRiskDto {
+  return (
+    isRecord(value) &&
+    isNumber(value.itineraryItemId) &&
+    isNumber(value.poiId) &&
+    isString(value.name) &&
+    Array.isArray(value.risks) &&
+    value.risks.every(isPreTripRisk)
+  );
+}
+
+/** Reads GET /itineraries/{id}/pre-trip-check; anything off-contract gives `null`, which shows nothing. */
+export function parsePreTripCheckResponse(body: unknown): PreTripCheckDto | null {
+  if (
+    !isRecord(body) ||
+    !isNumber(body.itineraryId) ||
+    !(body.date === null || (isString(body.date) && /^\d{4}-\d{2}-\d{2}$/.test(body.date))) ||
+    !isString(body.timeZoneId) ||
+    !isString(body.checkedAtUtc) ||
+    !isBoolean(body.weatherAvailable) ||
+    !Array.isArray(body.stops) ||
+    !body.stops.every(isPreTripStop) ||
+    !Array.isArray(body.tips) ||
+    !body.tips.every(isWeatherTip)
+  ) {
+    return null;
+  }
+
+  return {
+    itineraryId: body.itineraryId,
+    date: body.date,
+    timeZoneId: body.timeZoneId,
+    checkedAtUtc: body.checkedAtUtc,
+    weatherAvailable: body.weatherAvailable,
+    stops: body.stops.map((stop) => ({
+      itineraryItemId: stop.itineraryItemId,
+      poiId: stop.poiId,
+      name: stop.name,
+      risks: stop.risks.map((risk) => ({ code: risk.code, severity: risk.severity, text: risk.text })),
+    })),
+    tips: body.tips.map((tip) => ({ code: tip.code, severity: tip.severity, text: tip.text })),
   };
 }
