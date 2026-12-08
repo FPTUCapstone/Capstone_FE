@@ -717,8 +717,16 @@ export function ServiceBookingRequestsView() {
             <span className="material-symbols-outlined mx-auto mb-2.5 block text-[38px] text-[#8E9E9B]">
               inbox
             </span>
-            <h3 className="mb-1 text-sm font-bold text-[#1C2928]">{res.w103.emptyTitle}</h3>
-            <p className="mx-auto max-w-sm text-[#5B6E69]">{res.w103.emptySubtitle}</p>
+            <h3 className="mb-1 text-sm font-bold text-[#1C2928]">
+              {hasActiveFilters ? res.w103.emptyTitle : res.w103.noRequestsTitle}
+            </h3>
+            <p className="mx-auto max-w-sm text-[#5B6E69]">
+              {hasActiveFilters
+                ? res.w103.emptySubtitle
+                : isHotelProvider
+                ? res.w103.noRequestsStaySubtitle
+                : res.w103.noRequestsServiceSubtitle}
+            </p>
             {hasActiveFilters ? (
               <button
                 type="button"

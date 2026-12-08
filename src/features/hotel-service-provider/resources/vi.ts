@@ -168,6 +168,9 @@ export const hotelProviderVi = {
     },
     emptyTitle: 'Không tìm thấy yêu cầu đặt dịch vụ nào',
     emptySubtitle: 'Không có yêu cầu đặt dịch vụ nào phù hợp với điều kiện tìm kiếm hoặc bộ lọc hiện tại.',
+    noRequestsTitle: 'Chưa có yêu cầu đặt dịch vụ nào',
+    noRequestsServiceSubtitle: 'Yêu cầu của khách sẽ hiện ở đây khi dịch vụ của bạn đang hoạt động và đã mở lịch trống.',
+    noRequestsStaySubtitle: 'Yêu cầu của khách sẽ hiện ở đây khi thông tin lưu trú của bạn đang mở nhận yêu cầu.',
     totalRequestsCount: (count: number) => `${count} yêu cầu trên hệ thống`,
   },
 
