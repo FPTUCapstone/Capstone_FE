@@ -29,6 +29,19 @@ async function readError(response: Response, fallback: string): Promise<ApiError
   );
 }
 
+/** Number of Tour Operator applications awaiting a Staff decision (UC-49/50). */
+export async function fetchPendingOperatorApplicationCount(signal?: AbortSignal): Promise<number> {
+  const query = new URLSearchParams({ page: '1', status: 'Pending' });
+  const response = await fetch(`/api/admin/tour-operator-applications?${query}`, { cache: 'no-store', signal });
+  if (!response.ok) throw await readError(response, 'Pending applications could not be loaded.');
+  const body: unknown = await response.json().catch(() => null);
+  const totalCount = body && typeof body === 'object' ? (body as { totalCount?: unknown }).totalCount : undefined;
+  if (typeof totalCount !== 'number' || !Number.isInteger(totalCount) || totalCount < 0) {
+    throw new ApiError(response.status, UNCONFIRMED_RESPONSE, 'Pending applications could not be confirmed.');
+  }
+  return totalCount;
+}
+
 /**
  * Reads a decision result and accepts it only when the Backend confirms the expected
  * application status. Anything else is reported as unconfirmed, never as success.
