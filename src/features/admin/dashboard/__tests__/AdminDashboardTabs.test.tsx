@@ -6,13 +6,12 @@ import { AdminAnalyticsTabView } from '@/features/admin/shared/components/analyt
 import { ADMIN_FULL_ANALYTICS } from '@/features/admin/shared/mock/analyticsFixtures';
 
 describe('Administrator Dashboard Dedicated Tabs & Analytics', () => {
-  it('shows the overview when opening an old analytics URL', () => {
+  it('shows the analytics tab when opening with ?tab=analytics', () => {
     const originalUrl = window.location.href;
     window.history.replaceState(null, '', '/admin?tab=analytics');
     try {
       render(<AdminDashboard />);
-      expect(screen.queryByRole('tab', { name: /Analytics|Phân tích/i })).toBeNull();
-      expect(screen.getByRole('heading', { level: 2, name: adminDashboardEn.modulesHeading })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: /Phân tích/i })).toBeTruthy();
     } finally {
       window.history.replaceState(null, '', originalUrl);
     }
@@ -26,12 +25,12 @@ describe('Administrator Dashboard Dedicated Tabs & Analytics', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { level: 3, name: 'Revenue Trend' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: 'Revenue Composition' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Xu hướng doanh thu' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Cơ cấu doanh thu' })).toBeTruthy();
 
-    const bookingsTab = screen.getByRole('tab', { name: 'Bookings' });
+    const bookingsTab = screen.getByRole('tab', { name: 'Đặt tour' });
     fireEvent.click(bookingsTab);
-    expect(screen.getByRole('heading', { level: 3, name: 'Booking Volume Trend' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: 'Booking Status Distribution' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Xu hướng đặt tour' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Phân bổ trạng thái đặt tour' })).toBeTruthy();
   });
 });

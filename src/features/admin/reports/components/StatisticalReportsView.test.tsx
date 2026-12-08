@@ -46,14 +46,14 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
   describe('1. Trusted Server Authorization & Report copy resources', () => {
     it('locks to PRODUCTION workspace mode when NEXT_PUBLIC_ENABLE_DEMO_FIXTURES is false even if initialMode is DEMO', () => {
       process.env.NEXT_PUBLIC_ENABLE_DEMO_FIXTURES = 'false';
-      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" />);
+      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" defaultTab="detailed" />);
 
       expect(screen.queryByText(statisticalReportsEn.modeBanner.demoModeHeading)).toBeNull();
       expect(screen.queryByText(statisticalReportsEn.results.demoWatermarkBadge)).toBeNull();
     });
 
     it('denies access when actorRole is omitted even if client sessionStorage contains an Administrator role (fail-closed server boundary)', () => {
-      render(<StatisticalReportsView />);
+      render(<StatisticalReportsView defaultTab="detailed" />);
 
       expect(
         screen.getByRole('heading', { level: 1, name: statisticalReportsEn.accessDenied.title }),
@@ -65,7 +65,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
     });
 
     it('denies access when actorRole is PENDING_AUTH_SESSION_VERIFICATION (forged or unverified Admin token) and renders verification notice', () => {
-      render(<StatisticalReportsView actorRole="PENDING_AUTH_SESSION_VERIFICATION" />);
+      render(<StatisticalReportsView actorRole="PENDING_AUTH_SESSION_VERIFICATION" defaultTab="detailed" />);
 
       expect(
         screen.getByRole('heading', { level: 1, name: statisticalReportsEn.accessDenied.title }),
@@ -81,7 +81,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
     it.each(['Traveler', 'TourOperator', 'Staff', 'Unknown', ''])(
       'denies access when actorRole is %s and displays semantic permission denied state',
       (unauthorizedRole) => {
-        render(<StatisticalReportsView actorRole={unauthorizedRole} />);
+        render(<StatisticalReportsView actorRole={unauthorizedRole} defaultTab="detailed" />);
 
         expect(
           screen.getByRole('heading', { level: 1, name: statisticalReportsEn.accessDenied.title }),
@@ -165,7 +165,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
 
   describe('2. Production Truthfulness Default, Filter Truthfulness & Environment Lockdown', () => {
     it('defaults normal rendering (<StatisticalReportsView actorRole="Administrator" />) to the production API workspace with zero fixture data', () => {
-      render(<StatisticalReportsView actorRole="Administrator" />);
+      render(<StatisticalReportsView actorRole="Administrator" defaultTab="detailed" />);
 
       expect(screen.queryByText(statisticalReportsEn.modeBanner.demoModeHeading)).toBeNull();
 
@@ -221,7 +221,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
     it('forces PRODUCTION mode and blocks fixture filters and fixture report data when NODE_ENV is production even if initialMode="DEMO" is passed', () => {
       vi.stubEnv('NODE_ENV', 'production');
 
-      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" />);
+      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" defaultTab="detailed" />);
 
       expect(screen.queryByText(statisticalReportsEn.modeBanner.demoModeHeading)).toBeNull();
       expect(screen.queryByText(statisticalReportsEn.results.demoWatermarkBadge)).toBeNull();
@@ -290,7 +290,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
     });
 
     it('supports Closed Month, Closed Quarter, and Closed Year and rejects open periods in Demo mode', () => {
-      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" />);
+      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" defaultTab="detailed" />);
 
       // Switch to Closed Quarter -> generates Q3 2026
       fireEvent.click(
@@ -327,7 +327,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
     });
 
     it('keeps the previously generated report intact when draft criteria are modified until Generate Report is pressed, and reverts draft on Cancel', () => {
-      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" />);
+      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" defaultTab="detailed" />);
 
       // Initially displays Platform Revenue for 2026-09 (1,420,000,000 VND)
       expect(screen.getByRole('heading', { level: 3, name: 'Platform Revenue' })).toBeTruthy();
@@ -378,7 +378,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
         .spyOn(HTMLAnchorElement.prototype, 'click')
         .mockImplementation(() => {});
 
-      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" />);
+      render(<StatisticalReportsView actorRole="Administrator" initialMode="DEMO" defaultTab="detailed" />);
 
       // 1. CSV (.csv) triggers a real browser download and shows exportSuccessTitle
       fireEvent.click(screen.getByLabelText(statisticalReportsEn.exportPanel.formats.CSV));
@@ -516,7 +516,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
         });
       }));
 
-      render(<StatisticalReportsView actorRole="Administrator" />);
+      render(<StatisticalReportsView actorRole="Administrator" defaultTab="detailed" />);
 
       const operatorSelect = await waitFor(() => {
         const select = screen.getByLabelText(statisticalReportsEn.criteriaForm.operatorFilterLabel) as HTMLSelectElement;
@@ -546,7 +546,7 @@ describe('Screen #32 StatisticalReportsView (UC-63 Export Statistical Reports)',
         return Promise.resolve({ ok: false, json: () => Promise.resolve({ title: 'unavailable' }) });
       }));
 
-      render(<StatisticalReportsView actorRole="Administrator" />);
+      render(<StatisticalReportsView actorRole="Administrator" defaultTab="detailed" />);
 
       expect(
         await screen.findByText(statisticalReportsEn.filters.loadErrorMessage),

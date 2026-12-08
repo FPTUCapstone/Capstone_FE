@@ -74,10 +74,11 @@ const EXPORT_FORMAT_KEYS: readonly ExportFormat[] = ['CSV', 'EXCEL'];
 
 export function StatisticalReportsView({
   actorRole,
-}: StatisticalReportsViewProps) {
+  defaultTab = 'trends',
+}: StatisticalReportsViewProps & { defaultTab?: ReportTab }) {
   const copy = statisticalReportsEn;
   const effectiveRole = actorRole ?? null;
-  const [activeTab, setActiveTab] = useState<ReportTab>('trends');
+  const [activeTab, setActiveTab] = useState<ReportTab>(defaultTab);
 
   const [draftCriteria, setDraftCriteria] =
     useState<StatisticalReportCriteria>(DEFAULT_DRAFT_CRITERIA);
