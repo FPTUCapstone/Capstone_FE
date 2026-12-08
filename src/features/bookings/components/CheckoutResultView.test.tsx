@@ -265,7 +265,7 @@ describe('CheckoutResultView ticket guide (TM-233)', () => {
     expect(guide.textContent).toContain('trong App TripMate khi đăng nhập cùng tài khoản');
     expect(guide.textContent).toContain('đưa mã QR cho Tour Operator quét để check-in');
     const trips = screen.getByRole('link', { name: 'Chuyến đi của tôi' });
-    expect(trips.getAttribute('href')).toBe('/account/trips');
+    expect(trips.getAttribute('href')).toBe('/account/trips?tab=upcoming');
     const app = screen.getByRole('link', { name: 'Tải App TripMate' });
     expect(app.getAttribute('href')).toBe(ANDROID_URL);
     // Existing actions stay in place.

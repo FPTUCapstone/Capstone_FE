@@ -25,6 +25,22 @@ interface OpenDetail {
   focus?: TripDetailFocus;
 }
 
+/** TM-239: `?tab=upcoming|completed|cancelled` opens that tab; anything else keeps the default. */
+const TAB_PARAMS: Record<string, TripTab> = {
+  upcoming: 'Upcoming',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+
+function initialTab(param: string | null): TripTab {
+  return (param && Object.hasOwn(TAB_PARAMS, param) ? TAB_PARAMS[param] : undefined) ?? 'Completed';
+}
+
+const PRIMARY_ACTION =
+  'rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#103B39]';
+const SECONDARY_ACTION =
+  'rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-semibold text-[#1C2928] transition hover:bg-[#F7F5EF]';
+
 const TAB_BUTTON =
   'flex-1 rounded-xl py-2.5 text-center text-xs font-semibold transition-colors sm:text-sm';
 
@@ -34,7 +50,7 @@ export function TripHistoryView() {
   // The page may ask for demo data; the client and this banner both honour it only where it is allowed.
   const showDemoBanner = isDemo && isTripDemoAllowedInCurrentEnv();
 
-  const [activeTab, setActiveTab] = useState<TripTab>('Completed');
+  const [activeTab, setActiveTab] = useState<TripTab>(() => initialTab(searchParams.get('tab')));
   const [tripType, setTripType] = useState<TripTypeFilter>('All');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -105,6 +121,17 @@ export function TripHistoryView() {
     setToDate(to);
     setPage(1);
   };
+
+  const handleClearFilters = () => {
+    startLoading();
+    setData(null);
+    setTripType('All');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
+  };
+
+  const hasFilters = tripType !== 'All' || fromDate !== '' || toDate !== '';
 
   const handlePageChange = (next: number) => {
     startLoading();
@@ -209,22 +236,47 @@ export function TripHistoryView() {
           role="status"
           className="rounded-2xl border border-[#DCE2DD] bg-white p-8 text-center sm:p-12"
         >
-          <h3 className="text-base font-bold text-[#1C2928]">{tripReviewEn.tripHistory.empty.title}</h3>
-          <p className="mt-1 text-xs text-[#5B6E69]">{tripReviewEn.tripHistory.empty.description}</p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            <Link
-              href={ROUTES.plan}
-              className="rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#103B39]"
-            >
-              {tripReviewEn.actions.planSmartItinerary}
-            </Link>
-            <Link
-              href={ROUTES.tours}
-              className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-semibold text-[#1C2928] transition hover:bg-[#F7F5EF]"
-            >
-              {tripReviewEn.actions.exploreLocalTours}
-            </Link>
-          </div>
+          {hasFilters ? (
+            <>
+              <h3 className="text-base font-bold text-[#1C2928]">{tripReviewEn.tripHistory.empty.filteredTitle}</h3>
+              <p className="mt-1 text-xs text-[#5B6E69]">{tripReviewEn.tripHistory.empty.filteredDescription}</p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button type="button" onClick={handleClearFilters} className={`${PRIMARY_ACTION} cursor-pointer`}>
+                  {tripReviewEn.tripHistory.empty.clearFilters}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 className="text-base font-bold text-[#1C2928]">
+                {tripReviewEn.tripHistory.empty.tabs[activeTab].title}
+              </h3>
+              <p className="mt-1 text-xs text-[#5B6E69]">
+                {tripReviewEn.tripHistory.empty.tabs[activeTab].description}
+              </p>
+              {activeTab === 'Upcoming' && (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <Link href={ROUTES.plan} className={PRIMARY_ACTION}>
+                    {tripReviewEn.actions.planSmartItinerary}
+                  </Link>
+                  <Link href={ROUTES.tours} className={SECONDARY_ACTION}>
+                    {tripReviewEn.actions.exploreLocalTours}
+                  </Link>
+                </div>
+              )}
+              {activeTab === 'Completed' && (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleTabChange('Upcoming')}
+                    className={`${PRIMARY_ACTION} cursor-pointer`}
+                  >
+                    {tripReviewEn.tripHistory.empty.viewUpcoming}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-3">

@@ -56,7 +56,7 @@ function TicketUsageGuide({ androidDownloadUrl }: { androidDownloadUrl?: string 
         <li>
           Tìm lại vé bất cứ lúc nào trong{' '}
           <Link
-            href={ROUTES.account.trips}
+            href={`${ROUTES.account.trips}?tab=upcoming`}
             className="font-bold text-[#103B39] underline decoration-[#103B39]/40 underline-offset-2 focus-visible:outline-2 focus-visible:outline-[#103B39]"
           >
             Chuyến đi của tôi
