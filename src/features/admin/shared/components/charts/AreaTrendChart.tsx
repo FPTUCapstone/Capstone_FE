@@ -41,16 +41,26 @@ export function AreaTrendChart({
 
   const values = data.map((d) => d.primaryValue);
   const maxPrimary = Math.max(...values, 1);
-  const maxVal = Math.ceil(maxPrimary * 1.15); // Add 15% top padding
+
+  const niceStep = (() => {
+    const rough = maxPrimary / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const norm = rough / mag;
+    if (norm <= 1) return mag;
+    if (norm <= 2) return 2 * mag;
+    if (norm <= 5) return 5 * mag;
+    return 10 * mag;
+  })();
+  const gridCount = Math.max(2, Math.ceil(maxPrimary / niceStep));
+  const maxVal = niceStep * gridCount;
 
   const svgWidth = 600;
   const svgHeight = height;
-  const paddingX = 40;
+  const paddingX = 55;
   const paddingY = 30;
   const innerWidth = svgWidth - paddingX * 2;
   const innerHeight = svgHeight - paddingY * 2;
 
-  // Calculate coordinates
   const points = data.map((d, index) => {
     const x = paddingX + (index / (data.length - 1 || 1)) * innerWidth;
     const y = paddingY + innerHeight - (d.primaryValue / maxVal) * innerHeight;
@@ -60,7 +70,6 @@ export function AreaTrendChart({
     return { x, y, y2, ...d };
   });
 
-  // Construct Area SVG Path
   const primaryPathD = points.reduce((acc, pt, idx) => {
     return idx === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
   }, '');
@@ -72,12 +81,9 @@ export function AreaTrendChart({
     return idx === 0 ? `M ${pt.x} ${pt.y2}` : `${acc} L ${pt.x} ${pt.y2}`;
   }, '');
 
-  // Grid lines
-  const gridSteps = 3;
-  const gridLines = Array.from({ length: gridSteps + 1 }, (_, i) => {
-    const ratio = i / gridSteps;
-    const value = Math.round(maxVal * (1 - ratio));
-    const y = paddingY + ratio * innerHeight;
+  const gridLines = Array.from({ length: gridCount + 1 }, (_, i) => {
+    const value = niceStep * (gridCount - i);
+    const y = paddingY + (i / gridCount) * innerHeight;
     return { y, value };
   });
 
@@ -132,7 +138,7 @@ export function AreaTrendChart({
                 textAnchor="end"
                 className="fill-[#5B6E69] text-[10px] font-mono font-medium"
               >
-                {gl.value >= 1000 ? `${(gl.value / 1000).toFixed(0)}k` : gl.value}
+                {valueFormatter ? valueFormatter(gl.value) : gl.value >= 1000 ? `${(gl.value / 1000).toFixed(0)}k` : gl.value}
               </text>
             </g>
           ))}
@@ -191,6 +197,16 @@ export function AreaTrendChart({
                     opacity="0.6"
                   />
                 ) : null}
+
+                {/* Value label above point */}
+                <text
+                  x={pt.x}
+                  y={pt.y - 10}
+                  textAnchor="middle"
+                  className="fill-[#1C2928] text-[9px] font-semibold"
+                >
+                  {formatVal(pt.primaryValue)}
+                </text>
 
                 {/* Primary point dot */}
                 <circle

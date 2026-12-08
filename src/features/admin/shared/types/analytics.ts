@@ -5,7 +5,8 @@ export type AnalyticsStatus =
   | 'NO_DATA'
   | 'LOADING'
   | 'ERROR'
-  | 'AUTHORIZATION_BLOCKED';
+  | 'AUTHORIZATION_BLOCKED'
+  | 'READY';
 
 export interface TimeSeriesPoint {
   date: string;

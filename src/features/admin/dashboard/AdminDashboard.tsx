@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
 import type { AdminDashboardSummary } from './types';
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { adminDashboardEn, type AdminDashboardModule, type AdminModuleStatus } from './resources/en';
+import { DashboardMainTabs, type DashboardTab } from '@/features/admin/shared/components/tabs/DashboardMainTabs';
+import { AdminAnalyticsTabView } from '@/features/admin/shared/components/analytics/AdminAnalyticsTabView';
+import type { AnalyticsStatus, FullAdminAnalyticsDataset } from '@/features/admin/shared/types/analytics';
 
 const statusTone: Record<AdminModuleStatus, string> = {
   available: 'border-[#BCE0CD] bg-[#E7F2EC] text-[#1B5E3C]',
@@ -100,6 +104,46 @@ function PlatformSummary({ summary }: { summary: AdminDashboardSummary | null })
 }
 
 export function AdminDashboard({ summary }: { summary?: AdminDashboardSummary | null }) {
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('tab') === 'analytics' ? 'analytics' : 'overview';
+    }
+    return 'overview';
+  });
+
+  const [analyticsStatus, setAnalyticsStatus] = useState<AnalyticsStatus>('DATA_SOURCE_NOT_CONNECTED');
+  const [analyticsData, setAnalyticsData] = useState<FullAdminAnalyticsDataset | undefined>();
+  const [analyticsFetched, setAnalyticsFetched] = useState(false);
+
+  const fetchAnalytics = useCallback(async () => {
+    if (analyticsFetched) return;
+    setAnalyticsStatus('LOADING');
+    try {
+      const res = await fetch('/api/admin/analytics');
+      if (res.status === 401 || res.status === 403) {
+        setAnalyticsStatus('AUTHORIZATION_BLOCKED');
+        return;
+      }
+      if (!res.ok) {
+        setAnalyticsStatus('ERROR');
+        return;
+      }
+      const json = await res.json();
+      setAnalyticsData(json as FullAdminAnalyticsDataset);
+      setAnalyticsStatus('READY');
+      setAnalyticsFetched(true);
+    } catch {
+      setAnalyticsStatus('ERROR');
+    }
+  }, [analyticsFetched]);
+
+  useEffect(() => {
+    if (activeTab === 'analytics') {
+      fetchAnalytics();
+    }
+  }, [activeTab, fetchAnalytics]);
+
   return (
     <div className="pb-24 text-[#1C2928] md:pb-12">
       <main className="mx-auto max-w-7xl">
@@ -110,18 +154,34 @@ export function AdminDashboard({ summary }: { summary?: AdminDashboardSummary | 
           description={adminDashboardEn.subtitle}
         />
 
-        {summary !== undefined && <PlatformSummary summary={summary} />}
+        <DashboardMainTabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          overviewLabel="Tổng quan"
+          analyticsLabel="Phân tích"
+          badgeLabel="Mới"
+        />
 
-        <section aria-labelledby="admin-modules-title">
-          <h2 id="admin-modules-title" className="mb-4 text-base font-bold text-[#1C2928]">
-            {adminDashboardEn.modulesHeading}
-          </h2>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
-            {adminDashboardEn.modules.map((module) => (
-              <ModuleCard key={module.id} module={module} />
-            ))}
-          </ul>
-        </section>
+        {activeTab === 'overview' && (
+          <>
+            {summary !== undefined && <PlatformSummary summary={summary} />}
+
+            <section aria-labelledby="admin-modules-title">
+              <h2 id="admin-modules-title" className="mb-4 text-base font-bold text-[#1C2928]">
+                {adminDashboardEn.modulesHeading}
+              </h2>
+              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
+                {adminDashboardEn.modules.map((module) => (
+                  <ModuleCard key={module.id} module={module} />
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
+
+        {activeTab === 'analytics' && (
+          <AdminAnalyticsTabView status={analyticsStatus} dataset={analyticsData} />
+        )}
       </main>
     </div>
   );
