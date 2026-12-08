@@ -7,6 +7,7 @@ import { applyActionCode, checkActionCode } from 'firebase/auth';
 import { getFirebaseAuth } from '@/lib/firebase';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { ROUTES } from '@/lib/routes';
+import { withReturnUrl } from '@/features/auth/routing/returnUrl';
 import { webVerifyEmail } from '@/lib/authApi';
 import { mapFirebaseAuthError } from '@/lib/authErrorMapper';
 
@@ -14,9 +15,11 @@ interface VerifyEmailHandlerProps {
   mode?: string;
   oobCode?: string;
   flow?: string;
+  /** TM-245: safe in-app page to return to after signing in. */
+  returnUrl?: string;
 }
 
-export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
+export function VerifyEmailHandler({ mode, oobCode, returnUrl }: VerifyEmailHandlerProps) {
   const isInitialValid = mode === 'verifyEmail' && Boolean(oobCode);
   const [status, setStatus] = useState<'verifying' | 'success' | 'incomplete' | 'error'>(
     isInitialValid ? 'verifying' : 'error'
@@ -127,7 +130,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
         </p>
 
         <Link
-          href={ROUTES.signIn}
+          href={withReturnUrl(ROUTES.signIn, returnUrl)}
           className="w-full h-12 bg-brand-teal hover:bg-brand-brightTeal active:scale-[0.98] text-white font-semibold text-base rounded-xl shadow-btn transition-all duration-200 flex items-center justify-center gap-2 group"
         >
           <span>Đến trang đăng nhập</span>
@@ -155,7 +158,7 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
         </div>
 
         <Link
-          href={ROUTES.signIn}
+          href={withReturnUrl(ROUTES.signIn, returnUrl)}
           className="w-full h-12 bg-brand-teal hover:bg-brand-brightTeal active:scale-[0.98] text-white font-semibold text-base rounded-xl shadow-btn transition-all duration-200 flex items-center justify-center gap-2 group"
         >
           <span>Đến trang đăng nhập</span>
@@ -185,14 +188,14 @@ export function VerifyEmailHandler({ mode, oobCode }: VerifyEmailHandlerProps) {
 
       <div className="space-y-3">
         <Link
-          href={ROUTES.signIn}
+          href={withReturnUrl(ROUTES.signIn, returnUrl)}
           className="w-full h-12 bg-brand-teal hover:bg-brand-brightTeal active:scale-[0.98] text-white font-semibold text-base rounded-xl shadow-btn transition-all duration-200 flex items-center justify-center gap-2 group"
         >
           <span>Quay lại đăng nhập</span>
           <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
         </Link>
         <Link
-          href={ROUTES.register}
+          href={withReturnUrl(ROUTES.register, returnUrl)}
           className="w-full h-12 bg-white hover:bg-slate-50 active:scale-[0.98] border border-[#DCE2DD] rounded-xl text-[#1E293B] font-medium text-sm flex items-center justify-center gap-2 transition-all duration-200 shadow-sm"
         >
           Quay lại đăng ký

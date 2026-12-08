@@ -2,7 +2,7 @@ import BrandLogo from '@/components/registration/BrandLogo';
 import HeroPanel from '@/components/registration/HeroPanel';
 import { TravelerRegistrationForm } from './TravelerRegistrationForm';
 
-export function TravelerRegistrationPage() {
+export function TravelerRegistrationPage({ returnUrl }: { returnUrl?: string } = {}) {
   return (
     <div className="min-h-screen grid lg:grid-cols-[1.1fr_1fr] xl:grid-cols-[1.2fr_1fr] lg:items-start">
       <HeroPanel />
@@ -18,7 +18,7 @@ export function TravelerRegistrationPage() {
         </div>
 
         <div className="w-full max-w-[480px] pt-16 sm:pt-20 lg:pt-0">
-          <TravelerRegistrationForm />
+          <TravelerRegistrationForm returnUrl={returnUrl} />
 
           <p className="mt-6 text-center text-[11px] text-slate-400 leading-relaxed">
             Bằng việc đăng ký, bạn đã đồng ý với các điều khoản của TripMate.

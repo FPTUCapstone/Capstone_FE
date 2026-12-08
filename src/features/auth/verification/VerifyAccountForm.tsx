@@ -9,15 +9,16 @@ import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { isTooManyRequestsError, mapFirebaseAuthError } from '@/lib/authErrorMapper';
 import { useVerificationEmailCooldown } from '@/lib/useVerificationEmailCooldown';
 import { ROUTES } from '@/lib/routes';
+import { withReturnUrl } from '@/features/auth/routing/returnUrl';
 
 type Feedback = {
   tone: 'info' | 'error' | 'success' | 'warning';
   message: string;
 };
 
-type VerifyAccountFormProps = { deliveryFailed?: boolean; email?: string; flow?: string };
+type VerifyAccountFormProps = { deliveryFailed?: boolean; email?: string; flow?: string; returnUrl?: string };
 
-export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: VerifyAccountFormProps) {
+export function VerifyAccountForm({ deliveryFailed = false, email = '', flow, returnUrl }: VerifyAccountFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(
     deliveryFailed
       ? {
@@ -59,7 +60,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
       }
 
       const actionCodeSettings = {
-        url: `${window.location.origin}/verify-email${flow === 'operator' ? '?flow=operator' : ''}`,
+        url: `${window.location.origin}${withReturnUrl(`/verify-email${flow === 'operator' ? '?flow=operator' : ''}`, returnUrl)}`,
         handleCodeInApp: true,
       };
 
@@ -157,7 +158,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow }: 
         </button>
 
         <Link
-          href={ROUTES.signIn}
+          href={withReturnUrl(ROUTES.signIn, returnUrl)}
           className="w-full h-12 bg-white hover:bg-slate-50 active:scale-[0.98] border border-[#DCE2DD] rounded-xl text-[#1E293B] font-medium text-sm flex items-center justify-center gap-2 transition-all duration-200 shadow-sm"
         >
           <span>Đến trang đăng nhập</span>

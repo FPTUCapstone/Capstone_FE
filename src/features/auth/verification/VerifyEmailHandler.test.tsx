@@ -106,3 +106,26 @@ describe('VerifyEmailHandler', () => {
     });
   });
 });
+
+describe('TM-245 VerifyEmailHandler return target', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authState.currentUser = {
+      email: 'traveler@example.com',
+      getIdToken: vi.fn().mockResolvedValue('verified-token'),
+      reload: vi.fn().mockResolvedValue(undefined),
+    };
+    firebaseMocks.applyActionCode.mockResolvedValue(undefined);
+    firebaseMocks.checkActionCode.mockResolvedValue({ data: { email: 'traveler@example.com' } });
+    apiMocks.webVerifyEmail.mockResolvedValue({ emailVerified: true });
+  });
+
+  it('sends the verified Traveler to sign-in with the booking return target', async () => {
+    render(<VerifyEmailHandler mode="verifyEmail" oobCode="valid-code" returnUrl="/tours/5/book" />);
+
+    expect(await screen.findByText('Đã xác minh email!')).toBeDefined();
+    expect(screen.getByRole('link', { name: /Đến trang đăng nhập/ }).getAttribute('href')).toBe(
+      '/sign-in?returnUrl=%2Ftours%2F5%2Fbook',
+    );
+  });
+});
