@@ -89,8 +89,24 @@ export const tripReviewEn = {
       title: 'Không thể tải dữ liệu',
     },
     empty: {
-      title: 'Chưa có chuyến đi nào',
-      description: 'Không có chuyến đi nào phù hợp với bộ lọc hiện tại.',
+      filteredTitle: 'Không có chuyến đi phù hợp',
+      filteredDescription: 'Thử đổi hoặc xoá bộ lọc để xem thêm chuyến đi.',
+      clearFilters: 'Xoá bộ lọc',
+      viewUpcoming: 'Xem chuyến sắp tới',
+      tabs: {
+        Upcoming: {
+          title: 'Chưa có chuyến đi sắp tới',
+          description: 'Đặt một tour hoặc tự lập lịch trình. Vé QR của tour đã đặt sẽ nằm ở đây.',
+        },
+        Completed: {
+          title: 'Chưa có chuyến đi đã hoàn thành',
+          description: 'Sau mỗi chuyến đi, bạn có thể xem lại và đánh giá ở đây.',
+        },
+        Cancelled: {
+          title: 'Không có chuyến đi nào bị hủy',
+          description: 'Các chuyến đi đã hủy và tiến độ hoàn tiền sẽ hiện ở đây.',
+        },
+      },
     },
     showingPrefix: 'Hiển thị',
     showingSeparator: '/',
