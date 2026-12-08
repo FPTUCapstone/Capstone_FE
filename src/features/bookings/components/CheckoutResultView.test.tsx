@@ -232,3 +232,65 @@ describe('CheckoutResultView (UC-28 Canonical Payment Status)', () => {
     });
   });
 });
+
+describe('CheckoutResultView ticket guide (TM-233)', () => {
+  const ANDROID_URL = 'https://example.test/tripmate.apk';
+
+  function statusFor(bookingStatus: string, paymentStatus: string) {
+    return {
+      bookingId: '42',
+      bookingCode: 'BK-20261018-0042',
+      bookingStatus,
+      paymentStatus,
+      paymentExpiresAt: '2026-10-18T10:30:00Z',
+      paidAmount: 2500000,
+      activePayment: null,
+    } as unknown as Awaited<ReturnType<typeof paymentApi.getBookingPaymentStatus>>;
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockSearchParams.delete('status');
+    mockSearchParams.delete('code');
+    mockSearchParams.delete('cancel');
+    mockSearchParams.set('bookingId', '42');
+  });
+
+  it('explains where and how to use the QR ticket after a paid booking', async () => {
+    vi.spyOn(paymentApi, 'getBookingPaymentStatus').mockResolvedValueOnce(statusFor('Confirmed', 'Paid'));
+
+    render(<CheckoutResultView androidDownloadUrl={ANDROID_URL} />);
+
+    const guide = await screen.findByRole('region', { name: 'Dùng vé QR thế nào' });
+    expect(guide.textContent).toContain('trong App TripMate khi đăng nhập cùng tài khoản');
+    expect(guide.textContent).toContain('đưa mã QR cho Tour Operator quét để check-in');
+    const trips = screen.getByRole('link', { name: 'Chuyến đi của tôi' });
+    expect(trips.getAttribute('href')).toBe('/account/trips?tab=upcoming');
+    const app = screen.getByRole('link', { name: 'Tải App TripMate' });
+    expect(app.getAttribute('href')).toBe(ANDROID_URL);
+    // Existing actions stay in place.
+    expect(screen.getByRole('link', { name: /Xem vé điện tử/i }).getAttribute('href')).toBe('/bookings/42/ticket');
+  });
+
+  it('hides the app download link when no download URL is configured', async () => {
+    vi.spyOn(paymentApi, 'getBookingPaymentStatus').mockResolvedValueOnce(statusFor('Confirmed', 'Paid'));
+
+    render(<CheckoutResultView androidDownloadUrl={null} />);
+
+    expect(await screen.findByRole('region', { name: 'Dùng vé QR thế nào' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Tải App TripMate' })).toBeNull();
+  });
+
+  it.each([
+    ['DepositPaid', 'DepositPaid', 'Đặt Cọc Thành Công!'],
+    ['PendingPayment', 'Pending', 'Đang Chờ Thanh Toán'],
+    ['Expired', 'Expired', 'Đơn Tour Đã Hết Hạn'],
+  ])('does not show the ticket guide for %s bookings', async (bookingStatus, paymentStatus, heading) => {
+    vi.spyOn(paymentApi, 'getBookingPaymentStatus').mockResolvedValueOnce(statusFor(bookingStatus, paymentStatus));
+
+    render(<CheckoutResultView androidDownloadUrl={ANDROID_URL} />);
+
+    expect(await screen.findByText(heading)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Dùng vé QR thế nào' })).toBeNull();
+  });
+});

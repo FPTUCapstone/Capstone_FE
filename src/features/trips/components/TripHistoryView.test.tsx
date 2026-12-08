@@ -254,13 +254,75 @@ describe('TripHistoryView — summary, counts and pages', () => {
 });
 
 describe('TripHistoryView — empty and failed states', () => {
-  it('shows the empty state with the plan and explore links when there are no trips', async () => {
+  const empty = tripReviewEn.tripHistory.empty;
+
+  it('guides a Traveler with no completed trips to the upcoming tab (TM-239)', async () => {
     fetchHistoryMock.mockResolvedValue(pageOf([], { summary: undefined }));
     render(<TripHistoryView />);
 
-    expect(await screen.findByText(tripReviewEn.tripHistory.empty.title)).toBeDefined();
-    expect(screen.getByRole('link', { name: tripReviewEn.actions.planSmartItinerary }).getAttribute('href')).toBe('/plan');
-    expect(screen.getByRole('link', { name: tripReviewEn.actions.exploreLocalTours }).getAttribute('href')).toBe('/tours');
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain(empty.tabs.Completed.title);
+    expect(status.textContent).toContain(empty.tabs.Completed.description);
+    expect(status.textContent).not.toContain(empty.filteredTitle);
+
+    fireEvent.click(within(status).getByRole('button', { name: empty.viewUpcoming }));
+
+    await waitFor(() => expect(lastCall()[0]).toMatchObject({ tab: 'Upcoming', page: 1 }));
+    const upcoming = await screen.findByRole('status');
+    expect(upcoming.textContent).toContain(empty.tabs.Upcoming.title);
+    expect(within(upcoming).getByRole('link', { name: tripReviewEn.actions.planSmartItinerary }).getAttribute('href')).toBe('/plan');
+    expect(within(upcoming).getByRole('link', { name: tripReviewEn.actions.exploreLocalTours }).getAttribute('href')).toBe('/tours');
+  });
+
+  it('shows the cancelled empty state without actions (TM-239)', async () => {
+    fetchHistoryMock.mockResolvedValue(pageOf([], { summary: undefined }));
+    render(<TripHistoryView />);
+    await screen.findByRole('status');
+
+    fireEvent.click(screen.getByRole('button', { name: tripReviewEn.tripHistory.tabs.cancelled }));
+
+    await waitFor(() => expect(lastCall()[0]).toMatchObject({ tab: 'Cancelled' }));
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain(empty.tabs.Cancelled.title);
+    expect(within(status).queryAllByRole('link')).toHaveLength(0);
+    expect(within(status).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('offers to clear filters when a filtered list is empty (TM-239)', async () => {
+    fetchHistoryMock.mockResolvedValue(pageOf([], { summary: undefined }));
+    render(<TripHistoryView />);
+    await screen.findByRole('status');
+
+    fireEvent.change(screen.getByLabelText(tripReviewEn.accessibility.tripTypeFilterLabel), {
+      target: { value: 'TourBooking' },
+    });
+    fireEvent.change(screen.getByLabelText(tripReviewEn.accessibility.fromDateAria), { target: { value: '2026-10-01' } });
+    await waitFor(() => expect(lastCall()[0]).toMatchObject({ tripType: 'TourBooking', fromDate: '2026-10-01' }));
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain(empty.filteredTitle);
+    expect(status.textContent).not.toContain(empty.tabs.Completed.title);
+
+    fireEvent.click(within(status).getByRole('button', { name: empty.clearFilters }));
+
+    await waitFor(() => expect(lastCall()[0]).toMatchObject({ tab: 'Completed', tripType: 'All', page: 1 }));
+    expect(lastCall()[0].fromDate || undefined).toBeUndefined();
+    expect(lastCall()[0].toDate || undefined).toBeUndefined();
+    expect((await screen.findByRole('status')).textContent).toContain(empty.tabs.Completed.title);
+  });
+
+  it.each([
+    ['upcoming', 'Upcoming'],
+    ['completed', 'Completed'],
+    ['cancelled', 'Cancelled'],
+    ['bogus', 'Completed'],
+  ])('opens the tab from ?tab=%s (TM-239)', async (param, tab) => {
+    searchParamMock.mockImplementation((key: string) => (key === 'tab' ? param : null));
+    fetchHistoryMock.mockResolvedValue(pageOf([], { summary: undefined }));
+    render(<TripHistoryView />);
+
+    await screen.findByRole('status');
+    expect(fetchHistoryMock.mock.calls[0][0]).toMatchObject({ tab });
   });
 
   it('shows the error state with the safe message and retries on demand', async () => {
