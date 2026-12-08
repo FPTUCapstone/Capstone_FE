@@ -9,6 +9,8 @@ import type { WebAuthContext } from '@/features/auth/session/authSession';
 import { describeCancellationRules } from '@/features/public/tours/services/tourDetailResponse';
 import type { TourDetailDto, TourScheduleDto } from '@/features/public/tours/types/tour';
 import { ROUTES } from '@/lib/routes';
+import { BookingContractPreview } from './BookingContractPreview';
+import { BookingContractDownload } from './BookingContractDownload';
 import { createBooking, quoteBooking } from '../services/bookingApi';
 import { BookingApiError } from '../types/booking';
 import type {
@@ -133,6 +135,10 @@ export function TourBookingView({
 
   // Server-computed quote (BE spec §3.1). The client never computes price itself.
   const [quoteState, setQuoteState] = useState<{ signature: string; quote: BookingQuoteDto } | null>(null);
+  const contractDialog = useRef<HTMLDialogElement>(null);
+  const [previewVersion, setPreviewVersion] = useState<string | null>(null);
+  const [acceptedContractToken, setAcceptedContractToken] = useState<string | null>(null);
+  const [quoteRevision, setQuoteRevision] = useState(0);
   const [quoteLoading, setQuoteLoading] = useState<boolean>(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const bookingAttemptRef = useRef<{ signature: string; key: string } | null>(null);
@@ -242,6 +248,7 @@ export function TourBookingView({
     totalTravelers,
     isOverCapacity,
     quoteSignature,
+    quoteRevision,
   ]);
 
   // Coupon handling — "Apply" only stages the code; the next quote tells us if it was accepted.
@@ -335,6 +342,10 @@ export function TourBookingView({
       return;
     }
 
+    const contract = effectiveQuote.contract;
+    if (contract && acceptedContractToken !== contract.acceptanceToken) return;
+    const contractAcceptanceToken = contract?.acceptanceToken;
+
     // Demo is explicitly read-only (quote preview only): it must never create a booking, reserve
     // a seat, or lead to payment. Real submission always goes through the live Backend contract.
     if (isDemo) {
@@ -375,6 +386,7 @@ export function TourBookingView({
         participants,
         voucherCode: effectiveQuote.appliedVoucher?.code ?? null,
         paymentPlan: effectivePaymentPlan,
+        contractAcceptanceToken,
       });
       if (bookingAttemptRef.current?.signature !== submitSignature) {
         bookingAttemptRef.current = { signature: submitSignature, key: crypto.randomUUID() };
@@ -385,6 +397,7 @@ export function TourBookingView({
           participants,
           voucherCode: effectiveQuote.appliedVoucher?.code,
           paymentPlan: effectivePaymentPlan,
+          contractAcceptanceToken,
         },
         { idempotencyKey: bookingAttemptRef.current.key },
       );
@@ -398,6 +411,11 @@ export function TourBookingView({
         err instanceof BookingApiError
           ? err.message
           : errorText(err, 'Có lỗi xảy ra khi tạo đơn đặt tour.');
+      if (err instanceof BookingApiError && err.problem?.errorCode === 'tour_booking.contract_acceptance_required') {
+        setAcceptedContractToken(null);
+        setQuoteState(null);
+        setQuoteRevision((value) => value + 1);
+      }
       setSubmissionError(errorMsg);
     } finally {
       setIsSubmitting(false);
@@ -1050,9 +1068,9 @@ export function TourBookingView({
                   />
                   <span>
                     Tôi xác nhận thông tin chính xác và đồng ý với{' '}
-                    <span className="font-semibold text-slate-900 underline">
+                    <Link href="/booking-terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline">
                       Điều khoản đặt tour &amp; Chính sách hoàn hủy
-                    </span>{' '}
+                    </Link>{' '}
                     của TripMate.
                   </span>
                 </label>
@@ -1063,6 +1081,44 @@ export function TourBookingView({
                 )}
               </div>
 
+              {effectiveQuote?.contract && selectedSchedule && (
+                <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
+                  <button
+                    type="button"
+                    className="font-semibold text-[#103B39] underline"
+                    onClick={() => {
+                      setPreviewVersion(effectiveQuote.contract!.acceptanceToken);
+                      contractDialog.current?.showModal();
+                    }}
+                  >
+                    Xem hợp đồng lữ hành (PDF)
+                  </button>
+                  <dialog
+                    ref={contractDialog}
+                    onClose={() => setPreviewVersion(null)}
+                    aria-labelledby="checkout-contract-heading"
+                    className="m-auto w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-slate-200 bg-white p-4 shadow-xl backdrop:bg-black/50"
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <h2 id="checkout-contract-heading" className="font-bold">Hợp đồng lữ hành</h2>
+                      <button type="button" onClick={() => contractDialog.current?.close()} className="rounded-lg border px-3 py-2 font-semibold">Đóng</button>
+                    </div>
+                    {previewVersion === effectiveQuote.contract.acceptanceToken && (
+                      <BookingContractPreview
+                        url={`/api/v1/traveler/tour-bookings/schedules/${encodeURIComponent(selectedSchedule.scheduleId)}/contract/${encodeURIComponent(effectiveQuote.contract.versionId)}/pdf?format=preview`}
+                      />
+                    )}
+                  </dialog>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={acceptedContractToken === effectiveQuote.contract.acceptanceToken}
+                      onChange={(event) => setAcceptedContractToken(event.target.checked ? effectiveQuote.contract!.acceptanceToken : null)}
+                    />
+                    Tôi đồng ý giao kết hợp đồng lữ hành với doanh nghiệp tổ chức tour theo thông tin đơn này.
+                  </label>
+                </div>
+              )}
               {/* Submit CTA Button — Demo is read-only (quote preview only); it never creates a
                   real booking, so the button stays disabled and says so explicitly in that mode. */}
               <button
@@ -1075,6 +1131,7 @@ export function TourBookingView({
                   !isBookableSchedule(selectedSchedule)
                   ||
                   quoteLoading ||
+                  (!!effectiveQuote?.contract && acceptedContractToken !== effectiveQuote.contract.acceptanceToken) ||
                   !effectiveQuote
                 }
                 onClick={handleCreateBooking}
@@ -1143,6 +1200,7 @@ export function TourBookingView({
             </div>
 
             <div className="pt-4 space-y-1 text-xs text-slate-500">
+              {createdBooking && <BookingContractDownload bookingId={createdBooking.bookingId} />}
               {createdBooking?.paymentExpiresAt && (
                 <p className="font-semibold text-amber-800">
                   Hạn giữ chỗ thanh toán: {formatDatetime(createdBooking.paymentExpiresAt)}

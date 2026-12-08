@@ -60,6 +60,7 @@ export function OperatorDashboard() {
           <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wider text-[#5B6E69]">Không gian quản lý</h2>
           <div className="grid gap-4 md:grid-cols-3">
             {[
+              ['Hợp đồng với khách hàng', 'Công bố một PDF hợp đồng áp dụng cho tất cả tour của bạn.', '/partner/traveler-contract', 'description'],
               ['Kết nối payOS', 'Thiết lập kênh nhận thanh toán của doanh nghiệp trước khi gửi tour xét duyệt.', '/partner/payment-settings', 'account_balance'],
               ['Hoa hồng & Thanh toán', 'Xem đối soát tháng và thanh toán hoa hồng cho TripMate.', '/partner/commission-statements', 'payments'],
               ['Gói tour', 'Quản lý danh sách tour, trạng thái xét duyệt và lịch khởi hành.', '/partner/tours', 'tour'],

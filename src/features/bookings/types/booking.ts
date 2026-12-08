@@ -61,6 +61,7 @@ export interface BookingQuoteDto {
   totalAmount: number;
   remainingSlots: number;
   appliedVoucher?: QuoteAppliedVoucherDto | null;
+  contract?: { versionId: string; acceptanceToken: string } | null;
   availableVouchers?: { code: string; name: string; discountAmount: number }[];
   allowDeposit?: boolean;
   depositEligible?: boolean;
@@ -76,6 +77,7 @@ export interface BookingQuoteDto {
 
 /** POST /api/v1/traveler/tour-bookings request (BE spec §3.2). */
 export interface CreateBookingRequestDto {
+  contractAcceptanceToken?: string;
   tourScheduleId: string;
   participants: BookingParticipantRequestDto[];
   voucherCode?: string;

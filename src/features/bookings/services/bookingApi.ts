@@ -81,6 +81,7 @@ const BOOKING_ERROR_MESSAGES: Record<string, string> = {
     'Chuyến khởi hành đã đóng nhận đặt chỗ. Hệ thống đóng đặt trước 72 giờ khởi hành.',
   'tour_booking.deposit_not_eligible':
     'Đã qua hạn đặt cọc cho chuyến khởi hành này; vui lòng chọn thanh toán toàn bộ 100%.',
+  'tour_booking.contract_acceptance_required': 'Hợp đồng đã thay đổi. Vui lòng xem và xác nhận lại.',
   'tour_booking.invalid_request': 'Thông tin đặt tour không hợp lệ.',
   UNAUTHENTICATED: 'Vui lòng đăng nhập lại để tiếp tục.',
   FORBIDDEN: 'Tính năng này chỉ dành cho tài khoản Du khách.',

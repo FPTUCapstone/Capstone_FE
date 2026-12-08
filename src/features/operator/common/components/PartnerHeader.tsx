@@ -23,6 +23,7 @@ export interface PartnerHeaderProps {
 
 const TAB_LABELS: Record<PartnerWorkspaceTabKey, string> = {
   paymentSettings: 'Kết nối payOS',
+  'traveler-contract': 'Hợp đồng với khách hàng',
   contract: 'Hợp đồng đối tác',
   dashboard: 'Bảng điều khiển',
   weatherSafety: 'Cảnh báo an toàn',
