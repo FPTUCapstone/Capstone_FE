@@ -37,7 +37,51 @@ function formatDatetime(isoString?: string): string {
   }
 }
 
-export function CheckoutResultView() {
+/** TM-233: tells a paid Traveler what the QR ticket is for and where to find it again. */
+function TicketUsageGuide({ androidDownloadUrl }: { androidDownloadUrl?: string | null }) {
+  return (
+    <section
+      aria-labelledby="ticket-usage-heading"
+      className="mb-6 rounded-2xl border border-teal-100 bg-teal-50/60 p-5"
+    >
+      <h2 id="ticket-usage-heading" className="flex items-center gap-2 text-sm font-bold text-[#103B39]">
+        <span className="material-symbols-outlined text-base" aria-hidden="true">qr_code_2</span>
+        Dùng vé QR thế nào
+      </h2>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-700">
+        <li>
+          Vé QR đã sẵn sàng. Mở bằng nút <strong>Xem vé điện tử</strong> bên dưới, hoặc trong App TripMate khi đăng nhập cùng tài khoản.
+        </li>
+        <li>Vào ngày khởi hành, đưa mã QR cho Tour Operator quét để check-in.</li>
+        <li>
+          Tìm lại vé bất cứ lúc nào trong{' '}
+          <Link
+            href={ROUTES.account.trips}
+            className="font-bold text-[#103B39] underline decoration-[#103B39]/40 underline-offset-2 focus-visible:outline-2 focus-visible:outline-[#103B39]"
+          >
+            Chuyến đi của tôi
+          </Link>
+          .
+        </li>
+      </ol>
+      {androidDownloadUrl && (
+        <a
+          href={androidDownloadUrl}
+          className="mt-4 inline-flex min-h-11 items-center gap-2 text-xs font-bold text-[#103B39] underline decoration-[#103B39]/40 underline-offset-2 focus-visible:outline-2 focus-visible:outline-[#103B39]"
+        >
+          <span className="material-symbols-outlined text-sm" aria-hidden="true">download</span>
+          <span>Tải App TripMate</span>
+        </a>
+      )}
+    </section>
+  );
+}
+
+interface CheckoutResultViewProps {
+  androidDownloadUrl?: string | null;
+}
+
+export function CheckoutResultView({ androidDownloadUrl }: CheckoutResultViewProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const bookingId = searchParams.get('bookingId');
@@ -354,6 +398,8 @@ export function CheckoutResultView() {
                 </span>
               </div>
             </div>
+
+            <TicketUsageGuide androidDownloadUrl={androidDownloadUrl} />
 
             <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
               <Link

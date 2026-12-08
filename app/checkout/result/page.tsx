@@ -2,13 +2,15 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { CheckoutResultPage } from '@/features/bookings/components/CheckoutResultPage';
+import { getAndroidDownloadUrl } from '@/features/public/landing/androidDownload.server';
 
 export const metadata: Metadata = {
   title: 'Kết quả thanh toán tour',
   description: 'Trạng thái xác thực giao dịch và kết quả thanh toán điện tử trên TripMate.',
 };
 
-export default function CheckoutResultRoute() {
+export default async function CheckoutResultRoute() {
+  const androidDownloadUrl = await getAndroidDownloadUrl();
   return (
     <Suspense
       fallback={
@@ -17,7 +19,7 @@ export default function CheckoutResultRoute() {
         </div>
       }
     >
-      <CheckoutResultPage />
+      <CheckoutResultPage androidDownloadUrl={androidDownloadUrl} />
     </Suspense>
   );
 }

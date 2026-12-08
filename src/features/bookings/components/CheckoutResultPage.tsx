@@ -62,7 +62,7 @@ export function getCheckoutResultRedirectUrl(
   return target.toString();
 }
 
-export function CheckoutResultPage() {
+export function CheckoutResultPage({ androidDownloadUrl }: { androidDownloadUrl?: string | null } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status, context } = useWebSession();
@@ -174,7 +174,7 @@ export function CheckoutResultPage() {
     <div className="min-h-screen bg-[#F7F5EF]">
       <PublicNavigation />
       <main className="pb-16 pt-4">
-        <CheckoutResultView />
+        <CheckoutResultView androidDownloadUrl={androidDownloadUrl} />
       </main>
     </div>
   );
