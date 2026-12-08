@@ -12,6 +12,7 @@ import { FinalCtaSection } from './components/FinalCtaSection';
 import { PublicFooter } from './components/PublicFooter';
 import { EditorialSectionNav } from './components/EditorialSectionNav';
 import { EditorialJournalRail } from './components/EditorialJournalRail';
+import { TravelerOnboardingPanel } from '@/features/account/onboarding/TravelerOnboardingPanel';
 
 interface LandingPageProps {
   content?: PublishedLandingContent;
@@ -113,6 +114,9 @@ function LandingContent({ content, androidDownloadUrl }: LandingPageProps) {
             <img src={content.banner.imageUrl} alt="Xem thông tin nổi bật từ TripMate" className="mx-auto max-h-72 max-w-full rounded-2xl object-contain" />
           </a>
         )}
+
+        {/* TM-232: first-run guide, signed-in Traveler only */}
+        <TravelerOnboardingPanel androidDownloadUrl={androidDownloadUrl} />
 
         {/* 2. Editorial 3-Column Discovery Area (Bounded Rails) */}
         <div className="relative w-full max-w-[1880px] mx-auto px-2 sm:px-4 lg:px-6">
