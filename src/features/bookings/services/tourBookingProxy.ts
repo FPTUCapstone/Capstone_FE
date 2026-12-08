@@ -14,6 +14,7 @@ const MAX_REQUEST_BYTES = 64 * 1024;
  * client never renders a raw, unreviewed server message.
  */
 const SAFE_CODES = new Set([
+  'tour_booking.contract_acceptance_required',
   'tour_booking.schedule_not_found',
   'tour_booking.schedule_not_open',
   'tour_booking.booking_cutoff_reached',
@@ -136,5 +137,34 @@ export async function proxyCreateTourBooking(request: Request): Promise<Response
     return json(result, upstream.status);
   } catch {
     return safeFailure(503, null);
+  }
+}
+
+export async function proxyTravelerContractPdf(request: Request, ids: string[], metadata = false): Promise<Response> {
+  if (!ids.every((id) => /^[1-9]\d{0,18}$/.test(id))) return json({}, 404);
+  try {
+    const auth = await travelerAccessToken(request.signal);
+    if ('status' in auth) return safeFailure(auth.status, null);
+    const path = ids.length === 1
+      ? `bookings/${ids[0]}/contract${metadata ? '' : '/pdf'}`
+      : `tour-bookings/schedules/${ids[0]}/contract/${ids[1]}/pdf`;
+    const upstream = await fetchBackend(`/api/v1/traveler/${path}`, {
+      headers: { Authorization: `Bearer ${auth.token}` }, signal: request.signal,
+    });
+    if (!upstream.ok) return safeFailure(upstream.status, null);
+    if (metadata) return json(await upstream.json(), 200);
+    if (!upstream.headers.get('content-type')?.startsWith('application/pdf')) return json({}, 503);
+    const bytes = await upstream.arrayBuffer();
+    if (ids.length === 2 && new URL(request.url).searchParams.get('format') === 'preview') {
+      return json({ pdfBase64: Buffer.from(bytes).toString('base64') }, 200);
+    }
+    return new Response(bytes, { headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="hop-dong-lu-hanh.pdf"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    } });
+  } catch {
+    return json({}, 503);
   }
 }

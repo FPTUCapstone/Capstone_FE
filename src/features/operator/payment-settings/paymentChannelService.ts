@@ -1,11 +1,14 @@
 import { CHANNEL_STATUSES, type ChannelCredentials, type ChannelPage, type PaymentChannel } from './paymentChannel';
 
 const messages: Record<string, string> = {
+  'payment_channel.credential_reconciliation_required': 'Máy chủ không đọc được cấu hình payOS đã lưu. Quản trị viên cần đối soát kênh hiện có trước khi lưu.',
   'payment_channel.verification_failed': 'Chưa thể xác minh kết nối payOS. Kiểm tra thông tin kênh rồi thử lại.',
   'payment_channel.credentials_missing': 'Vui lòng lưu đủ thông tin kết nối trước khi kiểm tra.',
   'payment_channel.version_conflict': 'Kênh đã thay đổi. Hãy tải lại danh sách và kiểm tra trước khi quyết định.',
   'payment_channel.invalid_state': 'Trạng thái kênh đã thay đổi hoặc không cho phép thao tác này. Vui lòng tải lại.',
   'payment_channel.validation_failed': 'Thông tin chưa hợp lệ. Kiểm tra các trường và lý do thao tác.',
+  'payment_channel.merchant_in_use': 'Client ID này đã được gắn với một kênh của nhà điều hành khác.',
+  'payment_channel.unavailable': 'Máy chủ chưa lưu được cấu hình payOS. Hãy thử lại sau.',
   'payment_channel.not_found': 'Không tìm thấy kênh thanh toán.',
 };
 export class PaymentChannelError extends Error {

@@ -1,5 +1,7 @@
 'use client';
 
+import { BookingContractDownload } from './BookingContractDownload';
+
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -370,6 +372,7 @@ export function BookingTicketView({ ticketKey, returnPath }: BookingTicketViewPr
         >
           Về chuyến đi của tôi
         </Link>
+        {!ticket.isDemo && <BookingContractDownload bookingId={ticket.bookingId} />}
         <BookingCancelAction bookingId={ticket.bookingId} ticketStatus={ticket.ticketStatus}
           onCancelled={(_result, message) => {
             cancelledTicketRef.current = ticket.ticketId;

@@ -74,6 +74,9 @@ export async function proxyPaymentChannel(request: Request, actor: 'operator' | 
     const data: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       const code = record(data) && typeof data.errorCode === 'string' && /^payment_channel\.[a-z_]+$/.test(data.errorCode) ? data.errorCode : 'payment_channel.unavailable';
+      if (response.status >= 500) {
+        console.warn('Payment channel upstream failed', { method: request.method, status: response.status, code });
+      }
       return fail(response.status >= 500 ? 503 : response.status, code);
     }
     if (!record(data)) return fail();
@@ -82,5 +85,11 @@ export async function proxyPaymentChannel(request: Request, actor: 'operator' | 
       return jsonNoStore({ ...pick(data, ['totalCount', 'page', 'pageSize']), items: data.items.map((item) => pick(item, adminFields)) });
     }
     return jsonNoStore(pick(data, publicFields));
-  } catch { return fail(); }
+  } catch (error) {
+    console.warn('Payment channel request failed', {
+      method: request.method,
+      kind: error instanceof Error ? error.name : 'UnknownError',
+    });
+    return fail();
+  }
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { BookingContractDownload } from './BookingContractDownload';
+
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -335,6 +337,7 @@ export function CheckoutResultView({ androidDownloadUrl }: CheckoutResultViewPro
                   <span>{retrying ? 'Đang tạo liên kết…' : 'Thanh toán số dư ngay'}</span>
                 </button>
               )}
+              <BookingContractDownload bookingId={bookingId} />
               <Link
                 href={ROUTES.bookingInvoice(bookingId)}
                 className="flex items-center justify-center gap-2 rounded-2xl border border-[#103B39]/30 bg-teal-50/70 px-6 py-3.5 text-xs font-bold text-[#103B39] hover:bg-teal-100/80 transition text-center"
@@ -409,6 +412,7 @@ export function CheckoutResultView({ androidDownloadUrl }: CheckoutResultViewPro
                 <span className="material-symbols-outlined text-sm" aria-hidden="true">qr_code_2</span>
                 <span>Xem vé điện tử</span>
               </Link>
+              <BookingContractDownload bookingId={bookingId} />
               <Link
                 href={ROUTES.bookingInvoice(bookingId)}
                 className="flex items-center justify-center gap-2 rounded-2xl border border-[#103B39]/30 bg-teal-50/70 px-6 py-3.5 text-xs font-bold text-[#103B39] hover:bg-teal-100/80 transition text-center"
