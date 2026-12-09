@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { PartnerWorkspaceLayout } from '@/features/operator/common/components/PartnerWorkspaceLayout';
 import { PageContentContainer } from '@/features/operator/common/components/PageContentContainer';
+import { OperatorDebtWarning } from '@/features/operator/payout-debt/OperatorDebtWarning';
 
 const actions = [
   { href: '/partner/tours/new', icon: 'add_circle', title: 'Tạo gói tour', description: 'Tạo và gửi một gói tour mới để xét duyệt.', iconTone: 'bg-[#E8F0EA] text-[#103B39]' },
@@ -33,6 +34,8 @@ export function OperatorDashboard() {
             </Link>
           }
         />
+
+        <OperatorDebtWarning />
 
         <section aria-label="Tác vụ nhanh">
           <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wider text-[#5B6E69]">Tác vụ nhanh</h2>

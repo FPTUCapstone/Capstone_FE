@@ -14,7 +14,7 @@ function failure(errorCode: string, status: number): Response {
 
 type TokenCheck = { ok: true; token: string } | { ok: false; response: Response };
 
-async function requireOperatorToken(request: Request): Promise<TokenCheck> {
+export async function requireOperatorToken(request: Request): Promise<TokenCheck> {
   const refresh = (await cookies()).get(REFRESH_COOKIE)?.value;
   if (!refresh) return { ok: false, response: failure('UNAUTHENTICATED', 401) };
 
@@ -31,7 +31,7 @@ async function requireOperatorToken(request: Request): Promise<TokenCheck> {
   return { ok: true, token };
 }
 
-async function forward(
+export async function forward(
   backendPath: string,
   token: string,
   init: { method: string; body?: string; signal?: AbortSignal },
