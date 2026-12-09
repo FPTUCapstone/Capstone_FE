@@ -4,12 +4,14 @@ import Link from "next/link";
 
 import { FeedbackAlert } from "@/components/ui/FeedbackAlert";
 import { GoogleConsentModal } from "@/features/auth/google/GoogleConsentModal";
+import { withReturnUrl } from "@/features/auth/routing/returnUrl";
 import { useSignInEngine } from "@/features/auth/sign-in/useSignInEngine";
 import { ROUTES } from "@/lib/routes";
 
 import { SignInField } from './SignInField';
 
-export function PublicSignInForm() {
+/** `returnUrl` is kept on "Tạo tài khoản" so a new Traveler returns to the same page (TM-245). */
+export function PublicSignInForm({ returnUrl }: { returnUrl?: string } = {}) {
   const {
     email,
     password,
@@ -160,7 +162,7 @@ export function PublicSignInForm() {
       {/* Register redirect */}
       <p className="mt-6 text-center text-sm text-brand-textSecondary">
         Chưa có tài khoản?
-        <Link href={ROUTES.register} className="text-brand-teal font-bold hover:underline ml-1">
+        <Link href={withReturnUrl(ROUTES.register, returnUrl)} className="text-brand-teal font-bold hover:underline ml-1">
           Tạo tài khoản
         </Link>
       </p>

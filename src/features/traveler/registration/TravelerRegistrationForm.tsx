@@ -23,6 +23,7 @@ import {
 } from '@/lib/authErrorMapper';
 import { validatePassword } from '@/lib/passwordPolicy';
 import { ROUTES } from '@/lib/routes';
+import { withReturnUrl } from '@/features/auth/routing/returnUrl';
 
 // ─── Validation helpers ───────────────────────────────────────────────────────
 
@@ -99,7 +100,8 @@ function validateForm(fields: {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function TravelerRegistrationForm() {
+/** `returnUrl` follows the new account through email verification back to sign-in (TM-245). */
+export function TravelerRegistrationForm({ returnUrl }: { returnUrl?: string } = {}) {
   const router = useRouter();
 
   const [fullName, setFullName] = useState('');
@@ -194,7 +196,7 @@ export function TravelerRegistrationForm() {
       let deliveryFailed = false;
       try {
         await sendEmailVerification(createdFirebaseUser, {
-          url: `${window.location.origin}/verify-email`,
+          url: `${window.location.origin}${withReturnUrl('/verify-email', returnUrl)}`,
           handleCodeInApp: true,
         });
       } catch {
@@ -205,7 +207,10 @@ export function TravelerRegistrationForm() {
       // delivery attempt fails. Retrying registration would create duplicate state.
       const deliveryQuery = deliveryFailed ? '&delivery=failed' : '';
       router.push(
-        `${ROUTES.verifyAccount}?email=${encodeURIComponent(normalizedEmail)}${deliveryQuery}`,
+        withReturnUrl(
+          `${ROUTES.verifyAccount}?email=${encodeURIComponent(normalizedEmail)}${deliveryQuery}`,
+          returnUrl,
+        ),
       );
     } catch (err: unknown) {
       if (
@@ -505,7 +510,7 @@ export function TravelerRegistrationForm() {
         <p className="mt-6 text-center text-sm text-brand-textSecondary">
           Đã có tài khoản?
           <Link
-            href={ROUTES.signIn}
+            href={withReturnUrl(ROUTES.signIn, returnUrl)}
             className="text-brand-teal font-bold hover:underline ml-1"
           >
             Đăng nhập
