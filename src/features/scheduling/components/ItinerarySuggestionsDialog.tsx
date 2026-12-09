@@ -85,13 +85,16 @@ export function ItinerarySuggestionsDialog({
   // The request depends on these primitive values only, not on the identity of `query`.
   const { kind } = query;
   const anchorItemId = query.kind === 'Food' ? query.afterItemId : query.replaceItemId;
+  const indoorOnly = query.kind === 'Replace' && query.indoorOnly === true;
 
   useEffect(() => {
     const controller = new AbortController();
     const request: SuggestionQuery =
       kind === 'Food'
         ? { kind: 'Food', afterItemId: anchorItemId }
-        : { kind: 'Replace', replaceItemId: anchorItemId };
+        : indoorOnly
+          ? { kind: 'Replace', replaceItemId: anchorItemId, indoorOnly: true }
+          : { kind: 'Replace', replaceItemId: anchorItemId };
     getItinerarySuggestions(itineraryId, request, { signal: controller.signal })
       .then((data) => setState({ status: 'ready', data }))
       .catch((error: unknown) => {
@@ -102,7 +105,7 @@ export function ItinerarySuggestionsDialog({
         });
       });
     return () => controller.abort();
-  }, [itineraryId, kind, anchorItemId, attempt]);
+  }, [itineraryId, kind, anchorItemId, indoorOnly, attempt]);
 
   return (
     <div

@@ -58,6 +58,8 @@ interface ItineraryTimelineProps {
   endLocation?: ItineraryLocationDto | null;
   initialLeg?: ItineraryBoundaryLegDto | null;
   returnLeg?: ItineraryBoundaryLegDto | null;
+  /** TM-234: risk text per flagged item id (pre-trip check); those stops carry a "Cần xem lại" badge. */
+  riskTexts?: ReadonlyMap<number, string>;
 }
 
 export function ItineraryTimeline({
@@ -82,6 +84,7 @@ export function ItineraryTimeline({
   endLocation = null,
   initialLeg = null,
   returnLeg = null,
+  riskTexts,
 }: ItineraryTimelineProps) {
   if (!items || items.length === 0) {
     return (
@@ -360,6 +363,15 @@ export function ItineraryTimeline({
                       {item.isUnavailable && (
                         <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
                           Tạm ngưng hoạt động
+                        </span>
+                      )}
+
+                      {riskTexts?.has(item.itemId) && (
+                        <span
+                          title={riskTexts.get(item.itemId)}
+                          className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900"
+                        >
+                          Cần xem lại
                         </span>
                       )}
 
