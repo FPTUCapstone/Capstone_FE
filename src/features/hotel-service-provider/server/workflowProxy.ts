@@ -3,7 +3,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { ADMIN_ACCESS_TOKEN_COOKIE, isSameOriginRequest, verifyAdminSessionFromCookies } from '@/lib/server/adminSession';
 import { fetchBackend } from '@/lib/server/backend';
-import { BANK_TRANSFER_REFERENCE_MAX_LENGTH } from '../types';
+import { BANK_TRANSFER_REFERENCE_MAX_LENGTH, CANCELLATION_REASON_MAX_LENGTH, REFUND_REFERENCE_MAX_LENGTH } from '../types';
 
 const PROVIDER_PATH = '/api/v1/provider/service-booking-requests';
 const PROVIDER_STATEMENTS_PATH = '/api/v1/provider/commission-statements';
@@ -15,6 +15,9 @@ const RECONCILIATION_QUERY_KEYS = ['providerId', 'status', 'period', 'keyword', 
 const RECEIPT_AMOUNT_MISMATCH = 'CommissionStatement.ReceiptAmountMismatch';
 SAFE_CODES.add(RECEIPT_AMOUNT_MISMATCH);
 SAFE_CODES.add('CommissionStatement.BankReferenceAlreadyUsed');
+// TM-231: payment, refund and offer errors the provider screens explain in Vietnamese.
+for (const code of ['ServiceBooking.ChannelNotReady', 'ServiceBooking.PaymentWindowTooShort', 'ServiceBooking.RefundNotPending', 'ServiceBooking.AmountTooSmall', 'ServiceOffer.ServiceMismatch', 'ServiceOffer.NotOpen', 'ServiceOffer.Expired']) SAFE_CODES.add(code);
+type ProviderOperation = 'decision' | 'outcome' | 'cancel' | 'refund-confirmation';
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -81,12 +84,22 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Res
   } catch { return failure(400); }
 }
 
-function validateMutation(body: Record<string, unknown>, operation: 'decision' | 'outcome'): boolean {
+function boundedText(value: unknown, max: number): value is string {
+  return typeof value === 'string' && !!value.trim() && value.trim().length <= max;
+}
+
+function validateMutation(body: Record<string, unknown>, operation: ProviderOperation): boolean {
   if (typeof body.rowVersion !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.rowVersion)) return false;
   if (operation === 'decision') {
     return body.decision === 'Confirmed' || (body.decision === 'Rejected' && typeof body.reason === 'string' && !!body.reason.trim());
   }
-  return body.outcome === 'NoShow' || (body.outcome === 'Completed' && typeof body.actualAmount === 'number' && Number.isFinite(body.actualAmount) && body.actualAmount > 0);
+  if (operation === 'cancel') return boundedText(body.reason, CANCELLATION_REASON_MAX_LENGTH);
+  if (operation === 'refund-confirmation') return boundedText(body.reference, REFUND_REFERENCE_MAX_LENGTH);
+  // TM-231 SB-11: a prepaid booking is billed on its price, so the amount may be omitted. The backend asks for it
+  // (400) on a pay-at-venue booking; an amount that is present must be a positive number.
+  if (body.outcome === 'NoShow') return true;
+  if (body.outcome !== 'Completed') return false;
+  return !('actualAmount' in body) || (typeof body.actualAmount === 'number' && Number.isFinite(body.actualAmount) && body.actualAmount > 0);
 }
 
 export async function proxyProviderAvailability(request: Request, serviceId?: string, startsAt?: string): Promise<Response> {
@@ -236,7 +249,7 @@ export async function proxyProviderServiceCoverImage(request: Request, serviceId
   }
 }
 
-export async function proxyProviderWorkflow(request: Request, id?: string, operation?: 'decision' | 'outcome'): Promise<Response> {
+export async function proxyProviderWorkflow(request: Request, id?: string, operation?: ProviderOperation): Promise<Response> {
   if (id !== undefined && !/^[1-9]\d{0,18}$/.test(id)) return failure(400);
   if (request.method !== (operation ? 'POST' : 'GET')) return failure(405);
   if (operation && !isSameOriginRequest(request)) return failure(403);
@@ -255,7 +268,11 @@ export async function proxyProviderWorkflow(request: Request, id?: string, opera
       if (!validateMutation(body, operation)) return failure(400, { errorCode: operation === 'decision' ? 'MSG123' : 'MSG143' });
       const dto = operation === 'decision'
         ? { decision: body.decision, rowVersion: body.rowVersion, ...(body.decision === 'Rejected' ? { reason: (body.reason as string).trim() } : {}) }
-        : { outcome: body.outcome, rowVersion: body.rowVersion, ...(body.outcome === 'Completed' ? { actualAmount: body.actualAmount } : {}) };
+        : operation === 'cancel'
+          ? { reason: (body.reason as string).trim(), rowVersion: body.rowVersion }
+          : operation === 'refund-confirmation'
+            ? { reference: (body.reference as string).trim(), rowVersion: body.rowVersion }
+            : { outcome: body.outcome, rowVersion: body.rowVersion, ...(body.outcome === 'Completed' && 'actualAmount' in body ? { actualAmount: body.actualAmount } : {}) };
       payload = JSON.stringify(dto);
       path += `/${operation}`;
       headers['Content-Type'] = 'application/json';
