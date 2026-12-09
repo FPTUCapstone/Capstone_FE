@@ -426,6 +426,35 @@ export async function proxyProviderStatements(
   }
 }
 
+/** TM-231 S6: Staff read the service-booking refunds still owed by providers (read only, Staff only like the backend). */
+export async function proxyStaffServiceRefunds(request: Request): Promise<Response> {
+  if (request.method !== 'GET') return failure(405);
+  const incoming = new URL(request.url).searchParams;
+  const query = new URLSearchParams();
+  const bounded = (name: string, min: number, max: number) => {
+    const value = incoming.get(name);
+    if (value === null) return true;
+    if (!/^\d{1,7}$/.test(value) || Number(value) < min || Number(value) > max) return false;
+    query.set(name, String(Number(value)));
+    return true;
+  };
+  if (!bounded('olderThanDays', 0, 365) || !bounded('pageNumber', 1, 1_000_000) || !bounded('pageSize', 1, 100)) return failure(400);
+  try {
+    const store = await cookies();
+    const session = verifyAdminSessionFromCookies(store);
+    if (!session) return failure(401);
+    if (session.role !== 'Staff' || session.mustChangePassword) return failure(403);
+    const token = store.get(ADMIN_ACCESS_TOKEN_COOKIE)?.value;
+    if (!token) return failure(401);
+    const response = await fetchBackend(`/api/v1/admin/service-bookings/refunds${query.size ? `?${query}` : ''}`, {
+      method: 'GET', headers: { Authorization: `Bearer ${token}` }, signal: request.signal,
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) return failure(response.status, result);
+    return result && typeof result === 'object' ? json({ success: true, data: result }, response.status) : failure(502);
+  } catch { return failure(503); }
+}
+
 export async function proxyStaffReconciliation(
   request: Request,
   id?: string,
