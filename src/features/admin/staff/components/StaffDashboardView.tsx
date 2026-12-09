@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { PageHeader } from '@/components/layout/PageHeader';
 import { adminStaffEn } from '@/features/admin/staff/resources/en';
+import { StaffWorkQueue } from './StaffWorkQueue';
 import { ROUTES } from '@/lib/routes';
 
 export function StaffDashboardView() {
@@ -37,6 +38,8 @@ export function StaffDashboardView() {
             </Link>
           }
         />
+
+        <StaffWorkQueue />
 
         <section aria-labelledby="staff-active-modules-heading" className="mb-10">
           <div className="mb-4">
