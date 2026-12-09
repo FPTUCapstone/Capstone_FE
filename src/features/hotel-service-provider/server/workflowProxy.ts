@@ -161,6 +161,33 @@ export async function proxyProviderProfile(request: Request): Promise<Response> 
   }
 }
 
+/** TM-231 S2: the payment policy of one owned service. Only PayAtVenue and Full can be chosen (the deposit is retired). */
+export async function proxyProviderPaymentPolicy(request: Request, serviceId: string): Promise<Response> {
+  if (!/^[1-9]\d{0,18}$/.test(serviceId)) return failure(400);
+  if (request.method !== 'GET' && request.method !== 'PUT') return failure(405);
+  if (request.method === 'PUT' && !isSameOriginRequest(request)) return failure(403);
+  try {
+    const session = await providerServerContext();
+    if (!session) return failure(401);
+    if (session.role !== 'ServiceProvider' || session.mustChangePassword) return failure(403);
+    const headers: Record<string, string> = { Authorization: `Bearer ${session.token}` };
+    let body: string | undefined;
+    if (request.method === 'PUT') {
+      const input = await readBody(request);
+      if (input instanceof Response) return input;
+      if (input.paymentPolicy !== 'PayAtVenue' && input.paymentPolicy !== 'Full') return failure(400, { errorCode: 'MSG143' });
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify({ paymentPolicy: input.paymentPolicy });
+    }
+    const response = await fetchBackend(`/api/v1/provider/commercial-services/${serviceId}/payment-policy`, {
+      method: request.method, headers, body, signal: request.signal,
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) return failure(response.status, result);
+    return result && typeof result === 'object' ? json({ success: true, data: 'data' in result ? result.data : result }, response.status) : failure(502);
+  } catch { return failure(503); }
+}
+
 export async function proxyProviderManagedServices(
   request: Request,
   serviceId?: string,
