@@ -29,7 +29,7 @@ interface TrendsResponse {
   months: MonthlyTrendPoint[];
 }
 
-type LoadState = 'idle' | 'loading' | 'error' | 'ready';
+type LoadState = 'loading' | 'error' | 'ready';
 
 const MONTH_SHORT_LABELS = ['', 'Th1', 'Th2', 'Th3', 'Th4', 'Th5', 'Th6', 'Th7', 'Th8', 'Th9', 'Th10', 'Th11', 'Th12'];
 
@@ -93,15 +93,13 @@ function toStackedUsers(months: MonthlyTrendPoint[]): StackedBarPoint[] {
 }
 
 export function TrendDashboard() {
-  const [state, setState] = useState<LoadState>('idle');
+  const [state, setState] = useState<LoadState>('loading');
   const [allMonths, setAllMonths] = useState<MonthlyTrendPoint[]>([]);
   const [selectedYear, setSelectedYear] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const fetchTrends = useCallback(async () => {
-    setState('loading');
-    try {
-      const res = await fetch('/api/admin/statistical-reports/trends');
+  const fetchTrends = useCallback(() => {
+    void fetch('/api/admin/statistical-reports/trends').then(async (res) => {
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         setErrorMsg(body?.title ?? `Lỗi ${res.status}`);
@@ -116,10 +114,10 @@ export function TrendDashboard() {
         setSelectedYear(lastYear);
       }
       setState('ready');
-    } catch {
+    }).catch(() => {
       setErrorMsg('Không thể kết nối dịch vụ thống kê.');
       setState('error');
-    }
+    });
   }, []);
 
   useEffect(() => {
@@ -136,7 +134,7 @@ export function TrendDashboard() {
     [allMonths, selectedYear],
   );
 
-  if (state === 'loading' || state === 'idle') {
+  if (state === 'loading') {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-24">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#174B4A] border-t-transparent" />
@@ -153,7 +151,10 @@ export function TrendDashboard() {
         </div>
         <button
           type="button"
-          onClick={fetchTrends}
+          onClick={() => {
+            setState('loading');
+            void fetchTrends();
+          }}
           className="rounded-lg bg-[#174B4A] px-4 py-2 text-sm text-white hover:bg-[#1C5F5D] transition"
         >
           Thử lại

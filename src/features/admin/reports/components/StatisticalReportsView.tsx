@@ -117,7 +117,7 @@ export function StatisticalReportsView({
         });
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setLiveAnnouncement(error instanceof Error ? error.message : copy.states.periodsLoadError);
+        if (!controller.signal.aborted) setLiveAnnouncement(error instanceof Error ? error.message : statisticalReportsEn.states.periodsLoadError);
       });
     return () => controller.abort();
   }, []);

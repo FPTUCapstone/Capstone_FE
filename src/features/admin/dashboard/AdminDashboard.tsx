@@ -112,15 +112,13 @@ export function AdminDashboard({ summary }: { summary?: AdminDashboardSummary | 
     return 'overview';
   });
 
-  const [analyticsStatus, setAnalyticsStatus] = useState<AnalyticsStatus>('DATA_SOURCE_NOT_CONNECTED');
+  const [analyticsStatus, setAnalyticsStatus] = useState<AnalyticsStatus>('LOADING');
   const [analyticsData, setAnalyticsData] = useState<FullAdminAnalyticsDataset | undefined>();
   const [analyticsFetched, setAnalyticsFetched] = useState(false);
 
-  const fetchAnalytics = useCallback(async () => {
+  const fetchAnalytics = useCallback(() => {
     if (analyticsFetched) return;
-    setAnalyticsStatus('LOADING');
-    try {
-      const res = await fetch('/api/admin/analytics');
+    void fetch('/api/admin/analytics').then(async (res) => {
       if (res.status === 401 || res.status === 403) {
         setAnalyticsStatus('AUTHORIZATION_BLOCKED');
         return;
@@ -133,9 +131,9 @@ export function AdminDashboard({ summary }: { summary?: AdminDashboardSummary | 
       setAnalyticsData(json as FullAdminAnalyticsDataset);
       setAnalyticsStatus('READY');
       setAnalyticsFetched(true);
-    } catch {
+    }).catch(() => {
       setAnalyticsStatus('ERROR');
-    }
+    });
   }, [analyticsFetched]);
 
   useEffect(() => {
@@ -156,7 +154,12 @@ export function AdminDashboard({ summary }: { summary?: AdminDashboardSummary | 
 
         <DashboardMainTabs
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => {
+            if (tab === 'analytics' && activeTab !== tab && !analyticsFetched) {
+              setAnalyticsStatus('LOADING');
+            }
+            setActiveTab(tab);
+          }}
           overviewLabel="Tổng quan"
           analyticsLabel="Phân tích"
           badgeLabel="Mới"
