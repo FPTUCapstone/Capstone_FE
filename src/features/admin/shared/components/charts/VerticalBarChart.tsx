@@ -26,9 +26,20 @@ export function VerticalBarChart({
     );
   }
 
-  const maxVal = Math.max(...data.map((d) => d.primaryValue), 1);
+  const rawMax = Math.max(...data.map((d) => d.primaryValue), 1);
+  const niceStep = (() => {
+    const rough = rawMax / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const norm = rough / mag;
+    if (norm <= 1) return mag;
+    if (norm <= 2) return 2 * mag;
+    if (norm <= 5) return 5 * mag;
+    return 10 * mag;
+  })();
+  const gridCount = Math.max(2, Math.ceil(rawMax / niceStep));
+  const maxVal = niceStep * gridCount;
   const chartHeight = height - 40;
-  const paddingX = 40;
+  const paddingX = 50;
   const totalWidth = 600;
   const plotWidth = totalWidth - paddingX * 2;
   const slotWidth = plotWidth / data.length;
@@ -43,10 +54,11 @@ export function VerticalBarChart({
         aria-label="Vertical bar chart"
       >
         {/* Horizontal grid lines */}
-        {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
-          const y = chartHeight * (1 - pct) + 10;
+        {Array.from({ length: gridCount + 1 }, (_, i) => {
+          const value = niceStep * i;
+          const y = chartHeight * (1 - value / maxVal) + 10;
           return (
-            <g key={pct}>
+            <g key={i}>
               <line
                 x1={paddingX}
                 y1={y}
@@ -62,7 +74,7 @@ export function VerticalBarChart({
                 textAnchor="end"
                 className="fill-[#5B6E69] text-[10px] font-mono"
               >
-                {Math.round(maxVal * pct)}
+                {valueFormatter(value)}
               </text>
             </g>
           );
@@ -114,7 +126,7 @@ export function VerticalBarChart({
                   isHovered ? 'fill-[#1C2928] opacity-100' : 'fill-[#5B6E69] opacity-0 sm:opacity-80'
                 }`}
               >
-                {point.primaryValue}
+                {valueFormatter(point.primaryValue)}
               </text>
 
               {/* X Axis Label */}

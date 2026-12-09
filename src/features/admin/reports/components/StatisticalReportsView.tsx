@@ -4,8 +4,14 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { Suspense, lazy } from 'react';
+
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ROUTES } from '@/lib/routes';
+
+const TrendDashboard = lazy(() =>
+  import('./TrendDashboard').then((m) => ({ default: m.TrendDashboard })),
+);
 
 import {
   canAccessStatisticalReports,
@@ -41,6 +47,8 @@ export interface StatisticalReportsViewProps {
   readonly initialMode?: StatisticalWorkspaceMode;
 }
 
+type ReportTab = 'trends' | 'detailed';
+
 type ResultLifecycleState =
   | 'IDLE'
   | 'LOADING'
@@ -66,9 +74,11 @@ const EXPORT_FORMAT_KEYS: readonly ExportFormat[] = ['CSV', 'EXCEL'];
 
 export function StatisticalReportsView({
   actorRole,
-}: StatisticalReportsViewProps) {
+  defaultTab = 'trends',
+}: StatisticalReportsViewProps & { defaultTab?: ReportTab }) {
   const copy = statisticalReportsEn;
   const effectiveRole = actorRole ?? null;
+  const [activeTab, setActiveTab] = useState<ReportTab>(defaultTab);
 
   const [draftCriteria, setDraftCriteria] =
     useState<StatisticalReportCriteria>(DEFAULT_DRAFT_CRITERIA);
@@ -107,7 +117,7 @@ export function StatisticalReportsView({
         });
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setLiveAnnouncement(error instanceof Error ? error.message : copy.states.periodsLoadError);
+        if (!controller.signal.aborted) setLiveAnnouncement(error instanceof Error ? error.message : statisticalReportsEn.states.periodsLoadError);
       });
     return () => controller.abort();
   }, []);
@@ -307,6 +317,44 @@ export function StatisticalReportsView({
           }
         />
 
+        {/* Tab switcher */}
+        <div className="mb-6 flex gap-1 rounded-xl bg-[#F0EDE4] p-1 border border-[#DCE2DD] w-fit">
+          {([
+            { key: 'trends' as const, label: 'Xu hướng' },
+            { key: 'detailed' as const, label: 'Báo cáo chi tiết' },
+          ]).map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`rounded-lg px-4 py-2 text-sm font-bold transition cursor-pointer ${
+                  active
+                    ? 'bg-[#174B4A] text-white shadow-sm'
+                    : 'text-[#1C2928]/70 hover:text-[#1C2928] hover:bg-white/50'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === 'trends' ? (
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-24">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#174B4A] border-t-transparent" />
+              </div>
+            }
+          >
+            <TrendDashboard />
+          </Suspense>
+        ) : null}
+
+        {activeTab === 'detailed' ? (
+        <>
         {/* Criteria Form Panel */}
         <section
           aria-labelledby="statistical-criteria-heading"
@@ -886,6 +934,8 @@ export function StatisticalReportsView({
             </div>
           ) : null}
         </section>
+        </>
+        ) : null}
       </main>
     </div>
   );
