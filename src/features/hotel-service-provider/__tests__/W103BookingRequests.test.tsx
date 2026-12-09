@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ServiceBookingRequestsView } from '../components/w103/ServiceBookingRequestsView';
 import { ProviderBookingService } from '../services/providerBookingService';
 import { ProviderCategoryProvider } from '../components/common/ProviderCategoryContext';
+import { ProviderLocaleProvider } from '../components/common/ProviderLocaleContext';
 import { testBooking } from './testBooking';
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), useSearchParams: () => new URLSearchParams() }));
@@ -51,6 +52,37 @@ describe('UC78 applied request filters', () => {
     const link = await screen.findByRole('link', { name: present });
     expect(link.getAttribute('href')).toBe(href);
     expect(screen.queryByRole('link', { name: absent })).toBeNull();
+  });
+  it.each([
+    ['Hotel', /once your stay listing is open to requests/i],
+    ['Restaurant', /once your services are active and have published availability/i],
+  ])('tells a %s provider with no requests yet where requests will come from, not that filters match nothing', async (category, subtitle) => {
+    vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 });
+    render(<ProviderCategoryProvider category={category}><ServiceBookingRequestsView /></ProviderCategoryProvider>);
+    expect(await screen.findByRole('heading', { name: 'No booking requests yet' })).toBeDefined();
+    expect(screen.getByText(subtitle)).toBeDefined();
+    expect(screen.queryByText(/match your current filter/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reset filters/i })).toBeNull();
+  });
+  it('keeps the no-match message and reset action when an applied filter returns nothing', async () => {
+    render(<ServiceBookingRequestsView />);
+    await screen.findAllByText('SR-9');
+    vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nobody' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+    expect(await screen.findByRole('heading', { name: 'No Booking Requests Found' })).toBeDefined();
+    expect(screen.getByText(/match your current filter/i)).toBeDefined();
+    expect(screen.queryByText('No booking requests yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Reset filters/i }));
+    await waitFor(() => expect(ProviderBookingService.fetchBookingRequests).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '', page: 1 })));
+  });
+  it('shows the Vietnamese no-requests-yet copy in the default provider locale', async () => {
+    window.localStorage.clear();
+    vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 });
+    render(<ProviderLocaleProvider defaultLocale="vi"><ProviderCategoryProvider category="Restaurant"><ServiceBookingRequestsView /></ProviderCategoryProvider></ProviderLocaleProvider>);
+    expect(await screen.findByRole('heading', { name: 'Chưa có yêu cầu đặt dịch vụ nào' })).toBeDefined();
+    expect(screen.getByText('Yêu cầu của khách sẽ hiện ở đây khi dịch vụ của bạn đang hoạt động và đã mở lịch trống.')).toBeDefined();
+    expect(screen.queryByText(/bộ lọc hiện tại/)).toBeNull();
   });
   it('renders retrieval errors and allows retry', async () => {
     vi.mocked(ProviderBookingService.fetchBookingRequests).mockRejectedValueOnce(new Error('offline'));

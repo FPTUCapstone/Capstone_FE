@@ -81,11 +81,14 @@ function EditTourContent() {
             <p className="mt-2 text-xs font-bold">Đang tải thông tin gói tour...</p>
           </div>
         ) : tour ? (
-          <UpdateTourPackageView
+          <>
+            {!isDemo && <Link href="/partner/traveler-contract" className="mb-4 inline-block text-sm font-semibold underline">Quản lý hợp đồng lữ hành áp dụng cho tour</Link>}
+            <UpdateTourPackageView
             initialTour={tour}
             isDemo={isDemo}
             initialOpenAddDeparture={searchParams.get('action') === 'add-departure'}
-          />
+            />
+          </>
         ) : !isDemo ? (
           <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-rose-900">
             <div className="flex items-start gap-4">

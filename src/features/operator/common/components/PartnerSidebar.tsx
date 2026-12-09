@@ -7,6 +7,7 @@ import { ROUTES } from '@/lib/routes';
 
 export type PartnerWorkspaceTabKey =
   | 'paymentSettings'
+  | 'traveler-contract'
   | 'contract'
   | 'dashboard'
   | 'weatherSafety'
@@ -98,6 +99,7 @@ const WORKSPACE_NAV_ITEMS: NavItem[] = [
 
 const ACCOUNT_NAV_ITEMS: NavItem[] = [
   { key: 'paymentSettings', label: 'Kết nối payOS', icon: 'account_balance', baseHref: ROUTES.partner.paymentSettings },
+  { key: 'traveler-contract', label: 'Hợp đồng với khách hàng', icon: 'description', baseHref: '/partner/traveler-contract' },
   { key: 'contract', label: 'Hợp đồng đối tác', icon: 'description', baseHref: ROUTES.partner.contract },
   {
     key: 'profile',

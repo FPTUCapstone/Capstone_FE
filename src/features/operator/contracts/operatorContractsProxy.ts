@@ -27,15 +27,19 @@ async function boundedBody(request: Request | Response, limit = maximumBody): Pr
   return bytes.buffer;
 }
 export async function proxyOperatorContracts(request: Request, path: string[]): Promise<Response> {
-  const kind = operation(request.method, path);
+  const tourPdf = path.length === 1 && path[0] === 'traveler-pdf';
+  const tourHistory = request.method === 'GET' && path[0] === 'traveler-versions'
+    && (path.length === 1 || (path.length === 2 && /^[1-9]\d{0,18}$/.test(path[1])));
+  const kind = tourHistory ? (path.length === 1 ? 'get' : 'pdf') : tourPdf && request.method === 'GET' ? 'pdf'
+    : tourPdf && request.method === 'PUT' ? 'multipart' : operation(request.method, path);
   if (!kind) return json({}, 404);
   if (request.method !== 'GET' && !isSameOriginRequest(request)) return json({}, 403);
   try {
     let body: ArrayBuffer | undefined;
     const contentType = request.headers.get('content-type') ?? '';
-    if (request.method === 'POST') {
+    if (request.method === 'POST' || request.method === 'PUT') {
       if (kind === 'multipart' ? !contentType.toLowerCase().startsWith('multipart/form-data;') : !contentType.toLowerCase().startsWith('application/json')) return json({}, 415);
-      const bytes = await boundedBody(request);
+      const bytes = await boundedBody(request, tourPdf ? 5 * 1024 * 1024 + 64 * 1024 : maximumBody);
       if (bytes === null) return json({}, 413);
       if (kind === 'json') { try { JSON.parse(new TextDecoder().decode(bytes)); } catch { return json({}, 400); } }
       body = bytes;
@@ -49,8 +53,9 @@ export async function proxyOperatorContracts(request: Request, path: string[]): 
     const token = session?.data?.accessToken;
     if (typeof token !== 'string' || !token) return json({}, 401);
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-    if (request.method === 'POST') headers['Content-Type'] = contentType;
-    const upstream = await fetchBackend(`/api/v1/operator/contracts/${path.join('/')}`, { method: request.method, headers, body, signal: request.signal });
+    if (body !== undefined) headers['Content-Type'] = contentType;
+    const historyPath = path.length === 1 ? 'versions' : `versions/${path[1]}/pdf`;
+    const upstream = await fetchBackend(tourHistory ? `/api/v1/operator/traveler-contract/${historyPath}` : tourPdf ? '/api/v1/operator/traveler-contract' : `/api/v1/operator/contracts/${path.join('/')}`, { method: request.method, headers, body, signal: request.signal });
     if (upstream.ok && kind === 'pdf') {
       if (!(upstream.headers.get('content-type') ?? '').startsWith('application/pdf')) return json({}, 503);
       // Finish reading the private document before handing it to Next's response
