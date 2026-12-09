@@ -38,6 +38,33 @@ interface TourBookingViewProps {
 type RequiredField = 'leadName' | 'leadPhone' | 'leadEmail' | 'agreedTerms';
 type RequiredFieldErrors = Partial<Record<RequiredField, string>>;
 
+interface ParticipantInfo {
+  key: string;
+  label: string;
+  participantType: ParticipantType;
+  fullName: string;
+  phoneNumber: string;
+  dateOfBirth: string;
+}
+
+function buildParticipantSlots(
+  adultCount: number,
+  childCount: number,
+  infantCount: number,
+): Omit<ParticipantInfo, 'fullName' | 'phoneNumber' | 'dateOfBirth'>[] {
+  const slots: Omit<ParticipantInfo, 'fullName' | 'phoneNumber' | 'dateOfBirth'>[] = [];
+  for (let i = 2; i <= adultCount; i++) {
+    slots.push({ key: `adult-${i}`, label: `Người lớn ${i}`, participantType: 'Adult' });
+  }
+  for (let i = 1; i <= childCount; i++) {
+    slots.push({ key: `child-${i}`, label: `Trẻ em ${i}`, participantType: 'Child' });
+  }
+  for (let i = 1; i <= infantCount; i++) {
+    slots.push({ key: `infant-${i}`, label: `Em bé ${i}`, participantType: 'Infant' });
+  }
+  return slots;
+}
+
 function formatCurrency(amount: number, currency: string = 'VND'): string {
   return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
@@ -142,6 +169,30 @@ export function TourBookingView({
   const [quoteLoading, setQuoteLoading] = useState<boolean>(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const bookingAttemptRef = useRef<{ signature: string; key: string } | null>(null);
+
+  // Additional participant info (everyone except the lead traveler)
+  const [participantInfoMap, setParticipantInfoMap] = useState<Record<string, ParticipantInfo>>({});
+  const participantSlots = useMemo(
+    () => buildParticipantSlots(adultCount, childCount, infantCount),
+    [adultCount, childCount, infantCount],
+  );
+  const [participantErrors, setParticipantErrors] = useState<Record<string, string>>({});
+
+  const updateParticipant = (key: string, field: keyof Pick<ParticipantInfo, 'fullName' | 'phoneNumber' | 'dateOfBirth'>, value: string) => {
+    setParticipantInfoMap((prev) => {
+      const slot = participantSlots.find((s) => s.key === key);
+      if (!slot) return prev;
+      const existing = prev[key] ?? { ...slot, fullName: '', phoneNumber: '', dateOfBirth: '' };
+      return { ...prev, [key]: { ...existing, [field]: value } };
+    });
+    const errorKey = `${key}:${field}`;
+    setParticipantErrors((prev) => {
+      if (!prev[errorKey]) return prev;
+      const next = { ...prev };
+      delete next[errorKey];
+      return next;
+    });
+  };
 
   // Terms agreement (explicit opt-in required)
   const [agreedTerms, setAgreedTerms] = useState<boolean>(false);
@@ -313,11 +364,48 @@ export function TourBookingView({
     }
     if (!agreedTerms) errors.agreedTerms = 'Vui lòng đồng ý với điều khoản đặt tour và chính sách hoàn hủy.';
 
+    const pErrors: Record<string, string> = {};
+    for (const slot of participantSlots) {
+      const info = participantInfoMap[slot.key];
+      const name = info?.fullName?.trim() ?? '';
+      if (!name) {
+        pErrors[`${slot.key}:fullName`] = `Vui lòng nhập họ và tên cho ${slot.label}.`;
+      } else if (name.length > 150) {
+        pErrors[`${slot.key}:fullName`] = 'Họ và tên không được vượt quá 150 ký tự.';
+      }
+      const phone = info?.phoneNumber?.trim() ?? '';
+      if (!phone) {
+        pErrors[`${slot.key}:phoneNumber`] = `Vui lòng nhập số điện thoại cho ${slot.label}.`;
+      } else if (!/^\d+$/.test(phone)) {
+        pErrors[`${slot.key}:phoneNumber`] = 'Số điện thoại chỉ được chứa chữ số.';
+      } else if (phone.length !== 10) {
+        pErrors[`${slot.key}:phoneNumber`] = 'Số điện thoại phải gồm đúng 10 chữ số.';
+      } else if (!phone.startsWith('0')) {
+        pErrors[`${slot.key}:phoneNumber`] = 'Số điện thoại phải bắt đầu bằng số 0.';
+      }
+      const dob = info?.dateOfBirth?.trim() ?? '';
+      if (!dob) {
+        pErrors[`${slot.key}:dateOfBirth`] = `Vui lòng nhập ngày sinh cho ${slot.label}.`;
+      }
+    }
+    setParticipantErrors(pErrors);
+
     setRequiredFieldErrors(errors);
     const firstInvalid = (['leadName', 'leadPhone', 'leadEmail', 'agreedTerms'] as const)
       .find((field) => Boolean(errors[field]));
     if (firstInvalid) {
       focusRequiredField(firstInvalid);
+      return false;
+    }
+    if (Object.keys(pErrors).length > 0) {
+      const firstErrorKey = Object.keys(pErrors)[0];
+      const [slotKey, fieldName] = firstErrorKey.split(':');
+      const inputId = `participant-${fieldName === 'fullName' ? 'name' : fieldName === 'phoneNumber' ? 'phone' : 'dob'}-${slotKey}`;
+      const el = document.getElementById(inputId);
+      requestAnimationFrame(() => {
+        el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        el?.focus();
+      });
       return false;
     }
     return true;
@@ -360,24 +448,15 @@ export function TourBookingView({
 
     const participants: BookingParticipantRequestDto[] = [
       { fullName: leadName.trim(), participantType: 'Adult', phoneNumber: resolvedLeadPhone.trim(), email: leadEmail.trim() },
-      ...(adultCount > 1
-        ? Array.from({ length: adultCount - 1 }, (_, i) => ({
-            fullName: `Người lớn ${i + 2}`,
-            participantType: 'Adult' as const,
-          }))
-        : []),
-      ...(childCount > 0
-        ? Array.from({ length: childCount }, (_, i) => ({
-            fullName: `Trẻ em ${i + 1}`,
-            participantType: 'Child' as const,
-          }))
-        : []),
-      ...(infantCount > 0
-        ? Array.from({ length: infantCount }, (_, i) => ({
-            fullName: `Em bé ${i + 1}`,
-            participantType: 'Infant' as const,
-          }))
-        : []),
+      ...participantSlots.map((slot) => {
+        const info = participantInfoMap[slot.key];
+        const dto: BookingParticipantRequestDto = {
+          fullName: info?.fullName?.trim() || slot.label,
+          participantType: slot.participantType,
+        };
+        if (info?.phoneNumber?.trim()) dto.phoneNumber = info.phoneNumber.trim();
+        return dto;
+      }),
     ];
 
     try {
@@ -743,6 +822,129 @@ export function TourBookingView({
                 </p>
               )}
             </div>
+
+            {/* Additional Participants Form */}
+            {participantSlots.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <h3 className="text-sm font-bold text-slate-900 mb-1 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[#103B39] text-base">person_add</span>
+                  Thông tin khách đồng hành
+                </h3>
+                <p className="text-xs text-slate-500 mb-4">
+                  Vui lòng điền đầy đủ thông tin từng khách để in lên vé điện tử và phục vụ check-in.
+                </p>
+
+                <div className="space-y-4">
+                  {participantSlots.map((slot) => {
+                    const info = participantInfoMap[slot.key];
+                    const nameError = participantErrors[`${slot.key}:fullName`];
+                    const phoneError = participantErrors[`${slot.key}:phoneNumber`];
+                    const dobError = participantErrors[`${slot.key}:dateOfBirth`];
+                    return (
+                      <div key={slot.key} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+                        <div className="flex items-center gap-2 mb-3">
+                          <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white ${
+                            slot.participantType === 'Adult'
+                              ? 'bg-[#103B39]'
+                              : slot.participantType === 'Child'
+                                ? 'bg-amber-500'
+                                : 'bg-pink-400'
+                          }`}>
+                            {slot.participantType === 'Adult' ? 'NL' : slot.participantType === 'Child' ? 'TE' : 'EB'}
+                          </span>
+                          <span className="text-xs font-bold text-slate-800">{slot.label}</span>
+                          <span className="text-[10px] text-slate-400">
+                            ({slot.participantType === 'Adult'
+                              ? 'Từ 12 tuổi'
+                              : slot.participantType === 'Child'
+                                ? '4–11 tuổi'
+                                : 'Dưới 4 tuổi'})
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="sm:col-span-2">
+                            <label htmlFor={`participant-name-${slot.key}`} className="block text-xs font-semibold text-slate-700 mb-1">
+                              Họ và tên *
+                            </label>
+                            <input
+                              id={`participant-name-${slot.key}`}
+                              type="text"
+                              required
+                              value={info?.fullName ?? ''}
+                              onChange={(e) => updateParticipant(slot.key, 'fullName', e.target.value)}
+                              placeholder={`Nhập họ tên ${slot.label.toLowerCase()}`}
+                              aria-invalid={Boolean(nameError)}
+                              className={`w-full rounded-xl border px-3 py-2.5 text-xs text-slate-900 focus:outline-hidden focus:ring-1 ${
+                                nameError
+                                  ? 'border-red-500 bg-red-50 focus:border-red-600 focus:ring-red-500'
+                                  : 'border-slate-300 focus:border-[#103B39] focus:ring-[#103B39]'
+                              }`}
+                            />
+                            {nameError && (
+                              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+                                {nameError}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label htmlFor={`participant-phone-${slot.key}`} className="block text-xs font-semibold text-slate-700 mb-1">
+                              Số điện thoại *
+                            </label>
+                            <input
+                              id={`participant-phone-${slot.key}`}
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={10}
+                              required
+                              value={info?.phoneNumber ?? ''}
+                              onChange={(e) => updateParticipant(slot.key, 'phoneNumber', e.target.value)}
+                              placeholder="Ví dụ: 0901234567"
+                              aria-invalid={Boolean(phoneError)}
+                              className={`w-full rounded-xl border px-3 py-2.5 text-xs text-slate-900 focus:outline-hidden focus:ring-1 ${
+                                phoneError
+                                  ? 'border-red-500 bg-red-50 focus:border-red-600 focus:ring-red-500'
+                                  : 'border-slate-300 focus:border-[#103B39] focus:ring-[#103B39]'
+                              }`}
+                            />
+                            {phoneError && (
+                              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+                                {phoneError}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label htmlFor={`participant-dob-${slot.key}`} className="block text-xs font-semibold text-slate-700 mb-1">
+                              Ngày sinh *
+                            </label>
+                            <input
+                              id={`participant-dob-${slot.key}`}
+                              type="date"
+                              required
+                              value={info?.dateOfBirth ?? ''}
+                              onChange={(e) => updateParticipant(slot.key, 'dateOfBirth', e.target.value)}
+                              aria-invalid={Boolean(dobError)}
+                              className={`w-full rounded-xl border px-3 py-2.5 text-xs text-slate-900 focus:outline-hidden focus:ring-1 ${
+                                dobError
+                                  ? 'border-red-500 bg-red-50 focus:border-red-600 focus:ring-red-500'
+                                  : 'border-slate-300 focus:border-[#103B39] focus:ring-[#103B39]'
+                              }`}
+                            />
+                            {dobError && (
+                              <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+                                {dobError}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Lead Traveler Contact Form */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">

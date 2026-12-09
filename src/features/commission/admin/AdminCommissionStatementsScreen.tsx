@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   commissionDate, commissionMoney, commissionPeriod, commissionStatus, commissionStatusClass,
   readCommissionResponse, readStatementPage, type CommissionPage,

@@ -149,3 +149,12 @@ describe('VerifyAccountForm', () => {
     );
   });
 });
+
+describe('TM-245 VerifyAccountForm return target', () => {
+  it('keeps the return target on the sign-in link', () => {
+    render(<VerifyAccountForm email="traveler@example.com" returnUrl="/tours/5/book" />);
+    expect(screen.getByRole('link', { name: /Đến trang đăng nhập/ }).getAttribute('href')).toBe(
+      '/sign-in?returnUrl=%2Ftours%2F5%2Fbook',
+    );
+  });
+});

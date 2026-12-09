@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   description: 'Lên lịch trình thông minh & khám phá trọn vẹn chuyến đi',
 };
 
-export default function RegisterPage() {
-  return <TravelerRegistrationPage />;
+type RegisterPageProps = { searchParams: Promise<{ returnUrl?: string }> };
+
+export default async function RegisterPage({ searchParams }: RegisterPageProps) {
+  const { returnUrl } = await searchParams;
+  return <TravelerRegistrationPage returnUrl={returnUrl} />;
 }

@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { PartnerWorkspaceLayout } from '@/features/operator/common/components/PartnerWorkspaceLayout';
 import { PageContentContainer } from '@/features/operator/common/components/PageContentContainer';
+import { OperatorDebtWarning } from '@/features/operator/payout-debt/OperatorDebtWarning';
 import { OperatorOnboardingChecklist } from './OperatorOnboardingChecklist';
 
 const actions = [
@@ -34,6 +35,8 @@ export function OperatorDashboard() {
             </Link>
           }
         />
+
+        <OperatorDebtWarning />
 
         <OperatorOnboardingChecklist />
 

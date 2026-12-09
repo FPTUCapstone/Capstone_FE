@@ -232,6 +232,34 @@ describe('TravelerRegistrationForm', () => {
     });
   });
 
+  it('TM-245: carries the booking return target into verification and the email link', async () => {
+    render(<TravelerRegistrationForm returnUrl="/tours/5/book?scheduleId=9" />);
+
+    completeForm('Traveler Name');
+
+    await waitFor(() => {
+      expect(routerMocks.push).toHaveBeenCalledWith(
+        '/verify-account?email=traveler%40example.com&returnUrl=%2Ftours%2F5%2Fbook%3FscheduleId%3D9',
+      );
+    });
+    const settings = authMocks.sendEmailVerification.mock.calls[0][1] as { url: string };
+    expect(new URL(settings.url).pathname).toBe('/verify-email');
+    expect(new URL(settings.url).searchParams.get('returnUrl')).toBe('/tours/5/book?scheduleId=9');
+    expect(screen.getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe(
+      '/sign-in?returnUrl=%2Ftours%2F5%2Fbook%3FscheduleId%3D9',
+    );
+  });
+
+  it('TM-245: keeps the plain verification link when there is no return target', async () => {
+    render(<TravelerRegistrationForm />);
+
+    completeForm('Traveler Name');
+
+    await waitFor(() => expect(routerMocks.push).toHaveBeenCalledWith('/verify-account?email=traveler%40example.com'));
+    const settings = authMocks.sendEmailVerification.mock.calls[0][1] as { url: string };
+    expect(new URL(settings.url).search).toBe('');
+  });
+
   it('keeps the registered accounts recoverable when the first verification email fails', async () => {
     authMocks.sendEmailVerification.mockRejectedValue({
       code: 'auth/network-request-failed',

@@ -33,10 +33,10 @@ export function AdminAnalyticsTabView({
   const [activeCategory, setActiveCategory] = useState<'revenue' | 'bookings' | 'services' | 'system'>('revenue');
 
   const categories = [
-    { id: 'revenue', label: 'Revenue', icon: 'payments' },
-    { id: 'bookings', label: 'Bookings', icon: 'book_online' },
-    { id: 'services', label: 'Services', icon: 'inventory_2' },
-    { id: 'system', label: 'System Activity', icon: 'query_stats' },
+    { id: 'revenue', label: 'Doanh thu', icon: 'payments' },
+    { id: 'bookings', label: 'Đặt tour', icon: 'book_online' },
+    { id: 'services', label: 'Dịch vụ', icon: 'inventory_2' },
+    { id: 'system', label: 'Hoạt động', icon: 'query_stats' },
   ];
 
   const hasConnectedData = status !== 'DATA_SOURCE_NOT_CONNECTED' && Boolean(dataset);
@@ -60,18 +60,18 @@ export function AdminAnalyticsTabView({
       <header className="flex flex-col justify-between gap-3 rounded-2xl border border-[#DCE2DD] bg-white px-5 py-4 shadow-xs lg:flex-row lg:items-center">
         <div>
           <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#174B4A]">
-            Enterprise Business Intelligence
+            Phân tích kinh doanh
           </p>
           <h2 id="platform-analytics-title" className="mt-0.5 text-lg font-extrabold tracking-tight text-[#1C2928] sm:text-xl">
-            Platform Analytics
+            Phân tích nền tảng
           </h2>
           <p className="mt-0.5 text-xs text-[#5B6E69] sm:text-sm">
-            Business performance, booking activity and platform insights
+            Hiệu suất kinh doanh, hoạt động đặt tour và thông tin nền tảng
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-xs font-semibold text-[#5B6E69]">Time Range:</span>
+          <span className="text-xs font-semibold text-[#5B6E69]">Khoảng thời gian:</span>
           <AnalyticsDateRangeFilter
             value={timeRange}
             onChange={setTimeRange}
@@ -98,9 +98,9 @@ export function AdminAnalyticsTabView({
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ChartCard
-                  title="Revenue Trend"
-                  subtitle={`Gross platform revenue over ${timeRange}`}
-                  badgeLabel="Area Trend"
+                  title="Xu hướng doanh thu"
+                  subtitle={`Tổng doanh thu nền tảng trong ${timeRange}`}
+                  badgeLabel="Xu hướng"
                 >
                   <AreaTrendChart
                     data={currentRevenue.trend}
@@ -111,9 +111,9 @@ export function AdminAnalyticsTabView({
                 </ChartCard>
 
                 <ChartCard
-                  title="Revenue Composition"
-                  subtitle="Commission, operator payouts and refunds"
-                  badgeLabel="Stacked Breakdown"
+                  title="Cơ cấu doanh thu"
+                  subtitle="Hoa hồng, thanh toán cho TO và hoàn tiền"
+                  badgeLabel="Phân tích"
                 >
                   <StackedBarChart
                     data={currentRevenue.composition}
@@ -130,25 +130,25 @@ export function AdminAnalyticsTabView({
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ChartCard
-                  title="Booking Volume Trend"
-                  subtitle={`Confirmed booking count across ${timeRange}`}
-                  badgeLabel="Volume"
+                  title="Xu hướng đặt tour"
+                  subtitle={`Số lượng đặt tour xác nhận trong ${timeRange}`}
+                  badgeLabel="Số lượng"
                 >
                   <VerticalBarChart
                     data={currentBookings.volumeTrend}
                     color="#174B4A"
-                    valueFormatter={(val) => `${val} orders`}
+                    valueFormatter={(val) => `${val} đơn`}
                   />
                 </ChartCard>
 
                 <ChartCard
-                  title="Booking Status Distribution"
-                  subtitle="Fulfillment pipeline breakdown"
-                  badgeLabel="Status Ratio"
+                  title="Phân bổ trạng thái đặt tour"
+                  subtitle="Tỷ lệ trạng thái đơn đặt tour"
+                  badgeLabel="Trạng thái"
                 >
                   <DonutChart
                     segments={currentBookings.statusDistribution}
-                    centerLabel="Total Orders"
+                    centerLabel="Tổng đơn"
                     centerValue={currentBookings.statusDistribution.reduce((acc, s) => acc + s.value, 0).toLocaleString()}
                   />
                 </ChartCard>
@@ -162,9 +162,9 @@ export function AdminAnalyticsTabView({
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ChartCard
-                  title="Service Activity by Category"
-                  subtitle="Demand volume across approved platform categories"
-                  badgeLabel="Catalogue Mix"
+                  title="Dịch vụ theo danh mục"
+                  subtitle="Lượng đặt theo các danh mục trên nền tảng"
+                  badgeLabel="Danh mục"
                 >
                   <HorizontalBarChart
                     categories={currentServices.byCategory}
@@ -173,14 +173,14 @@ export function AdminAnalyticsTabView({
                 </ChartCard>
 
                 <ChartCard
-                  title="Service Activity Trend"
-                  subtitle="Comparing Tours (Primary) vs Attractions (Secondary)"
-                  badgeLabel="Comparative"
+                  title="Xu hướng dịch vụ"
+                  subtitle="So sánh Tour vs Điểm tham quan"
+                  badgeLabel="So sánh"
                 >
                   <DualLineChart
                     data={currentServices.trendComparison}
-                    primaryLabel="Tours & Experiences"
-                    secondaryLabel="Attractions & Admissions"
+                    primaryLabel="Tour & Trải nghiệm"
+                    secondaryLabel="Điểm tham quan"
                     primaryColor="#174B4A"
                     secondaryColor="#5B6E69"
                   />
@@ -195,26 +195,26 @@ export function AdminAnalyticsTabView({
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ChartCard
-                  title="Platform Activity Trend"
-                  subtitle={`Active planning and browsing sessions (${timeRange})`}
-                  badgeLabel="Traffic"
+                  title="Xu hướng hoạt động"
+                  subtitle={`Hoạt động người dùng trên nền tảng (${timeRange})`}
+                  badgeLabel="Lượt truy cập"
                 >
                   <AreaTrendChart
                     data={currentSystem.activityTrend}
                     primaryColor="#5B6E69"
                     gradientId="admin-sys-trend-grad"
-                    valueFormatter={(val: number) => `${val.toLocaleString()} sessions`}
+                    valueFormatter={(val: number) => `${val.toLocaleString()} hoạt động`}
                   />
                 </ChartCard>
 
                 <ChartCard
-                  title="Activity Composition"
-                  subtitle="Platform user actions across modules"
-                  badgeLabel="Distribution"
+                  title="Phân bổ hoạt động"
+                  subtitle="Hành động người dùng theo chức năng"
+                  badgeLabel="Phân bổ"
                 >
                   <DonutChart
                     segments={currentSystem.activityComposition}
-                    centerLabel="Actions"
+                    centerLabel="Hành động"
                     centerValue={currentSystem.activityComposition.reduce((acc, s) => acc + s.value, 0).toLocaleString()}
                   />
                 </ChartCard>

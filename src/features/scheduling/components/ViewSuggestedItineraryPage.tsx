@@ -35,6 +35,8 @@ import { mergeExplanations } from '../utils/explanationRefresh';
 import { handOffEdit, LastItineraryEdit, takeEditHandoff } from '../utils/itineraryEditHandoff';
 import { useExplanationRefresh } from './useExplanationRefresh';
 import { useItineraryWeatherTips } from './useItineraryWeatherTips';
+import { usePreTripCheck } from './usePreTripCheck';
+import { PreTripCheckBanner } from './PreTripCheckBanner';
 import {
   describeProvenance,
   describeStopInfeasible,
@@ -91,7 +93,7 @@ type PendingConfirmation =
       overflowMinutes: number;
     }
   | { kind: 'remove-mandatory'; item: ItineraryDetailItemDto }
-  | { kind: 'replace-mandatory'; item: ItineraryDetailItemDto }
+  | { kind: 'replace-mandatory'; item: ItineraryDetailItemDto; indoorOnly?: boolean }
   | { kind: 'regenerate' };
 
 function computeExtendedEndTime(
@@ -344,6 +346,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
   // UC-10: weather tips for the day. Asked for after the itinerary loaded; null hides the card.
   const weatherTips = useItineraryWeatherTips({ itineraryId: Number(itineraryId), itinerary });
+  // TM-234: weather and closure risks for a trip today or tomorrow; null shows no banner.
+  const preTripCheck = usePreTripCheck(itinerary);
 
   const errorPresentation = getErrorPresentation(error?.status);
   const signInHref = `${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.itinerary(itineraryId))}`;
@@ -438,20 +442,32 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       item: afterItem,
     });
 
-  const openReplaceSuggestionsDialog = (target: ItineraryDetailItemDto) =>
+  const openReplaceSuggestionsDialog = (target: ItineraryDetailItemDto, indoorOnly = false) =>
     setSuggestionTarget({
-      query: { kind: 'Replace', replaceItemId: target.itemId },
-      title: `Thay ${stopDisplayName(target)}`,
+      query: indoorOnly
+        ? { kind: 'Replace', replaceItemId: target.itemId, indoorOnly: true }
+        : { kind: 'Replace', replaceItemId: target.itemId },
+      title: indoorOnly ? `Điểm trong nhà thay ${stopDisplayName(target)}` : `Thay ${stopDisplayName(target)}`,
       item: target,
     });
 
-  const openReplaceSuggestions = (target: ItineraryDetailItemDto) => {
+  const openReplaceSuggestions = (target: ItineraryDetailItemDto, indoorOnly = false) => {
     // D4: replacing a stop the traveler chose drops it, so it needs the same confirmation as removing it.
     if (target.isMandatory) {
-      setPendingConfirm({ kind: 'replace-mandatory', item: target });
+      setPendingConfirm({ kind: 'replace-mandatory', item: target, indoorOnly });
       return;
     }
-    openReplaceSuggestionsDialog(target);
+    openReplaceSuggestionsDialog(target, indoorOnly);
+  };
+
+  // TM-234 §9: a manual itinerary has no scheduling request, so it can be neither evaluated nor adjusted.
+  const canReplaceFlaggedStops = Boolean(canEditStops && itinerary && itinerary.schedulingRequestId > 0);
+  const flaggedStopRisks = new Map(
+    (preTripCheck?.stops ?? []).map((stop) => [stop.itineraryItemId, stop.risks.map((risk) => risk.text).join(' · ')]),
+  );
+  const replaceFlaggedStop = (itineraryItemId: number, indoorOnly: boolean) => {
+    const target = itinerary?.items.find((item) => item.itemId === itineraryItemId);
+    if (target) openReplaceSuggestions(target, indoorOnly);
   };
 
   const commitChosenSuggestion = (target: SuggestionTarget, suggestion: ItinerarySuggestionDto) => {
@@ -776,6 +792,14 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
               {/* Summary Stats Cards */}
               <ItinerarySummaryCards itinerary={itinerary} />
+              {preTripCheck !== null && (
+                <PreTripCheckBanner
+                  check={preTripCheck}
+                  canReplace={canReplaceFlaggedStops}
+                  onFindIndoor={(itemId) => replaceFlaggedStop(itemId, true)}
+                  onFindReplacement={(itemId) => replaceFlaggedStop(itemId, false)}
+                />
+              )}
               {weatherTips !== null && <ItineraryWeatherTipsCard tips={weatherTips} />}
               <BookedServices services={itinerary.bookedServices} />
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DCE2DD] bg-[#FBF9F4] px-4 py-3 text-xs">
@@ -871,7 +895,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       applyStops(withLegMode(currentStops(itinerary.items), fromPoiId, mode))
                     }
                     tripEnd={itinerary.validTo}
-                    onReplaceStop={openReplaceSuggestions}
+                    onReplaceStop={(item) => openReplaceSuggestions(item)}
+                    riskTexts={flaggedStopRisks}
                     onRemoveStop={removeItem}
                     onViewReviews={setReviewsFor}
                     onAddFood={openFoodSuggestions}
@@ -1278,7 +1303,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         }
 
         if (pendingConfirm.kind === 'replace-mandatory') {
-          const { item } = pendingConfirm;
+          const { item, indoorOnly } = pendingConfirm;
           return (
             <ConfirmationDialog
               title="Thay điểm đã chọn bắt buộc?"
@@ -1289,7 +1314,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               onCancel={() => setPendingConfirm(null)}
               onConfirm={() => {
                 setPendingConfirm(null);
-                openReplaceSuggestionsDialog(item);
+                openReplaceSuggestionsDialog(item, indoorOnly);
               }}
             >
               <p>

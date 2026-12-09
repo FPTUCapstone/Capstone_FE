@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveVerificationFlow } from './verificationFlow';
+import { resolveVerificationFlow, resolveVerificationReturnUrl } from './verificationFlow';
 
 describe('resolveVerificationFlow', () => {
   it.each(['operator', 'operator-mobile'] as const)('keeps the supported direct %s flow', (flow) => {
@@ -27,5 +27,26 @@ describe('resolveVerificationFlow', () => {
       flow: 'operator',
       continueUrl: 'https://tripmate.example/verify-email?flow=operator-mobile',
     })).toBe('operator');
+  });
+});
+
+describe('TM-245 resolveVerificationReturnUrl', () => {
+  it('reads a direct returnUrl', () => {
+    expect(resolveVerificationReturnUrl({ returnUrl: '/tours/5/book' })).toBe('/tours/5/book');
+  });
+
+  it('reads returnUrl from the Firebase continueUrl of /verify-email', () => {
+    expect(
+      resolveVerificationReturnUrl({
+        continueUrl: 'https://tripmate.example/verify-email?returnUrl=%2Ftours%2F5%2Fbook%3FscheduleId%3D9',
+      }),
+    ).toBe('/tours/5/book?scheduleId=9');
+  });
+
+  it('ignores a continueUrl for another page and unsafe values', () => {
+    expect(resolveVerificationReturnUrl({ continueUrl: 'https://tripmate.example/other?returnUrl=%2Ftours' })).toBeNull();
+    expect(resolveVerificationReturnUrl({ returnUrl: 'https://evil.example' })).toBeNull();
+    expect(resolveVerificationReturnUrl({ continueUrl: 'not a url' })).toBeNull();
+    expect(resolveVerificationReturnUrl({})).toBeNull();
   });
 });
