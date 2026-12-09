@@ -26,6 +26,15 @@ function setNodeEnv(val?: string) {
   (process.env as Record<string, string | undefined>).NODE_ENV = val;
 }
 
+function fillParticipantSlots() {
+  const nameInputs = document.querySelectorAll<HTMLInputElement>('input[id^="participant-name-"]');
+  const phoneInputs = document.querySelectorAll<HTMLInputElement>('input[id^="participant-phone-"]');
+  const dobInputs = document.querySelectorAll<HTMLInputElement>('input[id^="participant-dob-"]');
+  nameInputs.forEach((input, i) => fireEvent.change(input, { target: { value: `Khách ${i + 2}` } }));
+  phoneInputs.forEach((input) => fireEvent.change(input, { target: { value: '0901234567' } }));
+  dobInputs.forEach((input) => fireEvent.change(input, { target: { value: '2000-01-01' } }));
+}
+
 describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -58,7 +67,7 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
     expect(screen.getByText('Endpoint Travel Miền Trung')).toBeTruthy();
     expect(screen.getByText('Số lượng khách tham gia')).toBeTruthy();
     expect(screen.getByText('Người lớn')).toBeTruthy();
-    expect(screen.getByText(/Trẻ em/)).toBeTruthy();
+    expect(screen.getAllByText(/Trẻ em/).length).toBeGreaterThanOrEqual(1);
   });
 
   it('allows editing beyond the technical prefill bound when live capacity permits', () => {
@@ -205,6 +214,7 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
       await waitFor(() => expect(screen.getByText(/2\.000\.000/)).toBeTruthy());
       const quoteCall = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/quote'));
       expect(JSON.parse(quoteCall?.[1]?.body as string).participantCounts).toEqual({ adult: 2, child: 0, infant: 0 });
+      fillParticipantSlots();
       fireEvent.click(screen.getByRole('checkbox'));
       fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
       await screen.findByText('BK-20261017-00001');
@@ -221,6 +231,7 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
       await waitFor(() => expect(fetch).toHaveBeenCalled());
       const quoteCall = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/quote'));
       expect(JSON.parse(quoteCall?.[1]?.body as string).participantCounts).toEqual({ adult: 2, child: 1, infant: 0 });
+      fillParticipantSlots();
       fireEvent.click(screen.getByRole('checkbox'));
       fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
       await screen.findByText('BK-20261017-00001');
@@ -248,6 +259,7 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
       render(<TourBookingView tour={DEMO_TOUR_DETAIL_HOI_AN} initialScheduleId="9007199254740997"
         isDemo={false} userContext={TRAVELER_CONTEXT} profilePhone="0905123456" />);
       await waitFor(() => expect(screen.getByText(/2\.000\.000/)).toBeTruthy());
+      fillParticipantSlots();
       fireEvent.change(screen.getByLabelText('Email nhận vé điện tử *'), { target: { value: ' traveler@example.com ' } });
       fireEvent.click(screen.getByRole('checkbox'));
       fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
@@ -316,6 +328,7 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
       );
 
       await waitFor(() => expect(screen.getByText(/2\.000\.000/)).toBeTruthy());
+      fillParticipantSlots();
       fireEvent.click(
         screen.getByRole('checkbox', { name: /Điều khoản đặt tour & Chính sách hoàn hủy/i }),
       );
