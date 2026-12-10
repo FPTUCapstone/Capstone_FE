@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useProviderLocale } from '../common/ProviderLocaleContext';
+import { HotelRoomsManager } from './HotelRoomsManager';
+import { PaymentPolicyPanel } from './PaymentPolicyPanel';
 import { ROUTES } from '@/lib/routes';
 
 export interface ProviderLinkedPoi {
@@ -513,7 +515,7 @@ export function ProviderServicesManager() {
       <section className="space-y-5">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1C2928]">
-            {isVi ? 'Dịch vụ của tôi' : 'My Services'}
+            {isVi ? 'Phòng của tôi' : 'My Rooms'}
           </h1>
           <p className="mt-1 text-[13px] text-[#5B6E69]">
             {profile?.businessName}
@@ -548,6 +550,13 @@ export function ProviderServicesManager() {
             </Link>
           </div>
         </div>
+
+        {/* TM-231: rooms are the services a traveler is quoted and books; photos stay with the stay listing. */}
+        <HotelRoomsManager
+          pois={profile?.linkedPois ?? []}
+          initialRooms={services}
+          isVi={isVi}
+        />
       </section>
     );
   }
@@ -1365,6 +1374,9 @@ export function ProviderServicesManager() {
             </button>
           </div>
         </form>
+
+        {/* TM-231 S2: only an existing service has a payment policy to change. */}
+        {editingId !== null && <PaymentPolicyPanel serviceId={editingId} isVi={isVi} />}
       </div>
     </section>
   );

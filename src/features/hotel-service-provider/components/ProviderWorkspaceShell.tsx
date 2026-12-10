@@ -66,6 +66,7 @@ function ProviderWorkspaceShellInner({
         providerTag: 'ĐỐI TÁC DỊCH VỤ',
         sectionOperations: 'Vận hành dịch vụ',
         servicesLabel: 'Dịch vụ của tôi',
+        roomsLabel: 'Phòng của tôi',
         bookingsLabel: 'Yêu cầu đặt dịch vụ',
         bookingDetailLabel: 'Chi tiết yêu cầu',
         availabilityLabel: 'Lịch dịch vụ',
@@ -92,6 +93,7 @@ function ProviderWorkspaceShellInner({
         providerTag: 'Provider',
         sectionOperations: 'Service Operations',
         servicesLabel: 'My Services',
+        roomsLabel: 'My Rooms',
         bookingsLabel: 'Booking Requests',
         bookingDetailLabel: 'Request Details',
         availabilityLabel: 'Service Availability',
@@ -121,6 +123,16 @@ function ProviderWorkspaceShellInner({
       icon: 'hotel',
       isActive: pathname.startsWith('/provider/stays'),
       visible: !providerCategory || providerCategory === 'Hotel',
+    },
+    {
+      // TM-231: a hotel's rooms are its commercial services; its photos and listing stay under Stays.
+      href: ROUTES.provider.services,
+      label: copy.roomsLabel,
+      icon: 'bed',
+      isActive:
+        pathname === ROUTES.provider.services ||
+        pathname.startsWith(`${ROUTES.provider.services}/`),
+      visible: providerCategory === 'Hotel',
     },
     {
       href: ROUTES.provider.services,
@@ -423,7 +435,7 @@ function ProviderWorkspaceShellInner({
                   </li>
                 ) : isServices ? (
                   <li className="truncate font-bold text-[#1C2928]" aria-current="page">
-                    {copy.servicesLabel}
+                    {providerCategory === 'Hotel' ? copy.roomsLabel : copy.servicesLabel}
                   </li>
                 ) : isAvailability ? (
                   <li className="truncate font-bold text-[#1C2928]" aria-current="page">

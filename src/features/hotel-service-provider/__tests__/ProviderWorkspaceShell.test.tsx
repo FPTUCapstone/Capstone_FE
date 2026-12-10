@@ -160,6 +160,24 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
     });
   });
 
+  describe.each([['Hotel', true], ['Vehicle', false], ['Restaurant', false]])('rooms entry for a %s provider', (category, shown) => {
+    it(shown ? 'shows "Phòng của tôi" for the hotel, pointing to the rooms page' : 'does not show a rooms entry', () => {
+      navMock.pathname = '/provider/services';
+      render(
+        <ProviderWorkspaceShell providerCategory={category}>
+          <div />
+        </ProviderWorkspaceShell>
+      );
+      const links = screen.queryAllByRole('link', { name: /^Phòng của tôi$/i });
+      expect(links.length > 0).toBe(shown);
+      if (shown) {
+        expect(links[0].getAttribute('href')).toBe('/provider/services');
+        const crumb = within(screen.getByRole('navigation', { name: 'Điều hướng' }));
+        expect(crumb.getByText('Phòng của tôi').getAttribute('aria-current')).toBe('page');
+      }
+    });
+  });
+
   it('shows the payment settings entry in English too', () => {
     navMock.pathname = '/provider/payment-settings';
     render(
