@@ -130,8 +130,10 @@ export async function proxyGetBookingPaymentStatus(
 
   const payload =
     body && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body;
+  const beDate = response.headers.get('date');
+  const serverNowUtc = beDate ? new Date(beDate).toISOString() : new Date().toISOString();
   const enriched = payload && typeof payload === 'object'
-    ? { ...payload, serverNowUtc: new Date().toISOString() }
+    ? { ...payload, serverNowUtc }
     : payload;
   return json(enriched, 200);
 }
