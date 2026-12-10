@@ -9,8 +9,9 @@ vi.mock('./commercialServiceApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./commercialServiceApi')>()),
   listTravelerServiceBookings: vi.fn(),
   cancelTravelerServiceBooking: vi.fn(),
+  syncTravelerServicePayment: vi.fn(),
 }));
-import { listTravelerServiceBookings, SERVICE_BOOKING_STATUS_LABELS, type TravelerServiceBookingItem } from './commercialServiceApi';
+import { listTravelerServiceBookings, SERVICE_BOOKING_STATUS_LABELS, syncTravelerServicePayment, type TravelerServiceBookingItem } from './commercialServiceApi';
 import { TravelerServiceRequestsPage } from './TravelerServiceRequestsPage';
 
 const item = (over: Partial<TravelerServiceBookingItem> = {}): TravelerServiceBookingItem => ({
@@ -61,5 +62,48 @@ describe('Traveler Web: prepaid service bookings, read-only (TM-231 D-1)', () =>
     await screen.findByText('SR-31');
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Hủy yêu cầu' })).toHaveLength(1));
     expect(screen.queryByText(/Cần thanh toán|Đối tác đang hoàn|Đã hoàn/)).toBeNull();
+  });
+});
+
+describe('Traveler Web: coming back from the payOS checkout (TM-231 acceptance F5)', () => {
+  it('checks the payment once, confirms it and refreshes the list', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item()]);
+    vi.mocked(syncTravelerServicePayment).mockResolvedValue({ bookingId: 31, status: 'Confirmed', paymentStatus: 'Paid', amountPaid: 300000 } as never);
+    render(<TravelerServiceRequestsPage paymentReturn={{ result: 'return', bookingId: 31 }} />);
+    expect(await screen.findByText(/Thanh toán thành công/)).toBeDefined();
+    expect(syncTravelerServicePayment).toHaveBeenCalledTimes(1);
+    expect(syncTravelerServicePayment).toHaveBeenCalledWith(31);
+    await waitFor(() => expect(listTravelerServiceBookings).toHaveBeenCalledTimes(2));
+  });
+
+  it('does not claim success when payOS has not confirmed the payment yet', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item()]);
+    vi.mocked(syncTravelerServicePayment).mockResolvedValue({ bookingId: 31, status: 'AwaitingPayment', paymentStatus: 'Unpaid', amountPaid: 0 } as never);
+    render(<TravelerServiceRequestsPage paymentReturn={{ result: 'return', bookingId: 31 }} />);
+    expect(await screen.findByText(/Chưa nhận được xác nhận thanh toán/)).toBeDefined();
+    expect(screen.queryByText(/Thanh toán thành công/)).toBeNull();
+  });
+
+  it('shows the failure when the payment check itself fails, and still lists the requests', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item()]);
+    vi.mocked(syncTravelerServicePayment).mockRejectedValue(new Error('Hệ thống thanh toán chưa phản hồi.'));
+    render(<TravelerServiceRequestsPage paymentReturn={{ result: 'return', bookingId: 31 }} />);
+    expect(await screen.findByText(/Chưa kiểm tra được thanh toán/)).toBeDefined();
+    expect(await screen.findByText('Honda Vision')).toBeDefined();
+  });
+
+  it('only says the payment was cancelled when the payer cancels at payOS, without checking anything', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item()]);
+    render(<TravelerServiceRequestsPage paymentReturn={{ result: 'cancelled', bookingId: 31 }} />);
+    expect(await screen.findByText(/Bạn đã hủy thanh toán/)).toBeDefined();
+    expect(syncTravelerServicePayment).not.toHaveBeenCalled();
+  });
+
+  it('shows no payment notice on a normal visit', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item()]);
+    render(<TravelerServiceRequestsPage />);
+    expect(await screen.findByText('Honda Vision')).toBeDefined();
+    expect(syncTravelerServicePayment).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Thanh toán thành công|Bạn đã hủy thanh toán|Chưa nhận được/)).toBeNull();
   });
 });

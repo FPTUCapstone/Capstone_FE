@@ -304,3 +304,13 @@ describe('TM-231 S4 prepaid booking detail', () => {
     });
   });
 });
+
+describe('TM-231 acceptance F2: money received for a booking that could not be confirmed', () => {
+  it('says the amount was received and is waiting to be refunded, not "unpaid"', async () => {
+    load({ ...prepaid, status: 'Cancelled', cancelledBy: 'System', paymentStatus: 'Unpaid', amountPaid: 5000, refundStatus: 'Pending', refundAmount: 5000 });
+    renderView();
+    const panel = within((await screen.findByRole('heading', { name: 'Thanh toán trực tuyến' })).closest('section')!);
+    expect(panel.getByText('Đã thu · chờ hoàn tiền')).toBeDefined();
+    expect(panel.queryByText('Chưa thanh toán')).toBeNull();
+  });
+});

@@ -374,6 +374,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         statusUnpaid: 'Chưa thanh toán',
         statusPaid: 'Đã thanh toán',
         statusDepositPaid: 'Đã đặt cọc',
+        statusReceivedPendingRefund: 'Đã thu · chờ hoàn tiền',
         fieldDeadline: 'Hạn thanh toán',
         acceptPrepaid:
           'Sau khi bạn chấp nhận, du khách phải thanh toán trực tuyến trước hạn. Yêu cầu chỉ được xác nhận khi khoản thanh toán về kênh payOS của bạn.',
@@ -464,6 +465,8 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       ? pay.statusPaid
       : booking.paymentStatus === 'DepositPaid'
       ? pay.statusDepositPaid
+      : amountPaid > 0 && refundStatus !== 'None'
+      ? pay.statusReceivedPendingRefund
       : pay.statusUnpaid;
   const outcomeWindowEnded =
     !!booking.autoCompleteAtUtc && now >= Date.parse(booking.autoCompleteAtUtc);

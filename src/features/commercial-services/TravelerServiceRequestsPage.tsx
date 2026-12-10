@@ -16,6 +16,7 @@ import {
   formatVnd,
   listTravelerServiceBookings,
   SERVICE_BOOKING_STATUS_LABELS,
+  syncTravelerServicePayment,
   type CommercialCategory,
   type TravelerServiceBookingItem,
 } from './commercialServiceApi';
@@ -48,20 +49,23 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-export function TravelerServiceRequestsPage({ itineraryId }: { itineraryId?: number }) {
+export type PaymentReturn = { result: 'return' | 'cancelled'; bookingId: number };
+
+export function TravelerServiceRequestsPage({ itineraryId, paymentReturn }: { itineraryId?: number; paymentReturn?: PaymentReturn }) {
   const session = useWebSession();
   const [categoryFilter, setCategoryFilter] = useState<'all' | CommercialCategory>('all');
   return <TravelerServiceRequestsContent
     key={JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, categoryFilter])}
     session={session}
     itineraryId={itineraryId}
+    paymentReturn={paymentReturn}
     categoryFilter={categoryFilter}
     setCategoryFilter={setCategoryFilter}
   />;
 }
 
-function TravelerServiceRequestsContent({ session: { status: sessionStatus, context }, itineraryId, categoryFilter, setCategoryFilter }: {
-  session: ReturnType<typeof useWebSession>; itineraryId?: number;
+function TravelerServiceRequestsContent({ session: { status: sessionStatus, context }, itineraryId, paymentReturn, categoryFilter, setCategoryFilter }: {
+  session: ReturnType<typeof useWebSession>; itineraryId?: number; paymentReturn?: PaymentReturn;
   categoryFilter: 'all' | CommercialCategory;
   setCategoryFilter: (category: 'all' | CommercialCategory) => void;
 }) {
@@ -71,6 +75,31 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [paymentNotice, setPaymentNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(
+    paymentReturn?.result === 'cancelled'
+      ? { tone: 'warn', text: 'Bạn đã hủy thanh toán. Yêu cầu vẫn được giữ đến hạn thanh toán; hãy hoàn tất thanh toán trong ứng dụng TripMate.' }
+      : null,
+  );
+
+  // Back from the payOS checkout: ask the backend to confirm the payment once, then show the real outcome.
+  useEffect(() => {
+    if (paymentReturn?.result !== 'return' || sessionStatus !== 'authenticated' || context?.role !== 'Traveler') return;
+    let cancelled = false;
+    syncTravelerServicePayment(paymentReturn.bookingId)
+      .then((state) => {
+        if (cancelled) return;
+        setPaymentNotice(state.paymentStatus === 'Paid' || state.paymentStatus === 'DepositPaid'
+          ? { tone: 'ok', text: 'Thanh toán thành công. Đặt chỗ của bạn đã được xác nhận.' }
+          : { tone: 'warn', text: 'Chưa nhận được xác nhận thanh toán. Nếu bạn đã chuyển tiền, hệ thống sẽ tự ghi nhận trong ít phút; hãy tải lại trang sau đó.' });
+        setRevision((value) => value + 1);
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setPaymentNotice({ tone: 'warn', text: `Chưa kiểm tra được thanh toán: ${errorText(err, 'vui lòng tải lại trang sau ít phút.')}` });
+      });
+    return () => { cancelled = true; };
+  }, [paymentReturn?.result, paymentReturn?.bookingId, sessionStatus, context?.role]);
 
   const requestContext = itineraryId ? `?itineraryId=${itineraryId}` : '';
 
@@ -98,7 +127,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
       });
 
     return () => controller.abort();
-  }, [sessionStatus, context?.role, categoryFilter, itineraryId]);
+  }, [sessionStatus, context?.role, categoryFilter, itineraryId, revision]);
 
   async function loadMore() {
     if (loadingMore || !hasMore || items.length === 0) return;
@@ -142,6 +171,16 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
       <TravelServicesTabs active={categoryFilter === 'Restaurant' ? 'Restaurant' : 'Vehicle'} itineraryId={itineraryId} />
 
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        {paymentNotice && (
+          <p
+            role="status"
+            className={`mb-4 rounded-xl border px-4 py-3 text-sm font-semibold ${paymentNotice.tone === 'ok'
+              ? 'border-[#A7F3D0] bg-[#E6F7F0] text-[#065F46]'
+              : 'border-[#FDE68A] bg-[#FEF3E2] text-[#92400E]'}`}
+          >
+            {paymentNotice.text}
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold text-[#1C2928]">Yêu cầu đặt dịch vụ của tôi</h1>

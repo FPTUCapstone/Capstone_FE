@@ -406,6 +406,22 @@ export function listTravelerServiceBookings(params?: {
   );
 }
 
+/** State the backend returns after asking payOS about a booking's payment link (status sync). */
+export interface ServicePaymentState {
+  bookingId: number;
+  status: string;
+  paymentStatus: 'Unpaid' | 'Paid' | 'DepositPaid';
+  amountPaid: number;
+}
+
+/** TM-231 C15: after the payer returns from checkout, ask the backend to confirm the payment with payOS. */
+export function syncTravelerServicePayment(bookingId: number): Promise<ServicePaymentState> {
+  return commercialServiceRequest<ServicePaymentState>(
+    `/traveler/service-booking-requests/${bookingId}/payments/sync`,
+    { method: 'POST' }
+  );
+}
+
 export function cancelTravelerServiceBooking(
   bookingId: number
 ): Promise<CommercialServiceSubmission> {
