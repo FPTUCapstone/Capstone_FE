@@ -11,7 +11,6 @@ import { WebSessionNotificationBell } from '@/features/notifications/WorkspaceNo
 import { ROUTES } from '@/lib/routes';
 import { isProviderCommissionStatementsEnabled } from '../featureFlags';
 import { ToastProvider } from './common/Toast';
-import { ProviderLocaleProvider, useProviderLocale } from './common/ProviderLocaleContext';
 import { ProviderCategoryProvider } from './common/ProviderCategoryContext';
 
 export interface ProviderWorkspaceShellProps {
@@ -51,21 +50,18 @@ function ProviderWorkspaceShellInner({
 }: ProviderWorkspaceShellProps) {
   const router = nextNav.useRouter();
   const pathname = useSafePathname();
-  const { locale, setLocale } = useProviderLocale('vi');
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmingLogout, setConfirmingLogout] = useState(false);
 
-  const isVi = locale === 'vi';
-
-  const copy = isVi
-    ? {
+  const copy = {
         portalName: 'Cổng đối tác dịch vụ',
         providerTag: 'ĐỐI TÁC DỊCH VỤ',
         sectionOperations: 'Vận hành dịch vụ',
         servicesLabel: 'Dịch vụ của tôi',
+        roomsLabel: 'Phòng của tôi',
         bookingsLabel: 'Yêu cầu đặt dịch vụ',
         bookingDetailLabel: 'Chi tiết yêu cầu',
         availabilityLabel: 'Lịch dịch vụ',
@@ -85,42 +81,25 @@ function ProviderWorkspaceShellInner({
         signOutConfirmMessage: 'Bạn có chắc chắn muốn đăng xuất khỏi TripMate?',
         signOutCancel: 'Hủy',
         navAria: 'Điều hướng cổng đối tác dịch vụ',
-        langAria: 'Chuyển đổi ngôn ngữ hiển thị',
-      }
-    : {
-        portalName: 'Service Provider Portal',
-        providerTag: 'Provider',
-        sectionOperations: 'Service Operations',
-        servicesLabel: 'My Services',
-        bookingsLabel: 'Booking Requests',
-        bookingDetailLabel: 'Request Details',
-        availabilityLabel: 'Service Availability',
-        statementsLabel: 'Commission Statements',
-        paymentLabel: 'Payments',
-        activeStatus: 'Account Active',
-        defaultAccountName: 'TripMate Service Provider',
-        accountRole: 'Service Provider',
-        collapseLabel: 'Collapse',
-        expandLabel: 'Expand navigation sidebar',
-        openMenuLabel: 'Open navigation menu',
-        closeMenuLabel: 'Close navigation menu',
-        signOut: 'Sign out',
-        signingOut: 'Signing out…',
-        signOutError: 'Unable to sign out. Please try again.',
-        signOutConfirmTitle: 'Confirm sign out',
-        signOutConfirmMessage: 'Are you sure you want to sign out of TripMate?',
-        signOutCancel: 'Cancel',
-        navAria: 'Service Provider workspace',
-        langAria: 'Switch display language',
       };
 
   const allNavItems = [
     {
       href: '/provider/stays',
-      label: locale === 'vi' ? 'Lưu trú' : 'Stays',
+      label: 'Lưu trú',
       icon: 'hotel',
       isActive: pathname.startsWith('/provider/stays'),
       visible: !providerCategory || providerCategory === 'Hotel',
+    },
+    {
+      // TM-231: a hotel's rooms are its commercial services; its photos and listing stay under Stays.
+      href: ROUTES.provider.services,
+      label: copy.roomsLabel,
+      icon: 'bed',
+      isActive:
+        pathname === ROUTES.provider.services ||
+        pathname.startsWith(`${ROUTES.provider.services}/`),
+      visible: providerCategory === 'Hotel',
     },
     {
       href: ROUTES.provider.services,
@@ -215,22 +194,22 @@ function ProviderWorkspaceShellInner({
   const isAvailability = pathname.startsWith(ROUTES.provider.availability);
   const isStatements = pathname.startsWith(ROUTES.provider.statements);
   const isPaymentSettings = pathname.startsWith(ROUTES.provider.paymentSettings);
-  const staysLabel = isVi ? 'Lưu trú' : 'Stays';
+  const staysLabel = 'Lưu trú';
   const categoryBadge =
     providerCategory === 'Vehicle'
-      ? isVi ? 'ĐỐI TÁC THUÊ XE' : 'VEHICLE'
+      ? 'ĐỐI TÁC THUÊ XE'
       : providerCategory === 'Restaurant'
-      ? isVi ? 'ĐỐI TÁC NHÀ HÀNG' : 'RESTAURANT'
+      ? 'ĐỐI TÁC NHÀ HÀNG'
       : providerCategory === 'Hotel' || isStays
-      ? isVi ? 'ĐỐI TÁC LƯU TRÚ' : 'STAYS'
+      ? 'ĐỐI TÁC LƯU TRÚ'
       : copy.providerTag;
   const roleBadge = categoryBadge;
   const roleSubtitle =
     businessName ||
     (providerCategory === 'Vehicle'
-      ? isVi ? 'Đối tác thuê xe' : 'Vehicle Provider'
+      ? 'Đối tác thuê xe'
       : providerCategory === 'Restaurant'
-      ? isVi ? 'Đối tác nhà hàng' : 'Restaurant Provider'
+      ? 'Đối tác nhà hàng'
       : isStays
       ? 'Đối tác lưu trú'
       : copy.accountRole);
@@ -418,7 +397,7 @@ function ProviderWorkspaceShellInner({
               </span>
             </button>
 
-            <nav aria-label={isVi ? 'Điều hướng' : 'Breadcrumb'} className="min-w-0">
+            <nav aria-label={'Điều hướng'} className="min-w-0">
               <ol className="flex items-center gap-1.5 text-xs text-[#5B6E69]">
                 <li className="hidden sm:inline truncate">{copy.portalName}</li>
                 <li className="hidden sm:inline" aria-hidden="true">
@@ -432,7 +411,7 @@ function ProviderWorkspaceShellInner({
                   </li>
                 ) : isServices ? (
                   <li className="truncate font-bold text-[#1C2928]" aria-current="page">
-                    {copy.servicesLabel}
+                    {providerCategory === 'Hotel' ? copy.roomsLabel : copy.servicesLabel}
                   </li>
                 ) : isAvailability ? (
                   <li className="truncate font-bold text-[#1C2928]" aria-current="page">
@@ -474,40 +453,8 @@ function ProviderWorkspaceShellInner({
             </nav>
           </div>
 
-          {/* Right: Language Toggle, Notification Bell, User Info, Sign Out */}
+          {/* Right: Notification Bell, User Info, Sign Out */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {/* VI / EN Switcher */}
-            <div
-              role="group"
-              aria-label={copy.langAria}
-              className="inline-flex items-center rounded-lg border border-[#DCE2DD] bg-[#F4F5F2] p-0.5 text-[11px] font-bold"
-            >
-              <button
-                type="button"
-                onClick={() => setLocale('vi')}
-                aria-pressed={locale === 'vi'}
-                className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
-                  locale === 'vi'
-                    ? 'bg-white text-[#174B4A] shadow-2xs'
-                    : 'text-[#5B6E69] hover:text-[#1C2928]'
-                }`}
-              >
-                VI
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocale('en')}
-                aria-pressed={locale === 'en'}
-                className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
-                  locale === 'en'
-                    ? 'bg-white text-[#174B4A] shadow-2xs'
-                    : 'text-[#5B6E69] hover:text-[#1C2928]'
-                }`}
-              >
-                EN
-              </button>
-            </div>
-
             {/* Real Workspace Notification Inbox Bell */}
             {!busy && <WebSessionNotificationBell role="ServiceProvider" />}
 
@@ -586,12 +533,10 @@ function ProviderWorkspaceShellInner({
 
 export function ProviderWorkspaceShell(props: ProviderWorkspaceShellProps) {
   return (
-    <ProviderLocaleProvider defaultLocale="vi">
-      <ToastProvider>
-        <ProviderCategoryProvider category={props.providerCategory}>
-          <ProviderWorkspaceShellInner {...props} />
-        </ProviderCategoryProvider>
-      </ToastProvider>
-    </ProviderLocaleProvider>
+    <ToastProvider>
+      <ProviderCategoryProvider category={props.providerCategory}>
+        <ProviderWorkspaceShellInner {...props} />
+      </ProviderCategoryProvider>
+    </ToastProvider>
   );
 }

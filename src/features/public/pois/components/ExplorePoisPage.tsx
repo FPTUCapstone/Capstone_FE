@@ -5,15 +5,17 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useWebSession } from '@/features/auth/session/useWebSession';
 import {
   POI_CATEGORY_PREVIEW_ENABLED,
   POI_CATEGORY_PREVIEW_FIXTURES,
 } from '../data/categoryFixtures';
-import { fetchPoiCategories, fetchPois } from '../services/poiApi';
+import { fetchPoiCategories, fetchPoiCities, fetchPois } from '../services/poiApi';
 import {
   PoiApiError,
   type PagedPois,
   type PoiCategoryOption,
+  type PoiCityOption,
   type PoiOrigin,
   type PoiSearchState,
 } from '../types/poi';
@@ -26,13 +28,20 @@ import {
 } from '../utils/poiQuery';
 import { PoiCard } from './PoiCard';
 import { PoiCategoryIcon } from './PoiCategoryIcon';
+import { PoiCityTabs } from './PoiCityTabs';
 import { PoiMapboxView } from './PoiMapboxView';
 import { PoiPagination } from './PoiPagination';
+import { PoiRecommendationsSection } from './PoiRecommendationsSection';
 import { PoiEmptyState, PoiErrorState, PoiListSkeleton } from './PoiStates';
 
 type ViewMode = 'list' | 'map';
 
 const countFormatter = new Intl.NumberFormat('vi-VN');
+
+function resultHeading(data: PagedPois, city: string | null): string {
+  const base = `Đã tìm thấy ${countFormatter.format(data.totalCount)} địa điểm phù hợp với bạn`;
+  return city ? `${base} trong ${city}` : base;
+}
 
 function resultRange(data: PagedPois): string {
   if (data.totalCount === 0) return '0 địa điểm';
@@ -46,6 +55,11 @@ export function ExplorePoisPage() {
   const searchParams = useSearchParams();
   const queryKey = searchParams.toString();
   const filters = useMemo(() => parsePoiSearchState(new URLSearchParams(queryKey)), [queryKey]);
+  // AI picks are for signed-in Travelers only (UC-10 ranking); Guests keep the ranked list.
+  const { status: sessionStatus, context: sessionContext } = useWebSession();
+  const isTraveler = sessionStatus === 'authenticated' && sessionContext?.role === 'Traveler';
+  const [cities, setCities] = useState<PoiCityOption[]>([]);
+  const [extraFiltersOpen, setExtraFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [origin, setOrigin] = useState<PoiOrigin>({});
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
@@ -75,6 +89,17 @@ export function ExplorePoisPage() {
       })
       .finally(() => {
         if (!controller.signal.aborted) setCategoriesLoaded(true);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPoiCities(controller.signal)
+      .then(setCities)
+      .catch(() => {
+        // The city tabs are an enhancement; browsing stays usable if the backend has no city list yet.
       });
 
     return () => controller.abort();
@@ -166,8 +191,12 @@ export function ExplorePoisPage() {
 
   const hasOrigin = Number.isFinite(origin.latitude) && Number.isFinite(origin.longitude);
   const hasActiveFilters = Boolean(
-    filters.search || filters.categoryId !== null || filters.openNow || hasOrigin,
+    filters.search || filters.categoryId !== null || filters.city !== null || filters.openNow || hasOrigin,
   );
+  const selectedCity = cities.find((option) => option.city === filters.city) ?? null;
+  const showRank = filters.sort !== 'name';
+  const rankOffset = data ? (data.page - 1) * data.pageSize : 0;
+  const categoryChipsOpen = extraFiltersOpen || filters.categoryId !== null;
   const urlSearchValidation = filters.search.length > 200
     ? 'Từ khóa tìm kiếm không được vượt quá 200 ký tự.'
     : null;
@@ -231,6 +260,7 @@ export function ExplorePoisPage() {
                     className="cursor-pointer border-0 bg-transparent py-1 pr-1 text-sm font-bold leading-5 text-[#1C2928] outline-none"
                     aria-label="Sắp xếp địa điểm"
                   >
+                    <option value="popular">Nổi bật</option>
                     <option value="rating">Đánh giá cao</option>
                     <option value="name">Tên A–Z</option>
                     {hasOrigin ? <option value="distance">Gần nhất</option> : null}
@@ -289,8 +319,33 @@ export function ExplorePoisPage() {
               </div>
             </div>
 
-            {/* Row 2: Live Category Tab Strip */}
-            <div className="mt-3 flex items-center gap-2 border-t border-[#ECEEEB] pt-3">
+            {/* Row 2: City tabs (UC-12 "Selected area") and the optional extra filters toggle */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECEEEB] pt-3">
+              {cities.length > 0 ? (
+                <PoiCityTabs
+                  cities={cities}
+                  selected={filters.city}
+                  onSelect={(city) => updateFilters({ city })}
+                />
+              ) : <span />}
+              <button
+                type="button"
+                onClick={() => setExtraFiltersOpen((open) => !open)}
+                aria-expanded={categoryChipsOpen}
+                aria-controls="poi-extra-filters"
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DCE2DD] bg-white px-3 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A]/40 hover:bg-[#E8F0EA]"
+              >
+                Bộ lọc thêm
+                <span aria-hidden="true">{categoryChipsOpen ? '▴' : '▾'}</span>
+              </button>
+            </div>
+
+            {/* Row 3: Optional category chips, hidden until opened */}
+            {categoryChipsOpen ? (
+            <div
+              id="poi-extra-filters"
+              className="mt-3 flex items-center gap-2 border-t border-[#ECEEEB] pt-3"
+            >
               <div className="relative min-w-0 flex-1">
                 <div
                   ref={categoryStripRef}
@@ -385,6 +440,7 @@ export function ExplorePoisPage() {
                 </div>
               ) : null}
             </div>
+            ) : null}
           </section>
 
           <div className="mt-4 flex rounded-xl border border-[#DCE2DD] bg-[#EDEAE1] p-1 lg:hidden" aria-label="Chế độ hiển thị">
@@ -409,7 +465,7 @@ export function ExplorePoisPage() {
                 <div>
                   <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[#103B39]">Kết quả khám phá</p>
                   <h2 ref={resultsHeadingRef} tabIndex={-1} className="mt-0.5 text-lg font-black text-[#1C2928] outline-none sm:text-xl" aria-live="polite">
-                    {data ? resultRange(data) : 'Đang tải kết quả'}
+                    {data ? resultHeading(data, filters.city) : 'Đang tải kết quả'}
                   </h2>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -426,15 +482,26 @@ export function ExplorePoisPage() {
                 </div>
               </div>
 
+              {isTraveler && selectedCity ? (
+                <PoiRecommendationsSection city={selectedCity} accessToken={sessionContext?.accessToken} />
+              ) : null}
+              {isTraveler && !selectedCity && cities.length > 0 ? (
+                <p className="mb-4 rounded-xl border border-[#B2D6C4] bg-[#F1F6F3] px-3.5 py-2.5 text-xs font-semibold text-[#103B39]">
+                  Chọn một thành phố để xem gợi ý theo sở thích của bạn.
+                </p>
+              ) : null}
+
               {loading && !data ? <PoiListSkeleton /> : null}
               {!loading && error ? <PoiErrorState onRetry={() => setRequestVersion((value) => value + 1)} /> : null}
               {!loading && !error && data?.totalCount === 0 ? <PoiEmptyState onReset={resetFilters} /> : null}
               {data && data.items.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-                  {data.items.map((poi) => (
+                  {data.items.map((poi, index) => (
                     <PoiCard
                       key={poi.id}
                       poi={poi}
+                      rank={showRank ? rankOffset + index + 1 : undefined}
+                      showRankReason={filters.sort === 'popular'}
                       isSelected={poi.id === effectiveSelectedId}
                       onSelect={() => setSelectedPoiId(poi.id)}
                     />

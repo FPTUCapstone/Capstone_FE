@@ -2,7 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PoiApiError } from '../types/poi';
-import { fetchPoiCategories, fetchPois } from '../services/poiApi';
+import {
+  fetchPoiCategories,
+  fetchPoiCities,
+  fetchPoiRecommendations,
+  fetchPois,
+} from '../services/poiApi';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { ExplorePoisPage } from './ExplorePoisPage';
 
@@ -22,7 +27,40 @@ vi.mock('@/components/navigation/PublicNavigation', () => ({
 vi.mock('../services/poiApi', () => ({
   fetchPois: vi.fn(),
   fetchPoiCategories: vi.fn(),
+  fetchPoiCities: vi.fn(),
+  fetchPoiRecommendations: vi.fn(),
 }));
+
+const session = vi.hoisted(() => ({ role: null as string | null }));
+
+vi.mock('@/features/auth/session/useWebSession', () => ({
+  useWebSession: () =>
+    session.role
+      ? { status: 'authenticated', context: { userId: 1, role: session.role, accessToken: 'tok' } }
+      : { status: 'unauthenticated', context: null },
+}));
+
+const mockCities = [
+  { city: 'Đà Nẵng', poiCount: 120, centerLatitude: 16.06, centerLongitude: 108.22 },
+  { city: 'Hội An', poiCount: 40, centerLatitude: 15.88, centerLongitude: 108.33 },
+  { city: 'Huế', poiCount: 30, centerLatitude: 16.46, centerLongitude: 107.59 },
+];
+
+const mockRecommendations = [
+  {
+    poiId: 9,
+    name: 'Bà Nà Hills',
+    categoryName: 'Entertainment',
+    thumbnailUrl: null,
+    distanceKm: 12.4,
+    estimatedVisitCost: 900000,
+    averageRating: 4.6,
+    recommendationReason: 'Phù hợp với sở thích Giải trí của bạn',
+    city: 'Đà Nẵng',
+    isOpenNow: true,
+    todayOpeningHours: { dayOfWeek: 2, openTime: '08:00:00', closeTime: '17:00:00', isClosed: false },
+  },
+];
 
 const mockCategories = [
   { id: 2, name: 'Biển & Đảo', poiCount: 42 },
@@ -51,6 +89,8 @@ const mockData = {
       thumbnailUrl: 'https://example.com/mykhe.jpg',
       distanceKm: 2.5,
       isOpenNow: true,
+      city: 'Đà Nẵng',
+      todayOpeningHours: { dayOfWeek: 2, openTime: '08:00:00', closeTime: '22:00:00', isClosed: false },
     },
     {
       id: 2,
@@ -81,6 +121,11 @@ describe('ExplorePoisPage', () => {
     vi.mocked(fetchPois).mockResolvedValue(mockData);
     vi.mocked(fetchPoiCategories).mockReset();
     vi.mocked(fetchPoiCategories).mockResolvedValue(mockCategories);
+    vi.mocked(fetchPoiCities).mockReset();
+    vi.mocked(fetchPoiCities).mockResolvedValue(mockCities);
+    vi.mocked(fetchPoiRecommendations).mockReset();
+    vi.mocked(fetchPoiRecommendations).mockResolvedValue(mockRecommendations);
+    session.role = null;
   });
 
   it('localizes canonical POI category names without guessing unknown category labels', () => {
@@ -100,7 +145,7 @@ describe('ExplorePoisPage', () => {
     render(<ExplorePoisPage />);
     expect((await screen.findAllByText('Bãi biển Mỹ Khê')).length).toBeGreaterThan(0);
     expect(screen.getByText('Chùa Linh Ứng')).toBeTruthy();
-    expect(screen.getByText('1–2 trong 2 địa điểm')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Đã tìm thấy 2 địa điểm phù hợp với bạn' })).toBeTruthy();
     expect(screen.getAllByText('● Đang mở cửa').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('○ Đã đóng').length).toBeGreaterThanOrEqual(1);
   });
@@ -113,6 +158,7 @@ describe('ExplorePoisPage', () => {
     });
 
     render(<ExplorePoisPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Bộ lọc thêm' }));
 
     expect((await screen.findAllByText('Bãi biển')).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText('Beach')).toBeNull();
@@ -142,11 +188,11 @@ describe('ExplorePoisPage', () => {
     expect(screen.queryByText('Đang cập nhật…')).toBeNull();
   });
 
-  it('does not navigate or enter loading when selecting the active all-categories filter', async () => {
+  it('does not navigate or enter loading when selecting the active all-cities tab', async () => {
     render(<ExplorePoisPage />);
     await screen.findAllByText('Bãi biển Mỹ Khê');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tất cả' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tất cả' }));
 
     expect(push).not.toHaveBeenCalled();
     expect(screen.queryByText('Đang cập nhật…')).toBeNull();
@@ -215,6 +261,7 @@ describe('ExplorePoisPage', () => {
     render(<ExplorePoisPage />);
     await screen.findAllByText('Bãi biển Mỹ Khê');
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Bộ lọc thêm' }));
     const beachTab = await screen.findByRole('button', { name: 'Biển & Đảo' });
     fireEvent.click(beachTab);
 
@@ -366,5 +413,139 @@ describe('ExplorePoisPage', () => {
 
     const splitGrid = container.querySelector('.lg\\:grid-cols-\\[minmax\\(0\\,42fr\\)_minmax\\(0\\,58fr\\)\\]');
     expect(splitGrid).toBeTruthy();
+  });
+
+  it('shows city tabs with their counts and filters by the chosen city', async () => {
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    const tabs = await screen.findByRole('group', { name: 'Thành phố' });
+    expect(tabs.textContent).toContain('Đà Nẵng');
+    expect(tabs.textContent).toContain('Hội An');
+    expect(tabs.textContent).toContain('Huế');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hội An' }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/pois?city=H%E1%BB%99i+An'));
+  });
+
+  it('names the selected city in the result heading', async () => {
+    currentSearch = 'city=%C4%90%C3%A0+N%E1%BA%B5ng';
+    render(<ExplorePoisPage />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Đã tìm thấy 2 địa điểm phù hợp với bạn trong Đà Nẵng' }),
+    ).toBeTruthy();
+    expect(vi.mocked(fetchPois).mock.calls[0][0].get('city')).toBe('Đà Nẵng');
+    expect(screen.getByRole('button', { name: 'Đà Nẵng' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('hides the category chips until the optional extra filters are opened', async () => {
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(screen.queryByRole('button', { name: 'Biển & Đảo' })).toBeNull();
+
+    const toggle = screen.getByRole('button', { name: 'Bộ lọc thêm' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Biển & Đảo' })).toBeTruthy();
+  });
+
+  it('keeps the category chips open while a category filter is active', async () => {
+    currentSearch = 'categoryId=2';
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(await screen.findByRole('button', { name: 'Biển & Đảo' })).toBeTruthy();
+  });
+
+  it('numbers the places by rank and shows the opening state with today hours', async () => {
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(screen.getByTestId('poi-rank-1').textContent).toBe('1');
+    expect(screen.getByTestId('poi-rank-2').textContent).toBe('2');
+    expect(screen.getByText('Hôm nay 08:00–22:00')).toBeTruthy();
+  });
+
+  it('does not number the places when they are sorted by name', async () => {
+    currentSearch = 'sort=name';
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(screen.queryByTestId('poi-rank-1')).toBeNull();
+  });
+
+  it('continues the rank numbers on later pages', async () => {
+    currentSearch = 'page=2';
+    vi.mocked(fetchPois).mockResolvedValue({ ...mockData, page: 2, totalCount: 22, totalPages: 2 });
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(screen.getByTestId('poi-rank-21').textContent).toBe('21');
+  });
+
+  it('shows the review count with the stars and an honest reason for the ranking', async () => {
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(screen.getByText('Nổi bật tại Đà Nẵng: ★ 4.7 từ 320 đánh giá')).toBeTruthy();
+  });
+
+  it('shows AI picks with their reason to a signed-in traveler once a city is chosen', async () => {
+    session.role = 'Traveler';
+    currentSearch = 'city=%C4%90%C3%A0+N%E1%BA%B5ng';
+    render(<ExplorePoisPage />);
+
+    const section = await screen.findByRole('region', { name: 'Gợi ý dành cho bạn' });
+    expect(section.textContent).toContain('Bà Nà Hills');
+    expect(section.textContent).toContain('Phù hợp với sở thích Giải trí của bạn');
+    expect(section.textContent).toContain('Hôm nay 08:00–17:00');
+    expect(vi.mocked(fetchPoiRecommendations)).toHaveBeenCalledWith(
+      { latitude: 16.06, longitude: 108.22, radiusKm: 30, limit: 10 },
+      expect.objectContaining({ accessToken: 'tok' }),
+    );
+  });
+
+  it('asks a signed-in traveler to pick a city before showing AI picks', async () => {
+    session.role = 'Traveler';
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(
+      await screen.findByText('Chọn một thành phố để xem gợi ý theo sở thích của bạn.'),
+    ).toBeTruthy();
+    expect(vi.mocked(fetchPoiRecommendations)).not.toHaveBeenCalled();
+  });
+
+  it('does not offer AI picks to guests', async () => {
+    currentSearch = 'city=%C4%90%C3%A0+N%E1%BA%B5ng';
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    expect(screen.queryByRole('region', { name: 'Gợi ý dành cho bạn' })).toBeNull();
+    expect(vi.mocked(fetchPoiRecommendations)).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the ranked list when AI picks fail or are empty', async () => {
+    session.role = 'Traveler';
+    currentSearch = 'city=%C4%90%C3%A0+N%E1%BA%B5ng';
+    vi.mocked(fetchPoiRecommendations).mockRejectedValue(new Error('down'));
+    render(<ExplorePoisPage />);
+
+    expect((await screen.findAllByText('Bãi biển Mỹ Khê')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(vi.mocked(fetchPoiRecommendations)).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: 'Gợi ý dành cho bạn' })).toBeNull();
+  });
+
+  it('keeps browsing working when the city list is unavailable', async () => {
+    vi.mocked(fetchPoiCities).mockRejectedValue(new Error('not deployed'));
+    render(<ExplorePoisPage />);
+
+    expect((await screen.findAllByText('Bãi biển Mỹ Khê')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('group', { name: 'Thành phố' })).toBeNull();
   });
 });
