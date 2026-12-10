@@ -66,6 +66,7 @@ function ProviderWorkspaceShellInner({
         bookingDetailLabel: 'Chi tiết yêu cầu',
         availabilityLabel: 'Lịch dịch vụ',
         statementsLabel: 'Bảng kê hoa hồng',
+        securityLabel: 'Đổi mật khẩu',
         paymentLabel: 'Thanh toán',
         activeStatus: 'Tài khoản đang hoạt động',
         defaultAccountName: 'Đối tác dịch vụ TripMate',
@@ -139,7 +140,7 @@ function ProviderWorkspaceShellInner({
     },
     {
       href: ROUTES.provider.security,
-      label: locale === 'vi' ? 'Đổi mật khẩu' : 'Change Password',
+      label: copy.securityLabel,
       icon: 'lock',
       isActive:
         pathname === ROUTES.provider.security ||
