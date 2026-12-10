@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useProviderLocale } from '@/features/hotel-service-provider/components/common/ProviderLocaleContext';
 import { ROUTES } from '@/lib/routes';
 
 type Service = { id: number; name: string };
@@ -10,10 +9,10 @@ type Slot = { startsAt: string; quantity: number; remainingQuantity: number };
 
 const endpoint = '/api/provider/commercial-services';
 
-function formatVietnamDateTime(iso: string, locale: 'vi' | 'en'): { date: string; time: string } {
+function formatVietnamDateTime(iso: string): { date: string; time: string } {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return { date: iso, time: '' };
-  const date = new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', {
+  const date = new Intl.DateTimeFormat('vi-VN', {
     weekday: 'short',
     day: '2-digit',
     month: '2-digit',
@@ -46,35 +45,27 @@ function toVietnamLocalInput(iso: string): string {
   return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}`;
 }
 
-async function load<T>(url: string, init?: RequestInit, locale: 'vi' | 'en' = 'vi'): Promise<T> {
+async function load<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: 'no-store', ...init });
   if (!response.ok) {
     if (response.status === 409) {
       throw new Error(
-        locale === 'vi'
-          ? 'Số lượng mới thấp hơn số yêu cầu đã xác nhận.'
-          : 'New capacity cannot be lower than confirmed requests.'
+        'Số lượng mới thấp hơn số yêu cầu đã xác nhận.'
       );
     }
     if (response.status === 400) {
       throw new Error(
-        locale === 'vi'
-          ? 'Kiểm tra thời gian và sức chứa của dịch vụ.'
-          : 'Please verify the selected time slot and capacity.'
+        'Kiểm tra thời gian và sức chứa của dịch vụ.'
       );
     }
     throw new Error(
-      locale === 'vi'
-        ? 'Không thể tải hoặc lưu lịch. Vui lòng thử lại.'
-        : 'Unable to load or save availability. Please try again.'
+      'Không thể tải hoặc lưu lịch. Vui lòng thử lại.'
     );
   }
   return response.json() as Promise<T>;
 }
 
 export default function ProviderAvailabilityPage() {
-  const { locale } = useProviderLocale('vi');
-  const isVi = locale === 'vi';
 
   const [services, setServices] = useState<Service[] | null>(null);
   const [selected, setSelected] = useState('');
@@ -106,7 +97,7 @@ export default function ProviderAvailabilityPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void load<Service[]>(endpoint, { signal: controller.signal }, locale)
+    void load<Service[]>(endpoint, { signal: controller.signal })
       .then((items) => {
         if (!controller.signal.aborted) {
           setServices(items);
@@ -123,12 +114,12 @@ export default function ProviderAvailabilityPage() {
         if (!controller.signal.aborted) setError(failure.message);
       });
     return () => controller.abort();
-  }, [locale]);
+  }, []);
 
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
-    void load<Slot[]>(endpoint + '/' + selected + '/availability' + range, { signal: controller.signal }, locale)
+    void load<Slot[]>(endpoint + '/' + selected + '/availability' + range, { signal: controller.signal })
       .then((items) => {
         if (!controller.signal.aborted) setSlots(items);
       })
@@ -139,7 +130,7 @@ export default function ProviderAvailabilityPage() {
         if (!controller.signal.aborted) setReading(false);
       });
     return () => controller.abort();
-  }, [selected, range, locale]);
+  }, [selected, range]);
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,8 +146,7 @@ export default function ProviderAvailabilityPage() {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ quantity: Number(quantity) }),
-        },
-        locale
+        }
       );
       setSlots((current) =>
         [
@@ -170,9 +160,7 @@ export default function ProviderAvailabilityPage() {
       setError(
         failure instanceof Error
           ? failure.message
-          : isVi
-          ? 'Không thể lưu lịch.'
-          : 'Unable to save availability.'
+          : 'Không thể lưu lịch.'
       );
     } finally {
       setBusy(false);
@@ -218,8 +206,7 @@ export default function ProviderAvailabilityPage() {
     ? Math.max(0, editingSlot.quantity - editingSlot.remainingQuantity)
     : 0;
 
-  const ui = isVi
-    ? {
+  const ui = {
         title: 'Lịch dịch vụ & Sức chứa',
         subtitle:
           'Công bố khung giờ phục vụ, theo dõi số suất đã xác nhận và điều chỉnh sức chứa theo ngày.',
@@ -268,56 +255,6 @@ export default function ProviderAvailabilityPage() {
         savingBtn: 'Đang lưu…',
         decreaseAria: 'Giảm số lượng',
         increaseAria: 'Tăng số lượng',
-      }
-    : {
-        title: 'Service Availability & Capacity',
-        subtitle:
-          'Publish available time slots, monitor confirmed bookings, and adjust daily capacity.',
-        rangeLabel: 'View 30 days from',
-        loadingServices: 'Loading linked services…',
-        noServicesTitle: 'No Linked Services',
-        noServicesBody: 'No commercial service is linked to this provider account yet.',
-        savedMsg: 'Availability saved.',
-        kpiOpenLabel: 'Open Time Slots',
-        kpiOpenSub: (total: number) => `Across ${total} published slot(s)`,
-        kpiCapLabel: 'Remaining Capacity',
-        kpiCapUnit: 'slots',
-        kpiCapSub: (pct: number) => `Current occupancy ${pct}%`,
-        kpiLowLabel: 'Low Capacity / Closed',
-        kpiLowSub: '1 or fewer remaining, or closed',
-        listHeading: 'Published Availability Slots',
-        tzBadge: 'Vietnam Time (GMT+7)',
-        loadingSlots: 'Loading availability…',
-        emptySlotsTitle: 'No Published Slots Yet',
-        emptySlotsBody:
-          'Use the editor panel to publish service time slots and available capacity.',
-        colDateTime: 'Date & Time',
-        colOccupancy: 'Capacity Occupancy',
-        colRemaining: 'Remaining',
-        colStatus: 'Status',
-        colEdit: 'Adjust',
-        bookedLabel: (booked: number, total: number) => `Booked ${booked} / ${total}`,
-        closedMeta: 'Slot closed',
-        statusAvailable: 'Available',
-        statusLow: 'Almost Full',
-        statusFull: 'Full',
-        statusClosed: 'Closed',
-        btnEdit: 'Edit',
-        btnEditing: 'Editing',
-        btnReopen: 'Reopen',
-        formHeading: 'Publish / Update Slot',
-        fieldService: 'Service',
-        fieldStart: 'Date & Time (Vietnam)',
-        fieldQuantity: 'Quantity',
-        quantityHint: 'Enter 0 to close a slot that has no confirmed requests.',
-        bookedProtection: (booked: number) =>
-          `This slot already has ${booked} confirmed booking(s). New capacity cannot be below ${booked}.`,
-        presetClose: '0 (Close)',
-        presetUnit: 'units',
-        submitBtn: 'Publish Availability',
-        savingBtn: 'Saving…',
-        decreaseAria: 'Decrease quantity',
-        increaseAria: 'Increase quantity',
       };
 
   return (
@@ -406,7 +343,7 @@ export default function ProviderAvailabilityPage() {
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 add_business
               </span>
-              {isVi ? 'Tạo dịch vụ đầu tiên' : 'Create your first service'}
+              Tạo dịch vụ đầu tiên
             </Link>
           </div>
         </div>
@@ -531,7 +468,7 @@ export default function ProviderAvailabilityPage() {
                         const isEditing =
                           editingSlotIso !== null &&
                           Date.parse(editingSlotIso) === Date.parse(slot.startsAt);
-                        const formatted = formatVietnamDateTime(slot.startsAt, locale);
+                        const formatted = formatVietnamDateTime(slot.startsAt);
 
                         const barColor = isClosed
                           ? 'bg-[#94A3B8]'

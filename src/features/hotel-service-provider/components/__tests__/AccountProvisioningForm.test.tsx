@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvisioningForm } from '../AccountProvisioningForm';
 import { StaffProviderService } from '../../services/staffProviderService';
 import { WorkflowError } from '../../services/workflowClient';
-import { hotelProviderEn } from '../../resources/en';
+import { hotelProviderVi } from '../../resources/vi';
 
 vi.mock('../../services/staffProviderService', () => ({
   StaffProviderService: {
@@ -41,6 +41,15 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     expect(screen.getByText(/Quyền của nhân viên/i)).toBeDefined();
   });
 
+  it('shows the guidance panel entirely in Vietnamese', () => {
+    render(<AccountProvisioningForm kind="staff" />);
+
+    const panel = screen.getByRole('region', { name: 'Thông tin tài khoản nhân viên' });
+    expect(panel.textContent).toContain('Chỉ Quản trị viên mới được tạo tài khoản nhân viên nội bộ');
+    expect(panel.textContent).toContain('BR-03');
+    expect(panel.textContent).not.toMatch(/(the|and|only|accounts|password)/i);
+  });
+
   it('validates empty inputs and shows inline validation error MSG01', async () => {
     render(<AccountProvisioningForm kind="staff" />);
 
@@ -48,7 +57,7 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      const errors = screen.getAllByText('Please fill in all required fields.');
+      const errors = screen.getAllByText(hotelProviderVi.messages.MSG01);
       expect(errors.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -65,7 +74,7 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' }));
 
     await waitFor(() => {
-      expect(screen.getByText(hotelProviderEn.messages.MSG143)).toBeDefined();
+      expect(screen.getByText(hotelProviderVi.messages.MSG143)).toBeDefined();
     });
 
     expect(StaffProviderService.createStaffAccount).not.toHaveBeenCalled();
@@ -125,7 +134,7 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' }));
 
     await waitFor(() => {
-      expect(screen.getAllByText(hotelProviderEn.messages.MSG05).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(hotelProviderVi.messages.MSG05).length).toBeGreaterThanOrEqual(1);
     });
   });
 });

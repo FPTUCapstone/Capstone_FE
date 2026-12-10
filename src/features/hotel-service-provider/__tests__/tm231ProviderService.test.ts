@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProviderBookingService } from '../services/providerBookingService';
 import { WorkflowError } from '../services/workflowClient';
 import { hotelProviderVi } from '../resources/vi';
-import { hotelProviderEn } from '../resources/en';
 
 const wire = {
   id: 9, requestCode: 'SR-9', serviceId: 2, serviceName: 'Hotel', option: null,
@@ -111,9 +110,5 @@ describe('TM-231 error messages', () => {
     const message = new WorkflowError(code, 409).message;
     expect(message.toLowerCase()).toContain(fragment);
     expect(message).not.toBe(hotelProviderVi.messages.MSG127);
-  });
-
-  it('keeps the English resources in step with the Vietnamese ones', () => {
-    for (const key of Object.keys(hotelProviderVi.messages)) expect(hotelProviderEn.messages).toHaveProperty(key);
   });
 });
