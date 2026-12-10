@@ -1,9 +1,31 @@
-import type { BookingFilterParams, BookingRequestItem, BookingRequestStatus, DecisionPayload, OutcomePayload } from '../types';
+import type {
+  BookingCancelledBy, BookingFilterParams, BookingPaymentStatus, BookingRefundStatus, BookingRequestItem, BookingRequestStatus,
+  CancelPayload, DecisionPayload, OutcomePayload, PaymentPolicy, RefundPayload,
+} from '../types';
 import { record, WorkflowError, workflowRequest } from './workflowClient';
 
 const BASE = '/api/provider/service-booking-requests';
 const pendingKeys = new Map<string, string>();
-const STATUSES = ['PendingConfirmation', 'Confirmed', 'Rejected', 'Cancelled', 'Expired', 'Completed', 'NoShow'];
+const STATUSES = ['PendingConfirmation', 'AwaitingPayment', 'PaymentExpired', 'Confirmed', 'Rejected', 'Cancelled', 'Expired', 'Completed', 'NoShow'];
+const PAYMENT_POLICIES: readonly PaymentPolicy[] = ['PayAtVenue', 'Full', 'Deposit'];
+const PAYMENT_STATUSES: readonly BookingPaymentStatus[] = ['Unpaid', 'Paid', 'DepositPaid'];
+const REFUND_STATUSES: readonly BookingRefundStatus[] = ['None', 'Pending', 'Completed'];
+const CANCELLED_BY: readonly BookingCancelledBy[] = ['Traveler', 'Provider', 'System'];
+
+/** A missing value takes the fallback (an older backend); a present but unknown value is a malformed response. */
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== 'string' || !allowed.includes(value as T)) throw new WorkflowError();
+  return value as T;
+}
+
+function money(value: unknown): number {
+  if (value === undefined || value === null) return 0;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new WorkflowError();
+  return value;
+}
+
+const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
 
 function booking(value: unknown): BookingRequestItem {
   const data = record(value);
@@ -30,6 +52,17 @@ function booking(value: unknown): BookingRequestItem {
     responseDeadlineUtc: typeof data.responseDeadlineUtc === 'string' ? data.responseDeadlineUtc : undefined,
     outcomeAvailableAtUtc: typeof data.outcomeAvailableAtUtc === 'string' ? data.outcomeAvailableAtUtc : undefined,
     autoCompleteAtUtc: typeof data.autoCompleteAtUtc === 'string' ? data.autoCompleteAtUtc : undefined,
+    paymentPolicy: oneOf(data.paymentPolicy, PAYMENT_POLICIES, 'PayAtVenue'),
+    amountDueOnline: money(data.amountDueOnline),
+    amountPaid: money(data.amountPaid),
+    paymentStatus: oneOf(data.paymentStatus, PAYMENT_STATUSES, 'Unpaid'),
+    paymentDeadlineUtc: text(data.paymentDeadlineUtc),
+    cancelledBy: data.cancelledBy === undefined || data.cancelledBy === null ? undefined : oneOf(data.cancelledBy, CANCELLED_BY, 'System'),
+    cancellationReason: text(data.cancellationReason),
+    cancelledAtUtc: text(data.cancelledAtUtc),
+    refundStatus: oneOf(data.refundStatus, REFUND_STATUSES, 'None'),
+    refundAmount: money(data.refundAmount),
+    refundReference: text(data.refundReference),
   };
 }
 
@@ -41,7 +74,9 @@ function detailBooking(value: unknown): BookingRequestItem {
   return booking(data);
 }
 
-async function mutate(id: string, operation: 'decision' | 'outcome', payload: DecisionPayload | OutcomePayload): Promise<BookingRequestItem> {
+type Operation = 'decision' | 'outcome' | 'cancel' | 'refund-confirmation';
+
+async function mutate(id: string, operation: Operation, payload: DecisionPayload | OutcomePayload | CancelPayload | RefundPayload): Promise<BookingRequestItem> {
   const body = JSON.stringify(payload);
   const signature = `${id}/${operation}/${body}`;
   const key = pendingKeys.get(signature) ?? crypto.randomUUID();
@@ -78,4 +113,6 @@ export const ProviderBookingService = {
   },
   submitDecision: (id: string, payload: DecisionPayload) => mutate(id, 'decision', payload),
   recordOutcome: (id: string, payload: OutcomePayload) => mutate(id, 'outcome', payload),
+  cancelBooking: (id: string, payload: CancelPayload) => mutate(id, 'cancel', payload),
+  confirmRefund: (id: string, payload: RefundPayload) => mutate(id, 'refund-confirmation', payload),
 };

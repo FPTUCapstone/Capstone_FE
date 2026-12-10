@@ -68,6 +68,15 @@ export const hotelProviderVi = {
     MSG208: 'Đã gửi thông tin chuyển khoản. Bộ phận tài chính sẽ kiểm tra và xác nhận sau khi đối soát.',
     MSG209: 'Đã xác nhận thu tiền. Bảng kê hoa hồng được cập nhật sang trạng thái Đã thanh toán.',
     MSG210: 'Tài khoản dịch vụ đã bị tạm khóa do bảng kê hoa hồng quá hạn thanh toán 15 ngày. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
+    // TM-231: thanh toán trước, hủy, hoàn tiền và báo giá.
+    channelNotReady: 'Kênh thanh toán chưa sẵn sàng. Hãy kết nối kênh payOS và chờ được duyệt trước.',
+    paymentWindowTooShort: 'Khách còn dưới 30 phút để thanh toán nên chưa thể chấp nhận yêu cầu này.',
+    refundNotPending: 'Không có khoản hoàn đang chờ, hoặc khoản hoàn đã được xác nhận bằng mã giao dịch khác.',
+    amountTooSmall: 'Số tiền thanh toán trực tuyến tối thiểu là 2.000 VND.',
+    offerServiceMismatch: 'Dịch vụ phải là phòng đang mở bán của đúng cơ sở trong yêu cầu.',
+    offerNotOpen: 'Báo giá không còn hiệu lực.',
+    versionConflict: 'Yêu cầu đã thay đổi. Vui lòng tải lại để xem trạng thái mới nhất.',
+    invalidState: 'Yêu cầu không còn ở trạng thái cho phép thao tác này. Vui lòng tải lại.',
   },
 
   directPaymentNotice: {
@@ -83,6 +92,8 @@ export const hotelProviderVi = {
     expired: 'Hết hạn',
     completed: 'Đã hoàn thành',
     noShow: 'Vắng mặt (No-show)',
+    awaitingPayment: 'Chờ thanh toán',
+    paymentExpired: 'Hết hạn thanh toán',
     issued: 'Chờ thanh toán',
     paymentReported: 'Đã báo chuyển khoản',
     paid: 'Đã thanh toán',

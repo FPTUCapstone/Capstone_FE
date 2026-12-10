@@ -1,4 +1,20 @@
-export type BookingRequestStatus = 'PendingConfirmation' | 'Confirmed' | 'Rejected' | 'Cancelled' | 'Expired' | 'Completed' | 'NoShow';
+export type BookingRequestStatus =
+  | 'PendingConfirmation'
+  | 'AwaitingPayment'
+  | 'PaymentExpired'
+  | 'Confirmed'
+  | 'Rejected'
+  | 'Cancelled'
+  | 'Expired'
+  | 'Completed'
+  | 'NoShow';
+// TM-231: `Deposit` is retired for new bookings but may still appear on bookings made before the change.
+export type PaymentPolicy = 'PayAtVenue' | 'Full' | 'Deposit';
+export type BookingPaymentStatus = 'Unpaid' | 'Paid' | 'DepositPaid';
+export type BookingRefundStatus = 'None' | 'Pending' | 'Completed';
+export type BookingCancelledBy = 'Traveler' | 'Provider' | 'System';
+export const CANCELLATION_REASON_MAX_LENGTH = 1000;
+export const REFUND_REFERENCE_MAX_LENGTH = 100;
 export type ServiceCategory = 'Hotel' | 'VehicleRental' | 'Restaurant';
 
 export interface BookingRequestItem {
@@ -27,6 +43,18 @@ export interface BookingRequestItem {
   outcomeAvailableAtUtc?: string;
   autoCompleteAtUtc?: string;
   rowVersion: string;
+  // TM-231 payment, cancellation and refund state. The parser always fills the defaults (pay at venue, unpaid, no refund).
+  paymentPolicy?: PaymentPolicy;
+  amountDueOnline?: number;
+  amountPaid?: number;
+  paymentStatus?: BookingPaymentStatus;
+  paymentDeadlineUtc?: string;
+  cancelledBy?: BookingCancelledBy;
+  cancellationReason?: string;
+  cancelledAtUtc?: string;
+  refundStatus?: BookingRefundStatus;
+  refundAmount?: number;
+  refundReference?: string;
 }
 
 export interface BookingFilterParams {
@@ -82,6 +110,14 @@ export interface DecisionPayload {
 export interface OutcomePayload {
   outcome: 'Completed' | 'NoShow';
   actualAmount?: number;
+  rowVersion: string;
+}
+export interface CancelPayload {
+  reason: string;
+  rowVersion: string;
+}
+export interface RefundPayload {
+  reference: string;
   rowVersion: string;
 }
 

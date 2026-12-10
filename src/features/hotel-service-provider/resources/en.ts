@@ -67,6 +67,15 @@ export const hotelProviderEn = {
     MSG208: 'Payment reported. TripMate will confirm it after bank reconciliation.',
     MSG209: 'Receipt recorded. The statement is now Paid.',
     MSG210: 'Your service provider account has been locked because a commission statement is 15 days overdue. Please contact support.',
+    // TM-231: prepaid bookings, cancellation, refunds and offers.
+    channelNotReady: 'Your payment channel is not ready. Connect your payOS channel and wait for approval first.',
+    paymentWindowTooShort: 'The traveler would have less than 30 minutes to pay, so this request cannot be accepted now.',
+    refundNotPending: 'There is no pending refund, or it was already confirmed with another transfer reference.',
+    amountTooSmall: 'The minimum amount for online payment is 2,000 VND.',
+    offerServiceMismatch: 'The service must be an available room of the facility in the inquiry.',
+    offerNotOpen: 'The offer is no longer valid.',
+    versionConflict: 'The request changed. Reload it to see the latest status.',
+    invalidState: 'The request is no longer in a state that allows this action. Please reload.',
   },
 
   directPaymentNotice: {
@@ -82,6 +91,8 @@ export const hotelProviderEn = {
     expired: 'Expired',
     completed: 'Completed',
     noShow: 'No-show',
+    awaitingPayment: 'Awaiting payment',
+    paymentExpired: 'Payment expired',
     issued: 'Issued',
     paymentReported: 'Payment Reported',
     paid: 'Paid',

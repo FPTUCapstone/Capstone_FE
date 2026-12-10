@@ -31,10 +31,14 @@ async function channelRequest(url: string, init?: RequestInit): Promise<PaymentC
   return data;
 }
 const operatorBase = '/api/operator/payment-channel';
+const providerBase = '/api/provider/payment-channel';
 const adminBase = '/api/admin/operator-payment-channels';
-export const getChannel = (signal?: AbortSignal) => channelRequest(operatorBase, { signal });
-export const submitChannel = (body: ChannelCredentials) => channelRequest(operatorBase, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-export const verifyChannel = () => channelRequest(`${operatorBase}/verify`, { method: 'POST' });
+/** TM-231: a Service Provider connects its own channel through the same screen, on its own routes. */
+export type ChannelActor = 'operator' | 'provider';
+const baseFor = (actor: ChannelActor) => (actor === 'provider' ? providerBase : operatorBase);
+export const getChannel = (signal?: AbortSignal, actor: ChannelActor = 'operator') => channelRequest(baseFor(actor), { signal });
+export const submitChannel = (body: ChannelCredentials, actor: ChannelActor = 'operator') => channelRequest(baseFor(actor), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const verifyChannel = (actor: ChannelActor = 'operator') => channelRequest(`${baseFor(actor)}/verify`, { method: 'POST' });
 export async function listChannels(status = '', page = 1, signal?: AbortSignal): Promise<ChannelPage> {
   const query = new URLSearchParams({ page: String(page), pageSize: '20' });
   if (status) query.set('status', status);
