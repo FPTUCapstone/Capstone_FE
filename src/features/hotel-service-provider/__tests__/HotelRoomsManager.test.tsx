@@ -26,13 +26,13 @@ const submit = () => fireEvent.click(screen.getByRole('button', { name: /Tạo l
 
 describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
   it('shows an empty state and the form when there is no room yet', () => {
-    render(<HotelRoomsManager pois={pois} initialRooms={[]} isVi />);
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
     expect(screen.getByText('Chưa có loại phòng nào')).toBeDefined();
     expect(screen.getByRole('form', { name: 'Thông tin loại phòng' })).toBeDefined();
   });
 
   it('lists rooms with the nightly price, the room count and availability', () => {
-    render(<HotelRoomsManager pois={pois} initialRooms={[room(), room({ id: 6, name: 'Suite', availabilityStatus: 'Unavailable', capacity: 1, priceAmount: 900000 })]} isVi />);
+    render(<HotelRoomsManager pois={pois} initialRooms={[room(), room({ id: 6, name: 'Suite', availabilityStatus: 'Unavailable', capacity: 1, priceAmount: 900000 })]} />);
     const list = within(screen.getByRole('list', { name: 'Danh sách loại phòng' }));
     expect(list.getByText('Deluxe Ocean')).toBeDefined();
     expect(list.getByText(/1\.200\.000 ₫ \/ đêm/)).toBeDefined();
@@ -41,7 +41,7 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
   });
 
   it('creates a room priced per night with a room count, and lists it', async () => {
-    render(<HotelRoomsManager pois={pois} initialRooms={[]} isVi />);
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
     set(/Tên loại phòng/, ' Suite ');
     set(/Giá mỗi đêm/, '2500000');
     set(/Số phòng/, '3');
@@ -70,7 +70,7 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
     ['more than 10,000 rooms', { name: 'A', price: '1000000', rooms: '10001' }],
     ['a fractional room count', { name: 'A', price: '1000000', rooms: '2.5' }],
   ])('blocks a room with %s before calling the server', (_name, values) => {
-    render(<HotelRoomsManager pois={pois} initialRooms={[]} isVi />);
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
     set(/Tên loại phòng/, values.name); set(/Giá mỗi đêm/, values.price); set(/Số phòng/, values.rooms);
     submit();
     expect(screen.getByRole('alert')).toBeDefined();
@@ -79,7 +79,7 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
 
   it('edits a room with PUT, shows its payment policy and has no photo upload', async () => {
     reply = { status: 200, body: room({ name: 'Deluxe Ocean 2', capacity: 6 }) };
-    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} isVi />);
+    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} />);
     expect(screen.queryByText(/Chính sách phòng/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
     expect(screen.getByText('Chính sách phòng 5')).toBeDefined();
@@ -98,7 +98,7 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
 
   it('can switch a room to unavailable', async () => {
     reply = { status: 200, body: room({ availabilityStatus: 'Unavailable' }) };
-    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} isVi />);
+    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} />);
     fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
     set(/Trạng thái bán/, 'Unavailable');
     submit();
@@ -107,7 +107,7 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
 
   it('shows the server message when saving fails and keeps the form', async () => {
     reply = { status: 400, body: { title: 'Số phòng của loại phòng là bắt buộc.' } };
-    render(<HotelRoomsManager pois={pois} initialRooms={[]} isVi />);
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
     set(/Tên loại phòng/, 'A'); set(/Giá mỗi đêm/, '1000000'); set(/Số phòng/, '2');
     submit();
     expect((await screen.findByRole('alert')).textContent).toMatch(/Số phòng của loại phòng là bắt buộc/);
@@ -115,15 +115,8 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
   });
 
   it('asks the provider to link a facility first when none is linked', () => {
-    render(<HotelRoomsManager pois={[]} initialRooms={[]} isVi />);
+    render(<HotelRoomsManager pois={[]} initialRooms={[]} />);
     expect(screen.getByText(/chưa có cơ sở lưu trú liên kết/i)).toBeDefined();
     expect((screen.getByRole('button', { name: 'Tạo loại phòng' }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('uses English labels', () => {
-    render(<HotelRoomsManager pois={pois} initialRooms={[]} isVi={false} />);
-    expect(screen.getByRole('form', { name: 'Room type details' })).toBeDefined();
-    expect(screen.getByLabelText(/Price per night/)).toBeDefined();
-    expect(screen.getByLabelText(/Number of rooms/)).toBeDefined();
   });
 });

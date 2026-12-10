@@ -24,8 +24,8 @@ describe('UC79–80 request decisions and outcomes', () => {
     let complete!: (booking: typeof testBooking) => void;
     vi.mocked(ProviderBookingService.submitDecision).mockReturnValue(new Promise(resolve => { complete = resolve; }));
     const view = renderView();
-    fireEvent.click(await screen.findByRole('button', { name: /Confirm Request/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Acceptance/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận tiếp nhận/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đồng ý/i }));
     await waitFor(() => expect(ProviderBookingService.submitDecision).toHaveBeenCalledTimes(1));
     view.unmount();
     await act(async () => { complete({ ...testBooking, status: 'Confirmed' }); });
@@ -35,12 +35,12 @@ describe('UC79–80 request decisions and outcomes', () => {
   it.each(['10000000000', '123.456'])('rejects unsupported actual amount %s before sending an outcome', async amount => {
     vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking, status: 'Confirmed' });
     renderView();
-    await screen.findByRole('button', { name: /Mark Service Completed/i });
-    fireEvent.change(screen.getByLabelText(/Actual Amount Collected/i), { target: { value: amount } });
-    fireEvent.click(screen.getByRole('button', { name: /Mark Service Completed/i }));
+    await screen.findByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i });
+    fireEvent.change(screen.getByLabelText(/Tổng số tiền thực tế đã thu/i), { target: { value: amount } });
+    fireEvent.click(screen.getByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(ProviderBookingService.recordOutcome).not.toHaveBeenCalled();
-    expect(screen.getByText(/entered value is out of the allowed range/i)).toBeDefined();
+    expect(screen.getByText(/nằm ngoài phạm vi cho phép/i)).toBeDefined();
   });
 
   it('closes manual outcomes at the automatic-completion deadline', async () => {
@@ -48,9 +48,9 @@ describe('UC79–80 request decisions and outcomes', () => {
       ...testBooking, status: 'Confirmed', autoCompleteAtUtc: '2020-01-04T17:00:00Z',
     });
     renderView();
-    expect(await screen.findByText(/outcome recording window has ended/i)).toBeDefined();
-    expect(screen.queryByRole('button', { name: /Mark Service Completed/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Mark Guest No-Show/i })).toBeNull();
+    expect(await screen.findByText(/Thời hạn tự ghi nhận kết quả đã kết thúc/i)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Đánh dấu Khách vắng mặt/i })).toBeNull();
   });
 
   it('uses service terminology for vehicle and restaurant requests', async () => {
@@ -58,8 +58,8 @@ describe('UC79–80 request decisions and outcomes', () => {
       ...testBooking, status: 'Confirmed', serviceName: 'Motorbike rental',
     });
     renderView();
-    expect(await screen.findByRole('button', { name: /Mark Service Completed/i })).toBeDefined();
-    expect(screen.queryByText(/Stay Details/i)).toBeNull();
+    expect(await screen.findByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i })).toBeDefined();
+    expect(screen.queryByText(/Đặt phòng & Lưu trú/i)).toBeNull();
   });
 
 
@@ -69,11 +69,11 @@ describe('UC79–80 request decisions and outcomes', () => {
 
     renderView();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Confirm Request/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận tiếp nhận/i }));
 
     expect(ProviderBookingService.submitDecision).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Acceptance/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đồng ý/i }));
 
     await waitFor(() => expect(ProviderBookingService.submitDecision).toHaveBeenCalledWith('9', { decision: 'Confirmed', rowVersion: testBooking.rowVersion }));
 
@@ -83,13 +83,13 @@ describe('UC79–80 request decisions and outcomes', () => {
 
     renderView();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Reject Request/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Từ chối yêu cầu/i }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Decline Request/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận từ chối/i }));
 
     expect(ProviderBookingService.submitDecision).not.toHaveBeenCalled();
 
-    expect(screen.getByText('Rejection reason cannot be blank.')).toBeDefined();
+    expect(screen.getByText('Vui lòng cung cấp lý do từ chối yêu cầu.')).toBeDefined();
 
     fireEvent.keyDown(document, { key: 'Escape' });
 
@@ -105,13 +105,13 @@ describe('UC79–80 request decisions and outcomes', () => {
 
     renderView();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Mark Service Completed/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Completion/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận hoàn thành/i }));
 
     await waitFor(() => expect(ProviderBookingService.recordOutcome).toHaveBeenCalledWith('9', { outcome: 'Completed', actualAmount: 100000, rowVersion: testBooking.rowVersion }));
 
-    expect(await screen.findByText('Outcome recorded.')).toBeDefined();
+    expect(await screen.findByText('Đã ghi nhận kết quả lưu trú.')).toBeDefined();
 
   });
 
@@ -121,9 +121,9 @@ describe('UC79–80 request decisions and outcomes', () => {
 
     renderView();
 
-    expect(await screen.findByText(/Outcome Recording Locked/i)).toBeDefined();
+    expect(await screen.findByText(/Chưa mở ghi nhận kết quả/i)).toBeDefined();
 
-    expect(screen.queryByRole('button', { name: /Mark Service Completed/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i })).toBeNull();
 
   });
 

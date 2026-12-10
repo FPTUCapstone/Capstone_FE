@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useProviderLocale } from '../common/ProviderLocaleContext';
 import { HotelRoomsManager } from './HotelRoomsManager';
 import { PaymentPolicyPanel } from './PaymentPolicyPanel';
 import { ROUTES } from '@/lib/routes';
@@ -83,15 +82,14 @@ function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')} ₫`;
 }
 
-function priceUnitLabel(unit: string, isVi: boolean): string {
-  const map: Record<string, [string, string]> = {
-    PerDay: ['/ ngày', '/ day'],
-    PerNight: ['/ đêm', '/ night'],
-    PerItem: ['/ lượt', '/ unit'],
-    PerPerson: ['/ người', '/ guest'],
+function priceUnitLabel(unit: string): string {
+  const map: Record<string, string> = {
+    PerDay: '/ ngày',
+    PerNight: '/ đêm',
+    PerItem: '/ lượt',
+    PerPerson: '/ người',
   };
-  const pair = map[unit];
-  return pair ? (isVi ? pair[0] : pair[1]) : unit;
+  return map[unit] ?? unit;
 }
 
 function defaultFormState(category: string, firstPoiId?: number): ServiceFormState {
@@ -155,8 +153,6 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
 }
 
 export function ProviderServicesManager() {
-  const { locale } = useProviderLocale('vi');
-  const isVi = locale === 'vi';
 
   const [profile, setProfile] = useState<ProviderWorkspaceProfile | null>(null);
   const [services, setServices] = useState<ProviderManagedService[]>([]);
@@ -222,14 +218,14 @@ export function ProviderServicesManager() {
     () =>
       isRestaurant
         ? [
-            { value: 'PerPerson', label: isVi ? 'Mỗi khách (VND / người)' : 'Per guest (VND / person)' },
-            { value: 'PerItem', label: isVi ? 'Mỗi bàn / suất (VND / lượt)' : 'Per table / set (VND / unit)' },
+            { value: 'PerPerson', label: 'Mỗi khách (VND / người)' },
+            { value: 'PerItem', label: 'Mỗi bàn / suất (VND / lượt)' },
           ]
         : [
-            { value: 'PerDay', label: isVi ? 'Mỗi ngày (VND / ngày)' : 'Per day (VND / day)' },
-            { value: 'PerItem', label: isVi ? 'Mỗi lượt thuê (VND / lượt)' : 'Per rental (VND / unit)' },
+            { value: 'PerDay', label: 'Mỗi ngày (VND / ngày)' },
+            { value: 'PerItem', label: 'Mỗi lượt thuê (VND / lượt)' },
           ],
-    [isRestaurant, isVi]
+    [isRestaurant]
   );
 
   function startCreate() {
@@ -264,7 +260,7 @@ export function ProviderServicesManager() {
     const file = event.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      setFormError(isVi ? 'Ảnh vượt quá 5 MB. Vui lòng chọn ảnh nhỏ hơn.' : 'Image exceeds 5 MB.');
+      setFormError('Ảnh vượt quá 5 MB. Vui lòng chọn ảnh nhỏ hơn.');
       event.target.value = '';
       return;
     }
@@ -279,15 +275,13 @@ export function ProviderServicesManager() {
         setForm((prev) => ({ ...prev, coverImageUrl: uploaded.coverImageUrl ?? '' }));
         setSavedNotice({
           serviceId: uploaded.id,
-          text: isVi ? 'Đã tải và cập nhật ảnh bìa dịch vụ.' : 'Cover photo uploaded and saved.',
+          text: 'Đã tải và cập nhật ảnh bìa dịch vụ.',
         });
       } catch (err) {
         setFormError(
           err instanceof Error
             ? err.message
-            : isVi
-            ? 'Không thể tải ảnh lên.'
-            : 'Unable to upload image.'
+            : 'Không thể tải ảnh lên.'
         );
       } finally {
         setUploadingPhoto(false);
@@ -314,7 +308,7 @@ export function ProviderServicesManager() {
       throw new Error(
         await readErrorMessage(
           response,
-          isVi ? 'Không thể tải ảnh bìa lên. Vui lòng thử lại.' : 'Failed to upload cover photo.'
+          'Không thể tải ảnh bìa lên. Vui lòng thử lại.'
         )
       );
     }
@@ -366,24 +360,24 @@ export function ProviderServicesManager() {
 
     if (!form.poiId) {
       setFormError(
-        isVi ? 'Vui lòng chọn địa điểm thương mại liên kết.' : 'Please select a linked location.'
+        'Vui lòng chọn địa điểm thương mại liên kết.'
       );
       return;
     }
     if (!form.name.trim()) {
-      setFormError(isVi ? 'Vui lòng nhập tên dịch vụ.' : 'Please enter a service name.');
+      setFormError('Vui lòng nhập tên dịch vụ.');
       return;
     }
     const price = Number(form.priceAmount);
     if (form.priceAmount.trim() === '' || !Number.isFinite(price) || price < 0 || price > 999999999) {
-      setFormError(isVi ? 'Vui lòng nhập mức giá hợp lệ (0 – 999.999.999 VND).' : 'Please enter a valid price.');
+      setFormError('Vui lòng nhập mức giá hợp lệ (0 – 999.999.999 VND).');
       return;
     }
     if (form.capacity.trim() !== '') {
       const cap = Number(form.capacity);
       if (!Number.isInteger(cap) || cap < 1 || cap > 10000) {
         setFormError(
-          isVi ? 'Sức chứa tối đa phải là số nguyên từ 1 đến 10.000.' : 'Capacity must be an integer between 1 and 10,000.'
+          'Sức chứa tối đa phải là số nguyên từ 1 đến 10.000.'
         );
         return;
       }
@@ -391,15 +385,13 @@ export function ProviderServicesManager() {
     if (form.refundableDepositAmount.trim() !== '') {
       const dep = Number(form.refundableDepositAmount);
       if (!Number.isFinite(dep) || dep < 0 || dep > 999999999) {
-        setFormError(isVi ? 'Tiền cọc hoàn lại không hợp lệ.' : 'Refundable deposit amount is invalid.');
+        setFormError('Tiền cọc hoàn lại không hợp lệ.');
         return;
       }
     }
     if (form.coverImageUrl.trim() && !/^https:\/\/\S+$/i.test(form.coverImageUrl.trim())) {
       setFormError(
-        isVi
-          ? 'Link ảnh bìa phải bắt đầu bằng https:// hoặc dùng nút tải ảnh từ máy.'
-          : 'Cover image URL must start with https://.'
+        'Link ảnh bìa phải bắt đầu bằng https:// hoặc dùng nút tải ảnh từ máy.'
       );
       return;
     }
@@ -423,7 +415,7 @@ export function ProviderServicesManager() {
         throw new Error(
           await readErrorMessage(
             response,
-            isVi ? 'Không thể lưu dịch vụ. Vui lòng kiểm tra lại thông tin.' : 'Unable to save service.'
+            'Không thể lưu dịch vụ. Vui lòng kiểm tra lại thông tin.'
           )
         );
       }
@@ -439,13 +431,9 @@ export function ProviderServicesManager() {
           setForm(serviceToFormState(saved, profile?.linkedPois[0]?.poiId));
           clearPendingFile();
           setFormError(
-            isVi
-              ? `Đã tạo dịch vụ "${saved.name}" nhưng chưa tải được ảnh bìa: ${
+            `Đã tạo dịch vụ "${saved.name}" nhưng chưa tải được ảnh bìa: ${
                   photoErr instanceof Error ? photoErr.message : 'Lỗi tải ảnh'
                 }. Bạn có thể tải ảnh lại ngay bên dưới.`
-              : `Service created, but cover upload failed: ${
-                  photoErr instanceof Error ? photoErr.message : 'Upload error'
-                }`
           );
           return;
         }
@@ -462,20 +450,14 @@ export function ProviderServicesManager() {
       setSavedNotice({
         serviceId: saved.id,
         text: isEdit
-          ? isVi
-            ? `Đã cập nhật dịch vụ "${saved.name}". Thay đổi đã hiển thị cho du khách.`
-            : `Updated "${saved.name}". Changes are live.`
-          : isVi
-          ? `Đã tạo dịch vụ "${saved.name}"! Tiếp theo hãy mở khung giờ phục vụ để du khách có thể gửi yêu cầu đặt.`
-          : `Created "${saved.name}"! Next, publish availability slots so travelers can request bookings.`,
+          ? `Đã cập nhật dịch vụ "${saved.name}". Thay đổi đã hiển thị cho du khách.`
+          : `Đã tạo dịch vụ "${saved.name}"! Tiếp theo hãy mở khung giờ phục vụ để du khách có thể gửi yêu cầu đặt.`,
       });
     } catch (err) {
       setFormError(
         err instanceof Error
           ? err.message
-          : isVi
-          ? 'Không thể lưu dịch vụ.'
-          : 'Unable to save service.'
+          : 'Không thể lưu dịch vụ.'
       );
     } finally {
       setSaving(false);
@@ -491,7 +473,7 @@ export function ProviderServicesManager() {
         <span className="material-symbols-outlined mx-auto mb-2 block animate-spin text-[28px] text-[#174B4A]">
           progress_activity
         </span>
-        {isVi ? 'Đang tải danh mục dịch vụ của bạn…' : 'Loading your services…'}
+        Đang tải danh mục dịch vụ của bạn…
       </div>
     );
   }
@@ -515,7 +497,7 @@ export function ProviderServicesManager() {
       <section className="space-y-5">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#1C2928]">
-            {isVi ? 'Phòng của tôi' : 'My Rooms'}
+            Phòng của tôi
           </h1>
           <p className="mt-1 text-[13px] text-[#5B6E69]">
             {profile?.businessName}
@@ -530,14 +512,10 @@ export function ProviderServicesManager() {
             </span>
             <div>
               <h2 className="text-base font-extrabold text-[#1C2928]">
-                {isVi
-                  ? 'Tài khoản Lưu trú quản lý ảnh & thông tin tại mục Lưu trú'
-                  : 'Accommodation accounts manage photos & details in Stays'}
+                {'Tài khoản Lưu trú quản lý ảnh & thông tin tại mục Lưu trú'}
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
-                {isVi
-                  ? 'Bạn có thể tải ảnh đại diện cơ sở, cập nhật mô tả giới thiệu, bật công bố và mở nhận yêu cầu lưu trú trực tiếp từ du khách tại trang Quản lý lưu trú.'
-                  : 'Upload property photos, update descriptions, publish your listing, and open guest stay requests from the Stays management workspace.'}
+                Bạn có thể tải ảnh đại diện cơ sở, cập nhật mô tả giới thiệu, bật công bố và mở nhận yêu cầu lưu trú trực tiếp từ du khách tại trang Quản lý lưu trú.
               </p>
             </div>
           </div>
@@ -546,7 +524,7 @@ export function ProviderServicesManager() {
               <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
                 hotel
               </span>
-              {isVi ? 'Mở quản lý lưu trú & tải ảnh' : 'Open Stays & Photos'}
+              {'Mở quản lý lưu trú & tải ảnh'}
             </Link>
           </div>
         </div>
@@ -555,7 +533,6 @@ export function ProviderServicesManager() {
         <HotelRoomsManager
           pois={profile?.linkedPois ?? []}
           initialRooms={services}
-          isVi={isVi}
         />
       </section>
     );
@@ -569,20 +546,18 @@ export function ProviderServicesManager() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-md border border-[#C2D6CC] bg-[#E8F0EA] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#174B4A]">
               {isVehicle
-                ? isVi ? 'Thuê phương tiện' : 'Vehicle Rental'
-                : isVi ? 'Nhà hàng' : 'Restaurant'}
+                ? 'Thuê phương tiện'
+                : 'Nhà hàng'}
             </span>
             {profile?.businessName && (
               <span className="text-xs font-semibold text-[#5B6E69]">{profile.businessName}</span>
             )}
           </div>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#1C2928]">
-            {isVi ? 'Quản lý dịch vụ & Ảnh hiển thị' : 'Manage Services & Photos'}
+            {'Quản lý dịch vụ & Ảnh hiển thị'}
           </h1>
           <p className="mt-1 text-[13px] text-[#5B6E69]">
-            {isVi
-              ? 'Tạo mới hoặc chỉnh sửa thông tin dịch vụ, giá, ảnh bìa và trạng thái mở hiển thị cho du khách gửi yêu cầu đặt.'
-              : 'Create or edit your services, pricing, cover photos, and visibility so travelers can submit booking requests.'}
+            Tạo mới hoặc chỉnh sửa thông tin dịch vụ, giá, ảnh bìa và trạng thái mở hiển thị cho du khách gửi yêu cầu đặt.
           </p>
         </div>
 
@@ -591,13 +566,13 @@ export function ProviderServicesManager() {
             <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
               add
             </span>
-            {isVi ? 'Thêm dịch vụ mới' : 'New Service'}
+            Thêm dịch vụ mới
           </button>
           <Link href={ROUTES.provider.availability} className={BTN_SECONDARY}>
             <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
               calendar_month
             </span>
-            {isVi ? 'Mở lịch dịch vụ' : 'Service Availability'}
+            Mở lịch dịch vụ
           </Link>
         </div>
       </div>
@@ -610,12 +585,10 @@ export function ProviderServicesManager() {
           </span>
           <div className="text-xs">
             <p className="font-bold text-[#1C2928]">
-              {isVi ? 'Tạo nội dung & ảnh dịch vụ' : 'Create service & photo'}
+              {'Tạo nội dung & ảnh dịch vụ'}
             </p>
             <p className="mt-0.5 text-[#5B6E69]">
-              {isVi
-                ? 'Nhập tên, mô tả, giá, sức chứa và tải ảnh bìa. Lưu là hiện ngay trên trang Dịch vụ.'
-                : 'Add title, description, price, capacity & photo. Published immediately.'}
+              Nhập tên, mô tả, giá, sức chứa và tải ảnh bìa. Lưu là hiện ngay trên trang Dịch vụ.
             </p>
           </div>
         </div>
@@ -625,12 +598,10 @@ export function ProviderServicesManager() {
           </span>
           <div className="text-xs">
             <p className="font-bold text-[#1C2928]">
-              {isVi ? 'Công bố khung giờ trống' : 'Publish open time slots'}
+              Công bố khung giờ trống
             </p>
             <p className="mt-0.5 text-[#5B6E69]">
-              {isVi
-                ? 'Mở ngày giờ và số lượng suất ở mục Lịch dịch vụ để du khách chọn khi gửi yêu cầu.'
-                : 'Open dates and capacity in Service Availability so travelers can select a slot.'}
+              Mở ngày giờ và số lượng suất ở mục Lịch dịch vụ để du khách chọn khi gửi yêu cầu.
             </p>
           </div>
         </div>
@@ -640,12 +611,10 @@ export function ProviderServicesManager() {
           </span>
           <div className="text-xs">
             <p className="font-bold text-[#1C2928]">
-              {isVi ? 'Nhận & xác nhận yêu cầu' : 'Confirm booking requests'}
+              {'Nhận & xác nhận yêu cầu'}
             </p>
             <p className="mt-0.5 text-[#5B6E69]">
-              {isVi
-                ? 'Xác nhận hoặc từ chối yêu cầu đặt của du khách tại mục Yêu cầu đặt dịch vụ.'
-                : 'Confirm or decline traveler requests in Booking Requests.'}
+              Xác nhận hoặc từ chối yêu cầu đặt của du khách tại mục Yêu cầu đặt dịch vụ.
             </p>
           </div>
         </div>
@@ -671,7 +640,7 @@ export function ProviderServicesManager() {
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 calendar_add_on
               </span>
-              {isVi ? 'Mở lịch phục vụ ngay' : 'Publish slots now'}
+              Mở lịch phục vụ ngay
             </Link>
             <Link
               href={ROUTES.service(savedNotice.serviceId)}
@@ -681,7 +650,7 @@ export function ProviderServicesManager() {
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 open_in_new
               </span>
-              {isVi ? 'Xem trang khách đặt' : 'Preview public page'}
+              Xem trang khách đặt
             </Link>
           </div>
         </div>
@@ -693,7 +662,7 @@ export function ProviderServicesManager() {
         <div className="space-y-3 lg:col-span-5">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-sm font-extrabold text-[#1C2928]">
-              {isVi ? `Danh sách dịch vụ (${services.length})` : `Your Services (${services.length})`}
+              {`Danh sách dịch vụ (${services.length})`}
             </h2>
             {editingId !== null && (
               <button
@@ -701,7 +670,7 @@ export function ProviderServicesManager() {
                 onClick={startCreate}
                 className="text-xs font-bold text-[#174B4A] hover:underline cursor-pointer"
               >
-                + {isVi ? 'Tạo mới' : 'Create new'}
+                + {'Tạo mới'}
               </button>
             )}
           </div>
@@ -712,12 +681,10 @@ export function ProviderServicesManager() {
                 storefront
               </span>
               <h3 className="mt-2 text-sm font-bold text-[#1C2928]">
-                {isVi ? 'Chưa có dịch vụ nào' : 'No services created yet'}
+                Chưa có dịch vụ nào
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
-                {isVi
-                  ? 'Hãy điền biểu mẫu bên cạnh để tạo dịch vụ đầu tiên kèm ảnh bìa, giá và mô tả. Sau khi lưu, bạn chỉ cần mở khung giờ là du khách có thể gửi yêu cầu đặt ngay.'
-                  : 'Fill out the form on the right to publish your first service with photos and pricing.'}
+                Hãy điền biểu mẫu bên cạnh để tạo dịch vụ đầu tiên kèm ảnh bìa, giá và mô tả. Sau khi lưu, bạn chỉ cần mở khung giờ là du khách có thể gửi yêu cầu đặt ngay.
               </p>
             </div>
           ) : (
@@ -750,7 +717,7 @@ export function ProviderServicesManager() {
                               image
                             </span>
                             <span className="mt-0.5 text-[10px] font-semibold">
-                              {isVi ? 'Chưa có ảnh' : 'No photo'}
+                              Chưa có ảnh
                             </span>
                           </div>
                         )}
@@ -767,8 +734,8 @@ export function ProviderServicesManager() {
                             }`}
                           >
                             {isAvailable
-                              ? isVi ? 'Đang hiển thị' : 'Visible'
-                              : isVi ? 'Tạm ẩn' : 'Hidden'}
+                              ? 'Đang hiển thị'
+                              : 'Tạm ẩn'}
                           </span>
                           <span
                             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
@@ -778,12 +745,8 @@ export function ProviderServicesManager() {
                             }`}
                           >
                             {service.futureOpenSlotCount > 0
-                              ? isVi
-                                ? `${service.futureOpenSlotCount} khung giờ mở`
-                                : `${service.futureOpenSlotCount} open slots`
-                              : isVi
-                              ? 'Chưa mở lịch'
-                              : 'No slots yet'}
+                              ? `${service.futureOpenSlotCount} khung giờ mở`
+                              : 'Chưa mở lịch'}
                           </span>
                         </div>
 
@@ -793,7 +756,7 @@ export function ProviderServicesManager() {
                         <p className="mt-0.5 text-xs font-bold text-[#174B4A]">
                           {formatVnd(service.priceAmount)}{' '}
                           <span className="font-medium text-[#5B6E69]">
-                            {priceUnitLabel(service.priceUnit, isVi)}
+                            {priceUnitLabel(service.priceUnit)}
                           </span>
                         </p>
                         {service.poiName && (
@@ -814,8 +777,8 @@ export function ProviderServicesManager() {
                           edit
                         </span>
                         {isSelected
-                          ? isVi ? 'Đang chỉnh sửa' : 'Editing'
-                          : isVi ? 'Chỉnh sửa' : 'Edit'}
+                          ? 'Đang chỉnh sửa'
+                          : 'Chỉnh sửa'}
                       </button>
 
                       <div className="flex items-center gap-3">
@@ -826,7 +789,7 @@ export function ProviderServicesManager() {
                           <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                             calendar_month
                           </span>
-                          {isVi ? 'Mở lịch' : 'Availability'}
+                          Mở lịch
                         </Link>
                         {isAvailable && (
                           <Link
@@ -837,7 +800,7 @@ export function ProviderServicesManager() {
                             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                               open_in_new
                             </span>
-                            {isVi ? 'Xem' : 'View'}
+                            Xem
                           </Link>
                         )}
                       </div>
@@ -861,13 +824,13 @@ export function ProviderServicesManager() {
               </span>
               <span>
                 {editingId !== null
-                  ? isVi ? `Chỉnh sửa dịch vụ #${editingId}` : `Edit Service #${editingId}`
-                  : isVi ? 'Tạo dịch vụ mới' : 'Create New Service'}
+                  ? `Chỉnh sửa dịch vụ #${editingId}`
+                  : 'Tạo dịch vụ mới'}
               </span>
             </h2>
             {editingId !== null && (
               <button type="button" onClick={startCreate} className={BTN_SECONDARY}>
-                {isVi ? 'Hủy sửa · Tạo mới' : 'Cancel · New'}
+                Hủy sửa · Tạo mới
               </button>
             )}
           </div>
@@ -889,12 +852,10 @@ export function ProviderServicesManager() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-[#1C2928]">
-                  {isVi ? 'Ảnh bìa dịch vụ' : 'Service Cover Photo'}
+                  Ảnh bìa dịch vụ
                 </p>
                 <p className="text-[11px] text-[#5B6E69]">
-                  {isVi
-                    ? 'Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Ảnh hiển thị ngay trên trang tìm kiếm & đặt dịch vụ.'
-                    : 'JPG, PNG, or WebP up to 5 MB. Displayed publicly on the Services catalog.'}
+                  {'Hỗ trợ JPG, PNG, WebP (tối đa 5 MB). Ảnh hiển thị ngay trên trang tìm kiếm & đặt dịch vụ.'}
                 </p>
               </div>
               <label
@@ -907,8 +868,8 @@ export function ProviderServicesManager() {
                 </span>
                 <span>
                   {uploadingPhoto
-                    ? isVi ? 'Đang tải ảnh…' : 'Uploading…'
-                    : isVi ? 'Tải ảnh từ máy' : 'Upload photo'}
+                    ? 'Đang tải ảnh…'
+                    : 'Tải ảnh từ máy'}
                 </span>
                 <input
                   ref={fileInputRef}
@@ -931,7 +892,7 @@ export function ProviderServicesManager() {
                 />
                 {pendingFile && (
                   <span className="absolute left-2.5 top-2.5 rounded-full bg-[#174B4A]/90 px-2.5 py-0.5 text-[10.5px] font-bold text-white">
-                    {isVi ? 'Ảnh sẽ tự tải lên khi bấm Lưu' : 'Will upload on Save'}
+                    Ảnh sẽ tự tải lên khi bấm Lưu
                   </span>
                 )}
                 <button
@@ -943,7 +904,7 @@ export function ProviderServicesManager() {
                   <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                     close
                   </span>
-                  <span>{isVi ? 'Xóa ảnh' : 'Remove'}</span>
+                  <span>Xóa ảnh</span>
                 </button>
               </div>
             ) : (
@@ -952,14 +913,14 @@ export function ProviderServicesManager() {
                   add_photo_alternate
                 </span>
                 <span className="mt-1">
-                  {isVi ? 'Chưa chọn ảnh bìa' : 'No cover photo selected'}
+                  Chưa chọn ảnh bìa
                 </span>
               </div>
             )}
 
             <div>
               <label htmlFor="service-cover-url" className="block text-[11px] font-semibold text-[#5B6E69]">
-                {isVi ? 'Hoặc dán đường dẫn ảnh HTTPS (tùy chọn)' : 'Or paste an HTTPS image URL (optional)'}
+                Hoặc dán đường dẫn ảnh HTTPS (tùy chọn)
               </label>
               <input
                 id="service-cover-url"
@@ -980,7 +941,7 @@ export function ProviderServicesManager() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="service-poi" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Địa điểm thương mại liên kết' : 'Linked Location (POI)'}{' '}
+                {'Địa điểm thương mại liên kết'}{' '}
                 <span className="text-[#E02D4D]">*</span>
               </label>
               <select
@@ -993,7 +954,7 @@ export function ProviderServicesManager() {
               >
                 {!profile?.linkedPois.length && (
                   <option value="">
-                    {isVi ? 'Chưa có địa điểm liên kết' : 'No linked POI'}
+                    Chưa có địa điểm liên kết
                   </option>
                 )}
                 {profile?.linkedPois.map((poi) => (
@@ -1006,7 +967,7 @@ export function ProviderServicesManager() {
 
             <div>
               <label htmlFor="service-status" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Trạng thái hiển thị' : 'Visibility Status'}
+                Trạng thái hiển thị
               </label>
               <select
                 id="service-status"
@@ -1022,10 +983,10 @@ export function ProviderServicesManager() {
                 className={INPUT_CLASS}
               >
                 <option value="Available">
-                  {isVi ? 'Hiển thị ngay cho du khách (Available)' : 'Visible to travelers (Available)'}
+                  Hiển thị ngay cho du khách (Available)
                 </option>
                 <option value="Unavailable">
-                  {isVi ? 'Tạm ẩn dịch vụ (Unavailable)' : 'Temporarily hidden (Unavailable)'}
+                  Tạm ẩn dịch vụ (Unavailable)
                 </option>
               </select>
             </div>
@@ -1033,7 +994,7 @@ export function ProviderServicesManager() {
 
           <div>
             <label htmlFor="service-name" className="block text-xs font-bold text-[#1C2928]">
-              {isVi ? 'Tên gói dịch vụ' : 'Service Name'}{' '}
+              {'Tên gói dịch vụ'}{' '}
               <span className="text-[#E02D4D]">*</span>
             </label>
             <input
@@ -1045,8 +1006,8 @@ export function ProviderServicesManager() {
               onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
               placeholder={
                 isVehicle
-                  ? isVi ? 'VD: Xe tay ga Honda AirBlade 160 đời mới' : 'e.g. Honda AirBlade 160 Scooter'
-                  : isVi ? 'VD: Đặt bàn view sông cho nhóm 4 người' : 'e.g. Riverside Table for 4'
+                  ? 'VD: Xe tay ga Honda AirBlade 160 đời mới'
+                  : 'VD: Đặt bàn view sông cho nhóm 4 người'
               }
               disabled={saving}
               className={INPUT_CLASS}
@@ -1055,7 +1016,7 @@ export function ProviderServicesManager() {
 
           <div>
             <label htmlFor="service-description" className="block text-xs font-bold text-[#1C2928]">
-              {isVi ? 'Mô tả nội dung dịch vụ' : 'Service Description'}
+              Mô tả nội dung dịch vụ
             </label>
             <textarea
               id="service-description"
@@ -1065,12 +1026,8 @@ export function ProviderServicesManager() {
               onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
               placeholder={
                 isVehicle
-                  ? isVi
-                    ? 'Mô tả dòng xe, phụ kiện đi kèm (mũ bảo hiểm, áo mưa), dịch vụ giao xe tận nơi...'
-                    : 'Describe vehicle model, helmets included, delivery options...'
-                  : isVi
-                  ? 'Mô tả không gian, món ăn nổi bật, ưu đãi bàn đặt trước...'
-                  : 'Describe dining space, signature dishes, reservation benefits...'
+                  ? 'Mô tả dòng xe, phụ kiện đi kèm (mũ bảo hiểm, áo mưa), dịch vụ giao xe tận nơi...'
+                  : 'Mô tả không gian, món ăn nổi bật, ưu đãi bàn đặt trước...'
               }
               disabled={saving}
               className={INPUT_CLASS}
@@ -1081,7 +1038,7 @@ export function ProviderServicesManager() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="service-price" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Giá tham khảo (VND)' : 'Price (VND)'}{' '}
+                {'Giá tham khảo (VND)'}{' '}
                 <span className="text-[#E02D4D]">*</span>
               </label>
               <input
@@ -1101,7 +1058,7 @@ export function ProviderServicesManager() {
 
             <div>
               <label htmlFor="service-unit" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Đơn vị tính giá' : 'Price Unit'}
+                Đơn vị tính giá
               </label>
               <select
                 id="service-unit"
@@ -1120,7 +1077,7 @@ export function ProviderServicesManager() {
 
             <div>
               <label htmlFor="service-capacity" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Sức chứa tối đa / khung giờ' : 'Max Capacity / Slot'}
+                Sức chứa tối đa / khung giờ
               </label>
               <input
                 id="service-capacity"
@@ -1139,7 +1096,7 @@ export function ProviderServicesManager() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-end">
             <div>
               <label htmlFor="service-deposit" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Tiền cọc hoàn lại (VND, tùy chọn)' : 'Refundable Deposit (VND, optional)'}
+                Tiền cọc hoàn lại (VND, tùy chọn)
               </label>
               <input
                 id="service-deposit"
@@ -1167,7 +1124,7 @@ export function ProviderServicesManager() {
                 disabled={saving}
                 className="h-4 w-4 accent-[#174B4A]"
               />
-              <span>{isVi ? 'Giá đã bao gồm thuế & phí' : 'Price includes tax & fees'}</span>
+              <span>{'Giá đã bao gồm thuế & phí'}</span>
             </label>
           </div>
 
@@ -1175,26 +1132,26 @@ export function ProviderServicesManager() {
           {isVehicle && (
             <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-[#F7F8F6] p-4">
               <p className="text-xs font-extrabold text-[#1C2928]">
-                {isVi ? 'Thông số phương tiện (tùy chọn)' : 'Vehicle Specifications (optional)'}
+                Thông số phương tiện (tùy chọn)
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label htmlFor="attr-transmission" className="block text-[11px] font-bold text-[#5B6E69]">
-                    {isVi ? 'Hộp số' : 'Transmission'}
+                    Hộp số
                   </label>
                   <input
                     id="attr-transmission"
                     type="text"
                     value={form.transmission}
                     onChange={(e) => setForm((prev) => ({ ...prev, transmission: e.target.value }))}
-                    placeholder={isVi ? 'VD: Tự động / Số sàn' : 'Automatic / Manual'}
+                    placeholder={'VD: Tự động / Số sàn'}
                     disabled={saving}
                     className={INPUT_CLASS}
                   />
                 </div>
                 <div>
                   <label htmlFor="attr-seats" className="block text-[11px] font-bold text-[#5B6E69]">
-                    {isVi ? 'Số chỗ ngồi' : 'Seats'}
+                    Số chỗ ngồi
                   </label>
                   <input
                     id="attr-seats"
@@ -1210,7 +1167,7 @@ export function ProviderServicesManager() {
                 </div>
                 <div>
                   <label htmlFor="attr-luggage" className="block text-[11px] font-bold text-[#5B6E69]">
-                    {isVi ? 'Sức chứa hành lý' : 'Luggage'}
+                    Sức chứa hành lý
                   </label>
                   <input
                     id="attr-luggage"
@@ -1219,7 +1176,7 @@ export function ProviderServicesManager() {
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, luggageCapacity: e.target.value }))
                     }
-                    placeholder={isVi ? 'VD: Cốp 20L / 2 vali' : 'e.g. 2 suitcases'}
+                    placeholder={'VD: Cốp 20L / 2 vali'}
                     disabled={saving}
                     className={INPUT_CLASS}
                   />
@@ -1235,7 +1192,7 @@ export function ProviderServicesManager() {
                   disabled={saving}
                   className="h-4 w-4 accent-[#174B4A]"
                 />
-                <span>{isVi ? 'Yêu cầu giấy phép lái xe hợp lệ' : 'Valid driver license required'}</span>
+                <span>Yêu cầu giấy phép lái xe hợp lệ</span>
               </label>
             </div>
           )}
@@ -1243,40 +1200,40 @@ export function ProviderServicesManager() {
           {isRestaurant && (
             <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-[#F7F8F6] p-4">
               <p className="text-xs font-extrabold text-[#1C2928]">
-                {isVi ? 'Thông tin nhà hàng (tùy chọn)' : 'Dining Details (optional)'}
+                Thông tin nhà hàng (tùy chọn)
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label htmlFor="attr-cuisine" className="block text-[11px] font-bold text-[#5B6E69]">
-                    {isVi ? 'Phong cách ẩm thực' : 'Cuisine'}
+                    Phong cách ẩm thực
                   </label>
                   <input
                     id="attr-cuisine"
                     type="text"
                     value={form.cuisine}
                     onChange={(e) => setForm((prev) => ({ ...prev, cuisine: e.target.value }))}
-                    placeholder={isVi ? 'VD: Hải sản, Đặc sản miền Trung' : 'e.g. Seafood, Local'}
+                    placeholder={'VD: Hải sản, Đặc sản miền Trung'}
                     disabled={saving}
                     className={INPUT_CLASS}
                   />
                 </div>
                 <div>
                   <label htmlFor="attr-serving" className="block text-[11px] font-bold text-[#5B6E69]">
-                    {isVi ? 'Quy mô phục vụ' : 'Serving Size'}
+                    Quy mô phục vụ
                   </label>
                   <input
                     id="attr-serving"
                     type="text"
                     value={form.servingSize}
                     onChange={(e) => setForm((prev) => ({ ...prev, servingSize: e.target.value }))}
-                    placeholder={isVi ? 'VD: 2–6 khách / bàn' : 'e.g. 2-6 guests'}
+                    placeholder={'VD: 2–6 khách / bàn'}
                     disabled={saving}
                     className={INPUT_CLASS}
                   />
                 </div>
                 <div>
                   <label htmlFor="attr-reservation" className="block text-[11px] font-bold text-[#5B6E69]">
-                    {isVi ? 'Loại đặt chỗ' : 'Reservation Type'}
+                    Loại đặt chỗ
                   </label>
                   <input
                     id="attr-reservation"
@@ -1285,7 +1242,7 @@ export function ProviderServicesManager() {
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, reservationType: e.target.value }))
                     }
-                    placeholder={isVi ? 'VD: Đặt bàn trước / Phòng VIP' : 'e.g. Table / VIP Room'}
+                    placeholder={'VD: Đặt bàn trước / Phòng VIP'}
                     disabled={saving}
                     className={INPUT_CLASS}
                   />
@@ -1298,7 +1255,7 @@ export function ProviderServicesManager() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="service-location" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Địa điểm nhận xe / phục vụ' : 'Fulfilment Location'}
+                Địa điểm nhận xe / phục vụ
               </label>
               <input
                 id="service-location"
@@ -1308,7 +1265,7 @@ export function ProviderServicesManager() {
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, fulfilmentLocationLabel: e.target.value }))
                 }
-                placeholder={isVi ? 'VD: Nhận tại cửa hàng hoặc giao sân bay' : 'e.g. Storefront or airport delivery'}
+                placeholder={'VD: Nhận tại cửa hàng hoặc giao sân bay'}
                 disabled={saving}
                 className={INPUT_CLASS}
               />
@@ -1316,7 +1273,7 @@ export function ProviderServicesManager() {
 
             <div>
               <label htmlFor="service-cancellation" className="block text-xs font-bold text-[#1C2928]">
-                {isVi ? 'Chính sách hủy' : 'Cancellation Policy'}
+                Chính sách hủy
               </label>
               <input
                 id="service-cancellation"
@@ -1326,7 +1283,7 @@ export function ProviderServicesManager() {
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, cancellationPolicySummary: e.target.value }))
                 }
-                placeholder={isVi ? 'VD: Miễn phí hủy trước 12 giờ' : 'e.g. Free cancellation 12h prior'}
+                placeholder={'VD: Miễn phí hủy trước 12 giờ'}
                 disabled={saving}
                 className={INPUT_CLASS}
               />
@@ -1335,7 +1292,7 @@ export function ProviderServicesManager() {
 
           <div>
             <label htmlFor="service-instructions" className="block text-xs font-bold text-[#1C2928]">
-              {isVi ? 'Hướng dẫn nhận dịch vụ / lưu ý cho khách' : 'Pickup / Arrival Instructions'}
+              Hướng dẫn nhận dịch vụ / lưu ý cho khách
             </label>
             <textarea
               id="service-instructions"
@@ -1346,9 +1303,7 @@ export function ProviderServicesManager() {
                 setForm((prev) => ({ ...prev, pickupOrArrivalInstructions: e.target.value }))
               }
               placeholder={
-                isVi
-                  ? 'VD: Vui lòng mang theo CCCD bản gốc khi nhận xe hoặc đến trước 10 phút.'
-                  : 'e.g. Please bring a valid ID or arrive 10 minutes early.'
+                'VD: Vui lòng mang theo CCCD bản gốc khi nhận xe hoặc đến trước 10 phút.'
               }
               disabled={saving}
               className={INPUT_CLASS}
@@ -1366,17 +1321,17 @@ export function ProviderServicesManager() {
               </span>
               <span>
                 {saving
-                  ? isVi ? 'Đang lưu…' : 'Saving…'
+                  ? 'Đang lưu…'
                   : editingId !== null
-                  ? isVi ? 'Lưu cập nhật dịch vụ' : 'Save Changes'
-                  : isVi ? 'Tạo dịch vụ ngay' : 'Create Service'}
+                  ? 'Lưu cập nhật dịch vụ'
+                  : 'Tạo dịch vụ ngay'}
               </span>
             </button>
           </div>
         </form>
 
         {/* TM-231 S2: only an existing service has a payment policy to change. */}
-        {editingId !== null && <PaymentPolicyPanel serviceId={editingId} isVi={isVi} />}
+        {editingId !== null && <PaymentPolicyPanel serviceId={editingId} />}
       </div>
     </section>
   );

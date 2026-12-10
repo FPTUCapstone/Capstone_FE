@@ -14,12 +14,12 @@ const BUTTON =
  * TM-231 S2: how travelers pay for one service. Only pay-at-venue and full prepayment can be chosen; the percentage
  * deposit is retired and is shown read-only when an old service still carries it.
  */
-export function PaymentPolicyPanel({ serviceId, isVi }: { serviceId: number; isVi: boolean }) {
+export function PaymentPolicyPanel({ serviceId }: { serviceId: number }) {
   // A new key resets every piece of state when another service is edited.
-  return <PaymentPolicyPanelBody key={serviceId} serviceId={serviceId} isVi={isVi} />;
+  return <PaymentPolicyPanelBody key={serviceId} serviceId={serviceId} />;
 }
 
-function PaymentPolicyPanelBody({ serviceId, isVi }: { serviceId: number; isVi: boolean }) {
+function PaymentPolicyPanelBody({ serviceId }: { serviceId: number }) {
   const [info, setInfo] = useState<PaymentPolicyInfo | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,11 +38,11 @@ function PaymentPolicyPanelBody({ serviceId, isVi }: { serviceId: number; isVi: 
         setChoice(result.paymentPolicy === 'Deposit' ? null : result.paymentPolicy);
       })
       .catch((reason: unknown) => {
-        if (!cancelled) setLoadError(reason instanceof Error ? reason.message : isVi ? 'Chưa thể tải chính sách thanh toán.' : 'Unable to load the payment policy.');
+        if (!cancelled) setLoadError(reason instanceof Error ? reason.message : 'Chưa thể tải chính sách thanh toán.');
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [serviceId, retry, isVi]);
+  }, [serviceId, retry]);
 
   function reload() {
     setLoading(true); setLoadError(''); setRetry((value) => value + 1);
@@ -57,20 +57,20 @@ function PaymentPolicyPanelBody({ serviceId, isVi }: { serviceId: number; isVi: 
       setChoice(next.paymentPolicy === 'Deposit' ? null : next.paymentPolicy);
       setSaved(true);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : isVi ? 'Chưa thể lưu chính sách thanh toán.' : 'Unable to save the payment policy.');
+      setError(reason instanceof Error ? reason.message : 'Chưa thể lưu chính sách thanh toán.');
     } finally { setSaving(false); }
   }
 
   const options: { value: Choice; label: string; hint: string }[] = [
     {
       value: 'PayAtVenue',
-      label: isVi ? 'Thanh toán tại chỗ' : 'Pay at the venue',
-      hint: isVi ? 'Khách trả trực tiếp cho bạn khi sử dụng dịch vụ.' : 'The traveler pays you directly when using the service.',
+      label: 'Thanh toán tại chỗ',
+      hint: 'Khách trả trực tiếp cho bạn khi sử dụng dịch vụ.',
     },
     {
       value: 'Full',
-      label: isVi ? 'Thanh toán trước toàn bộ' : 'Pay in full online',
-      hint: isVi ? 'Khách thanh toán trực tuyến vào kênh payOS của bạn sau khi bạn chấp nhận yêu cầu.' : 'The traveler pays online into your payOS channel after you accept the request.',
+      label: 'Thanh toán trước toàn bộ',
+      hint: 'Khách thanh toán trực tuyến vào kênh payOS của bạn sau khi bạn chấp nhận yêu cầu.',
     },
   ];
   const unchanged = !!info && info.paymentPolicy !== 'Deposit' && choice === info.paymentPolicy;
@@ -78,27 +78,25 @@ function PaymentPolicyPanelBody({ serviceId, isVi }: { serviceId: number; isVi: 
   return (
     <section aria-labelledby={`payment-policy-${serviceId}`} className="space-y-4 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
       <div>
-        <h2 id={`payment-policy-${serviceId}`} className="text-base font-extrabold text-[#1C2928]">{isVi ? 'Thanh toán' : 'Payment'}</h2>
-        <p className="mt-1 text-xs text-[#5B6E69]">{isVi ? 'Chọn cách khách thanh toán cho dịch vụ này.' : 'Choose how travelers pay for this service.'}</p>
+        <h2 id={`payment-policy-${serviceId}`} className="text-base font-extrabold text-[#1C2928]">{'Thanh toán'}</h2>
+        <p className="mt-1 text-xs text-[#5B6E69]">{'Chọn cách khách thanh toán cho dịch vụ này.'}</p>
       </div>
-      {loading && <p role="status" className="text-xs text-[#5B6E69]">{isVi ? 'Đang tải chính sách thanh toán…' : 'Loading the payment policy…'}</p>}
+      {loading && <p role="status" className="text-xs text-[#5B6E69]">{'Đang tải chính sách thanh toán…'}</p>}
       {!loading && loadError && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#FECDD3] bg-[#FDECEF] px-4 py-3 text-xs font-semibold text-[#991B1B]">
           <span>{loadError}</span>
-          <button type="button" onClick={reload} className="rounded-lg border border-[#991B1B] px-3 py-1 font-bold">{isVi ? 'Thử lại' : 'Retry'}</button>
+          <button type="button" onClick={reload} className="rounded-lg border border-[#991B1B] px-3 py-1 font-bold">{'Thử lại'}</button>
         </div>
       )}
       {!loading && info && (
         <>
           {info.paymentPolicy === 'Deposit' && (
             <p className="rounded-xl bg-[#FEF3E2] px-4 py-3 text-xs text-[#92400E]">
-              {isVi
-                ? `Dịch vụ này đang dùng Đặt cọc (đã ngừng)${info.depositPercent ? ` ${info.depositPercent}%` : ''}. Chọn một trong hai cách bên dưới để thay thế.`
-                : `This service still uses the retired deposit policy${info.depositPercent ? ` (${info.depositPercent}%)` : ''}. Pick one of the two options below to replace it.`}
+              {`Dịch vụ này đang dùng Đặt cọc (đã ngừng)${info.depositPercent ? ` ${info.depositPercent}%` : ''}. Chọn một trong hai cách bên dưới để thay thế.`}
             </p>
           )}
           <fieldset disabled={saving} className="space-y-3">
-            <legend className="sr-only">{isVi ? 'Chính sách thanh toán' : 'Payment policy'}</legend>
+            <legend className="sr-only">{'Chính sách thanh toán'}</legend>
             {options.map(({ value, label, hint }) => {
               const blocked = value === 'Full' && !info.onlinePaymentAvailable;
               return (
@@ -111,15 +109,15 @@ function PaymentPolicyPanelBody({ serviceId, isVi }: { serviceId: number; isVi: 
           </fieldset>
           {!info.onlinePaymentAvailable && (
             <p className="text-xs text-[#5B6E69]">
-              {isVi ? 'Kênh thanh toán của bạn chưa sẵn sàng nên chưa thể bật thanh toán trước. ' : 'Your payment channel is not ready, so prepayment cannot be turned on yet. '}
-              <Link href={ROUTES.provider.paymentSettings} className="font-bold text-[#174B4A] underline">{isVi ? 'Kết nối kênh thanh toán' : 'Connect a payment channel'}</Link>
+              {'Kênh thanh toán của bạn chưa sẵn sàng nên chưa thể bật thanh toán trước. '}
+              <Link href={ROUTES.provider.paymentSettings} className="font-bold text-[#174B4A] underline">{'Kết nối kênh thanh toán'}</Link>
             </p>
           )}
           {error && <p role="alert" className="rounded-xl border border-[#FECDD3] bg-[#FDECEF] px-4 py-3 text-xs font-semibold text-[#991B1B]">{error}</p>}
-          {saved && <p role="status" className="rounded-xl bg-[#E8F0EA] px-4 py-3 text-xs font-semibold text-[#174B4A]">{isVi ? 'Đã lưu chính sách thanh toán.' : 'Payment policy saved.'}</p>}
+          {saved && <p role="status" className="rounded-xl bg-[#E8F0EA] px-4 py-3 text-xs font-semibold text-[#174B4A]">{'Đã lưu chính sách thanh toán.'}</p>}
           <div className="flex justify-end">
             <button type="button" onClick={() => void save()} disabled={!choice || unchanged || saving} className={BUTTON}>
-              {saving ? (isVi ? 'Đang lưu…' : 'Saving…') : isVi ? 'Lưu chính sách thanh toán' : 'Save payment policy'}
+              {saving ? ('Đang lưu…') : 'Lưu chính sách thanh toán'}
             </button>
           </div>
         </>

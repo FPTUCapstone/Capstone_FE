@@ -3,18 +3,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { StatusBadge } from '../common/StatusBadge';
 import { useToast } from '../common/Toast';
-import { useProviderLocale } from '../common/ProviderLocaleContext';
 import { ProviderStatementService } from '../../services/providerStatementService';
 import type { StatementItem } from '../../types';
 import { formatDate, formatDateTime, formatVnd } from '../../utils/formatters';
 import { hotelProviderVi } from '../../resources/vi';
-import { hotelProviderEn } from '../../resources/en';
 
 export function CommissionStatementsView() {
   const { showToast } = useToast();
-  const { locale } = useProviderLocale('vi');
-  const isVi = locale === 'vi';
-  const res = isVi ? hotelProviderVi : hotelProviderEn;
+  const res = hotelProviderVi;
 
   const [statements, setStatements] = useState<StatementItem[]>([]);
   const [selectedStatement, setSelectedStatement] = useState<StatementItem | null>(null);
@@ -30,7 +26,7 @@ export function CommissionStatementsView() {
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(text);
         showToast(
-          isVi ? `Đã sao chép ${label} vào bộ nhớ tạm.` : `Copied ${label} to clipboard.`,
+          `Đã sao chép ${label} vào bộ nhớ tạm.`,
           'info'
         );
       }
@@ -147,8 +143,7 @@ export function CommissionStatementsView() {
     }
   };
 
-  const ui = isVi
-    ? {
+  const ui = {
         ratePill: 'Tỷ lệ hoa hồng chuẩn: 10% / doanh thu thực tế',
         kpiDueTitle: 'Cần thanh toán ngay',
         kpiDueSub: (overdue: number, issued: number) =>
@@ -189,48 +184,6 @@ export function CommissionStatementsView() {
           `Xác nhận lúc ${at} bởi Nhân viên #${staffId}`,
         emptySelection: 'Chọn một kỳ quyết toán từ danh sách sổ cái để xem chi tiết.',
         emptyLedger: 'Chưa có kỳ quyết toán hoa hồng nào trên hệ thống.',
-      }
-    : {
-        ratePill: 'Standard platform rate: 10% of actual revenue',
-        kpiDueTitle: 'Due for Payment',
-        kpiDueSub: (overdue: number, issued: number) =>
-          overdue > 0
-            ? `${overdue} overdue${issued > 0 ? ` · ${issued} issued` : ''}`
-            : issued > 0
-            ? `${issued} issued statement(s)`
-            : 'No outstanding commission balance',
-        kpiReportedTitle: 'Awaiting Bank Reconciliation',
-        kpiReportedSub: (c: number) =>
-          c > 0 ? `${c} wire transfer(s) reported` : 'No pending reconciliations',
-        kpiPaidTitle: 'Reconciled & Paid',
-        kpiPaidSub: (c: number) => `${c} settled billing period(s)`,
-        ledgerTitle: 'Commission Statement Ledger',
-        periodCount: (n: number) => `${n} billing period(s)`,
-        periodPrefix: 'Period',
-        detailHeading: (p: string) => `Commission Statement — ${p}`,
-        dueMeta: (due: string, count: number) => `Due date: ${due} • ${count} completed`,
-        totalDueLabel: 'Total commission due:',
-        overdueTitle: 'Warning: Commission Statement Overdue',
-        overdueBody: (due: string) =>
-          `Under TripMate policy, statements unpaid 15 days past the due date (${due}) will trigger automatic account suspension for new booking requests.`,
-        overdueCta:
-          'Please complete the wire transfer and submit your transaction reference below to avoid service disruption.',
-        breakdownCode: 'Code',
-        breakdownGuest: 'Guest',
-        breakdownRev: 'Revenue',
-        breakdownComm: 'Commission (10%)',
-        bankLabel: 'Bank:',
-        holderLabel: 'Account Holder:',
-        accountLabel: 'Account Number:',
-        syntaxLabel: 'Transfer Note:',
-        copy: 'Copy',
-        fillSample: '+ Fill sample ref',
-        reportedHeading: 'Wire Payment Reported',
-        paidHeading: 'Paid & Reconciled',
-        confirmedAtLine: (at: string, staffId: number) =>
-          `Confirmed on ${at} by Staff #${staffId}`,
-        emptySelection: 'Select a billing statement from the ledger to inspect its details.',
-        emptyLedger: 'No commission statements are available yet.',
       };
 
   const transferTag = (selectedStatement?.providerName || 'PROVIDER')
@@ -419,7 +372,7 @@ export function CommissionStatementsView() {
                         <td className="whitespace-nowrap px-2.5 py-3 text-right">
                           {stmt.commissionAmount === 0
                             ? <span className="text-[11px] font-medium text-brand-textSecondary">{res.w105.noPaymentDue}</span>
-                            : <StatusBadge status={stmt.status} locale={locale} size="sm" />}
+                            : <StatusBadge status={stmt.status} size="sm" />}
                         </td>
                       </tr>
                     );
@@ -441,7 +394,7 @@ export function CommissionStatementsView() {
                     {selectedStatement.statementCode}
                   </span>
                   {selectedStatement.commissionAmount > 0 && (
-                    <StatusBadge status={selectedStatement.status} locale={locale} size="sm" />
+                    <StatusBadge status={selectedStatement.status} size="sm" />
                   )}
                 </div>
                 <h3 className="text-base font-extrabold text-[#1C2928]">

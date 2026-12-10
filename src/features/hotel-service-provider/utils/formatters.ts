@@ -116,8 +116,7 @@ export function isDateInPast(dateString: string): boolean {
  */
 export function formatRemainingSla(
   deadlineUtc: string | null | undefined,
-  nowMs: number,
-  locale: 'vi' | 'en' = 'vi'
+  nowMs: number
 ): { text: string; isUrgent: boolean; isExpired: boolean } | null {
   if (!deadlineUtc) return null;
   const targetMs = Date.parse(deadlineUtc);
@@ -126,7 +125,7 @@ export function formatRemainingSla(
   const diffMs = targetMs - nowMs;
   if (diffMs <= 0) {
     return {
-      text: locale === 'vi' ? 'Đã hết hạn phản hồi' : 'Response window expired',
+      text: 'Đã hết hạn phản hồi',
       isUrgent: true,
       isExpired: true,
     };
@@ -140,19 +139,13 @@ export function formatRemainingSla(
   let text: string;
   if (days > 0) {
     text =
-      locale === 'vi'
-        ? `Còn ${days} ngày ${hours}g`
-        : `${days}d ${hours}h left`;
+      `Còn ${days} ngày ${hours}g`;
   } else if (hours > 0) {
     text =
-      locale === 'vi'
-        ? `Còn ${hours}g ${minutes}p`
-        : `${hours}h ${minutes}m left`;
+      `Còn ${hours}g ${minutes}p`;
   } else {
     text =
-      locale === 'vi'
-        ? `Còn ${Math.max(1, minutes)} phút`
-        : `${Math.max(1, minutes)}m left`;
+      `Còn ${Math.max(1, minutes)} phút`;
   }
 
   return {

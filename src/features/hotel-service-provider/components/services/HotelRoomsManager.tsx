@@ -47,7 +47,7 @@ const fromRoom = (room: HotelRoom, fallbackPoi?: number): FormState => ({
  * Rooms of a Hotel Service Provider. A room is a commercial service priced per night whose room count caps how many
  * rooms one request can ask for; it has no availability slots and no cover photo (photos stay with the stay listing).
  */
-export function HotelRoomsManager({ pois, initialRooms, isVi }: { pois: LinkedPoi[]; initialRooms: HotelRoom[]; isVi: boolean }) {
+export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; initialRooms: HotelRoom[] }) {
   const [rooms, setRooms] = useState(initialRooms);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(() => blank(pois[0]?.poiId));
@@ -55,8 +55,7 @@ export function HotelRoomsManager({ pois, initialRooms, isVi }: { pois: LinkedPo
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const t = isVi
-    ? {
+  const t = {
         title: 'Loại phòng của tôi', formName: 'Thông tin loại phòng', empty: 'Chưa có loại phòng nào',
         emptyHint: 'Tạo loại phòng đầu tiên để du khách có thể nhận báo giá và đặt phòng.', list: 'Danh sách loại phòng',
         facility: 'Cơ sở lưu trú', name: 'Tên loại phòng', description: 'Mô tả', price: 'Giá mỗi đêm (VND)', rooms: 'Số phòng',
@@ -68,19 +67,6 @@ export function HotelRoomsManager({ pois, initialRooms, isVi }: { pois: LinkedPo
         needRooms: `Số phòng phải là số nguyên từ 1 đến ${MAX_ROOMS.toLocaleString('vi-VN')}.`, needBeds: 'Số giường phải là số nguyên từ 1 trở lên.',
         saveFail: 'Không thể lưu loại phòng. Vui lòng kiểm tra lại thông tin.', created: (n: string) => `Đã tạo loại phòng "${n}". Bạn có thể đặt chính sách thanh toán bên dưới.`,
         updated: (n: string) => `Đã cập nhật loại phòng "${n}".`,
-      }
-    : {
-        title: 'My room types', formName: 'Room type details', empty: 'No room types yet',
-        emptyHint: 'Create your first room type so travelers can receive quotes and book.', list: 'Room types',
-        facility: 'Property', name: 'Room type name', description: 'Description', price: 'Price per night (VND)', rooms: 'Number of rooms',
-        roomsHint: 'The most rooms of this type; one request cannot ask for more.', status: 'Sale status', on: 'On sale', off: 'Paused',
-        tax: 'Price includes tax', roomType: 'Room class', beds: 'Beds', cancellation: 'Cancellation policy', perNight: '/ night', roomsUnit: 'rooms',
-        create: 'Create room type', save: 'Save room type', saving: 'Saving…', edit: 'Edit', newRoom: 'Add a new room type',
-        noPoi: 'No property is linked to this account yet. Please contact TripMate to link one.',
-        needName: 'Enter the room type name.', needPrice: `Price per night must be between 0 and ${MAX_PRICE.toLocaleString('en-US')} VND.`,
-        needRooms: `Number of rooms must be a whole number from 1 to ${MAX_ROOMS.toLocaleString('en-US')}.`, needBeds: 'Beds must be a whole number of 1 or more.',
-        saveFail: 'Unable to save the room type. Please check the details.', created: (n: string) => `Created room type "${n}". You can set its payment policy below.`,
-        updated: (n: string) => `Updated room type "${n}".`,
       };
 
   function startCreate() {
@@ -226,7 +212,7 @@ export function HotelRoomsManager({ pois, initialRooms, isVi }: { pois: LinkedPo
               </button>
             </div>
           </form>
-          {editingId !== null && <PaymentPolicyPanel serviceId={editingId} isVi={isVi} />}
+          {editingId !== null && <PaymentPolicyPanel serviceId={editingId} />}
         </div>
       </div>
     </section>
