@@ -139,15 +139,6 @@ export const adminStaffEn = {
         actionLabel: 'Mở danh sách đặt chỗ',
       },
       {
-        id: 'refund-return-reconciliation',
-        title: 'Đối soát tiền hoàn trả',
-        category: 'Vận hành thương mại',
-        description:
-          'Xác nhận khoản hoàn trả do đơn vị điều hành tour báo cáo đã vào tài khoản TripMate.',
-        href: '/admin/refund-reconciliation',
-        actionLabel: 'Mở danh sách đối soát',
-      },
-      {
         id: 'landing-content-management',
         title: 'Quản lý nội dung trang chủ',
         category: 'Nội dung quảng bá',

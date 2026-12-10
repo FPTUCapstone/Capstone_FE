@@ -66,6 +66,7 @@ function ProviderWorkspaceShellInner({
         bookingDetailLabel: 'Chi tiết yêu cầu',
         availabilityLabel: 'Lịch dịch vụ',
         statementsLabel: 'Bảng kê hoa hồng',
+        securityLabel: 'Đổi mật khẩu',
         paymentLabel: 'Thanh toán',
         activeStatus: 'Tài khoản đang hoạt động',
         defaultAccountName: 'Đối tác dịch vụ TripMate',
@@ -136,6 +137,15 @@ function ProviderWorkspaceShellInner({
         pathname === ROUTES.provider.statements ||
         pathname.startsWith(`${ROUTES.provider.statements}/`),
       visible: isProviderCommissionStatementsEnabled(),
+    },
+    {
+      href: ROUTES.provider.security,
+      label: copy.securityLabel,
+      icon: 'lock',
+      isActive:
+        pathname === ROUTES.provider.security ||
+        pathname.startsWith(`${ROUTES.provider.security}/`),
+      visible: true,
     },
     {
       // TM-231: every provider category connects its own payOS channel to take prepaid bookings.

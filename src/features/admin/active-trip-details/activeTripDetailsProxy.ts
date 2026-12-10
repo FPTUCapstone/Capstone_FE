@@ -35,3 +35,42 @@ export async function proxyActiveTripDetails(id: string): Promise<Response> {
     return jsonNoStore({ title: 'TripMate is temporarily unable to process your request.' }, 503);
   }
 }
+
+export async function proxyActiveTripExport(id: string): Promise<Response> {
+  if (!isValidTripId(id)) return jsonNoStore({ title: 'The trip reference is invalid.' }, 400);
+  const token = (await cookies()).get(ADMIN_ACCESS_TOKEN_COOKIE)?.value;
+  if (!token) return jsonNoStore({ title: 'Administrator sign-in required.' }, 401);
+  try {
+    const upstream = await fetchBackend(`/api/v1/admin/trips/active/${id}/export`, {
+      method: 'GET',
+      headers: { Accept: 'text/csv', Authorization: `Bearer ${token}` },
+    });
+    if (upstream.status === 401 || upstream.status === 403) {
+      const title = upstream.status === 401
+        ? 'Administrator sign-in required.'
+        : 'You do not have permission to access this function.';
+      return clearAdminSession(jsonNoStore({ title }, upstream.status));
+    }
+    if (upstream.status >= 500) {
+      return jsonNoStore({ title: 'TripMate is temporarily unable to process your request.' }, 503);
+    }
+    if (!upstream.ok) {
+      const body: unknown = await upstream.json().catch(() => ({ title: 'Unable to export trip summary.' }));
+      return jsonNoStore(body, upstream.status);
+    }
+    const buffer = await upstream.arrayBuffer();
+    const contentType = upstream.headers.get('content-type') ?? 'text/csv; charset=utf-8';
+    const contentDisposition =
+      upstream.headers.get('content-disposition') ?? `attachment; filename="trip-summary-${id}.csv"`;
+    return new Response(buffer, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Content-Disposition': contentDisposition,
+        'Cache-Control': 'no-store',
+      },
+    });
+  } catch {
+    return jsonNoStore({ title: 'TripMate is temporarily unable to process your request.' }, 503);
+  }
+}
