@@ -68,6 +68,7 @@ export interface BookingPaymentStatusDto {
   remainingAmount?: number;
   balanceDueAtUtc?: string | null;
   canPayBalance?: boolean;
+  serverNowUtc?: string | null;
   /** Compatibility view derived by the browser client from the canonical response. */
   activePayment?: ActivePaymentDto | null;
 }

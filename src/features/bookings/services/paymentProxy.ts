@@ -130,7 +130,10 @@ export async function proxyGetBookingPaymentStatus(
 
   const payload =
     body && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body;
-  return json(payload, 200);
+  const enriched = payload && typeof payload === 'object'
+    ? { ...payload, serverNowUtc: new Date().toISOString() }
+    : payload;
+  return json(enriched, 200);
 }
 
 export async function proxyCancelPendingPayment(
