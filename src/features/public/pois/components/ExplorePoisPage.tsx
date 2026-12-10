@@ -483,7 +483,11 @@ export function ExplorePoisPage() {
               </div>
 
               {isTraveler && selectedCity ? (
-                <PoiRecommendationsSection city={selectedCity} accessToken={sessionContext?.accessToken} />
+                <PoiRecommendationsSection
+                  key={selectedCity.city}
+                  city={selectedCity}
+                  accessToken={sessionContext?.accessToken}
+                />
               ) : null}
               {isTraveler && !selectedCity && cities.length > 0 ? (
                 <p className="mb-4 rounded-xl border border-[#B2D6C4] bg-[#F1F6F3] px-3.5 py-2.5 text-xs font-semibold text-[#103B39]">

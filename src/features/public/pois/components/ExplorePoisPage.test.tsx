@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PoiApiError } from '../types/poi';
@@ -502,12 +502,45 @@ describe('ExplorePoisPage', () => {
 
     const section = await screen.findByRole('region', { name: 'Gợi ý dành cho bạn' });
     expect(section.textContent).toContain('Bà Nà Hills');
+    expect(within(section).queryByRole('button', { name: /Xem thêm/ })).toBeNull();
     expect(section.textContent).toContain('Phù hợp với sở thích Giải trí của bạn');
     expect(section.textContent).toContain('Hôm nay 08:00–17:00');
     expect(vi.mocked(fetchPoiRecommendations)).toHaveBeenCalledWith(
       { latitude: 16.06, longitude: 108.22, radiusKm: 30, limit: 10 },
       expect.objectContaining({ accessToken: 'tok' }),
     );
+  });
+
+  it('reveals the remaining recommendations and collapses back to the first four', async () => {
+    session.role = 'Traveler';
+    currentSearch = 'city=%C4%90%C3%A0+N%E1%BA%B5ng';
+    vi.mocked(fetchPoiRecommendations).mockResolvedValue(
+      Array.from({ length: 10 }, (_, index) => ({
+        ...mockRecommendations[0],
+        poiId: 100 + index,
+        name: `Địa điểm gợi ý ${index + 1}`,
+      })),
+    );
+    render(<ExplorePoisPage />);
+
+    const section = within(await screen.findByRole('region', { name: 'Gợi ý dành cho bạn' }));
+    const visibleNames = () => section.getAllByRole('link').map((link) => link.textContent);
+    const preview = ['Địa điểm gợi ý 1', 'Địa điểm gợi ý 2', 'Địa điểm gợi ý 3', 'Địa điểm gợi ý 4'];
+    expect(visibleNames()).toEqual(preview);
+
+    const toggle = section.getByRole('button', { name: 'Xem thêm (6)' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-controls')).toBe(section.getByRole('list').id);
+    fireEvent.click(toggle);
+
+    expect(section.getByRole('button', { name: 'Thu gọn' })).toBe(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(visibleNames()).toEqual(Array.from({ length: 10 }, (_, index) => `Địa điểm gợi ý ${index + 1}`));
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(visibleNames()).toEqual(preview);
+    expect(fetchPoiRecommendations).toHaveBeenCalledTimes(1);
   });
 
   it('asks a signed-in traveler to pick a city before showing AI picks', async () => {
