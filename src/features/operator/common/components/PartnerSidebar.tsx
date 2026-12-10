@@ -12,6 +12,7 @@ export type PartnerWorkspaceTabKey =
   | 'dashboard'
   | 'weatherSafety'
   | 'profile'
+  | 'security'
   | 'tours'
   | 'coupons'
   | 'bookings'
@@ -106,6 +107,12 @@ const ACCOUNT_NAV_ITEMS: NavItem[] = [
     label: 'Hồ sơ doanh nghiệp',
     icon: 'domain',
     baseHref: ROUTES.partner.profile,
+  },
+  {
+    key: 'security',
+    label: 'Đổi mật khẩu',
+    icon: 'lock',
+    baseHref: ROUTES.partner.security,
   },
 ];
 

@@ -9,6 +9,7 @@ import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { fieldClassName, TextField } from '@/components/ui/FormControls';
 import {
   CONFIG_MESSAGES,
+  DEFAULT_ALGORITHM_PARAMETERS,
   WEATHER_SEVERITIES,
   validateParameters,
   type AlgorithmConfig,
@@ -164,7 +165,7 @@ export function AlgorithmConfigForm() {
         className="mb-6"
         eyebrow="Administrator Settings"
         title="Algorithm Parameters"
-        description="Store the four approved algorithm configuration values. This screen manages saved configuration only: the scheduling, rerouting, and weather services do not consume these values yet, so changes do not affect algorithm behavior until that integration is delivered."
+        description="Configure the four approved algorithm parameters applied to subsequent scheduling, rerouting, and weather alert requests. Existing itinerary versions remain unchanged."
       />
 
       <form onSubmit={handleSubmit} className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs md:p-6" noValidate>
@@ -206,6 +207,18 @@ export function AlgorithmConfigForm() {
         {feedback ? <div className="mt-5"><FeedbackAlert tone={feedback.tone}>{feedback.message}</FeedbackAlert></div> : null}
 
         <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#DCE2DD] pt-5 sm:flex-row sm:justify-end">
+          <ActionButton
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => {
+              setValues(toEditable({ ...DEFAULT_ALGORITHM_PARAMETERS, updatedAtUtc: null, updatedAtLocal: null }));
+              setErrors({});
+              setFeedback(null);
+            }}
+          >
+            Restore Defaults
+          </ActionButton>
           <ActionButton type="button" variant="outline" disabled={saving} onClick={() => { if (savedConfig) setValues(toEditable(savedConfig)); setErrors({}); setFeedback(null); }}>Cancel Changes</ActionButton>
           <ActionButton type="submit" loading={saving}>Save Configuration</ActionButton>
         </div>

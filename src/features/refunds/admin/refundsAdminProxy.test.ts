@@ -102,6 +102,16 @@ describe('proxyAdminRefundReturnReceived', () => {
     expect(fetchBackendMock).not.toHaveBeenCalled();
   });
 
+  it('denies Administrator (BR-168 Staff-only) without calling the backend', async () => {
+    mockSession('Administrator');
+    const response = await proxyAdminRefundReturnReceived(
+      request('/api/admin/refunds/501/return-received', { method: 'POST' }),
+      '501',
+    );
+    expect(response.status).toBe(403);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
   it('allows Staff, sends no body', async () => {
     fetchBackendMock.mockResolvedValue(Response.json({ status: 'ReturnReceived' }));
     const response = await proxyAdminRefundReturnReceived(

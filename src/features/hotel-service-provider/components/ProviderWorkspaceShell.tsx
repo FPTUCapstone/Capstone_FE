@@ -159,6 +159,15 @@ function ProviderWorkspaceShellInner({
       visible: isProviderCommissionStatementsEnabled(),
     },
     {
+      href: ROUTES.provider.security,
+      label: locale === 'vi' ? 'Đổi mật khẩu' : 'Change Password',
+      icon: 'lock',
+      isActive:
+        pathname === ROUTES.provider.security ||
+        pathname.startsWith(`${ROUTES.provider.security}/`),
+      visible: true,
+    },
+    {
       // TM-231: every provider category connects its own payOS channel to take prepaid bookings.
       href: ROUTES.provider.paymentSettings,
       label: copy.paymentLabel,

@@ -30,3 +30,25 @@ export async function fetchActiveTripDetails(
     throw new ActiveTripDetailsError(0);
   }
 }
+
+export async function exportActiveTripSummary(
+  tripId: string,
+): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/admin/trips/active/${encodeURIComponent(tripId)}/export`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'text/csv' },
+    });
+  } catch {
+    throw new ActiveTripDetailsError(0);
+  }
+  if (!response.ok) throw new ActiveTripDetailsError(response.status);
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  return {
+    blob,
+    filename: match?.[1] ?? `trip-summary-${tripId}.csv`,
+  };
+}

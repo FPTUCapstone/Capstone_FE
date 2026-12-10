@@ -68,6 +68,8 @@ describe('ActiveTripDetailsScreen', () => {
     render(<ActiveTripDetailsScreen tripId="42" />);
 
     expect(await screen.findByRole('heading', { name: 'TRIP-42' })).toBeTruthy();
+    expect(screen.getByText('Start Date')).toBeTruthy();
+    expect(screen.getByText('26/09/2026 00:00')).toBeTruthy();
     expect(screen.getByText('Tour')).toBeTruthy();
     expect(screen.getByText('Interrupted')).toBeTruthy();
     expect(screen.getByText('Da Nang Weekend Group')).toBeTruthy();

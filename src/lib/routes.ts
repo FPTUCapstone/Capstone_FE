@@ -30,6 +30,7 @@ export const ROUTES = {
     contract: '/partner/contract',
     dashboard: '/partner',
     profile: '/partner/profile',
+    security: '/partner/security',
     coupons: '/partner/coupons',
     bookings: '/partner/bookings',
     messages: '/partner/messages',
@@ -59,6 +60,7 @@ export const ROUTES = {
     availability: '/provider/availability',
     statements: '/provider/statements',
     paymentSettings: '/provider/payment-settings',
+    security: '/provider/security',
   },
   account: {
     refundAccount: '/account/refund-account',
@@ -96,6 +98,7 @@ export const ROUTES = {
     editPoi: (id: string | number) => `/admin/catalogue/points-of-interest/${encodeURIComponent(String(id))}/edit`,
     activeTrips: '/admin/trips/active',
     bookings: '/admin/bookings',
+    bookingDetail: (id: string | number) => `/admin/bookings/${encodeURIComponent(id)}`,
     algorithmParameters: '/admin/settings/algorithm-parameters',
     activeTripDetails: (id: string) => `/admin/trips/active/${id}`,
     users: '/admin/users',

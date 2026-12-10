@@ -59,9 +59,8 @@ describe('Screen #35 StaffDashboardView and Administration Role Foundation', () 
     expect(
       within(activeSection).getByRole('link', { name: /Mở danh sách đặt chỗ/i }).getAttribute('href'),
     ).toBe('/admin/bookings');
-    expect(
-      within(activeSection).getByRole('link', { name: /Mở danh sách đối soát/i }).getAttribute('href'),
-    ).toBe('/admin/refund-reconciliation');
+    expect(within(activeSection).queryByRole('link', { name: /Mở danh sách đối soát/i })).toBeNull();
+    expect(container.innerHTML).not.toContain('/admin/refund-reconciliation');
     expect(container.innerHTML).not.toContain('/admin/tour-operator-applications/1');
 
     const links = [
