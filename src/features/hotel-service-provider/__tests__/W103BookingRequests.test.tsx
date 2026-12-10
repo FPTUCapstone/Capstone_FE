@@ -5,9 +5,10 @@ import { ProviderBookingService } from '../services/providerBookingService';
 import { ProviderCategoryProvider } from '../components/common/ProviderCategoryContext';
 import { testBooking } from './testBooking';
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), useSearchParams: () => new URLSearchParams() }));
+const { search } = vi.hoisted(() => ({ search: { value: '' } }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), useSearchParams: () => new URLSearchParams(search.value) }));
 vi.mock('../services/providerBookingService', () => ({ ProviderBookingService: { fetchBookingRequests: vi.fn() } }));
-beforeEach(() => { vi.clearAllMocks(); vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [testBooking], totalCount: 41, page: 1, pageSize: 20 }); });
+beforeEach(() => { search.value = ''; vi.clearAllMocks(); vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [testBooking], totalCount: 41, page: 1, pageSize: 20 }); });
 describe('UC78 applied request filters', () => {
   it('waits for Search and preserves applied filters when paging', async () => {
     render(<ServiceBookingRequestsView />);
@@ -91,5 +92,31 @@ describe('UC78 applied request filters', () => {
     await screen.findByRole('alert');
     fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
     await screen.findAllByText('SR-9');
+  });
+  describe('prepaid statuses (TM-231 S3)', () => {
+    it.each([
+      ['AwaitingPayment', 'Chờ thanh toán'],
+      ['PaymentExpired', 'Hết hạn thanh toán'],
+    ])('lists %s as a status filter option', async (_status, label) => {
+      render(<ServiceBookingRequestsView />);
+      await screen.findAllByText('SR-9');
+      fireEvent.click(screen.getByRole('combobox', { name: /Trạng thái yêu cầu/i }));
+      expect(screen.getByRole('option', { name: new RegExp(label, 'i') })).toBeDefined();
+    });
+    it.each(['AwaitingPayment', 'PaymentExpired'])('accepts ?status=%s from the address and asks the service for it', async (status) => {
+      search.value = `status=${status}`;
+      render(<ServiceBookingRequestsView />);
+      await screen.findAllByText('SR-9');
+      await waitFor(() => expect(ProviderBookingService.fetchBookingRequests).toHaveBeenCalledWith(expect.objectContaining({ status })));
+    });
+    it.each([
+      ['AwaitingPayment', 'Chờ thanh toán'],
+      ['PaymentExpired', 'Hết hạn thanh toán'],
+    ])('renders a %s row with its own badge', async (status, label) => {
+      vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [{ ...testBooking, status } as never], totalCount: 1, page: 1, pageSize: 20 });
+      render(<ServiceBookingRequestsView />);
+      await screen.findAllByText('SR-9');
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    });
   });
 });
