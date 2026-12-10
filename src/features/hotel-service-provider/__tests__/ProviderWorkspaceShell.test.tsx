@@ -142,6 +142,35 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
     });
   });
 
+  describe.each(['Hotel', 'Vehicle', 'Restaurant', undefined])('payment settings entry for provider category %s', (category) => {
+    it('shows "Thanh toán" linking to /provider/payment-settings and marks it current on that page', () => {
+      navMock.pathname = '/provider/payment-settings';
+      render(
+        <ProviderWorkspaceShell providerCategory={category}>
+          <div />
+        </ProviderWorkspaceShell>
+      );
+      const links = screen.getAllByRole('link', { name: /^Thanh toán$/i });
+      expect(links.length).toBeGreaterThan(0);
+      expect(links[0].getAttribute('href')).toBe('/provider/payment-settings');
+      expect(links[0].getAttribute('aria-current')).toBe('page');
+      const crumb = within(screen.getByRole('navigation', { name: 'Điều hướng' }));
+      expect(crumb.getByText('Thanh toán').getAttribute('aria-current')).toBe('page');
+      expect(crumb.queryByText('Yêu cầu đặt dịch vụ')).toBeNull();
+    });
+  });
+
+  it('shows the payment settings entry in English too', () => {
+    navMock.pathname = '/provider/payment-settings';
+    render(
+      <ProviderWorkspaceShell>
+        <div />
+      </ProviderWorkspaceShell>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(screen.getAllByRole('link', { name: /^Payments$/i })[0].getAttribute('href')).toBe('/provider/payment-settings');
+  });
+
   it('asks for confirmation before signing out (audit 2026-12-02 bug #3)', async () => {
     const { webLogout } = await import('@/lib/authApi');
     render(

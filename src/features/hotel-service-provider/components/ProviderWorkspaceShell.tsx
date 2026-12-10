@@ -70,6 +70,7 @@ function ProviderWorkspaceShellInner({
         bookingDetailLabel: 'Chi tiết yêu cầu',
         availabilityLabel: 'Lịch dịch vụ',
         statementsLabel: 'Bảng kê hoa hồng',
+        paymentLabel: 'Thanh toán',
         activeStatus: 'Tài khoản đang hoạt động',
         defaultAccountName: 'Đối tác dịch vụ TripMate',
         accountRole: 'Đối tác dịch vụ',
@@ -95,6 +96,7 @@ function ProviderWorkspaceShellInner({
         bookingDetailLabel: 'Request Details',
         availabilityLabel: 'Service Availability',
         statementsLabel: 'Commission Statements',
+        paymentLabel: 'Payments',
         activeStatus: 'Account Active',
         defaultAccountName: 'TripMate Service Provider',
         accountRole: 'Service Provider',
@@ -156,6 +158,16 @@ function ProviderWorkspaceShellInner({
         pathname.startsWith(`${ROUTES.provider.statements}/`),
       visible: isProviderCommissionStatementsEnabled(),
     },
+    {
+      // TM-231: every provider category connects its own payOS channel to take prepaid bookings.
+      href: ROUTES.provider.paymentSettings,
+      label: copy.paymentLabel,
+      icon: 'payments',
+      isActive:
+        pathname === ROUTES.provider.paymentSettings ||
+        pathname.startsWith(`${ROUTES.provider.paymentSettings}/`),
+      visible: true,
+    },
   ];
   const navItems = allNavItems.filter((item) => item.visible);
 
@@ -193,6 +205,7 @@ function ProviderWorkspaceShellInner({
     pathname.startsWith(`${ROUTES.provider.bookings}/`) && pathname !== ROUTES.provider.bookings;
   const isAvailability = pathname.startsWith(ROUTES.provider.availability);
   const isStatements = pathname.startsWith(ROUTES.provider.statements);
+  const isPaymentSettings = pathname.startsWith(ROUTES.provider.paymentSettings);
   const staysLabel = isVi ? 'Lưu trú' : 'Stays';
   const categoryBadge =
     providerCategory === 'Vehicle'
@@ -419,6 +432,10 @@ function ProviderWorkspaceShellInner({
                 ) : isStatements ? (
                   <li className="truncate font-bold text-[#1C2928]" aria-current="page">
                     {copy.statementsLabel}
+                  </li>
+                ) : isPaymentSettings ? (
+                  <li className="truncate font-bold text-[#1C2928]" aria-current="page">
+                    {copy.paymentLabel}
                   </li>
                 ) : isBookingDetail ? (
                   <>

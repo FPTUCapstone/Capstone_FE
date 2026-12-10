@@ -58,6 +58,7 @@ export const ROUTES = {
     bookingDetail: (id: string | number) => `/provider/bookings/${encodeURIComponent(id)}`,
     availability: '/provider/availability',
     statements: '/provider/statements',
+    paymentSettings: '/provider/payment-settings',
   },
   account: {
     refundAccount: '/account/refund-account',
