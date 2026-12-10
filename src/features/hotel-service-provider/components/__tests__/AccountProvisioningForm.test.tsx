@@ -41,6 +41,15 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     expect(screen.getByText(/Quyền của nhân viên/i)).toBeDefined();
   });
 
+  it('shows the guidance panel entirely in Vietnamese', () => {
+    render(<AccountProvisioningForm kind="staff" />);
+
+    const panel = screen.getByRole('region', { name: 'Thông tin tài khoản nhân viên' });
+    expect(panel.textContent).toContain('Chỉ Quản trị viên mới được tạo tài khoản nhân viên nội bộ');
+    expect(panel.textContent).toContain('BR-03');
+    expect(panel.textContent).not.toMatch(/(the|and|only|accounts|password)/i);
+  });
+
   it('validates empty inputs and shows inline validation error MSG01', async () => {
     render(<AccountProvisioningForm kind="staff" />);
 
