@@ -8,7 +8,7 @@ import { AuthStorage } from '@/features/auth/session/authSession';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { getTourCategories, getTourRecommendations, isTourDemoAllowedInCurrentEnv, refreshTourRecommendations, searchTours } from '../services/tourApi';
-import { TourApiError, type PagedToursResponseDto, type TourCategoryDto, type TourRecommendationsResponseDto, type TourSearchState } from '../types/tour';
+import { TourApiError, type PagedToursResponseDto, type TourCategoryDto, type TourRecommendationsResponseDto, type TourSearchItemDto, type TourSearchState } from '../types/tour';
 import { buildBackendTourQuery, formatVndPrice, parseTourSearchState, toPublicUrlParams, validateTourFilters } from '../utils/tourQuery';
 import { getTourCategoryLabel } from '../utils/tourCategoryLabels';
 import { DevExploreToursPage } from './DevExploreToursPage';
@@ -17,6 +17,11 @@ import { TourCard } from './TourCard';
 import { TourEditorialHero } from './TourEditorialHero';
 import { TourPagination } from './TourPagination';
 import { TourRecommendationsSection } from './TourRecommendationsSection';
+import { TourRecommendationsGuestPrompt } from './TourRecommendationsGuestPrompt';
+import { PriceCompareDialog } from '@/features/price-comparison/PriceCompareDialog';
+import { PriceCompareTray } from '@/features/price-comparison/PriceCompareTray';
+import { useCompareSelection } from '@/features/price-comparison/useCompareSelection';
+import { buildTourComparison } from '../utils/tourCompare';
 import { TourListSkeleton } from './TourStates';
 import { publicSearchCopy, resolveSearchLocale, searchLocaleKey, searchValidationCopy, type SearchLocale } from '../resources/publicSearch';
 import { consumeTourRecommendationsStale } from '../utils/recommendationSync';
@@ -65,6 +70,9 @@ function PublicExploreToursPage() {
   const [categories, setCategories] = useState<TourCategoryDto[]>([]);
   const [categoryError, setCategoryError] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const compare = useCompareSelection<TourSearchItemDto>();
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [matchScores, setMatchScores] = useState<Record<string, number>>({});
   const cycle = `${queryKey}:${version}`;
   const current = result?.key === cycle ? result : null;
 
@@ -236,6 +244,11 @@ function PublicExploreToursPage() {
           </button>
         </div>
 
+        {/* TM-249: the personalised tours come first, before the search results */}
+        <div lang="vi">
+          <SessionRecommendations isDemo={isDemo} filters={filters} onScores={setMatchScores} />
+        </div>
+
         {/* 2-Column Travel Marketplace Layout */}
         <div id="tours-discovery-workspace" className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* Left Filter Sidebar (Desktop: ~280-300px / Mobile: Drawer Modal) */}
@@ -388,6 +401,12 @@ function PublicExploreToursPage() {
                         copy={copy.card}
                         aggregateRating={tour.aggregateRating ?? null}
                         searchContextQuery={detailParams.toString()}
+                        matchingScore={matchScores[tour.tourId]}
+                        compare={{
+                          selected: compare.isSelected(tour.tourId),
+                          disabled: compare.isFull,
+                          onToggle: () => compare.toggle(tour.tourId, tour),
+                        }}
                       />
                     ))}
                   </div>
@@ -403,26 +422,36 @@ function PublicExploreToursPage() {
           </section>
         </div>
 
-        <div className="mt-12" lang="vi">
-          <SessionRecommendations isDemo={isDemo} filters={filters} />
-        </div>
       </main>
+      <PriceCompareTray
+        count={compare.count}
+        noun="tour"
+        onOpen={() => setCompareOpen(true)}
+        onClear={() => { compare.clear(); setCompareOpen(false); }}
+      />
+      {compareOpen && compare.count >= 2 ? (
+        <PriceCompareDialog title="So sánh tour" {...buildTourComparison(compare.items)} onClose={() => setCompareOpen(false)} />
+      ) : null}
     </div>
   );
 }
 
 
-function SessionRecommendations({ isDemo, filters }: { isDemo: boolean; filters: TourSearchState }) {
+function SessionRecommendations({ isDemo, filters, onScores }: { isDemo: boolean; filters: TourSearchState; onScores: (scores: Record<string, number>) => void }) {
   const { status, context } = useWebSession();
+  if (!isDemo && status === 'unauthenticated') return <TourRecommendationsGuestPrompt />;
   if (!isDemo && (status !== 'authenticated' || context?.role !== 'Traveler' || context.status !== 'Active')) return null;
-  return <TravelerRecommendations key={isDemo ? 'demo' : context!.userId} userId={context?.userId ?? null} isDemo={isDemo} filters={filters} />;
+  return <TravelerRecommendations key={isDemo ? 'demo' : context!.userId} userId={context?.userId ?? null} isDemo={isDemo} filters={filters} onScores={onScores} />;
 }
 
-function TravelerRecommendations({ userId, isDemo, filters }: { userId: number | null; isDemo: boolean; filters: TourSearchState }) {
+function TravelerRecommendations({ userId, isDemo, filters, onScores }: { userId: number | null; isDemo: boolean; filters: TourSearchState; onScores: (scores: Record<string, number>) => void }) {
   const [recommendations, setRecommendations] = useState<TourRecommendationsResponseDto | null>(null);
   const [recommendationsLoading, setRecommendationsLoading] = useState(true);
   const [recommendationsError, setRecommendationsError] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    onScores(Object.fromEntries((recommendations?.items ?? []).map((rec) => [rec.tour.tourId, rec.matchingScore])));
+  }, [recommendations, onScores]);
   function isCurrent() {
     return pending.current !== null && !pending.current.signal.aborted && (isDemo || AuthStorage.getContext()?.userId === userId);
   }

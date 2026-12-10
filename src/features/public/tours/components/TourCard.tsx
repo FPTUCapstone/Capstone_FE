@@ -10,6 +10,10 @@ interface TourCardProps {
   searchContextQuery?: string;
   aggregateRating?: number | null;
   copy?: TourCardCopy;
+  /** TM-249: how well the tour matches the signed-in Traveler, in percent. */
+  matchingScore?: number;
+  /** TM-249: a box to choose the tour for the price comparison. */
+  compare?: { selected: boolean; disabled: boolean; onToggle: () => void };
 }
 
 export interface TourCardCopy {
@@ -26,6 +30,9 @@ export interface TourCardCopy {
   priceFrom: string;
   details: string;
   detailsAria: (title: string) => string;
+  compareAria?: (title: string) => string;
+  compareLabel?: string;
+  matchLabel?: (percent: string) => string;
 }
 
 const legacyCopy: TourCardCopy = {
@@ -92,7 +99,7 @@ export function getTourAvailabilityPresentation(
   };
 }
 
-export function TourCard({ tour, searchContextQuery, aggregateRating, copy = legacyCopy }: TourCardProps) {
+export function TourCard({ tour, searchContextQuery, aggregateRating, copy = legacyCopy, matchingScore, compare }: TourCardProps) {
   const detailHref = `/tours/${encodeURIComponent(tour.tourId)}${
     searchContextQuery ? `?${searchContextQuery}` : ''
   }`;
@@ -102,6 +109,8 @@ export function TourCard({ tour, searchContextQuery, aggregateRating, copy = leg
     tour.remainingSlots,
     copy,
   );
+
+  const matchPercent = matchingScore === undefined ? null : String(Number(matchingScore.toFixed(2)));
 
   return (
     <article
@@ -124,6 +133,12 @@ export function TourCard({ tour, searchContextQuery, aggregateRating, copy = leg
             </span>
           ))}
         </div>
+
+        {matchPercent !== null && (
+          <span className="absolute bottom-3 left-3 rounded-md bg-teal-600 px-2 py-0.5 text-[11px] font-bold text-white shadow-xs">
+            {copy.matchLabel ? copy.matchLabel(matchPercent) : `Phù hợp ${matchPercent}%`}
+          </span>
+        )}
 
         {/* Availability Badge */}
         <div className="absolute top-3 right-3">
@@ -169,6 +184,20 @@ export function TourCard({ tour, searchContextQuery, aggregateRating, copy = leg
         </div>
 
         {aggregateRating !== undefined && <p className="mb-3 text-sm text-slate-600">{aggregateRating === null ? (copy.ratingUnknown ?? devTourSearchCopy.ratingUnknown) : `${copy.rating ?? devTourSearchCopy.rating}: ${aggregateRating.toFixed(1)} / 5`}</p>}
+
+        {compare && (
+          <label className="mb-3 inline-flex w-fit cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+            <input
+              type="checkbox"
+              checked={compare.selected}
+              disabled={compare.disabled && !compare.selected}
+              onChange={compare.onToggle}
+              aria-label={copy.compareAria ? copy.compareAria(tour.title) : `So sánh tour ${tour.title}`}
+              className="h-4 w-4 cursor-pointer accent-teal-700 disabled:cursor-not-allowed"
+            />
+            <span>{copy.compareLabel ?? 'So sánh'}</span>
+          </label>
+        )}
 
         {/* Price & CTA */}
         <div className="mt-auto flex items-end justify-between border-t border-slate-100 pt-3">

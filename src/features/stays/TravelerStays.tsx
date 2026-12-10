@@ -26,7 +26,12 @@ import {
   type StayFacility,
   type StayInquiry,
 } from './stayApi';
+import { PriceCompareDialog } from '@/features/price-comparison/PriceCompareDialog';
+import { PriceCompareTray } from '@/features/price-comparison/PriceCompareTray';
+import { useCompareSelection } from '@/features/price-comparison/useCompareSelection';
+import { formatVnd } from '@/features/hotel-service-provider/utils/formatters';
 import { ClaimStay } from './StayOwnership';
+import { buildStayOfferComparison } from './stayOfferCompare';
 import { useStayPages } from './useStayPages';
 import { errorText } from '@/lib/vietnameseText';
 
@@ -889,6 +894,8 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
   requestId?: number; itineraryId?: number; session: ReturnType<typeof useWebSession>;
 }) {
   const [statusFilter, setStatusFilter] = useState<'all' | StayInquiry['status']>('all');
+  const compare = useCompareSelection<StayInquiry>();
+  const [compareOpen, setCompareOpen] = useState(false);
   const authenticated = session.context?.role === 'Traveler';
   const params = new URLSearchParams();
   if (itineraryId) params.set('itineraryId', String(itineraryId));
@@ -1085,6 +1092,20 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
 
                 <DirectExchangeNotice />
 
+                {item.offer?.status === 'Open' && (
+                  <label className="inline-flex w-fit cursor-pointer items-center gap-2 text-xs font-bold text-[#1C2928]">
+                    <input
+                      type="checkbox"
+                      checked={compare.isSelected(String(item.id))}
+                      disabled={compare.isFull && !compare.isSelected(String(item.id))}
+                      onChange={() => compare.toggle(String(item.id), item)}
+                      aria-label={`So sánh báo giá của ${item.facilityName}`}
+                      className="h-4 w-4 cursor-pointer accent-[#174B4A] disabled:cursor-not-allowed"
+                    />
+                    <span>So sánh báo giá {formatVnd(item.offer.totalPrice)}</span>
+                  </label>
+                )}
+
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   {item.poiId && item.canUseStartPoint && (
                     <Link href={`/plan?stayPoiId=${item.poiId}`} className={BTN_COPPER_SOFT}>
@@ -1118,6 +1139,19 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
           </button>
         )}
       </main>
+      <PriceCompareTray
+        count={compare.count}
+        noun="báo giá"
+        onOpen={() => setCompareOpen(true)}
+        onClear={() => { compare.clear(); setCompareOpen(false); }}
+      />
+      {compareOpen && compare.count >= 2 ? (
+        <PriceCompareDialog
+          title="So sánh báo giá khách sạn"
+          {...buildStayOfferComparison(compare.items)}
+          onClose={() => setCompareOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
