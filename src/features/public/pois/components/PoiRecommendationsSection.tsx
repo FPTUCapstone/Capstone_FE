@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+import { ActionButton } from '@/components/ui/ActionButton';
+
 import { fetchPoiRecommendations } from '../services/poiApi';
 import type { PoiCityOption, PoiRecommendation } from '../types/poi';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
@@ -12,6 +14,7 @@ import { PoiImage } from './PoiImage';
 /** How far from the city centre the AI looks, and how many picks it returns. */
 const RECOMMENDATION_RADIUS_KM = 30;
 const RECOMMENDATION_LIMIT = 10;
+const RECOMMENDATION_PREVIEW_COUNT = 4;
 
 interface PoiRecommendationsSectionProps {
   city: PoiCityOption;
@@ -26,6 +29,7 @@ interface PoiRecommendationsSectionProps {
 export function PoiRecommendationsSection({ city, accessToken }: PoiRecommendationsSectionProps) {
   const [items, setItems] = useState<PoiRecommendation[] | null>(null);
   const [loadedCity, setLoadedCity] = useState<string | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,19 +64,38 @@ export function PoiRecommendationsSection({ city, accessToken }: PoiRecommendati
   }
   if (!items || items.length === 0) return null;
 
+  const remainingCount = items.length - RECOMMENDATION_PREVIEW_COUNT;
+  const visibleItems = isExpanded ? items : items.slice(0, RECOMMENDATION_PREVIEW_COUNT);
+
   return (
     <section
       aria-labelledby="poi-ai-picks-heading"
       className="mb-5 rounded-2xl border border-[#B2D6C4] bg-[#F1F6F3] p-3.5 sm:p-4"
     >
-      <h2 id="poi-ai-picks-heading" className="text-base font-black text-[#103B39]">
-        Gợi ý dành cho bạn
-      </h2>
-      <p className="mt-0.5 text-xs text-[#5B6E69]">
-        Chọn theo sở thích của bạn tại {city.city}.
-      </p>
-      <ol className="mt-3 grid gap-3 md:grid-cols-2">
-        {items.map((item, index) => (
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0">
+          <h2 id="poi-ai-picks-heading" className="text-base font-black text-[#103B39]">
+            Gợi ý dành cho bạn
+          </h2>
+          <p className="mt-0.5 text-xs text-[#5B6E69]">
+            Chọn theo sở thích của bạn tại {city.city}.
+          </p>
+        </div>
+        {remainingCount > 0 ? (
+          <ActionButton
+            type="button"
+            variant="outline"
+            aria-expanded={isExpanded}
+            aria-controls="poi-ai-picks-list"
+            onClick={() => setIsExpanded((expanded) => !expanded)}
+            className="shrink-0 cursor-pointer"
+          >
+            {isExpanded ? 'Thu gọn' : `Xem thêm (${remainingCount})`}
+          </ActionButton>
+        ) : null}
+      </div>
+      <ol id="poi-ai-picks-list" className="mt-3 grid gap-3 md:grid-cols-2">
+        {visibleItems.map((item, index) => (
           <li key={item.poiId}>
             <RecommendationCard item={item} rank={index + 1} />
           </li>
