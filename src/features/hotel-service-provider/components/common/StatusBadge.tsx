@@ -35,6 +35,20 @@ export function StatusBadge({ status, className = '', size = 'md', locale }: Sta
       border: 'border-[#FDE68A]',
       icon: 'schedule',
     },
+    AwaitingPayment: {
+      label: statuses.awaitingPayment,
+      bg: 'bg-[#EFF6FF]',
+      text: 'text-[#1D4ED8]',
+      border: 'border-[#BFDBFE]',
+      icon: 'payments',
+    },
+    PaymentExpired: {
+      label: statuses.paymentExpired,
+      bg: 'bg-[#F1F5F9]',
+      text: 'text-[#64748B]',
+      border: 'border-[#CBD5E1]',
+      icon: 'timer_off',
+    },
     Confirmed: {
       label: statuses.confirmed,
       bg: 'bg-[#E6F7F0]',
