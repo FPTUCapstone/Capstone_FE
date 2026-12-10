@@ -1,5 +1,4 @@
 import { hotelProviderVi } from '../resources/vi';
-import { hotelProviderEn } from '../resources/en';
 
 const ERROR_CODES: Record<string, keyof typeof hotelProviderVi.messages> = {
   'ServiceProviderRequest.Forbidden': 'MSG126',
@@ -28,8 +27,7 @@ const ERROR_CODES: Record<string, keyof typeof hotelProviderVi.messages> = {
 export class WorkflowError extends Error {
   constructor(public readonly code = 'MSG127', public readonly status = 0) {
     const key = ERROR_CODES[code] ?? code;
-    const message = hotelProviderVi.messages[key as keyof typeof hotelProviderVi.messages] ??
-                    hotelProviderEn.messages[key as keyof typeof hotelProviderEn.messages];
+    const message = hotelProviderVi.messages[key as keyof typeof hotelProviderVi.messages];
     super(typeof message === 'string' ? message : hotelProviderVi.messages.MSG127);
   }
 }

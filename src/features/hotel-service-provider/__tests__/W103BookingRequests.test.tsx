@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ServiceBookingRequestsView } from '../components/w103/ServiceBookingRequestsView';
 import { ProviderBookingService } from '../services/providerBookingService';
 import { ProviderCategoryProvider } from '../components/common/ProviderCategoryContext';
-import { ProviderLocaleProvider } from '../components/common/ProviderLocaleContext';
 import { testBooking } from './testBooking';
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 const { search } = vi.hoisted(() => ({ search: { value: '' } }));
@@ -19,10 +18,10 @@ describe('UC78 applied request filters', () => {
     // Typing alone must not refetch the list (the 1-row call is the pending-count badge, not the list).
     const listCalls = () => vi.mocked(ProviderBookingService.fetchBookingRequests).mock.calls.filter(([filters]) => filters?.pageSize !== 1);
     expect(listCalls()).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tìm kiếm$/i }));
     await waitFor(() => expect(ProviderBookingService.fetchBookingRequests).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: 'An', page: 1 })));
     fireEvent.change(search, { target: { value: 'unapplied' } });
-    fireEvent.click(await screen.findByRole('button', { name: /Next page/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Trang sau/i }));
     await waitFor(() => expect(ProviderBookingService.fetchBookingRequests).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: 'An', page: 2 })));
   });
   it('shows the pending count on its tab and a reminder banner that switches to the pending filter', async () => {
@@ -33,20 +32,20 @@ describe('UC78 applied request filters', () => {
     );
     render(<ServiceBookingRequestsView />);
     await screen.findAllByText('SR-9');
-    expect(await screen.findByText(/3 request\(s\) are waiting/i)).toBeDefined();
-    expect(screen.getByLabelText('3 pending requests')).toBeDefined();
+    expect(await screen.findByText(/Có 3 yêu cầu đang chờ bạn xác nhận/i)).toBeDefined();
+    expect(screen.getByLabelText('3 yêu cầu chờ xác nhận')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: /Review pending requests/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xem yêu cầu chờ xác nhận/i }));
     await waitFor(() =>
       expect(ProviderBookingService.fetchBookingRequests).toHaveBeenLastCalledWith(
         expect.objectContaining({ status: 'PendingConfirmation' })
       )
     );
-    await waitFor(() => expect(screen.queryByText(/3 request\(s\) are waiting/i)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Có 3 yêu cầu đang chờ bạn xác nhận/i)).toBeNull());
   });
   it.each([
-    ['Hotel', '/provider/stays', /Manage your stay listing/i, /Manage Services & Photos/i],
-    ['Restaurant', '/provider/services', /Manage Services & Photos/i, /Manage your stay listing/i],
+    ['Hotel', '/provider/stays', /Quản lý thông tin lưu trú/i, /Tạo \/ Chỉnh sửa dịch vụ & ảnh/i],
+    ['Restaurant', '/provider/services', /Tạo \/ Chỉnh sửa dịch vụ & ảnh/i, /Quản lý thông tin lưu trú/i],
   ])('points the empty state of a %s provider to the right workspace', async (category, href, present, absent) => {
     vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 });
     render(<ProviderCategoryProvider category={category}><ServiceBookingRequestsView /></ProviderCategoryProvider>);
@@ -55,32 +54,34 @@ describe('UC78 applied request filters', () => {
     expect(screen.queryByRole('link', { name: absent })).toBeNull();
   });
   it.each([
-    ['Hotel', /once your stay listing is open to requests/i],
-    ['Restaurant', /once your services are active and have published availability/i],
+    ['Hotel', /khi thông tin lưu trú của bạn đang mở nhận yêu cầu/i],
+    ['Restaurant', /khi dịch vụ của bạn đang hoạt động và đã mở lịch trống/i],
   ])('tells a %s provider with no requests yet where requests will come from, not that filters match nothing', async (category, subtitle) => {
     vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 });
     render(<ProviderCategoryProvider category={category}><ServiceBookingRequestsView /></ProviderCategoryProvider>);
-    expect(await screen.findByRole('heading', { name: 'No booking requests yet' })).toBeDefined();
+    const heading = await screen.findByRole('heading', { name: 'Chưa có yêu cầu đặt dịch vụ nào' });
     expect(screen.getByText(subtitle)).toBeDefined();
-    expect(screen.queryByText(/match your current filter/i)).toBeNull();
-    expect(screen.queryByRole('button', { name: /Reset filters/i })).toBeNull();
+    expect(screen.queryByText(/phù hợp với điều kiện tìm kiếm hoặc bộ lọc hiện tại/i)).toBeNull();
+    // The empty-state panel must not offer a filter reset (the toolbar reset icon is a separate control).
+    expect(within(heading.parentElement as HTMLElement).queryByRole('button', { name: /Đặt lại bộ lọc/i })).toBeNull();
   });
   it('keeps the no-match message and reset action when an applied filter returns nothing', async () => {
     render(<ServiceBookingRequestsView />);
     await screen.findAllByText('SR-9');
     vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nobody' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Search$/i }));
-    expect(await screen.findByRole('heading', { name: 'No Booking Requests Found' })).toBeDefined();
-    expect(screen.getByText(/match your current filter/i)).toBeDefined();
-    expect(screen.queryByText('No booking requests yet')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Reset filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tìm kiếm$/i }));
+    expect(await screen.findByRole('heading', { name: 'Không tìm thấy yêu cầu đặt dịch vụ nào' })).toBeDefined();
+    expect(screen.getByText(/phù hợp với điều kiện tìm kiếm hoặc bộ lọc hiện tại/i)).toBeDefined();
+    expect(screen.queryByText('Chưa có yêu cầu đặt dịch vụ nào')).toBeNull();
+    const emptyHeading = screen.getByRole('heading', { name: 'Không tìm thấy yêu cầu đặt dịch vụ nào' });
+    fireEvent.click(within(emptyHeading.parentElement as HTMLElement).getByRole('button', { name: /Đặt lại bộ lọc/i }));
     await waitFor(() => expect(ProviderBookingService.fetchBookingRequests).toHaveBeenLastCalledWith(expect.objectContaining({ keyword: '', page: 1 })));
   });
-  it('shows the Vietnamese no-requests-yet copy in the default provider locale', async () => {
+  it('shows the Vietnamese no-requests-yet copy', async () => {
     window.localStorage.clear();
     vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 });
-    render(<ProviderLocaleProvider defaultLocale="vi"><ProviderCategoryProvider category="Restaurant"><ServiceBookingRequestsView /></ProviderCategoryProvider></ProviderLocaleProvider>);
+    render(<ProviderCategoryProvider category="Restaurant"><ServiceBookingRequestsView /></ProviderCategoryProvider>);
     expect(await screen.findByRole('heading', { name: 'Chưa có yêu cầu đặt dịch vụ nào' })).toBeDefined();
     expect(screen.getByText('Yêu cầu của khách sẽ hiện ở đây khi dịch vụ của bạn đang hoạt động và đã mở lịch trống.')).toBeDefined();
     expect(screen.queryByText(/bộ lọc hiện tại/)).toBeNull();
@@ -89,17 +90,17 @@ describe('UC78 applied request filters', () => {
     vi.mocked(ProviderBookingService.fetchBookingRequests).mockRejectedValueOnce(new Error('offline'));
     render(<ServiceBookingRequestsView />);
     await screen.findByRole('alert');
-    fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
     await screen.findAllByText('SR-9');
   });
   describe('prepaid statuses (TM-231 S3)', () => {
     it.each([
-      ['AwaitingPayment', 'Awaiting payment'],
-      ['PaymentExpired', 'Payment expired'],
+      ['AwaitingPayment', 'Chờ thanh toán'],
+      ['PaymentExpired', 'Hết hạn thanh toán'],
     ])('lists %s as a status filter option', async (_status, label) => {
       render(<ServiceBookingRequestsView />);
       await screen.findAllByText('SR-9');
-      fireEvent.click(screen.getByRole('combobox', { name: /Status/i }));
+      fireEvent.click(screen.getByRole('combobox', { name: /Trạng thái yêu cầu/i }));
       expect(screen.getByRole('option', { name: new RegExp(label, 'i') })).toBeDefined();
     });
     it.each(['AwaitingPayment', 'PaymentExpired'])('accepts ?status=%s from the address and asks the service for it', async (status) => {
@@ -109,8 +110,8 @@ describe('UC78 applied request filters', () => {
       await waitFor(() => expect(ProviderBookingService.fetchBookingRequests).toHaveBeenCalledWith(expect.objectContaining({ status })));
     });
     it.each([
-      ['AwaitingPayment', 'Awaiting payment'],
-      ['PaymentExpired', 'Payment expired'],
+      ['AwaitingPayment', 'Chờ thanh toán'],
+      ['PaymentExpired', 'Hết hạn thanh toán'],
     ])('renders a %s row with its own badge', async (status, label) => {
       vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [{ ...testBooking, status } as never], totalCount: 1, page: 1, pageSize: 20 });
       render(<ServiceBookingRequestsView />);
