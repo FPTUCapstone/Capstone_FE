@@ -55,7 +55,26 @@ describe('Batch E1 — Administration Shell Components', () => {
     });
   });
 
+  describe('AdminBreadcrumbs for service refunds (TM-231 S6)', () => {
+    it('labels the service refunds trail in Vietnamese and keeps the links', () => {
+      mockPathname = '/admin/service-bookings/refunds';
+      render(<AdminBreadcrumbs role="Staff" />);
+      expect(screen.getByText('Đặt dịch vụ')).toBeTruthy();
+      expect(screen.getByText('Hoàn tiền')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Đặt dịch vụ' }).getAttribute('href')).toBe('/admin/service-bookings');
+    });
+  });
+
   describe('AdminSidebar', () => {
+    it('shows the pending service refunds entry to Staff only', () => {
+      const { unmount } = render(<AdminSidebar role="Staff" collapsed={false} onToggleCollapse={() => undefined} mobileOpen={false} onCloseMobile={() => undefined} />);
+      const link = screen.getByRole('link', { name: /Hoàn tiền dịch vụ/i });
+      expect(link.getAttribute('href')).toBe('/admin/service-bookings/refunds');
+      unmount();
+      render(<AdminSidebar role="Administrator" collapsed={false} onToggleCollapse={() => undefined} mobileOpen={false} onCloseMobile={() => undefined} />);
+      expect(screen.queryByRole('link', { name: /Hoàn tiền dịch vụ/i })).toBeNull();
+    });
+
     it('renders role-specific menu items for Staff', () => {
       render(
         <AdminSidebar

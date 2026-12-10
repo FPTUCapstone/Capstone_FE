@@ -78,6 +78,8 @@ export const ROUTES = {
   },
   admin: {
     operatorPaymentChannels: '/admin/operator-payment-channels',
+    /** TM-231 S6: Staff-only read-only list of service refunds a provider still owes. */
+    serviceRefunds: '/admin/service-bookings/refunds',
     contractTemplates: '/admin/contract-templates',
     contractTemplate: (id: string | number) => `/admin/contract-templates/${encodeURIComponent(id)}`,
     login: '/admin/login',

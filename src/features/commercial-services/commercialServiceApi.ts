@@ -98,6 +98,14 @@ export interface TravelerServiceBookingItem {
   actualAmount?: number | null;
   priceUnit?: string;
   fulfilmentLocationLabel?: string | null;
+  // TM-231: payment and refund state, shown read-only on Web (the traveler pays on Mobile).
+  paymentPolicy?: 'PayAtVenue' | 'Full' | 'Deposit';
+  amountDueOnline?: number;
+  amountPaid?: number;
+  paymentStatus?: 'Unpaid' | 'Paid' | 'DepositPaid';
+  paymentDeadline?: string | null;
+  refundStatus?: 'None' | 'Pending' | 'Completed';
+  refundAmount?: number;
 }
 
 export class CommercialServiceApiError extends Error {
@@ -114,6 +122,8 @@ export class CommercialServiceApiError extends Error {
 
 export const SERVICE_BOOKING_STATUS_LABELS: Record<string, string> = {
   PendingConfirmation: 'Chờ nhà cung cấp xác nhận',
+  AwaitingPayment: 'Chờ thanh toán',
+  PaymentExpired: 'Hết hạn thanh toán',
   Confirmed: 'Đã xác nhận',
   Rejected: 'Đã từ chối',
   Expired: 'Đã hết hạn (quá 24h)',

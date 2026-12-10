@@ -24,6 +24,8 @@ const BOOKING_REQUESTS_TIMEOUT_MS = 20_000;
 
 const VALID_STATUSES: BookingRequestStatus[] = [
   'PendingConfirmation',
+  'AwaitingPayment',
+  'PaymentExpired',
   'Confirmed',
   'Rejected',
   'Cancelled',
@@ -244,6 +246,8 @@ export function ServiceBookingRequestsView() {
   const statusOptions = [
     { value: 'All', label: 'Tất cả trạng thái' },
     { value: 'PendingConfirmation', label: res.statuses.pendingConfirmation, icon: 'schedule' },
+    { value: 'AwaitingPayment', label: res.statuses.awaitingPayment, icon: 'payments' },
+    { value: 'PaymentExpired', label: res.statuses.paymentExpired, icon: 'timer_off' },
     { value: 'Confirmed', label: res.statuses.confirmed, icon: 'check_circle' },
     { value: 'Completed', label: res.statuses.completed, icon: 'verified' },
     { value: 'NoShow', label: res.statuses.noShow, icon: 'person_off' },

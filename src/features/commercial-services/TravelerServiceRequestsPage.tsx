@@ -34,7 +34,7 @@ function StatusPill({ status }: { status: string }) {
       </span>
     );
   }
-  if (status === 'PendingConfirmation') {
+  if (status === 'PendingConfirmation' || status === 'AwaitingPayment') {
     return (
       <span className="inline-flex rounded-full border border-[#FDE68A] bg-[#FEF3E2] px-2.5 py-1 text-[11px] font-bold text-[#92400E]">
         {label}
@@ -298,6 +298,23 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                         {item.status === 'PendingConfirmation' && item.responseDeadlineUtc ? (
                           <p className="mt-2 text-xs font-medium text-[#92400E]">
                             Nhà cung cấp cần phản hồi trước {formatVietnamDateTime(item.responseDeadlineUtc)}.
+                          </p>
+                        ) : null}
+
+                        {item.status === 'AwaitingPayment' && (item.amountDueOnline ?? 0) > 0 ? (
+                          <p className="mt-2 text-xs font-medium text-[#92400E]">
+                            Cần thanh toán {formatVnd(item.amountDueOnline ?? 0)}
+                            {item.paymentDeadline ? ` trước ${formatVietnamDateTime(item.paymentDeadline)}` : ''}. Việc thanh toán thực hiện trên ứng dụng TripMate.
+                          </p>
+                        ) : null}
+
+                        {item.refundStatus === 'Pending' ? (
+                          <p className="mt-2 text-xs font-medium text-[#92400E]">
+                            Đối tác đang hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
+                          </p>
+                        ) : item.refundStatus === 'Completed' ? (
+                          <p className="mt-2 text-xs font-medium text-[#065F46]">
+                            Đã hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
                           </p>
                         ) : null}
 
