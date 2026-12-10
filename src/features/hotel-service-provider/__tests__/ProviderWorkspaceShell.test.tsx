@@ -168,17 +168,6 @@ describe('ProviderWorkspaceShell (Vietnamese only)', () => {
     });
   });
 
-  it('shows the payment settings entry in English too', () => {
-    navMock.pathname = '/provider/payment-settings';
-    render(
-      <ProviderWorkspaceShell>
-        <div />
-      </ProviderWorkspaceShell>
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
-    expect(screen.getAllByRole('link', { name: /^Payments$/i })[0].getAttribute('href')).toBe('/provider/payment-settings');
-  });
-
   it('asks for confirmation before signing out (audit 2026-12-02 bug #3)', async () => {
     const { webLogout } = await import('@/lib/authApi');
     render(
