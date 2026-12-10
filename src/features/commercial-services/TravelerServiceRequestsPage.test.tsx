@@ -105,6 +105,8 @@ describe('Traveler Web: coming back from the payOS checkout (TM-231 acceptance F
     expect(await screen.findByText('Honda Vision')).toBeDefined();
     expect(syncTravelerServicePayment).not.toHaveBeenCalled();
     expect(screen.queryByText(/Thanh toán thành công|Bạn đã hủy thanh toán|Chưa nhận được/)).toBeNull();
+  });
+});
 
 describe('Traveler Web: hotel bookings created from an accepted offer (TM-231 acceptance)', () => {
   it('labels a hotel booking as lodging, not as a restaurant', async () => {
