@@ -128,4 +128,43 @@ describe('TM-245 VerifyEmailHandler return target', () => {
       '/sign-in?returnUrl=%2Ftours%2F5%2Fbook',
     );
   });
+
+  // Firebase's hosted action page applies the code itself, then "Continue" lands on
+  // /verify-email?returnUrl=… with no mode/oobCode. That is a hand-off, not a broken link.
+  it('treats a hosted-page continue (returnUrl only) as a sign-in hand-off, not a failure', () => {
+    render(<VerifyEmailHandler returnUrl="/tours/180/book?scheduleId=741" />);
+
+    expect(screen.getByText('Tiếp tục đăng nhập')).toBeDefined();
+    expect(screen.queryByText('Xác minh thất bại')).toBeNull();
+    expect(screen.queryByText('Đã xác minh email!')).toBeNull();
+    expect(screen.getByRole('link', { name: /Đến trang đăng nhập/ }).getAttribute('href')).toBe(
+      '/sign-in?returnUrl=%2Ftours%2F180%2Fbook%3FscheduleId%3D741',
+    );
+    expect(firebaseMocks.checkActionCode).not.toHaveBeenCalled();
+    expect(firebaseMocks.applyActionCode).not.toHaveBeenCalled();
+    expect(apiMocks.webVerifyEmail).not.toHaveBeenCalled();
+  });
+
+  it('does not claim the email is verified on the hand-off screen', () => {
+    render(<VerifyEmailHandler returnUrl="/tours/5/book" />);
+
+    expect(screen.queryByText(/Đã xác minh/)).toBeNull();
+    expect(screen.getByText(/Nếu bạn vừa xác minh email/)).toBeDefined();
+  });
+
+  it('still fails when a partial or wrong Firebase link carries a returnUrl', () => {
+    const { unmount } = render(<VerifyEmailHandler mode="verifyEmail" returnUrl="/tours/5/book" />);
+    expect(screen.getByText('Xác minh thất bại')).toBeDefined();
+    unmount();
+
+    render(<VerifyEmailHandler mode="resetPassword" oobCode="abc" returnUrl="/tours/5/book" />);
+    expect(screen.getByText('Xác minh thất bại')).toBeDefined();
+  });
+
+  it('keeps the existing failure screen when opened with nothing at all', () => {
+    render(<VerifyEmailHandler />);
+
+    expect(screen.getByText('Xác minh thất bại')).toBeDefined();
+    expect(screen.getByText('Thiếu mã xác minh hoặc liên kết không hợp lệ.')).toBeDefined();
+  });
 });

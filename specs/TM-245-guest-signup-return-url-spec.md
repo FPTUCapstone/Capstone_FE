@@ -49,3 +49,14 @@ Lỗi: chuỗi đăng ký làm mất `returnUrl`.
   - Xác minh email → "Đến trang đăng nhập" có `returnUrl`.
   - `VerifyAccountForm`: link đăng nhập có `returnUrl`.
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` PASS.
+
+## Bổ sung sau nghiệm thu thực tế (11/12/2026)
+
+Phát hiện: email xác minh Web dùng trang xử lý mặc định của Firebase (`/__/auth/action`). Trang này tự áp mã, và nút "Continue" mở `continueUrl` = `/verify-email?returnUrl=…` **không có** `mode`/`oobCode`. `VerifyEmailHandler` coi đây là liên kết hỏng và hiện "Xác minh thất bại" dù email đã được xác minh. Đăng nhập Web vẫn tự kích hoạt tài khoản phía Backend (`ConfirmEmailVerificationCommand` khi gặp `AccountPendingVerification`), nên người dùng không bị chặn, chỉ bị báo sai.
+
+Thay đổi:
+- `/verify-email` không có `mode`, không có `oobCode`, nhưng có `returnUrl` an toàn → hiện màn "Tiếp tục đăng nhập" với nút "Đến trang đăng nhập" giữ `returnUrl`. Màn này không khẳng định email đã xác minh và không gọi Firebase/Backend.
+- Có `mode` hoặc `oobCode` (liên kết sai/thiếu một phần) → vẫn "Xác minh thất bại" như cũ.
+- Không có gì cả, hoặc chỉ có `returnUrl` không an toàn → giữ nguyên "Xác minh thất bại".
+
+Ngoài phạm vi: đăng ký không có `returnUrl` vẫn gặp màn thất bại khi bấm Continue ở trang Firebase (có từ trước, cần task riêng). Cấu hình Action URL của template email trong Firebase Console (trỏ về `/verify-email`) là việc của người quản trị Firebase; khi cấu hình xong thì nhánh `mode`/`oobCode` hiện có sẽ chạy đủ, gồm cả `webVerifyEmail`.
