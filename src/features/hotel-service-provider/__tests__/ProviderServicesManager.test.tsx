@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProviderServicesManager } from '../components/services/ProviderServicesManager';
 
@@ -72,6 +72,32 @@ describe('ProviderServicesManager', () => {
     );
   });
 
+  it('shows the payment policy panel only for a service that already exists (TM-231 S2)', async () => {
+    const service = {
+      id: 31, poiId: 42, poiName: 'Cửa hàng xe', name: 'Honda Vision', category: 'Vehicle', description: null, priceAmount: 120000,
+      currencyCode: 'VND', priceUnit: 'PerDay', priceIncludesTax: false, refundableDepositAmount: null, capacity: 4,
+      availabilityStatus: 'Available', coverImageUrl: null, fulfilmentLocationLabel: null, pickupOrArrivalInstructions: null,
+      cancellationPolicySummary: null, attributes: {}, futureOpenSlotCount: 0, lastUpdatedAtUtc: '2026-12-07T08:00:00Z',
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/provider/profile') return Response.json({ providerId: 10, businessName: 'Hub', category: 'Vehicle', contactEmail: null, contactPhone: null, linkedPois: [{ poiId: 42, name: 'Cửa hàng xe', address: null, category: 'Vehicle', primaryImageUrl: null }] });
+      if (url === '/api/provider/commercial-services/manage') return Response.json([service]);
+      if (url === '/api/provider/commercial-services/31/payment-policy') return Response.json({ success: true, data: { serviceId: 31, paymentPolicy: 'PayAtVenue', depositPercent: null, channelStatus: 'NotConnected', onlinePaymentAvailable: false } });
+      return Response.json({}, { status: 404 });
+    });
+
+    render(<ProviderServicesManager />);
+    await screen.findByText('Hub');
+    expect(screen.queryByRole('heading', { name: 'Thanh toán' })).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('payment-policy'))).toBe(false);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Chỉnh sửa|Sửa/i }));
+    expect(await screen.findByRole('heading', { name: 'Thanh toán' })).toBeDefined();
+    const full = await screen.findByRole('radio', { name: /Thanh toán trước toàn bộ/ });
+    expect((full as HTMLInputElement).disabled).toBe(true);
+  });
+
   it('guides Hotel providers to the Stays workspace for photo and listing management', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
@@ -94,6 +120,28 @@ describe('ProviderServicesManager', () => {
     expect(screen.getByRole('link', { name: /Mở quản lý lưu trú & tải ảnh/i }).getAttribute('href')).toBe(
       '/provider/stays'
     );
+  });
+
+  it('lets a Hotel provider manage its rooms below the Stays guidance (TM-231)', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({
+        providerId: 11, businessName: 'Hội An Heritage Villa', category: 'Hotel', contactEmail: null, contactPhone: null,
+        linkedPois: [{ poiId: 367, name: 'Hội An Heritage Villa', address: null, category: 'Hotel', primaryImageUrl: null }],
+      }))
+      .mockResolvedValueOnce(Response.json([{
+        id: 5, poiId: 367, poiName: 'Hội An Heritage Villa', name: 'Deluxe Ocean', category: 'Hotel', description: null, priceAmount: 1200000,
+        currencyCode: 'VND', priceUnit: 'PerNight', priceIncludesTax: true, refundableDepositAmount: null, capacity: 4,
+        availabilityStatus: 'Available', coverImageUrl: null, fulfilmentLocationLabel: null, pickupOrArrivalInstructions: null,
+        cancellationPolicySummary: null, attributes: {}, futureOpenSlotCount: 0, lastUpdatedAtUtc: '2026-12-07T08:00:00Z',
+      }]));
+
+    render(<ProviderServicesManager />);
+
+    expect(await screen.findByText(/Tài khoản Lưu trú quản lý ảnh/i)).toBeDefined();
+    expect(screen.getByRole('link', { name: /Mở quản lý lưu trú & tải ảnh/i }).getAttribute('href')).toBe('/provider/stays');
+    expect(screen.getByRole('heading', { name: 'Phòng của tôi' })).toBeDefined();
+    expect(within(screen.getByRole('list', { name: 'Danh sách loại phòng' })).getByText('Deluxe Ocean')).toBeDefined();
+    expect(screen.getByRole('form', { name: 'Thông tin loại phòng' })).toBeDefined();
   });
 
   it('preserves unsaved form inputs without re-fetching and allows clearing cover image', async () => {
