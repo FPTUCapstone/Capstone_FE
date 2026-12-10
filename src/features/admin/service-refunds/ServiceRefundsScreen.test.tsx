@@ -74,3 +74,14 @@ describe('Staff pending service refunds (TM-231 S6)', () => {
     expect(within(table).getByText('—')).toBeDefined();
   });
 });
+
+describe('Staff pending service refunds on a narrow screen (TM-231 acceptance F4)', () => {
+  it('labels every cell so each row can stack as a card instead of hiding the money columns', async () => {
+    render(<ServiceRefundsScreen />);
+    const table = await screen.findByRole('table', { name: 'Hoàn tiền dịch vụ chờ xử lý' });
+    const cells = within(table).getAllByRole('cell');
+    expect(cells.map((cell) => cell.getAttribute('data-label'))).toEqual(
+      ['Mã yêu cầu', 'Dịch vụ', 'Nhà cung cấp', 'Trạng thái', 'Hủy bởi', 'Đã thanh toán', 'Cần hoàn', 'Chờ từ'],
+    );
+  });
+});

@@ -56,20 +56,20 @@ export function ServiceRefundsScreen() {
       ? <div className="rounded-2xl border border-brand-border bg-white p-8 text-center text-sm text-brand-textSecondary">Không có khoản hoàn tiền dịch vụ nào đang chờ xử lý.</div>
       : <>
         <div className="overflow-x-auto rounded-2xl border border-brand-border bg-white">
-          <table className="w-full text-left text-sm">
+          <table role="table" className="block w-full text-left text-sm md:table">
             <caption className="sr-only">Hoàn tiền dịch vụ chờ xử lý</caption>
-            <thead className="bg-brand-surface"><tr>
-              {['Mã yêu cầu', 'Dịch vụ', 'Nhà cung cấp', 'Trạng thái', 'Hủy bởi', 'Đã thanh toán', 'Cần hoàn', 'Chờ từ'].map((head) => <th key={head} scope="col" className="px-4 py-3 font-semibold">{head}</th>)}
+            <thead role="rowgroup" className="sr-only bg-brand-surface md:not-sr-only md:table-header-group"><tr role="row" className="md:table-row">
+              {['Mã yêu cầu', 'Dịch vụ', 'Nhà cung cấp', 'Trạng thái', 'Hủy bởi', 'Đã thanh toán', 'Cần hoàn', 'Chờ từ'].map((head) => <th key={head} role="columnheader" scope="col" className="px-4 py-3 font-semibold">{head}</th>)}
             </tr></thead>
-            <tbody>{data.items.map((item) => <tr key={item.bookingId} className="border-t border-brand-border align-top">
-              <td className="px-4 py-4 font-mono font-semibold">{item.requestCode}</td>
-              <td className="px-4 py-4">{item.serviceName}</td>
-              <td className="px-4 py-4">{item.providerName}</td>
-              <td className="px-4 py-4">{STATUS_LABELS[item.status] ?? item.status}</td>
-              <td className="px-4 py-4">{item.cancelledBy ? WHO[item.cancelledBy] : '—'}</td>
-              <td className="px-4 py-4 font-mono">{formatVnd(item.amountPaid)}</td>
-              <td className="px-4 py-4 font-mono font-semibold">{formatVnd(item.refundAmount)}</td>
-              <td className="px-4 py-4"><p>{formatDateTime(item.pendingSinceUtc)}</p><p className="mt-1 text-xs text-brand-textSecondary">{item.daysPending} ngày</p></td>
+            <tbody role="rowgroup" className="block md:table-row-group">{data.items.map((item) => <tr key={item.bookingId} role="row" className="block border-t border-brand-border align-top md:table-row">
+              <td role="cell" data-label="Mã yêu cầu" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none font-mono font-semibold">{item.requestCode}</td>
+              <td role="cell" data-label="Dịch vụ" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none">{item.serviceName}</td>
+              <td role="cell" data-label="Nhà cung cấp" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none">{item.providerName}</td>
+              <td role="cell" data-label="Trạng thái" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none">{STATUS_LABELS[item.status] ?? item.status}</td>
+              <td role="cell" data-label="Hủy bởi" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none">{item.cancelledBy ? WHO[item.cancelledBy] : '—'}</td>
+              <td role="cell" data-label="Đã thanh toán" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none font-mono">{formatVnd(item.amountPaid)}</td>
+              <td role="cell" data-label="Cần hoàn" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none font-mono font-semibold">{formatVnd(item.refundAmount)}</td>
+              <td role="cell" data-label="Chờ từ" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none"><p>{formatDateTime(item.pendingSinceUtc)}</p><p className="mt-1 text-xs text-brand-textSecondary">{item.daysPending} ngày</p></td>
             </tr>)}</tbody>
           </table>
         </div>
