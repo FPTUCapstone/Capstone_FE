@@ -66,6 +66,7 @@ export function AdminSidebar({
         { href: ROUTES.admin.createServiceProvider, label: 'Tạo nhà cung cấp dịch vụ', icon: 'person_add' },
         { href: ROUTES.admin.tourCommissionStatements, label: 'Đối soát hoa hồng TO', icon: 'receipt_long' },
         { href: ROUTES.admin.commissionReconciliation, label: 'Đối soát hoa hồng', icon: 'account_balance_wallet' },
+        { href: ROUTES.admin.serviceRefunds, label: 'Hoàn tiền dịch vụ', icon: 'currency_exchange' },
       ],
     },
     {

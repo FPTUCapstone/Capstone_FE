@@ -1,0 +1,85 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { ActionButton } from '@/components/ui/ActionButton';
+import { StaffRefundService, type PendingServiceRefund } from '@/features/hotel-service-provider/services/staffRefundService';
+import { formatDateTime, formatVnd } from '@/features/hotel-service-provider/utils/formatters';
+import { errorText } from '@/lib/vietnameseText';
+
+const PAGE_SIZE = 20;
+const STATUS_LABELS: Record<string, string> = {
+  Cancelled: 'Đã hủy', Confirmed: 'Đã xác nhận', AwaitingPayment: 'Chờ thanh toán', PaymentExpired: 'Hết hạn thanh toán',
+  Completed: 'Đã hoàn thành', NoShow: 'Vắng mặt', Rejected: 'Đã từ chối', Expired: 'Hết hạn', PendingConfirmation: 'Chờ xác nhận',
+};
+const WHO: Record<string, string> = { Traveler: 'Du khách', Provider: 'Đối tác', System: 'Hệ thống' };
+
+/**
+ * TM-231 S6: the refunds a provider still owes after a cancelled or duplicate prepaid booking. Read-only for Staff:
+ * the provider pays and confirms the transfer reference, Staff only follow up.
+ */
+export function ServiceRefundsScreen() {
+  const [olderThanDays, setOlderThanDays] = useState<number | undefined>(undefined);
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ items: PendingServiceRefund[]; totalCount: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    StaffRefundService.list({ olderThanDays, page, pageSize: PAGE_SIZE })
+      .then((result) => { if (!cancelled) { setData({ items: result.items, totalCount: result.totalCount }); setError(''); } })
+      .catch((reason: unknown) => { if (!cancelled) { setData(null); setError(errorText(reason, 'Chưa thể tải danh sách hoàn tiền.')); } })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [olderThanDays, page, revision]);
+
+  const pages = data ? Math.max(1, Math.ceil(data.totalCount / PAGE_SIZE)) : 1;
+  const reload = () => { setLoading(true); setError(''); setRevision((value) => value + 1); };
+
+  return <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-8" lang="vi">
+    <header>
+      <h1 className="text-2xl font-bold">Hoàn tiền dịch vụ chờ xử lý</h1>
+      <p className="mt-2 text-sm text-brand-textSecondary">Các khoản đối tác dịch vụ còn phải hoàn cho du khách. Đối tác tự chuyển khoản và xác nhận mã giao dịch; nhân viên chỉ theo dõi và nhắc đối tác, không thao tác thay.</p>
+    </header>
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="text-sm font-semibold">Chờ từ
+        <select value={olderThanDays === undefined ? '' : String(olderThanDays)} onChange={(event) => { setLoading(true); setPage(1); setOlderThanDays(event.target.value === '' ? undefined : Number(event.target.value)); }} className="ml-2 min-h-11 rounded-xl border border-brand-border bg-white px-3 text-sm font-normal">
+          <option value="">Tất cả</option>
+          <option value="3">3 ngày trở lên</option>
+          <option value="7">7 ngày trở lên</option>
+        </select>
+      </label>
+    </div>
+    {error && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-800"><span>{error}</span><ActionButton onClick={reload}>Thử lại</ActionButton></div>}
+    {loading ? <p role="status">Đang tải danh sách hoàn tiền…</p> : data && (data.items.length === 0
+      ? <div className="rounded-2xl border border-brand-border bg-white p-8 text-center text-sm text-brand-textSecondary">Không có khoản hoàn tiền dịch vụ nào đang chờ xử lý.</div>
+      : <>
+        <div className="overflow-x-auto rounded-2xl border border-brand-border bg-white">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Hoàn tiền dịch vụ chờ xử lý</caption>
+            <thead className="bg-brand-surface"><tr>
+              {['Mã yêu cầu', 'Dịch vụ', 'Nhà cung cấp', 'Trạng thái', 'Hủy bởi', 'Đã thanh toán', 'Cần hoàn', 'Chờ từ'].map((head) => <th key={head} scope="col" className="px-4 py-3 font-semibold">{head}</th>)}
+            </tr></thead>
+            <tbody>{data.items.map((item) => <tr key={item.bookingId} className="border-t border-brand-border align-top">
+              <td className="px-4 py-4 font-mono font-semibold">{item.requestCode}</td>
+              <td className="px-4 py-4">{item.serviceName}</td>
+              <td className="px-4 py-4">{item.providerName}</td>
+              <td className="px-4 py-4">{STATUS_LABELS[item.status] ?? item.status}</td>
+              <td className="px-4 py-4">{item.cancelledBy ? WHO[item.cancelledBy] : '—'}</td>
+              <td className="px-4 py-4 font-mono">{formatVnd(item.amountPaid)}</td>
+              <td className="px-4 py-4 font-mono font-semibold">{formatVnd(item.refundAmount)}</td>
+              <td className="px-4 py-4"><p>{formatDateTime(item.pendingSinceUtc)}</p><p className="mt-1 text-xs text-brand-textSecondary">{item.daysPending} ngày</p></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>Trang {page} / {pages} · {data.totalCount} khoản</span>
+          <div className="flex gap-2">
+            <ActionButton variant="outline" disabled={page <= 1} onClick={() => { setLoading(true); setPage((value) => value - 1); }}>Trang trước</ActionButton>
+            <ActionButton variant="outline" disabled={page >= pages} onClick={() => { setLoading(true); setPage((value) => value + 1); }}>Trang sau</ActionButton>
+          </div>
+        </div>
+      </>)}
+  </div>;
+}
