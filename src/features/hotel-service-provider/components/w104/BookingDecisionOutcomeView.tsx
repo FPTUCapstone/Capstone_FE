@@ -8,7 +8,6 @@ import type { BookingRequestStatus, DecisionPayload, OutcomePayload } from '../.
 import { StatusBadge } from '../common/StatusBadge';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { useToast } from '../common/Toast';
-import { useProviderLocale } from '../common/ProviderLocaleContext';
 import { ProviderBookingService } from '../../services/providerBookingService';
 import type { BookingRequestItem } from '../../types';
 import {
@@ -19,7 +18,6 @@ import {
   isDateInPast,
   formatRemainingSla,
 } from '../../utils/formatters';
-import { hotelProviderEn } from '../../resources/en';
 import { hotelProviderVi } from '../../resources/vi';
 import { ROUTES } from '@/lib/routes';
 
@@ -31,12 +29,9 @@ type StepState = 'done' | 'current' | 'failed' | 'todo';
 
 function getLifecycleSteps(
   status: BookingRequestStatus,
-  stayDatePassed: boolean,
-  isVi: boolean
+  stayDatePassed: boolean
 ): Array<{ number: number; label: string; state: StepState }> {
-  const labels = isVi
-    ? ['1. Gửi yêu cầu', '2. Đối tác xác nhận', '3. Sử dụng dịch vụ', '4. Ghi nhận kết quả']
-    : ['1. Request Sent', '2. Provider Decision', '3. Service Delivery', '4. Outcome Recorded'];
+  const labels = ['1. Gửi yêu cầu', '2. Đối tác xác nhận', '3. Sử dụng dịch vụ', '4. Ghi nhận kết quả'];
 
   if (status === 'PendingConfirmation') {
     return [
@@ -80,9 +75,7 @@ function getGuestInitials(name: string): string {
 export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewProps) {
   const { showToast } = useToast();
   const router = useRouter();
-  const { locale } = useProviderLocale('en');
-  const isVi = locale === 'vi';
-  const res = isVi ? hotelProviderVi : hotelProviderEn;
+  const res = hotelProviderVi;
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -129,7 +122,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
           }
         } else {
           setErrorMessage(
-            isVi ? 'Không tìm thấy yêu cầu đặt dịch vụ.' : 'Booking request not found.'
+            'Không tìm thấy yêu cầu đặt dịch vụ.'
           );
         }
         setIsLoading(false);
@@ -144,14 +137,14 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       active = false;
       activeViewId.current = null;
     };
-  }, [id, isVi, res.messages.MSG127]);
+  }, [id, res.messages.MSG127]);
 
   async function handleCopyText(value: string, label: string) {
     try {
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(value);
         showToast(
-          isVi ? `Đã sao chép ${label} vào bộ nhớ tạm.` : `Copied ${label} to clipboard.`,
+          `Đã sao chép ${label} vào bộ nhớ tạm.`,
           'info'
         );
       }
@@ -249,8 +242,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       res.messages.MSG206
     );
 
-  const ui = isVi
-    ? {
+  const ui = {
         loading: 'Đang tải chi tiết yêu cầu đặt dịch vụ...',
         notFoundTitle: 'Không tìm thấy yêu cầu',
         notFoundDesc: 'Không thể truy xuất dữ liệu cho yêu cầu đặt dịch vụ này.',
@@ -291,45 +283,6 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         directPaymentTitle: 'Chính sách thanh toán trực tiếp',
         directPaymentBody:
           'Số tiền hiển thị chỉ mang tính ước tính tham khảo. Du khách sẽ thanh toán trực tiếp cho đối tác khi sử dụng dịch vụ. TripMate không thu hộ tiền dịch vụ và không xử lý hoàn tiền cho yêu cầu này.',
-      }
-    : {
-        loading: 'Loading booking details...',
-        notFoundTitle: 'Booking Not Found',
-        notFoundDesc: 'The requested booking record could not be retrieved.',
-        returnList: 'Return to Booking Requests',
-        submittedPrefix: 'Submitted on',
-        unitsLabel: (qty: number) => `${qty} ${qty === 1 ? 'unit' : 'units'}`,
-        slaLabel: '24h Response Deadline',
-        sectionService: hotelProviderEn.w104.sectionParametersTitle,
-        fieldService: hotelProviderEn.w104.fields.service,
-        fieldOption: hotelProviderEn.w104.fields.option,
-        fieldDate: hotelProviderEn.w104.fields.requestedDate,
-        fieldTime: hotelProviderEn.w104.fields.requestedTime,
-        fieldQty: hotelProviderEn.w104.fields.quantity,
-        fieldEstimate: hotelProviderEn.w104.fields.estimatedAmount,
-        estimatedCommHint: 'Estimated platform commission (10% upon service completion)',
-        verifiedGuest: 'Verified TripMate Traveler',
-        copy: 'Copy',
-        decisionDialogNote: 'A confirmation dialog will appear before saving your decision.',
-        outcomeEndedNotice:
-          'The outcome recording window has ended. TripMate will complete this request automatically using the estimated amount. Reload to view its latest status.',
-        outcomeLockedTitle: 'Outcome Recording Locked',
-        outcomeLockedBody: (d: string) => hotelProviderEn.w104.outcomeSection.lockedNotice(d),
-        outcomeEligiblePrompt: hotelProviderEn.w104.outcomeSection.eligiblePrompt,
-        actualAmountLabel: hotelProviderEn.w104.outcomeSection.actualAmountLabel,
-        markCompletedBtn: hotelProviderEn.w104.outcomeSection.markCompletedButton,
-        markNoShowBtn: hotelProviderEn.w104.outcomeSection.markNoShowButton,
-        confirmCompletionBtn: 'Confirm Completion',
-        confirmNoShowBtn: 'Confirm No-Show',
-        terminalTitle: 'Recorded Operational Outcome',
-        finalStatus: 'Final Status',
-        actualCollected: 'Actual Spend Collected',
-        platformComm: 'TripMate Commission',
-        rejectionReasonHeading: 'Rejection Reason',
-        rejectionLabel: 'Rejection reason',
-        quickReasons: 'Quick reason presets:',
-        directPaymentTitle: hotelProviderEn.directPaymentNotice.title,
-        directPaymentBody: hotelProviderEn.directPaymentNotice.body,
       };
 
   if (isLoading) {
@@ -383,8 +336,8 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
   const parsedActualAmount = Number(actualAmountInput) || 0;
   const previewCommission = Math.floor(parsedActualAmount / 10);
   const estimatedCommission = Math.floor((booking.estimatedAmount || 0) / 10);
-  const sla = isPending ? formatRemainingSla(booking.responseDeadlineUtc, now, locale) : null;
-  const steps = getLifecycleSteps(booking.status, stayDatePassed, isVi);
+  const sla = isPending ? formatRemainingSla(booking.responseDeadlineUtc, now) : null;
+  const steps = getLifecycleSteps(booking.status, stayDatePassed);
 
   return (
     <div className="space-y-5">
@@ -418,7 +371,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
               <h1 className="font-mono text-xl sm:text-2xl font-extrabold tracking-tight text-[#1C2928]">
                 {booking.requestCode}
               </h1>
-              <StatusBadge status={booking.status} locale={locale} size="md" />
+              <StatusBadge status={booking.status} size="md" />
             </div>
             <p className="mt-1.5 text-[13px] text-[#5B6E69]">
               <strong className="font-bold text-[#1C2928]">{booking.serviceName}</strong>
@@ -453,7 +406,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
 
         {/* 4-Step Lifecycle Stepper */}
         <ol
-          aria-label={isVi ? 'Tiến trình yêu cầu' : 'Request lifecycle'}
+          aria-label={'Tiến trình yêu cầu'}
           className="mt-5 grid grid-cols-2 gap-3 border-t border-[#EDF1EE] pt-4 sm:flex sm:items-center sm:gap-0"
         >
           {steps.map((step, idx) => (
@@ -664,7 +617,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
               <div className="space-y-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#5B6E69]">{ui.finalStatus}:</span>
-                  <StatusBadge status={booking.status} locale={locale} size="sm" />
+                  <StatusBadge status={booking.status} size="sm" />
                 </div>
 
                 {booking.actualAmount !== undefined && (
@@ -701,7 +654,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                     {res.w104.outcomeSection.terminalNotice(
                       booking.status,
                       formatDateTime(booking.outcomeRecordedAt),
-                      booking.outcomeRecordedBy || (isVi ? 'Tài khoản đối tác' : 'Provider Account')
+                      booking.outcomeRecordedBy || ('Tài khoản đối tác')
                     )}
                   </div>
                 )}

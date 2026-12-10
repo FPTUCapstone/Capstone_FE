@@ -28,3 +28,38 @@ describe('operator payOS onboarding', () => {
     expect(screen.queryByRole('button', { name: 'Kiểm tra kết nối' })).toBeNull();
   });
 });
+
+describe('provider payOS onboarding (TM-231 W4)', () => {
+  it('reads, saves and verifies through the provider routes', async () => {
+    vi.mocked(submitChannel).mockResolvedValue({ status: 'PendingVerification', allowedActions: ['submit_credentials', 'verify'] } as never);
+    vi.mocked(verifyChannel).mockResolvedValue({ status: 'PendingVerification', allowedActions: ['submit_credentials', 'verify'] } as never);
+    render(<PaymentSettingsScreen actor="provider" />);
+    await screen.findByLabelText('Client ID');
+    expect(getChannel).toHaveBeenCalledWith(expect.any(AbortSignal), 'provider');
+    for (const [label, value] of [['Client ID', 'client'], ['API Key', 'api-secret'], ['Checksum Key', 'checksum-secret'], ['Số tài khoản nhận', '123456'], ['Tên chủ tài khoản', 'HOTEL CO'], ['Mã ngân hàng', '970422']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin kết nối' }));
+    await waitFor(() => expect(submitChannel).toHaveBeenCalledWith(expect.objectContaining({ clientId: 'client', apiKey: 'api-secret' }), 'provider'));
+    expect((screen.getByLabelText('API Key') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra kết nối' }));
+    await waitFor(() => expect(verifyChannel).toHaveBeenCalledWith('provider'));
+    expect(screen.queryByText('Sẵn sàng nhận thanh toán')).toBeNull();
+  });
+
+  it('explains payment for services and how to create the payOS channel, without tour wording', async () => {
+    render(<PaymentSettingsScreen actor="provider" />);
+    await screen.findByLabelText('Client ID');
+    expect(screen.getByText(/khách thanh toán trước cho dịch vụ/i)).toBeDefined();
+    expect(screen.queryByText(/tour/i)).toBeNull();
+    const guide = screen.getByText('Cách tạo kênh payOS');
+    expect(guide.closest('details')).not.toBeNull();
+    for (const step of [/Đăng ký tài khoản payOS/, /Client ID, API Key, Checksum Key/, /Kiểm tra kết nối/, /TripMate duyệt/]) expect(screen.getAllByText(step).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the operator screen on the operator routes and tour wording', async () => {
+    render(<PaymentSettingsScreen />);
+    await screen.findByLabelText('Client ID');
+    expect(getChannel).toHaveBeenCalledWith(expect.any(AbortSignal), 'operator');
+    expect(screen.getByText(/gửi tour xét duyệt/i)).toBeDefined();
+    expect(screen.queryByText('Cách tạo kênh payOS')).toBeNull();
+  });
+});

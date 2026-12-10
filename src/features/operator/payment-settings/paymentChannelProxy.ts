@@ -24,9 +24,10 @@ async function readJson(request: Request): Promise<unknown> {
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   return JSON.parse(new TextDecoder().decode(bytes));
 }
-export async function proxyPaymentChannel(request: Request, actor: 'operator' | 'admin', path: string[] = []): Promise<Response> {
+/** `provider` (TM-231) is the Service Provider's own channel: same shape as the operator's, other role and backend route. */
+export async function proxyPaymentChannel(request: Request, actor: 'operator' | 'provider' | 'admin', path: string[] = []): Promise<Response> {
   const writing = request.method !== 'GET';
-  const allowed = actor === 'operator'
+  const allowed = actor !== 'admin'
     ? (!path.length && ['GET', 'PUT'].includes(request.method)) || (path.length === 1 && path[0] === 'verify' && request.method === 'POST')
     : (!path.length && request.method === 'GET') || (path.length === 2 && /^[1-9]\d{0,18}$/.test(path[0]) && ['approve', 'disable'].includes(path[1]) && request.method === 'POST');
   if (!allowed) return fail(404, 'payment_channel.not_found');
@@ -38,7 +39,7 @@ export async function proxyPaymentChannel(request: Request, actor: 'operator' | 
       let input: unknown;
       try { input = await readJson(request); } catch (error) { return fail(error instanceof RangeError ? 413 : 400, 'payment_channel.validation_failed'); }
       if (!record(input)) return fail(400, 'payment_channel.validation_failed');
-      body = JSON.stringify(pick(input, actor === 'operator' ? credentialFields : ['operationId', 'expectedVersion', 'reason']));
+      body = JSON.stringify(pick(input, actor !== 'admin' ? credentialFields : ['operationId', 'expectedVersion', 'reason']));
     }
     const jar = await cookies(); let token: string | undefined;
     if (actor === 'admin') {
@@ -52,7 +53,7 @@ export async function proxyPaymentChannel(request: Request, actor: 'operator' | 
       const refreshed = await fetchBackend('/api/v1/auth/web/refresh', { method: 'POST', headers: { Cookie: `tripmate_refresh=${encodeURIComponent(refresh)}` }, signal: request.signal });
       if (!refreshed.ok) return fail(refreshed.status >= 500 ? 503 : 401);
       const session = await refreshed.json().catch(() => null);
-      if (session?.data?.role !== 'TourOperator') return fail(403, 'payment_channel.forbidden');
+      if (session?.data?.role !== (actor === 'provider' ? 'ServiceProvider' : 'TourOperator')) return fail(403, 'payment_channel.forbidden');
       token = session?.data?.accessToken;
       if (typeof token !== 'string' || !token) return fail(401, 'UNAUTHENTICATED');
     }
@@ -68,7 +69,7 @@ export async function proxyPaymentChannel(request: Request, actor: 'operator' | 
         if (value) query.set(key, value);
       }
     }
-    const base = actor === 'operator' ? '/api/v1/operator/payment-channel' : '/api/v1/admin/operator-payment-channels';
+    const base = actor === 'operator' ? '/api/v1/operator/payment-channel' : actor === 'provider' ? '/api/v1/provider/payment-channel' : '/api/v1/admin/operator-payment-channels';
     const suffix = path.length ? `/${path.join('/')}` : '';
     const response = await fetchBackend(`${base}${suffix}${query.size ? `?${query}` : ''}`, { method: request.method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body, signal: request.signal });
     const data: unknown = await response.json().catch(() => null);
