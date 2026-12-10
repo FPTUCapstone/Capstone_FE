@@ -6,7 +6,7 @@ import { ROUTES } from '@/lib/routes';
 import { StaffProviderService } from '../services/staffProviderService';
 import type { CommercialPoiItem, ProvisionedAccount, ServiceCategory } from '../types';
 import { WorkflowError } from '../services/workflowClient';
-import { hotelProviderEn } from '../resources/en';
+import { hotelProviderVi } from '../resources/vi';
 
 const INPUT =
   'mt-1.5 min-h-11 w-full rounded-xl border border-[#DCE5E2] bg-white px-3.5 py-2.5 text-sm text-[#1D2D2B] placeholder:text-[#61736F] transition focus:border-[#0D5754] focus:ring-2 focus:ring-[#0D5754]/20 focus:outline-hidden disabled:bg-slate-50 disabled:cursor-not-allowed';
@@ -63,11 +63,11 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
       phoneNumber,
       ...(provider ? { businessName } : {}),
     })) {
-      if (!value) next[name] = hotelProviderEn.messages.MSG01;
+      if (!value) next[name] = hotelProviderVi.messages.MSG01;
     }
 
     if (email && !/^\S+@\S+\.\S+$/.test(email)) {
-      next.email = hotelProviderEn.messages.MSG143;
+      next.email = hotelProviderVi.messages.MSG143;
     }
 
     if (phoneNumber) {
@@ -101,15 +101,15 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
       setAccount(result.account);
     } catch (error) {
       const failure = error instanceof WorkflowError ? error : new WorkflowError();
-      const codeKey = failure.code as keyof typeof hotelProviderEn.messages;
-      const englishMsg = typeof hotelProviderEn.messages[codeKey] === 'string'
-        ? (hotelProviderEn.messages[codeKey] as string)
+      const codeKey = failure.code as keyof typeof hotelProviderVi.messages;
+      const failureMsg = typeof hotelProviderVi.messages[codeKey] === 'string'
+        ? (hotelProviderVi.messages[codeKey] as string)
         : failure.message;
-      setMessage(englishMsg);
-      if (failure.code === 'MSG05') setErrors({ email: englishMsg });
-      if (failure.code === 'MSG_PHONE_DUP') setErrors({ phoneNumber: englishMsg });
+      setMessage(failureMsg);
+      if (failure.code === 'MSG05') setErrors({ email: failureMsg });
+      if (failure.code === 'MSG_PHONE_DUP') setErrors({ phoneNumber: failureMsg });
       if (failure.code === 'MSG34' || failure.code === 'MSG202') {
-        setErrors({ pois: englishMsg });
+        setErrors({ pois: failureMsg });
         setSelectedIds([]);
         setPoiRetry((value) => value + 1);
       }
@@ -384,7 +384,7 @@ export function AccountProvisioningForm({ kind }: { kind: 'staff' | 'provider' }
                     )}
                     {poiState === 'error' && (
                       <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                        <p>{hotelProviderEn.messages.MSG127}</p>
+                        <p>{hotelProviderVi.messages.MSG127}</p>
                         <button
                           type="button"
                           className="mt-2 text-xs font-bold underline"

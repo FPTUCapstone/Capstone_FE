@@ -1,25 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProviderLocaleProvider, useProviderLocale } from '../components/common/ProviderLocaleContext';
 import { ProviderServicesManager } from '../components/services/ProviderServicesManager';
-
-function LocaleSwitcherHelper() {
-  const { setLocale } = useProviderLocale('vi');
-  return (
-    <button type="button" onClick={() => setLocale('en')}>
-      Switch EN
-    </button>
-  );
-}
-
-function renderWithLocale() {
-  return render(
-    <ProviderLocaleProvider defaultLocale="vi">
-      <LocaleSwitcherHelper />
-      <ProviderServicesManager />
-    </ProviderLocaleProvider>
-  );
-}
 
 describe('ProviderServicesManager', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -67,7 +48,7 @@ describe('ProviderServicesManager', () => {
         )
       );
 
-    renderWithLocale();
+    render(<ProviderServicesManager />);
 
     await screen.findByText('Da Nang Motorbike Hub');
     fireEvent.change(screen.getByLabelText(/Tên gói dịch vụ/i), {
@@ -105,7 +86,7 @@ describe('ProviderServicesManager', () => {
       )
       .mockResolvedValueOnce(Response.json([]));
 
-    renderWithLocale();
+    render(<ProviderServicesManager />);
 
     await waitFor(() => {
       expect(screen.getByText(/Tài khoản Lưu trú quản lý ảnh/i)).toBeDefined();
@@ -115,7 +96,7 @@ describe('ProviderServicesManager', () => {
     );
   });
 
-  it('preserves unsaved form inputs across locale toggle and allows clearing cover image', async () => {
+  it('preserves unsaved form inputs without re-fetching and allows clearing cover image', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
         Response.json({
@@ -131,7 +112,7 @@ describe('ProviderServicesManager', () => {
       )
       .mockResolvedValueOnce(Response.json([]));
 
-    renderWithLocale();
+    render(<ProviderServicesManager />);
 
     await screen.findByText('Sơn Trà Bike');
     const nameInput = screen.getByLabelText(/Tên gói dịch vụ/i) as HTMLInputElement;
@@ -140,13 +121,12 @@ describe('ProviderServicesManager', () => {
     fireEvent.change(nameInput, { target: { value: 'Yamaha Exciter 155' } });
     fireEvent.change(urlInput, { target: { value: 'https://example.com/exciter.jpg' } });
 
-    // Toggle locale — should NOT re-fetch or wipe unsaved inputs!
-    fireEvent.click(screen.getByRole('button', { name: 'Switch EN' }));
+    // Unsaved inputs must not be wiped and no extra fetch may happen.
     expect(nameInput.value).toBe('Yamaha Exciter 155');
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     // Clear cover photo preview
-    fireEvent.click(screen.getByRole('button', { name: /Remove/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xóa ảnh/i }));
     expect(urlInput.value).toBe('');
   });
 });

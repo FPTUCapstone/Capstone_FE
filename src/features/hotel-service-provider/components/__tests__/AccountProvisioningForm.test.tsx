@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvisioningForm } from '../AccountProvisioningForm';
 import { StaffProviderService } from '../../services/staffProviderService';
 import { WorkflowError } from '../../services/workflowClient';
-import { hotelProviderEn } from '../../resources/en';
+import { hotelProviderVi } from '../../resources/vi';
 
 vi.mock('../../services/staffProviderService', () => ({
   StaffProviderService: {
@@ -48,7 +48,7 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      const errors = screen.getAllByText('Please fill in all required fields.');
+      const errors = screen.getAllByText(hotelProviderVi.messages.MSG01);
       expect(errors.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -65,7 +65,7 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' }));
 
     await waitFor(() => {
-      expect(screen.getByText(hotelProviderEn.messages.MSG143)).toBeDefined();
+      expect(screen.getByText(hotelProviderVi.messages.MSG143)).toBeDefined();
     });
 
     expect(StaffProviderService.createStaffAccount).not.toHaveBeenCalled();
@@ -125,7 +125,7 @@ describe('AccountProvisioningForm - Staff Mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản nhân viên' }));
 
     await waitFor(() => {
-      expect(screen.getAllByText(hotelProviderEn.messages.MSG05).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(hotelProviderVi.messages.MSG05).length).toBeGreaterThanOrEqual(1);
     });
   });
 });
