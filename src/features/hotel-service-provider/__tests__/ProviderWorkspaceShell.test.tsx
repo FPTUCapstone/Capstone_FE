@@ -34,7 +34,7 @@ vi.mock('@/lib/authApi', () => ({
   webLogout: vi.fn().mockResolvedValue(undefined),
 }));
 
-describe('ProviderWorkspaceShell & unified locale consistency', () => {
+describe('ProviderWorkspaceShell (Vietnamese only)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
@@ -47,7 +47,7 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
     });
   });
 
-  it('renders authenticated user identity, all 3 nav links, notification bell, and switches VI/EN cleanly', async () => {
+  it('renders authenticated user identity, all 3 nav links, and notification bell, with no language switcher', async () => {
     render(
       <ProviderWorkspaceShell userName="Nguyen Van Minh" userEmail="minh@hoianhotel.vn">
         <ServiceBookingRequestsView />
@@ -73,15 +73,23 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
     expect(screen.getAllByText('Chờ xác nhận').length).toBeGreaterThan(0);
     expect(screen.queryByText('Pending Confirmation')).toBeNull();
 
-    // Switching to EN switches navigation, page copy, and StatusBadge together
-    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    // The portal is Vietnamese only: there is no VI/EN switcher.
+    expect(screen.queryByRole('button', { name: 'EN' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'VI' })).toBeNull();
+  });
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Service Booking Requests' })).toBeDefined();
-      expect(screen.getByRole('link', { name: /Service Availability/i })).toBeDefined();
-      expect(screen.getAllByText('Pending Confirmation').length).toBeGreaterThan(0);
-      expect(screen.queryByText('Chờ xác nhận')).toBeNull();
-    });
+  it('ignores a legacy English locale stored in localStorage', async () => {
+    window.localStorage.setItem('tripmate_provider_locale', 'en');
+    render(
+      <ProviderWorkspaceShell>
+        <ServiceBookingRequestsView />
+      </ProviderWorkspaceShell>
+    );
+
+    await screen.findAllByText('SR-9');
+    expect(screen.getByRole('heading', { name: 'Yêu cầu đặt dịch vụ' })).toBeDefined();
+    expect(screen.queryByText('Pending Confirmation')).toBeNull();
+    expect(screen.queryByText('Service Booking Requests')).toBeNull();
   });
 
   it('shows the commission statements link only when the feature flag is enabled', async () => {
@@ -160,17 +168,6 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
     });
   });
 
-  it('shows the payment settings entry in English too', () => {
-    navMock.pathname = '/provider/payment-settings';
-    render(
-      <ProviderWorkspaceShell>
-        <div />
-      </ProviderWorkspaceShell>
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
-    expect(screen.getAllByRole('link', { name: /^Payments$/i })[0].getAttribute('href')).toBe('/provider/payment-settings');
-  });
-
   it('asks for confirmation before signing out (audit 2026-12-02 bug #3)', async () => {
     const { webLogout } = await import('@/lib/authApi');
     render(
@@ -210,24 +207,19 @@ describe('ProviderWorkspaceShell & unified locale consistency', () => {
 });
 
 describe('formatRemainingSla', () => {
-  it('formats hours, days, minutes, and expired deadlines in vi and en', () => {
+  it('formats hours, days, minutes, and expired deadlines ', () => {
     const base = Date.parse('2026-11-25T10:00:00Z');
-    expect(formatRemainingSla('2026-11-25T15:30:00Z', base, 'vi')).toEqual({
+    expect(formatRemainingSla('2026-11-25T15:30:00Z', base)).toEqual({
       text: 'Còn 5g 30p',
       isUrgent: true,
       isExpired: false,
     });
-    expect(formatRemainingSla('2026-11-25T15:30:00Z', base, 'en')).toEqual({
-      text: '5h 30m left',
-      isUrgent: true,
-      isExpired: false,
-    });
-    expect(formatRemainingSla('2026-11-27T13:00:00Z', base, 'vi')?.isUrgent).toBe(false);
-    expect(formatRemainingSla('2026-11-25T09:00:00Z', base, 'vi')).toEqual({
+    expect(formatRemainingSla('2026-11-27T13:00:00Z', base)?.isUrgent).toBe(false);
+    expect(formatRemainingSla('2026-11-25T09:00:00Z', base)).toEqual({
       text: 'Đã hết hạn phản hồi',
       isUrgent: true,
       isExpired: true,
     });
-    expect(formatRemainingSla(undefined, base, 'vi')).toBeNull();
+    expect(formatRemainingSla(undefined, base)).toBeNull();
   });
 });

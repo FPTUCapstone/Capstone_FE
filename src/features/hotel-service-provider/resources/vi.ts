@@ -46,6 +46,7 @@ export const hotelProviderVi = {
   messages: {
     MSG01: 'Vui lòng điền đầy đủ các thông tin bắt buộc.',
     MSG05: 'Địa chỉ email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.',
+    MSG_PHONE_DUP: 'Đã có tài khoản sử dụng số điện thoại này.',
     MSG34: 'Điểm dịch vụ này hiện không khả dụng.',
     MSG71: (available: number) => `Chỉ còn ${available} phòng khả dụng cho ngày đã chọn.`,
     MSG72: 'Yêu cầu đặt phòng đã được khách sạn xác nhận và đưa vào lịch trình du khách.',
