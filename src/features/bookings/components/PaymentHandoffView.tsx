@@ -83,20 +83,17 @@ export function PaymentHandoffView({ bookingId, isDemo = false }: PaymentHandoff
     ? (booking?.balanceDueAtUtc ?? booking?.paymentLinkExpiresAtUtc ?? '')
     : (booking?.bookingPaymentExpiresAtUtc ?? '');
 
-  // Countdown is derived from server deadline (initial hold or balance due date).
-  // Uses server time to avoid false expiry when the client clock is ahead.
+  // Countdown is derived from server deadline (initial hold or balance due date)
   useEffect(() => {
     if (!booking) return;
     const expiryMs = new Date(deadlineIso).getTime();
-    const serverNowMs = booking.serverNowUtc ? new Date(booking.serverNowUtc).getTime() : NaN;
-    const clockSkew = Number.isNaN(serverNowMs) ? 0 : Date.now() - serverNowMs;
     const tick = () => {
       if (Number.isNaN(expiryMs)) {
         setSecondsRemaining(60);
         setIsExpired(false);
         return;
       }
-      const remainingMs = expiryMs - (Date.now() - clockSkew);
+      const remainingMs = expiryMs - Date.now();
       setSecondsRemaining(Math.max(0, Math.floor(remainingMs / 1000)));
       if (remainingMs <= 0) setIsExpired(true);
     };
