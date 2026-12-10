@@ -3,14 +3,19 @@ import type {
   ApiProblem,
   PagedPois,
   PoiCategoryOption,
+  PoiCityOption,
   PoiDetail,
   PoiOpeningHour,
   PoiPhoto,
+  PoiRecommendation,
   PoiSummary,
   PoiTag,
 } from '../types/poi';
 import { PoiApiError } from '../types/poi';
 import { COST_KINDS, type CostKind } from '@/lib/priceLabel';
+import { AuthStorage } from '@/features/auth/session/authSession';
+import { getApiBase } from '@/lib/apiBase';
+import { requestJson as requestBackendJson } from '@/lib/jsonRequest';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -45,7 +50,11 @@ function parseSummary(value: unknown): PoiSummary {
   ) {
     throw new Error('Dữ liệu danh sách địa điểm không hợp lệ.');
   }
-  return value as unknown as PoiSummary;
+  return {
+    ...(value as unknown as PoiSummary),
+    city: typeof value.city === 'string' ? value.city : null,
+    todayOpeningHours: value.todayOpeningHours == null ? null : parseOpeningHour(value.todayOpeningHours),
+  };
 }
 
 export function parsePagedPois(value: unknown): PagedPois {
@@ -155,6 +164,7 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     tags: value.tags.map(parseTag),
     createdAtUtc: value.createdAtUtc,
     updatedAtUtc: value.updatedAtUtc,
+    ...(typeof value.isVerified === 'boolean' ? { isVerified: value.isVerified } : {}),
     estimatedVisitCost: typeof value.estimatedVisitCost === 'number' ? value.estimatedVisitCost : null,
     costKind: COST_KINDS.includes(value.costKind as CostKind) ? (value.costKind as CostKind) : null,
   };
@@ -259,4 +269,94 @@ export async function fetchPoiDetail(id: string, signal?: AbortSignal): Promise<
   }
 
   return parsePoiDetail(await requestJson(`/api/pois/${encodeURIComponent(id)}`, signal));
+}
+
+export function parsePoiCities(value: unknown): PoiCityOption[] {
+  if (!Array.isArray(value)) throw new Error('Dữ liệu thành phố không hợp lệ.');
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.city !== 'string' ||
+      typeof item.poiCount !== 'number' ||
+      typeof item.centerLatitude !== 'number' ||
+      typeof item.centerLongitude !== 'number'
+    ) {
+      throw new Error('Dữ liệu thành phố không hợp lệ.');
+    }
+    return {
+      city: item.city,
+      poiCount: item.poiCount,
+      centerLatitude: item.centerLatitude,
+      centerLongitude: item.centerLongitude,
+    };
+  });
+}
+
+/** Cities that have Active places (UC-12 "Selected area"); the request fails on backends that predate TM-248. */
+export async function fetchPoiCities(signal?: AbortSignal): Promise<PoiCityOption[]> {
+  return parsePoiCities(await requestJson('/api/pois/cities', signal));
+}
+
+export function parsePoiRecommendations(value: unknown): PoiRecommendation[] {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    throw new Error('Dữ liệu gợi ý địa điểm không hợp lệ.');
+  }
+  return value.items.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.poiId !== 'number' ||
+      typeof item.name !== 'string' ||
+      typeof item.categoryName !== 'string' ||
+      !isNullableString(item.thumbnailUrl) ||
+      typeof item.distanceKm !== 'number' ||
+      !isNullableNumber(item.estimatedVisitCost) ||
+      !isNullableNumber(item.averageRating) ||
+      !isNullableString(item.recommendationReason)
+    ) {
+      throw new Error('Dữ liệu gợi ý địa điểm không hợp lệ.');
+    }
+    return {
+      poiId: item.poiId,
+      name: item.name,
+      categoryName: item.categoryName,
+      thumbnailUrl: item.thumbnailUrl,
+      distanceKm: item.distanceKm,
+      estimatedVisitCost: item.estimatedVisitCost,
+      averageRating: item.averageRating,
+      recommendationReason: item.recommendationReason,
+      city: typeof item.city === 'string' ? item.city : null,
+      isOpenNow: item.isOpenNow === true,
+      todayOpeningHours: item.todayOpeningHours == null ? null : parseOpeningHour(item.todayOpeningHours),
+    };
+  });
+}
+
+export interface PoiRecommendationRequest {
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  limit: number;
+}
+
+/** AI picks from the traveler's interests (UC-10 ranking). Signed-in Travelers only: 401/403 otherwise. */
+export async function fetchPoiRecommendations(
+  request: PoiRecommendationRequest,
+  options: { accessToken?: string; signal?: AbortSignal } = {},
+): Promise<PoiRecommendation[]> {
+  const { status, body } = await requestBackendJson(`${getApiBase()}/poi-recommendations`, {
+    method: 'POST',
+    accessToken: options.accessToken ?? AuthStorage.getContext()?.accessToken,
+    signal: options.signal,
+    jsonBody: {
+      explorationLatitude: request.latitude,
+      explorationLongitude: request.longitude,
+      searchRadiusKm: request.radiusKm,
+      limit: request.limit,
+    },
+    networkError: () => new PoiApiError('Không thể kết nối máy chủ gợi ý.', 0),
+  });
+  if (status !== 200) {
+    throw new PoiApiError('Không thể tải gợi ý địa điểm lúc này.', status);
+  }
+  return parsePoiRecommendations(body);
 }

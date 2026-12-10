@@ -1,10 +1,12 @@
 import type { CostKind } from '@/lib/priceLabel';
 
-export type PoiSort = 'name' | 'distance' | 'rating';
+export type PoiSort = 'name' | 'distance' | 'rating' | 'popular';
 
 export interface PoiSearchState {
   search: string;
   categoryId: number | null;
+  /** Explore "Selected area" (UC-12); null means every city. */
+  city: string | null;
   openNow: boolean;
   sort: PoiSort;
   page: number;
@@ -38,6 +40,30 @@ export interface PoiSummary {
   thumbnailUrl: string | null;
   distanceKm: number | null;
   isOpenNow: boolean;
+  /** Absent on backends that predate TM-248. */
+  city?: string | null;
+  todayOpeningHours?: PoiOpeningHour | null;
+}
+
+export interface PoiCityOption {
+  city: string;
+  poiCount: number;
+  centerLatitude: number;
+  centerLongitude: number;
+}
+
+export interface PoiRecommendation {
+  poiId: number;
+  name: string;
+  categoryName: string;
+  thumbnailUrl: string | null;
+  distanceKm: number;
+  estimatedVisitCost: number | null;
+  averageRating: number | null;
+  recommendationReason: string | null;
+  city: string | null;
+  isOpenNow: boolean;
+  todayOpeningHours: PoiOpeningHour | null;
 }
 
 export interface PagedPois {
@@ -80,6 +106,8 @@ export interface PoiDetail extends Omit<PoiSummary, 'thumbnailUrl' | 'distanceKm
   tags: PoiTag[];
   createdAtUtc: string;
   updatedAtUtc: string;
+  /** false = hours and details are not yet verified by TripMate; absent on older backends. */
+  isVerified?: boolean;
 }
 
 export interface ApiProblem {

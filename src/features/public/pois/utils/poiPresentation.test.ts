@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPageItems, formatDuration, projectPoiCoordinates } from './poiPresentation';
+import {
+  buildPageItems,
+  formatDuration,
+  formatTodayHours,
+  isPlaceholderDescription,
+  projectPoiCoordinates,
+} from './poiPresentation';
 
 describe('POI presentation helpers', () => {
   it('centers a single map marker', () => {
@@ -28,5 +34,25 @@ describe('POI presentation helpers', () => {
   it('builds compact pagination around the current page', () => {
     expect(buildPageItems(6, 12)).toEqual([1, 'ellipsis', 4, 5, 6, 7, 8, 'ellipsis', 12]);
     expect(buildPageItems(1, 1)).toEqual([1]);
+  });
+
+  it('formats today opening hours from the backend time strings', () => {
+    expect(
+      formatTodayHours({ dayOfWeek: 2, openTime: '08:00:00', closeTime: '22:00:00', isClosed: false }),
+    ).toBe('Hôm nay 08:00–22:00');
+    expect(formatTodayHours({ dayOfWeek: 2, openTime: null, closeTime: null, isClosed: true })).toBe(
+      'Hôm nay đóng cửa',
+    );
+    expect(formatTodayHours(null)).toBeNull();
+    expect(formatTodayHours(undefined)).toBeNull();
+  });
+
+  it('flags empty and UAT sample descriptions as placeholders', () => {
+    expect(isPlaceholderDescription(null)).toBe(true);
+    expect(isPlaceholderDescription('   ')).toBe(true);
+    expect(
+      isPlaceholderDescription('Công viên Châu Á - Asia Park – điểm tham quan mẫu dùng cho UAT TripMate khu vực Đà Nẵng.'),
+    ).toBe(true);
+    expect(isPlaceholderDescription('Công viên giải trí lớn nhất Đà Nẵng.')).toBe(false);
   });
 });

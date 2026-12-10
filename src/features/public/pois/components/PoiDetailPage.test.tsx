@@ -92,6 +92,49 @@ describe('PoiDetailPage', () => {
     expect(screen.getByText(/^Thứ hai/).parentElement?.textContent).toContain('07:00–17:30');
   });
 
+  it('replaces the UAT sample description with an updating notice', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      description: 'Công viên Châu Á - Asia Park – điểm tham quan mẫu dùng cho UAT TripMate khu vực Đà Nẵng.',
+    });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('Mô tả địa điểm đang được cập nhật.')).toBeTruthy();
+    expect(screen.queryByText(/UAT TripMate/)).toBeNull();
+  });
+
+  it('shows the updating notice when the place has no description', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, description: null });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('Mô tả địa điểm đang được cập nhật.')).toBeTruthy();
+  });
+
+  it('keeps a real description', async () => {
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('Quần thể danh thắng nổi tiếng.')).toBeTruthy();
+    expect(screen.queryByText('Mô tả địa điểm đang được cập nhật.')).toBeNull();
+  });
+
+  it('warns that the opening hours are not verified only when the backend says so', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, isVerified: false });
+    const view = render(<PoiDetailPage id="42" />);
+    expect(await screen.findByText('Giờ mở cửa chưa được xác minh')).toBeTruthy();
+    view.unmount();
+
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, isVerified: true });
+    const verified = render(<PoiDetailPage id="42" />);
+    await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
+    expect(screen.queryByText('Giờ mở cửa chưa được xác minh')).toBeNull();
+    verified.unmount();
+
+    vi.mocked(fetchPoiDetail).mockResolvedValue(mockDetail);
+    render(<PoiDetailPage id="42" />);
+    await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
+    expect(screen.queryByText('Giờ mở cửa chưa được xác minh')).toBeNull();
+  });
+
   it('shows the Vietnamese label for an English catalogue category and says "danh mục"', async () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, categoryName: 'Theme park' });
     render(<PoiDetailPage id="42" />);

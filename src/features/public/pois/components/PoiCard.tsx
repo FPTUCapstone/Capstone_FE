@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import type { PoiSummary } from '../types/poi';
 import { getPoiCategoryLabel, getPoiCategoryVisual } from '../utils/poiCategoryVisuals';
-import { formatDuration, formatReviewCount } from '../utils/poiPresentation';
+import { formatDuration, formatReviewCount, formatTodayHours } from '../utils/poiPresentation';
 import { PoiCategoryIcon } from './PoiCategoryIcon';
 import { PoiImage } from './PoiImage';
 
@@ -10,11 +10,20 @@ export interface PoiCardProps {
   poi: PoiSummary;
   isSelected?: boolean;
   onSelect?: (poi: PoiSummary) => void;
+  /** Position in the ranked list (1 = best); omitted when the list is not ranked, e.g. sorted by name. */
+  rank?: number;
+  /** Explain the rank from the place's own rating and review count (popular sort only). */
+  showRankReason?: boolean;
 }
 
-export function PoiCard({ poi, isSelected = false, onSelect }: PoiCardProps) {
+export function PoiCard({ poi, isSelected = false, onSelect, rank, showRankReason = false }: PoiCardProps) {
   const categoryVisual = getPoiCategoryVisual(poi.categoryName);
   const categoryLabel = getPoiCategoryLabel(poi.categoryName);
+  const todayHours = formatTodayHours(poi.todayOpeningHours);
+  const rankReason =
+    showRankReason && poi.averageRating !== null && poi.reviewCount > 0
+      ? `Nổi bật${poi.city ? ` tại ${poi.city}` : ''}: ★ ${poi.averageRating.toFixed(1)} từ ${formatReviewCount(poi.reviewCount)} đánh giá`
+      : null;
 
   function handleCardClick() {
     onSelect?.(poi);
@@ -41,13 +50,22 @@ export function PoiCard({ poi, isSelected = false, onSelect }: PoiCardProps) {
         />
         <div className="absolute left-2.5 top-2.5 z-10">
           <span
-            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white shadow-xs backdrop-blur-xs ${
-              poi.isOpenNow ? 'bg-[#103B39]/90' : 'bg-[#3D4E4B]/85'
+            className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-extrabold text-white shadow-xs backdrop-blur-xs ${
+              poi.isOpenNow ? 'bg-[#0F6B4F]/95' : 'bg-[#7A3E34]/95'
             }`}
           >
             {poi.isOpenNow ? '● Đang mở cửa' : '○ Đã đóng'}
           </span>
         </div>
+        {rank !== undefined ? (
+          <span
+            data-testid={`poi-rank-${rank}`}
+            aria-label={`Hạng ${rank}`}
+            className="absolute right-2.5 top-2.5 z-10 inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[#103B39] px-1.5 text-xs font-black text-white shadow-xs"
+          >
+            {rank}
+          </span>
+        ) : null}
       </div>
 
       {/* Information Body */}
@@ -83,8 +101,14 @@ export function PoiCard({ poi, isSelected = false, onSelect }: PoiCardProps) {
           <p className="mt-1 line-clamp-1 text-xs text-[#5B6E69]">
             {poi.address ?? 'Địa chỉ đang được cập nhật'}
           </p>
+          {rankReason ? (
+            <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-[#103B39]">{rankReason}</p>
+          ) : null}
 
           <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-[#4A5D58]">
+            {todayHours ? (
+              <span className="rounded-md border border-[#E5EAE6] bg-[#F7F5EF] px-2 py-0.5">{todayHours}</span>
+            ) : null}
             <span className="rounded-md border border-[#E5EAE6] bg-[#F7F5EF] px-2 py-0.5">
               ◷ {formatDuration(poi.averageVisitDurationMinutes)}
             </span>

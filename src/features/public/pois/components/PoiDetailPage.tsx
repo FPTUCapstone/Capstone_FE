@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 
 import { fetchPoiDetail } from '../services/poiApi';
 import { PoiApiError, type PoiDetail } from '../types/poi';
-import { formatDuration, formatReviewCount } from '../utils/poiPresentation';
+import { formatDuration, formatReviewCount, isPlaceholderDescription } from '../utils/poiPresentation';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { PoiImage } from './PoiImage';
 import { PoiDetailMapboxView } from './PoiDetailMapboxView';
@@ -196,7 +196,11 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
         <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <article className="min-w-0">
             <h2 className="text-2xl font-black tracking-tight">Giới thiệu địa điểm</h2>
-            {detail.description && <p className="mt-4 whitespace-pre-line text-base leading-8 text-[#4d5c63]">{detail.description}</p>}
+            {isPlaceholderDescription(detail.description) ? (
+              <p className="mt-4 text-base leading-8 text-[#68767c]">Mô tả địa điểm đang được cập nhật.</p>
+            ) : (
+              <p className="mt-4 whitespace-pre-line text-base leading-8 text-[#4d5c63]">{detail.description}</p>
+            )}
             {detail.tags.length > 0 ? (
               <section className="mt-8" aria-labelledby="poi-tags-heading">
                 <h3 id="poi-tags-heading" className="text-xs font-black uppercase tracking-[.14em] text-[#526068]">Thẻ danh mục và đặc trưng</h3>
@@ -240,6 +244,9 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
           <aside className="space-y-5">
             <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="opening-hours-heading">
               <h2 id="opening-hours-heading" className="text-xl font-black">Lịch mở cửa tuần</h2>
+              {detail.isVerified === false ? (
+                <p className="mt-2 text-xs font-semibold text-[#7A3E34]">Giờ mở cửa chưa được xác minh</p>
+              ) : null}
               <div className="mt-4 space-y-1">
                 {DAYS.map((day, dayOfWeek) => {
                   const item = hours.get(dayOfWeek);

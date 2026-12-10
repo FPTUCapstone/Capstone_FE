@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPoiQuery, parsePoiSearchState, sanitizeProxyQuery } from './poiQuery';
+import { buildPoiQuery, parsePoiSearchState, sanitizeProxyQuery, toPublicUrlParams } from './poiQuery';
 
 describe('POI query helpers', () => {
   it('keeps only supported upstream query parameters', () => {
@@ -30,10 +30,35 @@ describe('POI query helpers', () => {
     expect(state).toEqual({
       search: 'Hội An',
       categoryId: null,
+      city: null,
       openNow: false,
-      sort: 'rating',
+      sort: 'popular',
       page: 1,
     });
+  });
+
+  it('reads the city filter and the popular sort, and trims the city', () => {
+    const state = parsePoiSearchState(new URLSearchParams({ city: '  Đà Nẵng ', sort: 'popular' }));
+
+    expect(state.city).toBe('Đà Nẵng');
+    expect(state.sort).toBe('popular');
+  });
+
+  it('forwards the city to the backend and keeps it in the public URL', () => {
+    const state = {
+      search: '',
+      categoryId: null,
+      city: 'Hội An',
+      openNow: false,
+      sort: 'popular' as const,
+      page: 2,
+    };
+
+    expect(buildPoiQuery(state).get('city')).toBe('Hội An');
+    expect(toPublicUrlParams(state).toString()).toBe('city=H%E1%BB%99i+An&page=2');
+    expect(sanitizeProxyQuery(new URLSearchParams({ city: 'Huế', token: 'x' })).toString()).toBe(
+      'city=Hu%E1%BA%BF',
+    );
   });
 
   it('does not send distance sorting without a complete origin', () => {
@@ -41,6 +66,7 @@ describe('POI query helpers', () => {
       {
         search: '',
         categoryId: null,
+        city: null,
         openNow: false,
         sort: 'distance',
         page: 1,
@@ -48,7 +74,7 @@ describe('POI query helpers', () => {
       { latitude: 16.0544 },
     );
 
-    expect(query.get('sort')).toBe('rating');
+    expect(query.get('sort')).toBe('popular');
     expect(query.has('originLatitude')).toBe(false);
     expect(query.has('originLongitude')).toBe(false);
   });
@@ -58,6 +84,7 @@ describe('POI query helpers', () => {
       {
         search: 'Biển',
         categoryId: 2,
+        city: null,
         openNow: true,
         sort: 'distance',
         page: 3,

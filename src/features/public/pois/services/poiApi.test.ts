@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  fetchPoiCities,
   fetchPoiDetail,
   fetchPois,
+  parsePoiCities,
+  parsePoiRecommendations,
   parsePagedPois,
   parsePoiCategories,
   parsePoiDetail,
@@ -194,5 +197,132 @@ describe('POI API error propagation and explicit demo isolation', () => {
 
     await expect(fetchPois(new URLSearchParams())).rejects.toThrow();
     await expect(fetchPoiDetail('1')).rejects.toThrow();
+  });
+});
+
+describe('TM-248 POI city and recommendation parsing', () => {
+  const summary = {
+    id: 42,
+    name: 'Mỹ Khê',
+    categoryId: 3,
+    categoryName: 'Bãi biển',
+    latitude: 16.061,
+    longitude: 108.246,
+    address: null,
+    indoorOutdoor: 'Outdoor',
+    averageVisitDurationMinutes: 90,
+    hasShelter: false,
+    averageRating: 4.5,
+    reviewCount: 12,
+    thumbnailUrl: null,
+    distanceKm: null,
+    isOpenNow: true,
+  };
+
+  it('keeps city and today opening hours when the backend sends them and tolerates older backends', () => {
+    const page = parsePagedPois({
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+      totalPages: 1,
+      items: [
+        {
+          ...summary,
+          city: 'Đà Nẵng',
+          todayOpeningHours: { dayOfWeek: 2, openTime: '08:00:00', closeTime: '22:00:00', isClosed: false },
+        },
+        { ...summary, id: 43 },
+      ],
+    });
+
+    expect(page.items[0].city).toBe('Đà Nẵng');
+    expect(page.items[0].todayOpeningHours?.closeTime).toBe('22:00:00');
+    expect(page.items[1].city).toBeNull();
+    expect(page.items[1].todayOpeningHours).toBeNull();
+  });
+
+  it('parses the city options and rejects malformed ones', () => {
+    expect(
+      parsePoiCities([{ city: 'Huế', poiCount: 7, centerLatitude: 16.46, centerLongitude: 107.59 }]),
+    ).toEqual([{ city: 'Huế', poiCount: 7, centerLatitude: 16.46, centerLongitude: 107.59 }]);
+    expect(() => parsePoiCities([{ city: 'Huế' }])).toThrow('Dữ liệu thành phố không hợp lệ.');
+    expect(() => parsePoiCities({})).toThrow('Dữ liệu thành phố không hợp lệ.');
+  });
+
+  it('parses AI recommendations with their reason and opening state', () => {
+    const result = parsePoiRecommendations({
+      items: [
+        {
+          poiId: 5,
+          name: 'Bà Nà Hills',
+          categoryName: 'Entertainment',
+          thumbnailUrl: null,
+          distanceKm: 4.2,
+          estimatedVisitCost: 900000,
+          averageRating: 4.6,
+          recommendationReason: 'Phù hợp với sở thích Giải trí của bạn',
+          city: 'Đà Nẵng',
+          isOpenNow: true,
+          todayOpeningHours: { dayOfWeek: 2, openTime: '08:00:00', closeTime: '17:00:00', isClosed: false },
+        },
+      ],
+      totalAvailable: 1,
+    });
+
+    expect(result[0]).toMatchObject({
+      poiId: 5,
+      recommendationReason: 'Phù hợp với sở thích Giải trí của bạn',
+      isOpenNow: true,
+    });
+    expect(() => parsePoiRecommendations({ items: [{ poiId: 'x' }] })).toThrow(
+      'Dữ liệu gợi ý địa điểm không hợp lệ.',
+    );
+  });
+
+  it('keeps the verification flag only when the backend sends it', () => {
+    const base = {
+      id: 1,
+      name: 'Asia Park',
+      description: null,
+      status: 'Active',
+      categoryId: 1,
+      categoryName: 'Entertainment',
+      latitude: 16.04,
+      longitude: 108.22,
+      address: null,
+      indoorOutdoor: 'Mixed',
+      averageVisitDurationMinutes: 180,
+      hasShelter: true,
+      scenicScore: null,
+      photoRating: null,
+      averageRating: null,
+      reviewCount: 0,
+      isOpenNow: false,
+      openingHours: [],
+      photos: [],
+      tags: [],
+      createdAtUtc: '2026-12-01T00:00:00Z',
+      updatedAtUtc: '2026-12-01T00:00:00Z',
+    };
+
+    expect(parsePoiDetail({ ...base, isVerified: false }).isVerified).toBe(false);
+    expect(parsePoiDetail({ ...base, isVerified: true }).isVerified).toBe(true);
+    expect(parsePoiDetail(base).isVerified).toBeUndefined();
+  });
+
+  it('requests the city list through the same-origin proxy', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify([{ city: 'Huế', poiCount: 3, centerLatitude: 16.4, centerLongitude: 107.6 }]),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const cities = await fetchPoiCities();
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/pois/cities');
+    expect(cities[0].city).toBe('Huế');
+    vi.unstubAllGlobals();
   });
 });
