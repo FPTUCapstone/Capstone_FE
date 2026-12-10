@@ -282,6 +282,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                 <>
                   {items.map((item) => {
                     const isVehicle = item.serviceCategory === 'Vehicle';
+                    const isHotel = item.serviceCategory === 'Hotel';
                     return (
                       <article key={item.id} className={`${SURFACE_CARD} p-5`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -292,7 +293,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                               </span>
                               {item.serviceCategory ? (
                                 <span className="rounded-full bg-[#F2EFE6] px-2.5 py-0.5 text-[11px] font-bold text-[#3B4E4A]">
-                                  {isVehicle ? 'Thuê xe' : 'Nhà hàng'}
+                                  {isVehicle ? 'Thuê xe' : isHotel ? 'Lưu trú' : 'Nhà hàng'}
                                 </span>
                               ) : null}
                               {item.providerName ? (
@@ -320,7 +321,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                           </div>
                           <div>
                             <dt className="font-semibold text-[#1C2928]">
-                              {isVehicle ? 'Số lượng xe' : 'Số khách / suất'}
+                              {isVehicle ? 'Số lượng xe' : isHotel ? 'Số phòng' : 'Số khách / suất'}
                             </dt>
                             <dd>{item.quantity}</dd>
                           </div>
