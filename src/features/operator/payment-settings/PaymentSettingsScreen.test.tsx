@@ -63,3 +63,12 @@ describe('provider payOS onboarding (TM-231 W4)', () => {
     expect(screen.queryByText('Cách tạo kênh payOS')).toBeNull();
   });
 });
+
+describe('provider payOS copy after the deposit policy was retired (TM-231 acceptance)', () => {
+  it('offers only full prepayment, never a deposit, in the provider introduction', async () => {
+    render(<PaymentSettingsScreen actor="provider" />);
+    await screen.findByLabelText('Client ID');
+    expect(screen.getAllByText(/thanh toán trước/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/đặt cọc/i)).toBeNull();
+  });
+});

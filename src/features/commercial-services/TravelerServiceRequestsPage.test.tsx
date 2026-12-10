@@ -63,3 +63,17 @@ describe('Traveler Web: prepaid service bookings, read-only (TM-231 D-1)', () =>
     expect(screen.queryByText(/Cần thanh toán|Đối tác đang hoàn|Đã hoàn/)).toBeNull();
   });
 });
+
+describe('Traveler Web: hotel bookings created from an accepted offer (TM-231 acceptance)', () => {
+  it('labels a hotel booking as lodging, not as a restaurant', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({
+      serviceCategory: 'Hotel', serviceName: 'Phòng Deluxe', providerName: 'Khách sạn Sông Hàn', endsAt: '2026-12-22T05:00:00Z',
+    })]);
+    render(<TravelerServiceRequestsPage />);
+    expect(await screen.findByText('Phòng Deluxe')).toBeDefined();
+    expect(screen.getByText('Lưu trú', { selector: 'span' })).toBeDefined();
+    expect(screen.queryByText('Nhà hàng', { selector: 'span' })).toBeNull();
+    expect(screen.getByText('Số phòng')).toBeDefined();
+    expect(screen.queryByText('Số khách / suất')).toBeNull();
+  });
+});
