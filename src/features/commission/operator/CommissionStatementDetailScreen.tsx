@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { errorText } from '@/lib/vietnameseText';
 import { CommissionCalculationBreakdown } from './CommissionCalculationBreakdown';
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { LegalModal } from '@/components/ui/LegalModal';
@@ -14,6 +15,8 @@ export function CommissionStatementDetailScreen({ statementId }: { statementId: 
   const [statement, setStatement] = useState<CommissionStatement | null>(null);
   const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''); const [confirmMock, setConfirmMock] = useState(false);
+  const searchParams = useSearchParams();
+  const payosCancelled = searchParams.get('status') === 'CANCELLED' || searchParams.get('cancel') === 'true';
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
@@ -38,9 +41,31 @@ export function CommissionStatementDetailScreen({ statementId }: { statementId: 
       const response = await fetch(`/api/v1/operator/commission-statements/${encodeURIComponent(statementId)}/${mock ? 'mock-complete' : 'payment-link'}`, {
         method: 'POST', ...(mock ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paymentId: statement.payment!.paymentId }) } : {}),
       });
-      await readCommissionResponse(response);
+      const data = await readCommissionResponse(response);
+      if (!mock) {
+        const rec = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null;
+        const url = rec?.checkoutUrl;
+        if (safePayOsCheckout(url)) { window.location.href = url; return; }
+      }
       setConfirmMock(false); await load();
     } catch (e) { setError(errorText(e, 'Chưa thể tạo thanh toán.')); }
+    finally { setBusy(false); }
+  }
+
+  async function payForce() {
+    if (!statement || busy) return;
+    setBusy(true); setError('');
+    try {
+      const response = await fetch(
+        `/api/v1/operator/commission-statements/${encodeURIComponent(statementId)}/payment-link?force=true`,
+        { method: 'POST' },
+      );
+      const data = await readCommissionResponse(response);
+      const rec = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null;
+      const url = rec?.checkoutUrl;
+      if (safePayOsCheckout(url)) { window.location.href = url; return; }
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Chưa thể tạo thanh toán.'); }
     finally { setBusy(false); }
   }
 
@@ -58,7 +83,7 @@ export function CommissionStatementDetailScreen({ statementId }: { statementId: 
       <section className="rounded-2xl border border-brand-border bg-white p-5"><h2 className="font-bold">Cách tính hoa hồng</h2><dl className="mt-3 divide-y divide-brand-border text-sm"><Row label="Doanh thu đủ điều kiện sau hoàn tiền" value={commissionMoney(s.eligibleBaseVnd)} /><Row label="Tỷ lệ đã chốt" value={`${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(s.commissionRateSnapshot * 100)}%`} /><Row label="Hoa hồng kỳ này" value={commissionMoney(s.commissionAmountVnd)} /><Row label="Ngày phát hành" value={commissionDate(s.issuedAtUtc)} /><Row label="Hạn thanh toán" value={noPaymentRequired ? '—' : commissionDate(s.dueAtUtc)} /></dl><p className="mt-4 text-xs text-brand-textSecondary">Số tiền do hệ thống chốt theo bảng đối soát tháng. Bạn không cần nhập số tiền chuyển khoản.</p></section>
       {s.calculation ? <CommissionCalculationBreakdown calculation={s.calculation} /> : null}
       {s.commissionAmountVnd > 0 && s.allowedActions.includes('Pay') ? <section className="space-y-4 rounded-2xl border border-brand-border bg-white p-5"><h2 className="font-bold">Thanh toán cho TripMate</h2>
-        {mockReady ? <><FeedbackAlert tone="warning">Đang dùng Mock để kiểm thử. Thao tác này không chuyển tiền thật.</FeedbackAlert><ActionButton disabled={busy} onClick={() => setConfirmMock(true)}>Thanh toán thử (Mock)</ActionButton></> : checkout ? <><p className="text-sm text-brand-textSecondary">Mở QR/link payOS để thanh toán đúng số tiền. Hệ thống chỉ ghi nhận sau khi nhận xác nhận từ cổng thanh toán.</p><a href={checkout} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl bg-brand-teal px-4 font-semibold text-white">Mở thanh toán payOS</a><p className="text-xs text-brand-textSecondary">Hiệu lực liên kết: {commissionDateTime(s.payment?.expiresAtUtc)}. Sau khi chuyển tiền, bấm Cập nhật trạng thái.</p></> : <><p className="text-sm text-brand-textSecondary">Tạo hoặc sử dụng lại liên kết thanh toán của bảng đối soát này.</p><ActionButton loading={busy} disabled={loading} onClick={() => void pay()}>Thanh toán hoa hồng</ActionButton></>}
+        {mockReady ? <><FeedbackAlert tone="warning">Đang dùng Mock để kiểm thử. Thao tác này không chuyển tiền thật.</FeedbackAlert><ActionButton disabled={busy} onClick={() => setConfirmMock(true)}>Thanh toán thử (Mock)</ActionButton></> : payosCancelled ? <><FeedbackAlert tone="warning">Thanh toán đã bị hủy. Bấm bên dưới để tạo lại liên kết mới.</FeedbackAlert><ActionButton loading={busy} onClick={() => void payForce()}>Thử lại thanh toán</ActionButton></> : checkout ? <><p className="text-sm text-brand-textSecondary">Mở QR/link payOS để thanh toán đúng số tiền. Hệ thống chỉ ghi nhận sau khi nhận xác nhận từ cổng thanh toán.</p><ActionButton loading={busy} onClick={() => void payForce()}>Thanh toán qua payOS</ActionButton><p className="text-xs text-brand-textSecondary">Hiệu lực liên kết: {commissionDateTime(s.payment?.expiresAtUtc)}.</p></> : <><p className="text-sm text-brand-textSecondary">Tạo hoặc sử dụng lại liên kết thanh toán của bảng đối soát này.</p><ActionButton loading={busy} disabled={loading} onClick={() => void pay()}>Thanh toán hoa hồng</ActionButton></>}
       </section> : null}
     </> : null}
     {confirmMock && mockReady ? <LegalModal title="Xác nhận thanh toán thử" onClose={() => { if (!busy) setConfirmMock(false); }} showDismissAction={false}><p className="text-sm">Ghi nhận thanh toán thử {commissionMoney(s!.commissionAmountVnd)} cho bảng đối soát này? Không có tiền thật được chuyển.</p><div className="mt-5 flex justify-end gap-3"><ActionButton variant="outline" disabled={busy} onClick={() => setConfirmMock(false)}>Hủy</ActionButton><ActionButton loading={busy} onClick={() => void pay(true)}>Xác nhận thanh toán thử</ActionButton></div></LegalModal> : null}
