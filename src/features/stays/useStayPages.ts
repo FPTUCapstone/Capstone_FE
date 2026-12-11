@@ -21,6 +21,7 @@ export function useStayPages<T extends StayPageItem>(path?: string, isDetail = f
   const [loadingMore, setLoadingMore] = useState(false);
   const request = useRef<AbortController | null>(null);
   const paging = useRef(false);
+  const [revision, setRevision] = useState(0);
   const page = result?.path === path ? result : undefined;
 
   useEffect(() => {
@@ -42,7 +43,7 @@ export function useStayPages<T extends StayPageItem>(path?: string, isDetail = f
         }
       });
     return () => controller.abort();
-  }, [path, isDetail]);
+  }, [path, isDetail, revision]);
 
   async function loadMore() {
     const controller = request.current;
@@ -90,5 +91,7 @@ export function useStayPages<T extends StayPageItem>(path?: string, isDetail = f
       : current);
   }
 
-  return { ...page, hasMore: page?.cursor !== undefined, loadingMore: !!page && loadingMore, loadMore, remove, replace };
+  return { ...page, hasMore: page?.cursor !== undefined, loadingMore: !!page && loadingMore, loadMore, remove, replace,
+    /** Loads the first page again; the current items stay on screen meanwhile. */
+    reload: () => setRevision((value) => value + 1) };
 }

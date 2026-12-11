@@ -179,6 +179,17 @@ export function withdrawStayOffer(offerId: number): Promise<ServiceOffer> {
   return stayRequest<ServiceOffer>(`/api/provider/stays/offers/${offerId}/withdraw`, { method: 'POST' });
 }
 
+export interface StayOfferReceipt {
+  id: number;
+  requestCode: string;
+  status: string;
+}
+
+/** TM-231 SB-13: accepting turns the offer into a booking; repeating returns the same booking. */
+export function acceptStayOffer(offerId: number): Promise<StayOfferReceipt> {
+  return stayRequest<StayOfferReceipt>(`/traveler/service-offers/${offerId}/accept`, { method: 'POST' });
+}
+
 const OFFER_ERRORS: Record<string, string> = {
   'ServiceOffer.ServiceMismatch': 'Dịch vụ phải là phòng đang mở bán của đúng cơ sở trong yêu cầu.',
   'ServiceBooking.ChannelNotReady': 'Kênh thanh toán chưa sẵn sàng. Hãy kết nối kênh payOS và chờ được duyệt trước khi gửi báo giá thanh toán trực tuyến.',
@@ -190,6 +201,19 @@ const OFFER_ERRORS: Record<string, string> = {
   'Stay.NotFound': 'Không tìm thấy liên hệ hoặc báo giá.',
   'Stay.Forbidden': 'Tài khoản không có quyền thực hiện thao tác này.',
 };
+
+const TRAVELER_OFFER_ERRORS: Record<string, string> = {
+  ...OFFER_ERRORS,
+  'ServiceBooking.ChannelNotReady': 'Cơ sở chưa sẵn sàng nhận thanh toán trực tuyến. Vui lòng liên hệ cơ sở.',
+  'ServiceOffer.NotOpen': 'Cơ sở đã rút hoặc thay báo giá này. Danh sách đã được làm mới.',
+  'Stay.Conflict': 'Báo giá vừa thay đổi. Danh sách đã được làm mới.',
+  MSG75: 'Phòng này không còn mở để đặt. Vui lòng liên hệ cơ sở.',
+};
+
+export function travelerOfferErrorText(error: unknown): string {
+  if (error instanceof StayRequestError) return (error.code && TRAVELER_OFFER_ERRORS[error.code]) || error.message;
+  return 'Không thể chấp nhận báo giá. Vui lòng thử lại.';
+}
 
 export function offerErrorText(error: unknown): string {
   if (error instanceof StayRequestError) return (error.code && OFFER_ERRORS[error.code]) || error.message;
