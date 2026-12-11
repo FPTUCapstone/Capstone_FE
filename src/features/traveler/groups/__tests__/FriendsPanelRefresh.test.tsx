@@ -19,7 +19,7 @@ it('refreshes the current user search along with friendship state', async () => 
   await screen.findByText('Chưa có bạn bè. Tìm người để kết nối cùng chuyến đi.');
   fireEvent.click(screen.getByRole('button', { name: 'Tìm người' }));
   vi.useFakeTimers();
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Friend' } });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '0987654321' } });
   await act(async () => { await vi.advanceTimersByTimeAsync(300); });
   expect(api.search).toHaveBeenCalledTimes(1);
   api.search.mockResolvedValueOnce([{ userId: 2, displayName: 'Friend', avatarUrl: null }]);

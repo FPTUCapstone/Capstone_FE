@@ -40,7 +40,7 @@ function FriendsPanelContent({ userId, onClose, onOpen }: FriendsPanelProps) {
   }, [revision, userId]);
   useEffect(() => {
     const abort = new AbortController();
-    const shouldSearch = tab === 'find' && query.trim().length >= 2;
+    const shouldSearch = tab === 'find' && /^[0-9]{10,11}$/.test(query.trim());
     const timer = setTimeout(async () => {
       if (!shouldSearch) return;
       try { const result = await searchChatUsers(query, abort.signal); if (!abort.signal.aborted) setUsers(result); }
@@ -51,7 +51,7 @@ function FriendsPanelContent({ userId, onClose, onOpen }: FriendsPanelProps) {
   }, [query, revision, tab, userId]);
   const refresh = () => {
     setLoading(true); setActionError(''); setListError(''); setSearchError(''); setUsers([]);
-    setSearching(tab === 'find' && query.trim().length >= 2);
+    setSearching(tab === 'find' && /^[0-9]{10,11}$/.test(query.trim()));
     setRevision(v => v + 1);
   };
   const act = async (id: number, action: FriendshipAction | 'message') => {
@@ -68,8 +68,8 @@ function FriendsPanelContent({ userId, onClose, onOpen }: FriendsPanelProps) {
   const listed = tab === 'find' ? users : rows.filter(row => tab === 'friends' ? row.status === 'Accepted' : row.status === 'Pending');
   return <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="friends-title" className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 text-sm sm:p-4"><div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col rounded-2xl bg-white shadow-xl">
     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-brand-border p-4"><h2 id="friends-title" className="min-w-0 text-base font-bold">Bạn bè và lời mời</h2><div className="flex shrink-0 gap-1"><button className={button} disabled={loading || busy !== null} onClick={refresh} aria-label="Tải lại bạn bè"><span className="material-symbols-outlined text-lg" aria-hidden="true">refresh</span></button><button className={button} onClick={onClose} aria-label="Đóng bạn bè"><span className="material-symbols-outlined text-lg" aria-hidden="true">close</span></button></div></header>
-    <div className="grid shrink-0 grid-cols-3 gap-2 px-4 py-3">{([['friends', 'Bạn bè'], ['requests', 'Lời mời'], ['find', 'Tìm người']] as const).map(([value, label]) => <button className={`${button} ${tab === value ? 'bg-brand-lightTeal' : ''}`} aria-pressed={tab === value} key={value} onClick={() => { setTab(value); setActionError(''); setUsers([]); setSearchError(''); setSearching(value === 'find' && query.trim().length >= 2); }}>{label}</button>)}</div>
-    {tab === 'find' && <label className="px-4">Tên người dùng<input autoFocus maxLength={100} className="mt-2 w-full rounded-xl border border-brand-border p-3" placeholder="Nhập ít nhất 2 ký tự tên" value={query} onChange={e => { setQuery(e.target.value); setUsers([]); setSearching(e.target.value.trim().length >= 2); setActionError(''); setSearchError(''); }} /><span className="mt-2 block text-xs text-brand-textSecondary">Chỉ tìm tài khoản đang hoạt động. Email và số điện thoại được giữ riêng tư.</span></label>}
+    <div className="grid shrink-0 grid-cols-3 gap-2 px-4 py-3">{([['friends', 'Bạn bè'], ['requests', 'Lời mời'], ['find', 'Tìm người']] as const).map(([value, label]) => <button className={`${button} ${tab === value ? 'bg-brand-lightTeal' : ''}`} aria-pressed={tab === value} key={value} onClick={() => { setTab(value); setActionError(''); setUsers([]); setSearchError(''); setSearching(value === 'find' && /^[0-9]{10,11}$/.test(query.trim())); }}>{label}</button>)}</div>
+    {tab === 'find' && <label className="px-4">Số điện thoại<input inputMode="numeric" autoFocus maxLength={100} className="mt-2 w-full rounded-xl border border-brand-border p-3" placeholder="Nhập số điện thoại (10–11 chữ số)" value={query} onChange={e => { setQuery(e.target.value); setUsers([]); setSearching(/^[0-9]{10,11}$/.test(e.target.value.trim())); setActionError(''); setSearchError(''); }} /><span className="mt-2 block text-xs text-brand-textSecondary">Nhập đầy đủ số điện thoại của tài khoản đang hoạt động. Kết quả chỉ hiển thị tên và ảnh đại diện.</span></label>}
     {error && <div role="alert" className="mx-4 mt-3 rounded-xl bg-red-50 p-3 text-red-800">{error}<button className={`${button} mt-2 w-full`} disabled={loading || busy !== null} onClick={refresh}>Thử lại</button></div>}
     <div className="min-h-0 overflow-y-auto p-4">{loading || searching ? <p role="status">Đang tải…</p> : <><ul className="space-y-2">{listed.map(person => {
       const relation = rows.find(row => row.userId === person.userId);
