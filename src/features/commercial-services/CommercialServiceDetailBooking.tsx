@@ -23,9 +23,9 @@ import {
   isValidContactEmail,
   isValidContactPhone,
   PRICE_UNIT_LABELS,
-  RESTAURANT_DIRECT_PAYMENT_NOTICE,
+  SERVICE_REFUND_POLICY_NOTICE,
+  servicePaymentNotice,
   submitCommercialBookingRequest,
-  VEHICLE_DIRECT_PAYMENT_NOTICE,
   type CommercialServiceDetail,
   type CommercialServiceSlot,
   type CommercialServiceSubmission,
@@ -166,6 +166,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
 
   const isVehicle = detail?.category === 'Vehicle';
   const isRestaurant = detail?.category === 'Restaurant';
+  const isPrepaid = detail?.paymentPolicy === 'Full';
   const returnIso = useMemo(
     () => (isVehicle ? vietnamLocalInputToIso(returnLocal) : null),
     [isVehicle, returnLocal]
@@ -422,15 +423,13 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                     </span>
                     <div className="rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] p-4 text-sm">
                       <p className="text-xs font-semibold text-[#5B6E69]">
-                        {isVehicle ? 'Giá thuê dự kiến' : 'Ngân sách ăn uống dự kiến'}
+                        {isPrepaid ? 'Cần thanh toán sau khi được xác nhận' : isVehicle ? 'Giá thuê dự kiến' : 'Ngân sách ăn uống dự kiến'}
                       </p>
                       <p className="mt-1 text-lg font-extrabold text-[#174B4A]">
                         {formatVnd(receipt.estimatedAmount)}
                       </p>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#5B6E69]">
-                      {isVehicle ? VEHICLE_DIRECT_PAYMENT_NOTICE : RESTAURANT_DIRECT_PAYMENT_NOTICE}
-                    </p>
+                    <p className="text-xs leading-relaxed text-[#5B6E69]">{servicePaymentNotice(detail)}</p>
                     <div className="flex flex-col gap-2 pt-2">
                       <Link
                         href={itineraryId ? `${ROUTES.serviceRequests}?itineraryId=${itineraryId}` : ROUTES.serviceRequests}
@@ -460,6 +459,21 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                       Nhà cung cấp vừa đóng lịch nhận đặt mới. Bạn vẫn có thể xem thông tin hoặc chọn dịch vụ khác.
                     </p>
                   </div>
+                ) : detail.bookingMode === 'ContactOnly' ? (
+                  <div className="space-y-3 text-center">
+                    <span className="material-symbols-outlined text-[36px] text-[#995436]" aria-hidden="true">
+                      call
+                    </span>
+                    <h2 className="text-base font-extrabold text-[#1C2928]">Liên hệ trực tiếp để đặt</h2>
+                    <p className="text-sm text-[#5B6E69]">
+                      Dịch vụ này cần thanh toán trực tuyến nhưng nhà cung cấp chưa sẵn sàng nhận thanh toán trên TripMate.
+                    </p>
+                    {detail.providerContactPhone || detail.providerContactEmail ? (
+                      <p className="text-sm font-bold text-[#1C2928]">
+                        {[detail.providerContactPhone, detail.providerContactEmail].filter(Boolean).join(' · ')}
+                      </p>
+                    ) : null}
+                  </div>
                 ) : (
                   <form onSubmit={onSubmit} className="space-y-4">
                     <div>
@@ -467,8 +481,17 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                         {isVehicle ? 'Gửi yêu cầu thuê xe' : 'Gửi yêu cầu đặt bàn'}
                       </h2>
                       <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
-                        {isVehicle ? VEHICLE_DIRECT_PAYMENT_NOTICE : RESTAURANT_DIRECT_PAYMENT_NOTICE}
+                        {servicePaymentNotice(detail)}
                       </p>
+                      <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#C2D6CC] bg-[#E8F0EA] px-3 py-1 text-[11px] font-bold text-[#174B4A]">
+                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                          {isPrepaid ? 'credit_card' : 'storefront'}
+                        </span>
+                        {isPrepaid ? 'Thanh toán trước toàn bộ qua payOS' : 'Thanh toán tại chỗ'}
+                      </p>
+                      {isPrepaid ? (
+                        <p className="mt-2 text-[11px] leading-relaxed text-[#5B6E69]">{SERVICE_REFUND_POLICY_NOTICE}</p>
+                      ) : null}
                     </div>
 
                     {sessionStatus === 'unauthenticated' ? (
@@ -702,7 +725,11 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                           <div className="rounded-xl border border-[#C2D6CC] bg-[#E8F0EA]/70 p-4 text-sm">
                             <div className="flex items-center justify-between">
                               <span className="font-semibold text-[#3B4E4A]">
-                                {isVehicle ? 'Tổng giá thuê dự kiến' : 'Ngân sách ăn uống dự kiến'}
+                                {isPrepaid
+                                  ? 'Số tiền thanh toán trực tuyến'
+                                  : isVehicle
+                                    ? 'Tổng giá thuê dự kiến'
+                                    : 'Ngân sách ăn uống dự kiến'}
                               </span>
                               <span className="text-lg font-extrabold text-[#174B4A]">
                                 {formatVnd(estimatedTotal)}

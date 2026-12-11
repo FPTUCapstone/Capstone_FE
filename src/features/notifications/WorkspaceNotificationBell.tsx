@@ -41,6 +41,7 @@ export function resolveNotificationHref(role: AuthRole, item: NotificationInboxI
   if (role === 'TourOperator' && item.relatedEntityType === 'PostTripComplaint' && id) return ROUTES.partner.postTripComplaint(id);
   if (role === 'ServiceProvider' && item.relatedEntityType === 'ServiceBooking' && id) return ROUTES.provider.bookingDetail(id);
   if (role === 'ServiceProvider' && item.relatedEntityType === 'StayInquiry' && id) return `/provider/stays?requestId=${id}`;
+  if (role === 'Traveler' && item.relatedEntityType === 'ServiceBooking') return ROUTES.serviceRequests;
   if (role === 'Traveler' && item.relatedEntityType === 'StayInquiry' && id) return `/stays/requests?requestId=${id}`;
   if (role === 'Administrator' && item.type === 'EmergencyRefundReviewRequired') {
     return item.relatedEntityType === 'TourSchedule' && id

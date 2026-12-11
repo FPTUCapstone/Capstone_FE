@@ -77,6 +77,10 @@ describe('WorkspaceNotificationBell', () => {
     expect(resolveNotificationHref('TourOperator', baseItem({ type: 'BookingCancelledByTraveler', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/partner/bookings');
   });
 
+  it('takes the Traveler from a service booking notice to the page where it is paid or cancelled (TM-231)', () => {
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'ServiceBookingRequestUpdated', relatedEntityType: 'ServiceBooking', relatedEntityId: 42 }))).toBe('/services/requests');
+  });
+
   it('navigates TourOperator to tour edit on TourRejected and to tours list on TourPendingChangeRejected with TourPendingChangeSet (A-13)', async () => {
     mocks.markRead.mockResolvedValue(true);
     mocks.items = [
