@@ -26,6 +26,8 @@ export function resolveNotificationHref(role: AuthRole, item: NotificationInboxI
   const id = item.relatedEntityId;
   if (role === 'Traveler' && item.relatedEntityType === 'Booking' && id) {
     if (TRAVELER_CANCELLED_BOOKING_TYPES.has(item.type)) return ROUTES.account.trips;
+    // TM-247: the reminder asks for a review, and the ticket page has no review action.
+    if (item.type === 'TripReviewReminder') return ROUTES.account.bookingReview('commerceBooking', id);
     return ROUTES.bookingTicket(id);
   }
   if (role === 'TourOperator' && item.type === 'BookingCancelledByTraveler' && item.relatedEntityType === 'Booking') {
