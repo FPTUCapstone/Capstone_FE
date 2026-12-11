@@ -31,6 +31,7 @@ import { PriceCompareTray } from '@/features/price-comparison/PriceCompareTray';
 import { useCompareSelection } from '@/features/price-comparison/useCompareSelection';
 import { formatVnd } from '@/features/hotel-service-provider/utils/formatters';
 import { ClaimStay } from './StayOwnership';
+import { TravelerOfferCard } from './TravelerOfferCard';
 import { buildStayOfferComparison } from './stayOfferCompare';
 import { useStayPages } from './useStayPages';
 import { errorText } from '@/lib/vietnameseText';
@@ -902,7 +903,7 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
   if (statusFilter !== 'all') params.set('status', statusFilter);
   const base = '/traveler/stay-inquiries';
   const path = requestId ? `${base}/${requestId}` : `${base}${params.size ? `?${params}` : ''}`;
-  const { items, error, hasMore, loadingMore, loadMore } = useStayPages<StayInquiry>(authenticated ? path : undefined, !!requestId);
+  const { items, error, hasMore, loadingMore, loadMore, reload } = useStayPages<StayInquiry>(authenticated ? path : undefined, !!requestId);
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
@@ -1090,7 +1091,11 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
                   )}
                 </div>
 
-                <DirectExchangeNotice />
+                {item.offer ? (
+                  <TravelerOfferCard offer={item.offer} facilityName={item.facilityName} onChanged={reload} />
+                ) : (
+                  <DirectExchangeNotice />
+                )}
 
                 {item.offer?.status === 'Open' && (
                   <label className="inline-flex w-fit cursor-pointer items-center gap-2 text-xs font-bold text-[#1C2928]">

@@ -17,15 +17,18 @@ interface VerifyEmailHandlerProps {
   flow?: string;
   /** TM-245: safe in-app page to return to after signing in. */
   returnUrl?: string;
+  /** TM-252: opened by the "Continue" button of Firebase's hosted action page. */
+  isContinueStep?: boolean;
 }
 
-export function VerifyEmailHandler({ mode, oobCode, returnUrl }: VerifyEmailHandlerProps) {
+export function VerifyEmailHandler({ mode, oobCode, returnUrl, isContinueStep = false }: VerifyEmailHandlerProps) {
   const isInitialValid = mode === 'verifyEmail' && Boolean(oobCode);
   // TM-245: Firebase's hosted action page applies the code itself, then its "Continue"
-  // button opens `continueUrl` (/verify-email?returnUrl=…) with no mode/oobCode. That is a
+  // button opens `continueUrl` (/verify-email?step=continue) with no mode/oobCode. That is a
   // hand-off to sign-in, not a broken link. Sign-in confirms the verification with the
   // Backend. A partial or foreign Firebase link (mode or oobCode present) still fails.
-  const isHostedContinue = !mode && !oobCode && Boolean(returnUrl);
+  // Emails sent before TM-252 carry only returnUrl, so that alone still counts.
+  const isHostedContinue = !mode && !oobCode && (isContinueStep || Boolean(returnUrl));
   const [status, setStatus] = useState<'verifying' | 'success' | 'incomplete' | 'continue' | 'error'>(
     isInitialValid ? 'verifying' : isHostedContinue ? 'continue' : 'error'
   );
@@ -155,7 +158,9 @@ export function VerifyEmailHandler({ mode, oobCode, returnUrl }: VerifyEmailHand
           Tiếp tục đăng nhập
         </h2>
         <p className="text-sm text-brand-textSecondary leading-relaxed max-w-sm mx-auto mb-8">
-          Nếu bạn vừa xác minh email trên trang xác nhận, hãy đăng nhập để TripMate kích hoạt tài khoản và đưa bạn quay lại trang đang xem.
+          {returnUrl
+            ? 'Nếu bạn vừa xác minh email trên trang xác nhận, hãy đăng nhập để TripMate kích hoạt tài khoản và đưa bạn quay lại trang đang xem.'
+            : 'Nếu bạn vừa xác minh email trên trang xác nhận, hãy đăng nhập để tiếp tục sử dụng TripMate.'}
         </p>
 
         <Link

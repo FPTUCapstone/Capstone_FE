@@ -24,6 +24,7 @@ import {
 import { validatePassword } from '@/lib/passwordPolicy';
 import { ROUTES } from '@/lib/routes';
 import { withReturnUrl } from '@/features/auth/routing/returnUrl';
+import { verificationContinuePath } from '@/features/auth/verification/verificationFlow';
 
 // ─── Validation helpers ───────────────────────────────────────────────────────
 
@@ -196,7 +197,7 @@ export function TravelerRegistrationForm({ returnUrl }: { returnUrl?: string } =
       let deliveryFailed = false;
       try {
         await sendEmailVerification(createdFirebaseUser, {
-          url: `${window.location.origin}${withReturnUrl('/verify-email', returnUrl)}`,
+          url: `${window.location.origin}${verificationContinuePath({ returnUrl })}`,
           handleCodeInApp: true,
         });
       } catch {

@@ -26,6 +26,8 @@ export function resolveNotificationHref(role: AuthRole, item: NotificationInboxI
   const id = item.relatedEntityId;
   if (role === 'Traveler' && item.relatedEntityType === 'Booking' && id) {
     if (TRAVELER_CANCELLED_BOOKING_TYPES.has(item.type)) return ROUTES.account.trips;
+    // TM-247: the reminder asks for a review, and the ticket page has no review action.
+    if (item.type === 'TripReviewReminder') return ROUTES.account.bookingReview('commerceBooking', id);
     return ROUTES.bookingTicket(id);
   }
   if (role === 'TourOperator' && item.type === 'BookingCancelledByTraveler' && item.relatedEntityType === 'Booking') {
@@ -39,6 +41,7 @@ export function resolveNotificationHref(role: AuthRole, item: NotificationInboxI
   if (role === 'TourOperator' && item.relatedEntityType === 'PostTripComplaint' && id) return ROUTES.partner.postTripComplaint(id);
   if (role === 'ServiceProvider' && item.relatedEntityType === 'ServiceBooking' && id) return ROUTES.provider.bookingDetail(id);
   if (role === 'ServiceProvider' && item.relatedEntityType === 'StayInquiry' && id) return `/provider/stays?requestId=${id}`;
+  if (role === 'Traveler' && item.relatedEntityType === 'ServiceBooking') return ROUTES.serviceRequests;
   if (role === 'Traveler' && item.relatedEntityType === 'StayInquiry' && id) return `/stays/requests?requestId=${id}`;
   if (role === 'Administrator' && item.type === 'EmergencyRefundReviewRequired') {
     return item.relatedEntityType === 'TourSchedule' && id

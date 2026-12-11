@@ -64,6 +64,21 @@ describe('UC79–80 request decisions and outcomes', () => {
   });
 
 
+  it('keeps decision dialogs and toasts free of hotel-only wording for every service type', async () => {
+    vi.mocked(ProviderBookingService.submitDecision).mockResolvedValue({ ...testBooking, status: 'Rejected', rejectionReason: 'Hết chỗ' });
+    renderView();
+    expect((await screen.findByText(/sẵn sàng phục vụ/i)).textContent).not.toMatch(/phòng/i);
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận tiếp nhận/i }));
+    expect(screen.getByRole('alertdialog').textContent).not.toMatch(/phòng|lưu trú/i);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: /Từ chối yêu cầu/i }));
+    const rejectDialog = screen.getByRole('alertdialog');
+    expect(rejectDialog.textContent).not.toMatch(/phòng|khách sạn|lưu trú/i);
+    expect((within(rejectDialog).getByRole('textbox') as HTMLTextAreaElement).placeholder).not.toMatch(/phòng|khách sạn/i);
+    fireEvent.click(within(rejectDialog).getByRole('button', { name: /Hết chỗ trong khoảng thời gian đã chọn/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận từ chối/i }));
+    expect(await screen.findByText(/Đã từ chối yêu cầu đặt dịch vụ/i)).toBeDefined();
+  });
   it('requires confirmation and submits the current row version', async () => {
 
     vi.mocked(ProviderBookingService.submitDecision).mockResolvedValue({ ...testBooking, status: 'Confirmed', rowVersion: 'new=' });
@@ -112,7 +127,7 @@ describe('UC79–80 request decisions and outcomes', () => {
 
     await waitFor(() => expect(ProviderBookingService.recordOutcome).toHaveBeenCalledWith('9', { outcome: 'Completed', actualAmount: 100000, rowVersion: testBooking.rowVersion }));
 
-    expect(await screen.findByText('Đã ghi nhận kết quả lưu trú.')).toBeDefined();
+    expect(await screen.findByText('Đã ghi nhận kết quả sử dụng dịch vụ.')).toBeDefined();
 
   });
 

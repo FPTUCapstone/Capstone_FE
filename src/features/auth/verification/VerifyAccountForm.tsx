@@ -10,6 +10,7 @@ import { isTooManyRequestsError, mapFirebaseAuthError } from '@/lib/authErrorMap
 import { useVerificationEmailCooldown } from '@/lib/useVerificationEmailCooldown';
 import { ROUTES } from '@/lib/routes';
 import { withReturnUrl } from '@/features/auth/routing/returnUrl';
+import { verificationContinuePath } from '@/features/auth/verification/verificationFlow';
 
 type Feedback = {
   tone: 'info' | 'error' | 'success' | 'warning';
@@ -60,7 +61,7 @@ export function VerifyAccountForm({ deliveryFailed = false, email = '', flow, re
       }
 
       const actionCodeSettings = {
-        url: `${window.location.origin}${withReturnUrl(`/verify-email${flow === 'operator' ? '?flow=operator' : ''}`, returnUrl)}`,
+        url: `${window.location.origin}${verificationContinuePath({ flow: flow === 'operator' ? 'operator' : undefined, returnUrl })}`,
         handleCodeInApp: true,
       };
 

@@ -31,12 +31,19 @@ export interface PagedCommercialServiceResponse {
   items: CommercialServiceListItem[];
 }
 
+/** TM-231: `Full` is paid online through the provider's payOS channel once the provider accepts. */
+export type ServicePaymentPolicy = 'PayAtVenue' | 'Full' | 'Deposit';
+/** `ContactOnly`: the service must be paid online but the provider cannot receive online payments yet. */
+export type ServiceBookingMode = 'Request' | 'ContactOnly';
+
 export interface CommercialServiceDetail extends CommercialServiceListItem {
   providerId: number;
   providerContactEmail: string | null;
   providerContactPhone: string | null;
   pickupOrArrivalInstructions: string | null;
   cancellationPolicySummary: string | null;
+  paymentPolicy?: ServicePaymentPolicy;
+  bookingMode?: ServiceBookingMode;
 }
 
 export interface CommercialServiceOption {
@@ -78,6 +85,8 @@ export interface CommercialServiceSubmission {
   requestCode: string;
   status: string;
   estimatedAmount: number;
+  refundAmount?: number;
+  refundStatus?: 'None' | 'Pending' | 'Completed';
 }
 
 export interface TravelerServiceBookingItem {
@@ -98,14 +107,20 @@ export interface TravelerServiceBookingItem {
   actualAmount?: number | null;
   priceUnit?: string;
   fulfilmentLocationLabel?: string | null;
-  // TM-231: payment and refund state, shown read-only on Web (the traveler pays on Mobile).
-  paymentPolicy?: 'PayAtVenue' | 'Full' | 'Deposit';
+  // TM-231: payment, cancellation and refund state.
+  paymentPolicy?: ServicePaymentPolicy;
   amountDueOnline?: number;
   amountPaid?: number;
   paymentStatus?: 'Unpaid' | 'Paid' | 'DepositPaid';
   paymentDeadline?: string | null;
   refundStatus?: 'None' | 'Pending' | 'Completed';
   refundAmount?: number;
+  /** Decided by the server at read time; `cancelRefundAmount` is what cancelling now would give back. */
+  canCancel?: boolean;
+  cancelRefundAmount?: number;
+  cancelledBy?: 'Traveler' | 'Provider' | 'System' | null;
+  cancellationReason?: string | null;
+  refundReference?: string | null;
 }
 
 export class CommercialServiceApiError extends Error {
@@ -144,6 +159,18 @@ export const VEHICLE_DIRECT_PAYMENT_NOTICE =
 
 export const RESTAURANT_DIRECT_PAYMENT_NOTICE =
   'Nhà hàng sẽ xác nhận giữ bàn trong 24 giờ. Mức giá hiển thị chỉ là ngân sách ước tính — bạn thanh toán theo hóa đơn thực tế tại nhà hàng.';
+
+export const FULL_PREPAYMENT_NOTICE =
+  'Nhà cung cấp xác nhận trong 24 giờ. Sau khi được xác nhận, bạn thanh toán trực tuyến toàn bộ số tiền qua payOS trước hạn để giữ chỗ.';
+
+export const SERVICE_REFUND_POLICY_NOTICE =
+  'Hủy sau khi thanh toán: trước giờ bắt đầu từ 48 giờ hoàn 100%, từ 24 đến dưới 48 giờ hoàn 50%, dưới 24 giờ không hoàn. Nhà cung cấp hủy thì hoàn 100%.';
+
+/** How the traveler pays for this service; shown before the request is sent. */
+export function servicePaymentNotice(service: { category: string; paymentPolicy?: ServicePaymentPolicy }): string {
+  if (service.paymentPolicy === 'Full') return FULL_PREPAYMENT_NOTICE;
+  return service.category === 'Vehicle' ? VEHICLE_DIRECT_PAYMENT_NOTICE : RESTAURANT_DIRECT_PAYMENT_NOTICE;
+}
 
 export function formatVnd(amount: number): string {
   return new Intl.NumberFormat('vi-VN', {
@@ -270,6 +297,21 @@ export function clearBookingIdempotencyKey(storageKey: string): void {
   }
 }
 
+const SERVICE_BOOKING_ERRORS: Record<string, string> = {
+  MSG70: 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.',
+  MSG71: 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.',
+  MSG75: 'Dịch vụ hiện tạm ngừng nhận yêu cầu đặt mới.',
+  MSG76: 'Khung giờ đã qua. Vui lòng chọn thời gian trong tương lai.',
+  'ServiceBooking.ChannelNotReady': 'Nhà cung cấp chưa sẵn sàng nhận thanh toán trực tuyến. Vui lòng liên hệ nhà cung cấp hoặc thử lại sau.',
+  'ServiceBooking.AmountTooSmall': 'Số tiền thanh toán trực tuyến tối thiểu là 2.000 VND.',
+  'ServiceBooking.DuplicateActiveRequest': 'Bạn đã có một yêu cầu đang xử lý cho dịch vụ và khung giờ này. Xem trong Yêu cầu của tôi.',
+  'ServiceBooking.PaymentWindowClosed': 'Đã quá hạn thanh toán cho yêu cầu này. Bạn có thể gửi yêu cầu mới.',
+  'ServiceBooking.PaymentLinkInProgress': 'Liên kết thanh toán đang được tạo. Vui lòng thử lại sau ít phút.',
+  'ServiceBooking.PaymentGatewayUnavailable': 'Cổng thanh toán payOS chưa phản hồi. Vui lòng thử lại sau ít phút.',
+  'ServiceProviderRequest.InvalidState': 'Trạng thái yêu cầu vừa thay đổi. Vui lòng kiểm tra lại yêu cầu của bạn.',
+  'ServiceProviderRequest.VersionConflict': 'Yêu cầu vừa được cập nhật ở nơi khác. Vui lòng kiểm tra lại yêu cầu của bạn.',
+};
+
 export async function commercialServiceRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set('Accept', 'application/json');
@@ -291,15 +333,11 @@ export async function commercialServiceRequest<T>(path: string, init?: RequestIn
         ? 'Vui lòng đăng nhập để tiếp tục.'
         : response.status === 403
           ? 'Chỉ tài khoản Du khách mới có thể gửi yêu cầu đặt dịch vụ.'
-          : errorCode === 'MSG70' || errorCode === 'MSG71'
-            ? 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.'
-            : errorCode === 'MSG75'
-              ? 'Dịch vụ hiện tạm ngừng nhận yêu cầu đặt mới.'
-              : errorCode === 'MSG76'
-                ? 'Khung giờ đã qua. Vui lòng chọn thời gian trong tương lai.'
-                : vietnameseText(errorBody?.title) && response.status < 500
-                  ? errorBody.title
-                  : 'Không thể xử lý yêu cầu dịch vụ. Vui lòng thử lại.';
+          : errorCode && SERVICE_BOOKING_ERRORS[errorCode]
+            ? SERVICE_BOOKING_ERRORS[errorCode]
+            : vietnameseText(errorBody?.title) && response.status < 500
+              ? errorBody.title
+              : 'Không thể xử lý yêu cầu dịch vụ. Vui lòng thử lại.';
     throw new CommercialServiceApiError(mappedMessage, response.status, errorCode);
   }
 
@@ -389,7 +427,7 @@ export async function submitCommercialBookingRequest(
 
 export function listTravelerServiceBookings(params?: {
   beforeId?: number;
-  category?: CommercialCategory;
+  category?: CommercialCategory | 'Hotel';
   status?: string;
   itineraryId?: number;
   signal?: AbortSignal;
@@ -412,6 +450,7 @@ export interface ServicePaymentState {
   status: string;
   paymentStatus: 'Unpaid' | 'Paid' | 'DepositPaid';
   amountPaid: number;
+  refundStatus?: 'None' | 'Pending' | 'Completed';
 }
 
 /** TM-231 C15: after the payer returns from checkout, ask the backend to confirm the payment with payOS. */
@@ -420,6 +459,41 @@ export function syncTravelerServicePayment(bookingId: number): Promise<ServicePa
     `/traveler/service-booking-requests/${bookingId}/payments/sync`,
     { method: 'POST' }
   );
+}
+
+export interface ServicePaymentLink {
+  bookingId: number;
+  checkoutUrl: string;
+  amountVnd: number;
+  expiresAt: string;
+  paymentDeadline: string;
+}
+
+/** TM-231 C1/C2: create the payOS link of an accepted prepaid request, or reuse the one still open. */
+export function createTravelerServicePayment(bookingId: number): Promise<ServicePaymentLink> {
+  return commercialServiceRequest<ServicePaymentLink>(
+    `/traveler/service-booking-requests/${bookingId}/payments`,
+    { method: 'POST' }
+  );
+}
+
+/** TM-231 C13: settles the link when the local backend runs the Mock provider; the endpoint is 404 otherwise. */
+export function completeMockServicePayment(bookingId: number): Promise<ServicePaymentState> {
+  return commercialServiceRequest<ServicePaymentState>(
+    `/traveler/service-booking-requests/${bookingId}/payments/mock-complete`,
+    { method: 'POST' }
+  );
+}
+
+/** Where to send the payer. Only HTTPS pages are opened; the local Mock checkout has no page for service bookings. */
+export function resolveServiceCheckout(checkoutUrl: string): { kind: 'external'; url: string } | { kind: 'mock' } | null {
+  try {
+    const url = new URL(checkoutUrl);
+    if (['localhost', '127.0.0.1'].includes(url.hostname) && url.pathname === '/checkout/mock') return { kind: 'mock' };
+    return url.protocol === 'https:' ? { kind: 'external', url: url.href } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function cancelTravelerServiceBooking(
