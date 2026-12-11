@@ -498,6 +498,50 @@ describe('ItineraryTimeline (UC-11)', () => {
       expect(screen.queryByText('🍜 Bữa trưa?')).toBeNull();
     });
 
+    describe('with a planned lunch break (UC-10 phase 1a)', () => {
+      const lunchBreak: ItineraryDetailItemDto = {
+        ...mockItems[1],
+        itemId: 40,
+        sequenceNo: 3,
+        poiId: null,
+        poiName: null,
+        category: null,
+        costKind: undefined,
+        estimatedCost: null,
+        recommendationReason: 'Nghỉ ăn trưa',
+        friendlyExplanation: null,
+        plannedArrival: '2026-10-20T11:45:00+07:00',
+        plannedDeparture: '2026-10-20T12:30:00+07:00',
+        stayDurationMinutes: 45,
+        travelDurationFromPreviousMinutes: 5,
+      };
+      const withLunchBreak = [
+        day[0],
+        day[1],
+        lunchBreak,
+        { ...day[2], sequenceNo: 4, plannedArrival: '2026-10-20T12:50:00+07:00', plannedDeparture: '2026-10-20T14:30:00+07:00' },
+      ];
+
+      it('offers choosing a restaurant on the lunch break instead of a second lunch card', () => {
+        const h = handlers();
+        render(<ItineraryTimeline items={withLunchBreak} tripStart="2026-10-20T08:00:00+07:00" tripEnd="2026-10-20T17:00:00+07:00" editable {...h} />);
+
+        expect(screen.queryByText('🍜 Bữa trưa?')).toBeNull();
+        const choose = screen.getAllByRole('button', { name: 'Chọn quán' });
+        expect(choose).toHaveLength(1);
+        fireEvent.click(choose[0]);
+        // The restaurant goes where the break is: right after the stop before it.
+        expect(h.onAddFood).toHaveBeenCalledWith(expect.objectContaining({ itemId: 22 }));
+      });
+
+      it('offers no restaurant choice on the lunch break to read-only viewers', () => {
+        render(<ItineraryTimeline items={withLunchBreak} {...handlers()} />);
+
+        expect(screen.queryByRole('button', { name: 'Chọn quán' })).toBeNull();
+        expect(screen.getByText('Nghỉ trưa — chưa chọn quán')).toBeDefined();
+      });
+    });
+
     it('offers no "⋯" menu for a stop without a place', () => {
       const rest: ItineraryDetailItemDto = { ...mockItems[1], itemId: 30, sequenceNo: 4, poiId: null, poiName: null };
       render(<ItineraryTimeline items={[...day, rest]} editable {...handlers()} />);
