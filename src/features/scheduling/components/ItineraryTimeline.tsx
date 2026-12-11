@@ -119,7 +119,13 @@ export function ItineraryTimeline({
 
   const visitCount = items.filter((item) => item.kind === 'Visit' && item.poiId !== null).length;
   const canAddFood = editable && onAddFood !== undefined;
-  const lunchAfterIndex = canAddFood ? lunchCardAfterIndex(items, tripStart, tripEnd) : null;
+  // UC-10 phase 1a: a planned lunch break already marks lunch, so it offers the restaurant choice itself
+  // and the separate D11-1 lunch card is not shown.
+  const hasLunchBreak = items.some(
+    (item) => (item.kind ?? (item as unknown as { itemKind?: string }).itemKind) === 'Rest' && isLunchBreak(item),
+  );
+  const lunchAfterIndex =
+    canAddFood && !hasLunchBreak ? lunchCardAfterIndex(items, tripStart, tripEnd) : null;
   const lastItem = items[items.length - 1];
 
   const startName = startLocation?.name?.trim() || null;
@@ -450,6 +456,16 @@ export function ItineraryTimeline({
                         <span>Chi tiết địa điểm</span>
                         <span aria-hidden="true">→</span>
                       </Link>
+                    ) : isLunch && canAddFood && previous ? (
+                      // The restaurant takes the break's place: it goes right after the stop before the break.
+                      <button
+                        type="button"
+                        onClick={() => onAddFood?.(previous)}
+                        disabled={busy}
+                        className="ml-auto rounded-lg bg-[#B96D4C] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#995436] disabled:opacity-60"
+                      >
+                        Chọn quán
+                      </button>
                     ) : null}
                   </div>
                 </div>
