@@ -30,10 +30,12 @@ export function accountStatusLabel(status: string) {
   return status === 'PendingContractSignature' ? 'Pending contract signature' : status;
 }
 
+/** Administrators reach a Tour Operator only while it is locked for overdue refund transfers
+ * (BR-217); the backend returns no other operator to them. */
 export function canManageAccount(actor: string, target: string) {
   return actor === 'Staff'
     ? ['Traveler', 'TourOperator', 'ServiceProvider'].includes(target)
-    : actor === 'Administrator' && target === 'Staff';
+    : actor === 'Administrator' && ['Staff', 'TourOperator'].includes(target);
 }
 
 export async function accountSession() {
