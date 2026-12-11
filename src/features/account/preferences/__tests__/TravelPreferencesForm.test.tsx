@@ -59,10 +59,10 @@ describe('TravelPreferencesForm', () => {
     renderForm();
 
     expect(screen.getByRole('group', { name: /Sở thích trải nghiệm/ })).toBeDefined();
-    expect(screen.getByRole('group', { name: /Phương tiện ưa chuộng/ })).toBeDefined();
-    expect(screen.getByRole('group', { name: /Nhịp độ tham quan/ })).toBeDefined();
+    expect(screen.getByRole('group', { name: /Phương tiện ưu tiên/ })).toBeDefined();
+    expect(screen.getByRole('group', { name: /Nhịp độ du lịch/ })).toBeDefined();
     expect(screen.getByRole('group', { name: /Chế độ ăn uống/ })).toBeDefined();
-    expect(screen.getByRole('group', { name: /Mức chấp nhận rủi ro/ })).toBeDefined();
+    expect(screen.getByRole('group', { name: /Mức độ chấp nhận rủi ro/ })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Biển' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Ẩm thực' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Hải sản' })).toBeDefined();
@@ -139,10 +139,10 @@ describe('TravelPreferencesForm', () => {
     renderForm();
 
     fireEvent.click(screen.getByRole('button', { name: 'Thuần chay' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Không kiêng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Không kiêng cữ' }));
     expect(screen.getByRole('button', { name: 'Thuần chay' }).getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Halal' }));
-    expect(screen.getByRole('button', { name: 'Không kiêng' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Không kiêng cữ' }).getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(saveButton());
     await waitFor(() => expect(api.updateTravelPreferences).toHaveBeenCalled());
@@ -232,9 +232,9 @@ describe('TravelPreferencesForm', () => {
     vi.mocked(api.updateTravelPreferences).mockResolvedValue({ ok: true, data: EMPTY_PREFERENCES });
     renderForm(saved);
 
-    fireEvent.click(screen.getByRole('button', { name: /Xóa tất cả sở thích/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại tất cả/ }));
     expect(screen.getByText(preferenceMessages.catalog.clearConfirm)).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt lại' }));
 
     expect(screen.getByRole('button', { name: 'Biển' }).getAttribute('aria-pressed')).toBe('false');
     expect(api.updateTravelPreferences).not.toHaveBeenCalled();
@@ -244,34 +244,79 @@ describe('TravelPreferencesForm', () => {
     expect(vi.mocked(api.updateTravelPreferences).mock.calls[0][0].interests).toEqual([]);
   });
 
-  it('asks MSG23 before following a link with unsaved changes', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('asks MSG23 via leave modal with Save & Leave before following a link with unsaved changes', async () => {
+    vi.mocked(api.updateTravelPreferences).mockResolvedValue({ ok: true, data: saved });
+    const onNavigate = vi.fn();
     render(
       <>
         <a href="/account/profile">Hồ sơ</a>
-        <TravelPreferencesForm options={options} initialPreferences={EMPTY_PREFERENCES} />
+        <TravelPreferencesForm options={options} initialPreferences={EMPTY_PREFERENCES} onNavigate={onNavigate} />
       </>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Biển' }));
     const allowed = fireEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
 
-    expect(confirmSpy).toHaveBeenCalledWith(preferenceMessages.locked.MSG23);
     expect(allowed).toBe(false);
+    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(screen.getByText(preferenceMessages.locked.MSG23)).toBeDefined();
+
+    // Staying closes modal without navigating
+    fireEvent.click(screen.getByRole('button', { name: 'Ở lại' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    // Re-open and choose Save & Leave
+    fireEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu & thoát' }));
+    await waitFor(() => expect(api.updateTravelPreferences).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('/account/profile'));
   });
 
-  it('does not ask MSG23 when nothing changed', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('does not show leave modal when nothing changed', () => {
+    const onNavigate = vi.fn();
     render(
       <>
         <a href="#profile">Hồ sơ</a>
-        <TravelPreferencesForm options={options} initialPreferences={saved} />
+        <TravelPreferencesForm options={options} initialPreferences={saved} onNavigate={onNavigate} />
       </>,
     );
 
     fireEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
 
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('applies presets, supports Undo after clearing interests, shows PublicTransit note, and offers Retry on error', async () => {
+    vi.mocked(api.updateTravelPreferences)
+      .mockResolvedValueOnce({ ok: false, kind: 'failure' })
+      .mockResolvedValueOnce({ ok: true, data: saved });
+
+    renderForm();
+
+    // Preset fills matching options in one tap
+    fireEvent.click(screen.getByRole('button', { name: 'Nghỉ dưỡng & Ẩm thực' }));
+    expect(screen.getByRole('button', { name: 'Biển' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Ô tô / Taxi' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Thư thả' }).getAttribute('aria-pressed')).toBe('true');
+
+    // PublicTransit shows itinerary-prefill scope hint
+    fireEvent.click(screen.getByRole('button', { name: 'Phương tiện công cộng' }));
+    expect(screen.getByText(/Tạo lịch trình cá nhân hiện ưu tiên điền sẵn/)).toBeDefined();
+
+    // Clear interests triggers Undo bar which restores them
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn hết' }));
+    expect(screen.getByRole('button', { name: 'Biển' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect(screen.getByRole('button', { name: 'Biển' }).getAttribute('aria-pressed')).toBe('true');
+
+    // Save error preserves selections and offers Retry
+    fireEvent.click(saveButton());
+    expect(await screen.findByText(preferenceMessages.locked.MSG127)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Biển' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lưu lại' }));
+    await waitFor(() => expect(screen.getByText(preferenceMessages.locked.MSG21)).toBeDefined());
   });
 
   it('shows the empty-catalogue hint and keeps the rest usable', () => {

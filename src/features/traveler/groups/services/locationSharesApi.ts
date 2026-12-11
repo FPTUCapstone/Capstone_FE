@@ -1,6 +1,8 @@
 import { getApiBase } from '@/lib/apiBase';
+import { getMapboxPublicToken } from '@/lib/mapboxToken';
 import { itineraryShareId } from './itinerarySharesApi';
 import { chatRequest, TravelGroupHttpError } from './travelGroupApi';
+import type { Thread } from '../components/useMessenger';
 
 export interface LocationShareSnapshot {
   shareId: string;
@@ -78,4 +80,67 @@ export async function fetchLocationShare(
   }
 
   return data as unknown as LocationShareSnapshot;
+}
+
+export interface ConversationLiveLocation {
+  userId: number;
+  displayName: string;
+  latitude: number;
+  longitude: number;
+  recordedAtUtc: string;
+}
+
+export function conversationLocationApiKind(thread: Pick<Thread, 'kind' | 'chatGroup'>): string {
+  if (thread.kind === 'direct') return 'direct_conversation';
+  return thread.chatGroup ? 'chat_group' : 'travel_group';
+}
+
+export function buildStaticMapPreviewUrl(latitude: number, longitude: number): string | null {
+  const token = getMapboxPublicToken();
+  if (!token) return null;
+  const lat = latitude.toFixed(6);
+  const lng = longitude.toFixed(6);
+  return `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/pin-s+174B4A(${lng},${lat})/${lng},${lat},14,0/320x160@2x?access_token=${encodeURIComponent(token)}`;
+}
+
+export async function shareConversationLocation(
+  thread: Pick<Thread, 'id' | 'kind' | 'chatGroup'>,
+  latitude: number,
+  longitude: number,
+  clientRequestId: string,
+): Promise<{ shareId: string; messageId: number }> {
+  const data = await chatRequest<unknown>(`${getApiBase()}/messaging/location-shares`, 'POST', {
+    conversationKind: conversationLocationApiKind(thread),
+    conversationId: thread.id,
+    latitude,
+    longitude,
+    clientRequestId,
+  });
+  if (!record(data) || typeof data.shareId !== 'string' || !positive(data.messageId)) {
+    throw invalid();
+  }
+  return { shareId: data.shareId, messageId: data.messageId };
+}
+
+export async function fetchConversationLocations(
+  thread: Pick<Thread, 'id' | 'kind' | 'chatGroup'>,
+  signal?: AbortSignal,
+): Promise<ConversationLiveLocation[]> {
+  const kind = conversationLocationApiKind(thread);
+  const data = await chatRequest<unknown>(
+    `${getApiBase()}/messaging/location-shares/${kind}/${thread.id}/locations`,
+    'GET',
+    undefined,
+    boundedSignal(signal),
+  );
+  const rows = record(data) && Array.isArray(data.locations) ? data.locations : [];
+  return rows.filter(
+    (row): row is ConversationLiveLocation =>
+      record(row) &&
+      positive(row.userId) &&
+      typeof row.displayName === 'string' &&
+      typeof row.latitude === 'number' &&
+      typeof row.longitude === 'number' &&
+      typeof row.recordedAtUtc === 'string',
+  );
 }

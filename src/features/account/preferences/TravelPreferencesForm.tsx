@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ActionButton } from '@/components/ui/ActionButton';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { markTourRecommendationsStale } from '@/features/public/tours/utils/recommendationSync';
+import { ROUTES } from '@/lib/routes';
 
 import {
+  foldVietnamese,
   groupInterestOptions,
   matchesInterestQuery,
   type InterestGroupId,
@@ -16,9 +18,13 @@ import {
   foodLabels,
   interestLabel,
   optionLabel,
+  paceDescriptions,
   paceLabels,
+  riskDescriptions,
   riskLabels,
   transportLabels,
+  TRAVEL_PREFERENCE_PRESETS,
+  type TravelPreferencePreset,
 } from './resources/labels';
 import { preferenceErrorText, preferenceMessages } from './resources/messages';
 import { updateTravelPreferences, type PreferencesFailureKind } from './travelPreferencesApi';
@@ -46,6 +52,8 @@ interface TravelPreferencesFormProps {
   onSaved?: (preferences: TravelPreferences) => void;
   /** Called for 401/403 so the page can show the session or permission state. */
   onAccessProblem?: (kind: Extract<PreferencesFailureKind, 'sessionExpired' | 'forbidden'>) => void;
+  /** Optional SPA router handler when confirming leave-with-unsaved-changes on in-app links. */
+  onNavigate?: (href: string) => void;
 }
 
 type Feedback = { tone: 'success' | 'error' | 'warning'; message: string };
@@ -56,25 +64,43 @@ const chipActive = 'border-[#174B4A] bg-[#174B4A] text-white shadow-xs';
 const chipIdle = 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]/40 hover:bg-[#F7F5EF]';
 
 const GROUPED_PICKER_THRESHOLD = 12;
+const UNDO_WINDOW_MS = 5000;
 
-const transportIcons: Record<PreferredTransportMode, string> = {
-  Walking: 'directions_walk',
-  Motorbike: 'two_wheeler',
-  Car: 'directions_car',
-  PublicTransit: 'directions_bus',
-};
+function resolvePresetDraft(preset: TravelPreferencePreset, options: TravelPreferenceOptions): TravelPreferences {
+  const candidates = new Set(preset.interestCandidates.map(foldVietnamese));
+  const interests: string[] = [];
+  for (const option of options.interests) {
+    if (interests.length >= MAX_INTERESTS) break;
+    const keyMatch = candidates.has(foldVietnamese(option.key));
+    const labelMatch = candidates.has(foldVietnamese(option.label ?? interestLabel(option.key)));
+    if (keyMatch || labelMatch) {
+      interests.push(option.key);
+    }
+  }
 
-const paceIcons: Record<TravelPace, string> = {
-  Relaxed: 'self_improvement',
-  Moderate: 'directions_walk',
-  Fast: 'bolt',
-};
+  return {
+    interests,
+    preferredTransportMode:
+      preset.preferredTransportMode && options.preferredTransportModes.includes(preset.preferredTransportMode)
+        ? preset.preferredTransportMode
+        : null,
+    travelPace:
+      preset.travelPace && options.travelPaces.includes(preset.travelPace) ? preset.travelPace : null,
+    riskTolerance:
+      preset.riskTolerance && options.riskTolerances.includes(preset.riskTolerance) ? preset.riskTolerance : null,
+    foodPreferences: preset.foodPreferences.filter((food) => options.foodPreferences.includes(food)),
+    updatedAtUtc: null,
+  };
+}
 
-const riskIcons: Record<RiskTolerance, string> = {
-  Low: 'verified_user',
-  Medium: 'explore',
-  High: 'terrain',
-};
+function buildPreferenceSummary(draft: TravelPreferences): string {
+  const parts: string[] = [];
+  if (draft.interests.length > 0) parts.push(`${draft.interests.length} sở thích`);
+  if (draft.preferredTransportMode) parts.push(optionLabel(transportLabels, draft.preferredTransportMode));
+  if (draft.travelPace) parts.push(optionLabel(paceLabels, draft.travelPace));
+  if (draft.riskTolerance) parts.push(`Rủi ro ${optionLabel(riskLabels, draft.riskTolerance).toLowerCase()}`);
+  return parts.length > 0 ? parts.join(' · ') : 'Chưa chọn ưu tiên nào';
+}
 
 function FieldError({ id, code }: { id: string; code?: string }) {
   if (!code) return null;
@@ -85,11 +111,23 @@ function FieldError({ id, code }: { id: string; code?: string }) {
   );
 }
 
+function SectionBadge({ label }: { label: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="rounded-md border border-[#DCE2DD] bg-[#F7F5EF] px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[#5B6E69]"
+    >
+      {label}
+    </span>
+  );
+}
+
 export function TravelPreferencesForm({
   options,
   initialPreferences,
   onSaved,
   onAccessProblem,
+  onNavigate,
 }: TravelPreferencesFormProps) {
   const [baseline, setBaseline] = useState<TravelPreferences>(initialPreferences);
   const [draft, setDraft] = useState<TravelPreferences>(initialPreferences);
@@ -98,11 +136,31 @@ export function TravelPreferencesForm({
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [pendingLeaveHref, setPendingLeaveHref] = useState<string | null>(null);
   const [interestSearch, setInterestSearch] = useState('');
   const [activeInterestGroup, setActiveInterestGroup] = useState<'all' | InterestGroupId>('all');
+  const [undoInterests, setUndoInterests] = useState<string[] | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dirty = useMemo(() => !samePreferences(toPayload(draft), toPayload(baseline)), [draft, baseline]);
+  const hasAnySelection =
+    draft.interests.length > 0 ||
+    draft.preferredTransportMode !== null ||
+    draft.travelPace !== null ||
+    draft.foodPreferences.length > 0 ||
+    draft.riskTolerance !== null;
   const useGroupedInterestPicker = options.interests.length > GROUPED_PICKER_THRESHOLD;
+  const atInterestLimit = draft.interests.length >= MAX_INTERESTS;
+
+  const clearUndo = useCallback(() => {
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoInterests(null);
+  }, []);
+
+  useEffect(() => () => clearUndo(), [clearUndo]);
 
   const interestLabelByKey = useMemo(() => {
     const map = new Map<string, string>();
@@ -130,9 +188,60 @@ export function TravelPreferencesForm({
       .filter((group) => group.items.length > 0);
   }, [interestGroups, activeInterestGroup, interestSearch]);
 
-  const atInterestLimit = draft.interests.length >= MAX_INTERESTS;
+  const clearMessages = useCallback((field?: PreferenceField) => {
+    setFeedback(null);
+    setFormError(null);
+    if (field) {
+      setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
+    }
+  }, []);
 
-  // MSG23: warn before the browser leaves the page with unsaved changes.
+  const submitDraft = useCallback(async (): Promise<boolean> => {
+    if (submitting) return false;
+    clearMessages();
+
+    const payload = toPayload(draft);
+    const clientErrors = validatePreferencesDraft(payload);
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      return false;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await updateTravelPreferences(payload);
+      if (result.ok) {
+        setBaseline(result.data);
+        setDraft(result.data);
+        setFieldErrors({});
+        clearUndo();
+        markTourRecommendationsStale();
+        setFeedback({ tone: 'success', message: preferenceMessages.locked.MSG21 });
+        onSaved?.(result.data);
+        return true;
+      }
+
+      if (result.kind === 'validation') {
+        setFieldErrors(result.fieldErrors ?? {});
+        if (result.formErrorCode || Object.keys(result.fieldErrors ?? {}).length === 0) {
+          setFormError(preferenceErrorText(result.formErrorCode));
+        }
+        return false;
+      }
+
+      if (result.kind === 'sessionExpired' || result.kind === 'forbidden') {
+        onAccessProblem?.(result.kind);
+        return false;
+      }
+
+      setFeedback({ tone: 'error', message: preferenceMessages.locked.MSG127 });
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  }, [clearMessages, clearUndo, draft, onAccessProblem, onSaved, submitting]);
+
+  // MSG23: warn before the browser closes/reloads with unsaved changes.
   useEffect(() => {
     if (!dirty) return undefined;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -144,31 +253,60 @@ export function TravelPreferencesForm({
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [dirty]);
 
-  // MSG23: confirm in-app link navigation (account tabs, breadcrumb) with unsaved changes.
+  // MSG23: intercept in-app link clicks and open the leave confirmation modal with Save & Leave.
   useEffect(() => {
     if (!dirty) return undefined;
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
       const anchor = (event.target as Element | null)?.closest?.('a[href]');
       if (!anchor || anchor.getAttribute('target') === '_blank') return;
-      if (!window.confirm(preferenceMessages.locked.MSG23)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      const href = anchor.getAttribute('href');
+      if (!href) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPendingLeaveHref(href);
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
   }, [dirty]);
 
-  const clearMessages = (field?: PreferenceField) => {
-    setFeedback(null);
-    setFormError(null);
-    if (field) {
-      setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
+  // Keyboard shortcuts: Esc clears search/modals, Ctrl/Cmd+S submits when dirty.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (pendingLeaveHref) {
+          setPendingLeaveHref(null);
+          return;
+        }
+        if (confirmingClear) {
+          setConfirmingClear(false);
+          return;
+        }
+        if (interestSearch) {
+          setInterestSearch('');
+        }
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (!submitting && dirty) {
+          void submitDraft();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [confirmingClear, dirty, interestSearch, pendingLeaveHref, submitDraft, submitting]);
+
+  const navigateAway = (href: string) => {
+    setPendingLeaveHref(null);
+    if (onNavigate) {
+      onNavigate(href);
+      return;
     }
+    window.location.assign(href);
   };
 
   const toggleInterest = (key: string) => {
+    clearUndo();
     clearMessages('interests');
     if (!draft.interests.includes(key) && draft.interests.length >= MAX_INTERESTS) {
       setFieldErrors((previous) => ({ ...previous, interests: PREFERENCE_ERROR_CODES.tooManyInterests }));
@@ -197,30 +335,65 @@ export function TravelPreferencesForm({
     });
   };
 
-  const selectTransport = (value: PreferredTransportMode) => {
+  const selectTransport = (value: PreferredTransportMode | null) => {
     clearMessages('preferredTransportMode');
     setDraft((previous) => ({
       ...previous,
-      preferredTransportMode: previous.preferredTransportMode === value ? null : value,
+      preferredTransportMode: value === null || previous.preferredTransportMode === value ? null : value,
     }));
   };
 
-  const selectPace = (value: TravelPace) => {
+  const selectPace = (value: TravelPace | null) => {
     clearMessages('travelPace');
-    setDraft((previous) => ({ ...previous, travelPace: previous.travelPace === value ? null : value }));
+    setDraft((previous) => ({
+      ...previous,
+      travelPace: value === null || previous.travelPace === value ? null : value,
+    }));
   };
 
-  const selectRisk = (value: RiskTolerance) => {
+  const selectRisk = (value: RiskTolerance | null) => {
     clearMessages('riskTolerance');
-    setDraft((previous) => ({ ...previous, riskTolerance: previous.riskTolerance === value ? null : value }));
+    setDraft((previous) => ({
+      ...previous,
+      riskTolerance: value === null || previous.riskTolerance === value ? null : value,
+    }));
   };
 
   const clearInterestsOnly = () => {
+    if (draft.interests.length === 0) return;
+    clearUndo();
     clearMessages('interests');
+    const previousInterests = [...draft.interests];
     setDraft((previous) => ({ ...previous, interests: [] }));
+    setUndoInterests(previousInterests);
+    undoTimerRef.current = setTimeout(() => {
+      setUndoInterests(null);
+      undoTimerRef.current = null;
+    }, UNDO_WINDOW_MS);
+  };
+
+  const restoreUndoInterests = () => {
+    if (!undoInterests) return;
+    const restored = [...undoInterests];
+    clearUndo();
+    clearMessages('interests');
+    setDraft((previous) => ({ ...previous, interests: restored }));
+  };
+
+  const applyPreset = (preset: TravelPreferencePreset) => {
+    clearUndo();
+    clearMessages();
+    setFieldErrors({});
+    const next = resolvePresetDraft(preset, options);
+    setDraft((previous) => ({
+      ...next,
+      interests: next.interests.length > 0 ? next.interests : previous.interests,
+      updatedAtUtc: previous.updatedAtUtc,
+    }));
   };
 
   const confirmClear = () => {
+    clearUndo();
     setConfirmingClear(false);
     clearMessages();
     setFieldErrors({});
@@ -231,46 +404,7 @@ export function TravelPreferencesForm({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
-    clearMessages();
-
-    const payload = toPayload(draft);
-    const clientErrors = validatePreferencesDraft(payload);
-    if (Object.keys(clientErrors).length > 0) {
-      setFieldErrors(clientErrors);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const result = await updateTravelPreferences(payload);
-      if (result.ok) {
-        setBaseline(result.data);
-        setDraft(result.data);
-        setFieldErrors({});
-        markTourRecommendationsStale();
-        setFeedback({ tone: 'success', message: preferenceMessages.locked.MSG21 });
-        onSaved?.(result.data);
-        return;
-      }
-
-      if (result.kind === 'validation') {
-        setFieldErrors(result.fieldErrors ?? {});
-        if (result.formErrorCode || Object.keys(result.fieldErrors ?? {}).length === 0) {
-          setFormError(preferenceErrorText(result.formErrorCode));
-        }
-        return;
-      }
-
-      if (result.kind === 'sessionExpired' || result.kind === 'forbidden') {
-        onAccessProblem?.(result.kind);
-        return;
-      }
-
-      setFeedback({ tone: 'error', message: preferenceMessages.locked.MSG127 });
-    } finally {
-      setSubmitting(false);
-    }
+    await submitDraft();
   };
 
   const progressPercent = Math.min(100, Math.round((draft.interests.length / MAX_INTERESTS) * 100));
@@ -285,72 +419,115 @@ export function TravelPreferencesForm({
         aria-pressed={selected}
         disabled={submitting}
         onClick={() => toggleInterest(optionKey)}
-        className={`${chipBase} ${selected ? chipActive : chipIdle} ${dimmed ? 'opacity-60 hover:opacity-100' : ''}`}
+        className={`${chipBase} ${selected ? chipActive : chipIdle} ${dimmed ? 'opacity-40 hover:opacity-80' : ''}`}
       >
-        {selected ? (
-          <span className="material-symbols-outlined text-sm" aria-hidden="true">
-            check
-          </span>
-        ) : null}
+        {selected ? <span aria-hidden="true">✓</span> : null}
         {label}
       </button>
     );
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8" aria-label="Biểu mẫu sở thích du lịch" noValidate>
-      <div aria-live="polite" className="space-y-3">
-        {feedback ? (
-          <FeedbackAlert tone={feedback.tone}>
-            <span>{feedback.message}</span>
-            {feedback.tone === 'success' ? (
-              <Link href="/tours" className="ml-2 inline-flex items-center font-bold underline hover:opacity-80">
-                Xem Tour Dành Riêng Cho Bạn →
-              </Link>
-            ) : null}
-          </FeedbackAlert>
-        ) : null}
-        {formError ? <FeedbackAlert tone="warning">{formError}</FeedbackAlert> : null}
-      </div>
-
-      <div className="rounded-xl border border-[#174B4A]/20 bg-[#E6F4F1] p-4 text-xs leading-relaxed text-[#174B4A]">
-        Mọi mục đều không bắt buộc. Sở thích là ràng buộc linh hoạt: TripMate dùng chúng để điền sẵn khi lập lịch
-        trình và xếp hạng gợi ý, nhưng không vượt qua giờ mở cửa, ngân sách hay an toàn.
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-6" aria-label="Biểu mẫu sở thích du lịch" noValidate>
+      {/* Quick Presets */}
+      <section className="rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-3.5 space-y-2" aria-label="Chọn nhanh theo gu du lịch">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[#1C2928]">Chọn nhanh theo gu du lịch</span>
+          <span className="text-[11px] text-[#5B6E69]">Điền mẫu 1 chạm rồi bạn có thể chỉnh lại</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {TRAVEL_PREFERENCE_PRESETS.map((preset) => {
+            const resolved = resolvePresetDraft(preset, options);
+            const active =
+              hasAnySelection &&
+              samePreferences(toPayload({ ...draft, foodPreferences: draft.foodPreferences }), toPayload(resolved));
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={submitting}
+                onClick={() => applyPreset(preset)}
+                className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                    : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]/50'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* 1. Interests */}
-      <fieldset className="space-y-4" aria-describedby="interests-hint interests-error">
-        <legend className="text-sm font-bold uppercase tracking-wide text-[#1C2928]">1. Sở thích trải nghiệm</legend>
-
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p id="interests-hint" className="text-xs text-[#5B6E69]">
-              Chọn tối đa {MAX_INTERESTS} chủ đề. Đã chọn: {draft.interests.length} / {MAX_INTERESTS}
-            </p>
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                atInterestLimit
-                  ? 'bg-[#FEF3E2] text-[#9A5B04]'
-                  : draft.interests.length > 0
-                    ? 'bg-[#E6F4F1] text-[#174B4A]'
-                    : 'bg-[#F2F4F2] text-[#5B6E69]'
-              }`}
-            >
-              {draft.interests.length} / {MAX_INTERESTS}
-            </span>
+      <fieldset className="space-y-3.5" aria-labelledby="interests-legend" aria-describedby="interests-hint interests-error">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="interests-legend" className="text-sm font-bold text-[#1C2928]">
+              1. Sở thích trải nghiệm
+            </h3>
+            <SectionBadge label={`Chọn nhiều · tối đa ${MAX_INTERESTS}`} />
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E8ECE9]" aria-hidden="true">
-            <div
-              className={`h-full rounded-full transition-all duration-200 ${
-                atInterestLimit ? 'bg-[#C27803]' : 'bg-[#174B4A]'
-              }`}
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
+              atInterestLimit
+                ? 'bg-[#FEF3E2] text-[#9A5B04]'
+                : draft.interests.length > 0
+                  ? 'bg-[#E8F0EA] text-[#174B4A]'
+                  : 'bg-[#F2F4F2] text-[#5B6E69]'
+            }`}
+          >
+            {draft.interests.length} / {MAX_INTERESTS}
+          </span>
         </div>
 
+        <p
+          id="interests-hint"
+          className={`text-xs ${
+            draft.interests.length === 0
+              ? 'font-medium text-[#174B4A]'
+              : atInterestLimit
+                ? 'font-semibold text-[#9A5B04]'
+                : 'text-[#5B6E69]'
+          }`}
+        >
+          {draft.interests.length === 0
+            ? 'Chọn ít nhất 1 chủ đề để nhận Tour gợi ý phù hợp dành riêng cho bạn.'
+            : atInterestLimit
+              ? 'Đã chọn đủ 10/10 sở thích — chạm vào mục đã chọn để bỏ bớt trước khi chọn thêm.'
+              : `Sẵn sàng gợi ý Tour & lịch trình. Đã chọn: ${draft.interests.length} / ${MAX_INTERESTS}`}
+        </p>
+
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E8ECE9]" aria-hidden="true">
+          <div
+            className={`h-full rounded-full transition-all duration-200 ${
+              atInterestLimit ? 'bg-[#C27803]' : 'bg-[#174B4A]'
+            }`}
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+
+        <FieldError id="interests-error" code={fieldErrors.interests} />
+
+        {undoInterests ? (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2 text-xs"
+          >
+            <span className="text-[#1C2928]">Đã bỏ chọn {undoInterests.length} sở thích.</span>
+            <button
+              type="button"
+              onClick={restoreUndoInterests}
+              className="cursor-pointer font-bold text-[#174B4A] hover:underline"
+            >
+              Hoàn tác
+            </button>
+          </div>
+        ) : null}
+
         {draft.interests.length > 0 ? (
-          <div className="rounded-xl border border-[#174B4A]/20 bg-[#E6F4F1]/50 p-3">
+          <div className="rounded-xl border border-[#174B4A]/20 bg-[#E8F0EA]/70 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#174B4A]">Đang chọn ({draft.interests.length})</span>
               <button
@@ -376,11 +553,9 @@ export function TravelPreferencesForm({
                       disabled={submitting}
                       aria-label={`Bỏ chọn ${label}`}
                       onClick={() => toggleInterest(key)}
-                      className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-white/80 transition hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+                      className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-xs text-white/80 transition hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
                     >
-                      <span className="material-symbols-outlined text-xs" aria-hidden="true">
-                        close
-                      </span>
+                      ×
                     </button>
                   </span>
                 );
@@ -394,39 +569,38 @@ export function TravelPreferencesForm({
         ) : useGroupedInterestPicker ? (
           <div className="space-y-3">
             <div className="relative">
-              <span
-                className="material-symbols-outlined pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base text-[#5B6E69]"
+              <svg
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#5B6E69]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
                 aria-hidden="true"
               >
-                search
-              </span>
+                <circle cx="11" cy="11" r="7" />
+                <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+              </svg>
               <input
                 type="search"
                 value={interestSearch}
                 onChange={(event) => setInterestSearch(event.target.value)}
                 aria-label="Tìm kiếm sở thích"
                 placeholder="Tìm nhanh sở thích... (vd: Hải sản, Biển, Cà phê)"
-                className="w-full rounded-xl border border-[#DCE2DD] bg-white py-2.5 pr-9 pl-9 text-xs text-[#1C2928] placeholder:text-[#7A8C87] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20"
+                className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] py-2.5 pr-9 pl-9 text-xs text-[#1C2928] placeholder:text-[#7A8C87] focus:border-[#174B4A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20"
               />
               {interestSearch ? (
                 <button
                   type="button"
                   aria-label="Xóa từ khóa tìm kiếm"
                   onClick={() => setInterestSearch('')}
-                  className="absolute top-1/2 right-2.5 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#5B6E69] hover:bg-[#F2F4F2] hover:text-[#1C2928]"
+                  className="absolute top-1/2 right-2.5 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-sm font-bold text-[#5B6E69] hover:bg-[#DCE2DD]/60 hover:text-[#1C2928]"
                 >
-                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                    close
-                  </span>
+                  ×
                 </button>
               ) : null}
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Nhóm sở thích"
-              className="flex flex-wrap gap-1.5"
-            >
+            <div role="tablist" aria-label="Nhóm sở thích" className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 role="tab"
@@ -457,9 +631,6 @@ export function TravelPreferencesForm({
                         : 'border-[#DCE2DD] bg-white text-[#5B6E69] hover:border-[#174B4A]/40 hover:text-[#1C2928]'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                      {group.icon}
-                    </span>
                     <span>{group.label}</span>
                     {selectedInGroup > 0 ? (
                       <span
@@ -476,7 +647,7 @@ export function TravelPreferencesForm({
             </div>
 
             {visibleInterestGroups.length === 0 ? (
-              <div className="rounded-xl border border-[#DCE2DD] bg-[#FAFAF7] p-4 text-center text-xs text-[#5B6E69]">
+              <div className="rounded-xl bg-[#F7F5EF] p-4 text-center text-xs text-[#5B6E69]">
                 <p>Không tìm thấy sở thích phù hợp với &ldquo;{interestSearch.trim()}&rdquo;.</p>
                 <button
                   type="button"
@@ -490,22 +661,19 @@ export function TravelPreferencesForm({
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
-                {visibleInterestGroups.map((group) => {
+              <div className="space-y-4 pt-1">
+                {visibleInterestGroups.map((group, index) => {
                   const selectedInGroup = group.items.filter((item) => draft.interests.includes(item.option.key)).length;
                   return (
                     <div
                       key={group.id}
-                      className="rounded-xl border border-[#DCE2DD]/80 bg-[#FAFAF7] p-3.5"
+                      className={index > 0 ? 'space-y-2 border-t border-[#DCE2DD]/60 pt-3' : 'space-y-2'}
                     >
-                      <div className="mb-2.5 flex items-center justify-between gap-2">
-                        <h3 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1C2928]">
-                          <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">
-                            {group.icon}
-                          </span>
-                          <span>{group.label}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
+                          {group.label}
                         </h3>
-                        <span className="text-[11px] font-medium text-[#5B6E69]">
+                        <span className="text-[11px] text-[#5B6E69]">
                           {selectedInGroup > 0 ? `Đã chọn ${selectedInGroup} / ${group.items.length}` : `${group.items.length} chủ đề`}
                         </span>
                       </div>
@@ -523,17 +691,34 @@ export function TravelPreferencesForm({
             {options.interests.map((option) => renderInterestChip(option.key, option.label ?? interestLabel(option.key)))}
           </div>
         )}
-        <FieldError id="interests-error" code={fieldErrors.interests} />
       </fieldset>
 
       {/* 2. Transport */}
-      <fieldset className="space-y-3 border-t border-[#DCE2DD]/70 pt-4" aria-describedby="transport-error">
-        <legend className="inline-flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-[#1C2928]">
-          <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">
-            directions_car
-          </span>
-          <span>2. Phương tiện ưa chuộng</span>
-        </legend>
+      <fieldset className="space-y-2.5 border-t border-[#DCE2DD] pt-5" aria-labelledby="transport-legend" aria-describedby="transport-error">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="transport-legend" className="text-sm font-bold text-[#1C2928]">
+                2. Phương tiện ưu tiên
+              </h3>
+              <SectionBadge label="Chọn 1" />
+            </div>
+            <p className="mt-0.5 text-xs text-[#5B6E69]">
+              Bỏ trống hoặc chạm lại nếu bạn không ưu tiên phương tiện cố định
+            </p>
+          </div>
+          {draft.preferredTransportMode ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => selectTransport(null)}
+              aria-label="Bỏ chọn Phương tiện ưu tiên"
+              className="cursor-pointer text-xs font-semibold text-[#174B4A] hover:underline"
+            >
+              Bỏ chọn
+            </button>
+          ) : null}
+        </div>
         <div className="flex flex-wrap gap-2">
           {options.preferredTransportModes.map((key) => {
             const selected = draft.preferredTransportMode === key;
@@ -546,26 +731,45 @@ export function TravelPreferencesForm({
                 onClick={() => selectTransport(key)}
                 className={`${chipBase} ${selected ? chipActive : chipIdle}`}
               >
-                <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                  {transportIcons[key]}
-                </span>
+                {selected ? <span aria-hidden="true">✓</span> : null}
                 {optionLabel(transportLabels, key)}
               </button>
             );
           })}
         </div>
+        {draft.preferredTransportMode === 'PublicTransit' ? (
+          <p className="rounded-lg border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2 text-[11px] text-[#5B6E69]">
+            Dùng cho gợi ý Tour; tính năng Tạo lịch trình cá nhân hiện ưu tiên điền sẵn Đi bộ, Xe máy và Ô tô / Taxi.
+          </p>
+        ) : null}
         <FieldError id="transport-error" code={fieldErrors.preferredTransportMode} />
       </fieldset>
 
-      {/* 3. Pace */}
-      <fieldset className="space-y-3 border-t border-[#DCE2DD]/70 pt-4" aria-describedby="pace-error">
-        <legend className="inline-flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-[#1C2928]">
-          <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">
-            speed
-          </span>
-          <span>3. Nhịp độ tham quan</span>
-        </legend>
-        <div className="flex flex-wrap gap-2">
+      {/* 3. Pace (3-col Segmented Control + dynamic description) */}
+      <fieldset className="space-y-2.5 border-t border-[#DCE2DD] pt-5" aria-labelledby="pace-legend" aria-describedby="pace-error">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="pace-legend" className="text-sm font-bold text-[#1C2928]">
+                3. Nhịp độ du lịch
+              </h3>
+              <SectionBadge label="Chọn 1" />
+            </div>
+            <p className="mt-0.5 text-xs text-[#5B6E69]">Điều chỉnh mật độ điểm đến mỗi ngày trong lịch trình</p>
+          </div>
+          {draft.travelPace ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => selectPace(null)}
+              aria-label="Bỏ chọn Nhịp độ du lịch"
+              className="cursor-pointer text-xs font-semibold text-[#174B4A] hover:underline"
+            >
+              Bỏ chọn
+            </button>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-1">
           {options.travelPaces.map((key) => {
             const selected = draft.travelPace === key;
             return (
@@ -575,27 +779,41 @@ export function TravelPreferencesForm({
                 aria-pressed={selected}
                 disabled={submitting}
                 onClick={() => selectPace(key)}
-                className={`${chipBase} ${selected ? chipActive : chipIdle}`}
+                className={`cursor-pointer rounded-lg px-2 py-2.5 text-center text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#174B4A] ${
+                  selected ? 'bg-[#174B4A] text-white shadow-xs' : 'text-[#5B6E69] hover:text-[#1C2928]'
+                }`}
               >
-                <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                  {paceIcons[key]}
-                </span>
                 {optionLabel(paceLabels, key)}
               </button>
             );
           })}
         </div>
+        <p
+          className={`rounded-lg px-3 py-2 text-xs ${
+            draft.travelPace ? 'bg-[#E8F0EA]/70 text-[#174B4A]' : 'bg-[#F7F5EF] text-[#5B6E69]'
+          }`}
+        >
+          {draft.travelPace
+            ? paceDescriptions[draft.travelPace]
+            : 'Chưa chọn — TripMate sẽ tự cân đối mật độ điểm dừng phù hợp theo lịch trình.'}
+        </p>
         <FieldError id="pace-error" code={fieldErrors.travelPace} />
       </fieldset>
 
       {/* 4. Food */}
-      <fieldset className="space-y-3 border-t border-[#DCE2DD]/70 pt-4" aria-describedby="food-error">
-        <legend className="inline-flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-[#1C2928]">
-          <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">
-            restaurant
-          </span>
-          <span>4. Chế độ ăn uống</span>
-        </legend>
+      <fieldset className="space-y-2.5 border-t border-[#DCE2DD] pt-5" aria-labelledby="food-legend" aria-describedby="food-error">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="food-legend" className="text-sm font-bold text-[#1C2928]">
+              4. Chế độ ăn uống
+            </h3>
+            <SectionBadge label="Chọn nhiều" />
+          </div>
+          <p className="mt-0.5 text-xs text-[#5B6E69]">
+            Dùng để ưu tiên quán ăn phù hợp, không ẩn các điểm tham quan khác. Chọn “Không kiêng cữ” sẽ tự bỏ các mục
+            kiêng.
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
           {options.foodPreferences.map((key) => {
             const selected = draft.foodPreferences.includes(key);
@@ -608,11 +826,7 @@ export function TravelPreferencesForm({
                 onClick={() => toggleFood(key)}
                 className={`${chipBase} ${selected ? chipActive : chipIdle}`}
               >
-                {selected ? (
-                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                    check
-                  </span>
-                ) : null}
+                {selected ? <span aria-hidden="true">✓</span> : null}
                 {optionLabel(foodLabels, key)}
               </button>
             );
@@ -621,19 +835,33 @@ export function TravelPreferencesForm({
         <FieldError id="food-error" code={fieldErrors.foodPreferences} />
       </fieldset>
 
-      {/* 5. Risk tolerance */}
-      <fieldset className="space-y-3 border-t border-[#DCE2DD]/70 pt-4" aria-describedby="risk-hint risk-error">
-        <legend className="inline-flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-[#1C2928]">
-          <span className="material-symbols-outlined text-base text-[#174B4A]" aria-hidden="true">
-            shield
-          </span>
-          <span>5. Mức chấp nhận rủi ro</span>
-        </legend>
-        <p id="risk-hint" className="text-xs text-[#5B6E69]">
-          Mức độ bạn sẵn sàng thử trải nghiệm mạo hiểm. Đây không phải mức nguy hiểm thực tế; cảnh báo an toàn luôn được
-          ưu tiên.
-        </p>
-        <div className="flex flex-wrap gap-2">
+      {/* 5. Risk tolerance (3-col Segmented Control + dynamic description) */}
+      <fieldset className="space-y-2.5 border-t border-[#DCE2DD] pt-5" aria-labelledby="risk-legend" aria-describedby="risk-hint risk-error">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="risk-legend" className="text-sm font-bold text-[#1C2928]">
+                5. Mức độ chấp nhận rủi ro
+              </h3>
+              <SectionBadge label="Chọn 1" />
+            </div>
+            <p id="risk-hint" className="mt-0.5 text-xs text-[#5B6E69]">
+              Mức sẵn sàng thử trải nghiệm mới; cảnh báo an toàn vẫn luôn được ưu tiên.
+            </p>
+          </div>
+          {draft.riskTolerance ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => selectRisk(null)}
+              aria-label="Bỏ chọn Mức độ chấp nhận rủi ro"
+              className="cursor-pointer text-xs font-semibold text-[#174B4A] hover:underline"
+            >
+              Bỏ chọn
+            </button>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-1">
           {options.riskTolerances.map((key) => {
             const selected = draft.riskTolerance === key;
             return (
@@ -643,64 +871,160 @@ export function TravelPreferencesForm({
                 aria-pressed={selected}
                 disabled={submitting}
                 onClick={() => selectRisk(key)}
-                className={`${chipBase} ${selected ? chipActive : chipIdle}`}
+                className={`cursor-pointer rounded-lg px-2 py-2.5 text-center text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#174B4A] ${
+                  selected ? 'bg-[#174B4A] text-white shadow-xs' : 'text-[#5B6E69] hover:text-[#1C2928]'
+                }`}
               >
-                <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                  {riskIcons[key]}
-                </span>
                 {optionLabel(riskLabels, key)}
               </button>
             );
           })}
         </div>
+        <p
+          className={`rounded-lg px-3 py-2 text-xs ${
+            draft.riskTolerance ? 'bg-[#E8F0EA]/70 text-[#174B4A]' : 'bg-[#F7F5EF] text-[#5B6E69]'
+          }`}
+        >
+          {draft.riskTolerance
+            ? riskDescriptions[draft.riskTolerance]
+            : 'Chưa chọn — hệ thống ưu tiên lộ trình cân bằng và an toàn mặc định.'}
+        </p>
         <FieldError id="risk-error" code={fieldErrors.riskTolerance} />
       </fieldset>
 
-      {confirmingClear ? (
-        <div role="alertdialog" aria-labelledby="clear-confirm-text" className="rounded-xl border border-[#F6DCAE] bg-[#FEF3E2] p-4">
-          <p id="clear-confirm-text" className="text-xs font-semibold text-[#7C4A03]">
-            {preferenceMessages.catalog.clearConfirm}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={confirmClear} className={`${chipBase} ${chipActive}`}>
-              Xác nhận xóa
+      {/* Sticky Bottom Save Bar */}
+      <div className="sticky bottom-0 z-20 -mx-6 -mb-6 space-y-2.5 rounded-b-2xl border-t border-[#DCE2DD] bg-white/95 px-6 py-3.5 backdrop-blur sm:-mx-8 sm:-mb-8 sm:px-8">
+        {confirmingClear ? (
+          <div
+            role="alertdialog"
+            aria-labelledby="clear-confirm-text"
+            className="rounded-xl border border-[#F6DCAE] bg-[#FEF3E2] p-3.5"
+          >
+            <p id="clear-confirm-text" className="text-xs font-semibold text-[#7C4A03]">
+              {preferenceMessages.catalog.clearConfirm}
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button type="button" onClick={confirmClear} className={`${chipBase} ${chipActive}`}>
+                Xác nhận đặt lại
+              </button>
+              <button type="button" onClick={() => setConfirmingClear(false)} className={`${chipBase} ${chipIdle}`}>
+                Hủy
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div aria-live="polite" className="space-y-2">
+          {feedback ? (
+            <FeedbackAlert tone={feedback.tone}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{feedback.message}</span>
+                {feedback.tone === 'success' ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Link href={ROUTES.tours} className="font-bold underline hover:opacity-80">
+                      Xem tour phù hợp →
+                    </Link>
+                    <Link href={ROUTES.plan} className="font-bold underline hover:opacity-80">
+                      Tạo lịch trình AI →
+                    </Link>
+                  </div>
+                ) : feedback.tone === 'error' ? (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void submitDraft()}
+                    className="cursor-pointer rounded-lg bg-[#8C1030] px-3 py-1 text-xs font-bold text-white hover:opacity-90"
+                  >
+                    Thử lưu lại
+                  </button>
+                ) : null}
+              </div>
+            </FeedbackAlert>
+          ) : null}
+          {formError ? <FeedbackAlert tone="warning">{formError}</FeedbackAlert> : null}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setConfirmingClear(true)}
+              disabled={submitting || !hasAnySelection}
+              className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Đặt lại tất cả
             </button>
-            <button type="button" onClick={() => setConfirmingClear(false)} className={`${chipBase} ${chipIdle}`}>
-              Hủy
-            </button>
+            <span className="truncate text-xs text-[#5B6E69]">{buildPreferenceSummary(draft)}</span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            {dirty ? (
+              <span className="inline-flex items-center rounded-full bg-[#FEF3E2] px-2.5 py-1 text-[11px] font-semibold text-[#9A5B04]">
+                Có thay đổi chưa lưu
+              </span>
+            ) : hasAnySelection ? (
+              <span className="inline-flex items-center rounded-full bg-[#E8F0EA] px-2.5 py-1 text-[11px] font-semibold text-[#174B4A]">
+                Đã đồng bộ
+              </span>
+            ) : null}
+            <ActionButton
+              type="submit"
+              variant="primary"
+              loading={submitting}
+              className="!bg-[#174B4A] hover:!bg-[#103B39] sm:min-w-[160px]"
+            >
+              Lưu sở thích
+            </ActionButton>
+          </div>
+        </div>
+      </div>
+
+      {/* MSG23 Leave Confirmation Modal with Save & Leave */}
+      {pendingLeaveHref ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C2928]/45 p-4"
+        >
+          <div className="w-full max-w-sm space-y-3 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xl">
+            <h2 id="leave-modal-title" className="text-sm font-bold text-[#1C2928]">
+              Bạn có thay đổi chưa lưu
+            </h2>
+            <p className="text-xs leading-relaxed text-[#5B6E69]">{preferenceMessages.locked.MSG23}</p>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => navigateAway(pendingLeaveHref)}
+                className="cursor-pointer rounded-xl border border-[#DCE2DD] bg-white px-3 py-2 text-xs font-semibold text-[#5B6E69] hover:bg-[#F7F5EF]"
+              >
+                Rời trang
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingLeaveHref(null)}
+                className="cursor-pointer rounded-xl border border-[#DCE2DD] bg-white px-3 py-2 text-xs font-semibold text-[#1C2928] hover:bg-[#F7F5EF]"
+              >
+                Ở lại
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  const target = pendingLeaveHref;
+                  void submitDraft().then((ok) => {
+                    if (ok && target) navigateAway(target);
+                    else setPendingLeaveHref(null);
+                  });
+                }}
+                className="cursor-pointer rounded-xl bg-[#174B4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#103B39] disabled:opacity-50"
+              >
+                Lưu &amp; thoát
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
-
-      <div className="flex flex-col-reverse gap-3 border-t border-[#DCE2DD] pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="button"
-          onClick={() => setConfirmingClear(true)}
-          disabled={submitting}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2.5 text-xs font-semibold text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928]"
-        >
-          <span className="material-symbols-outlined text-base" aria-hidden="true">
-            restart_alt
-          </span>
-          Xóa tất cả sở thích
-        </button>
-
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {dirty ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3E2] px-2.5 py-1 text-[11px] font-semibold text-[#9A5B04]">
-              Có thay đổi chưa lưu
-            </span>
-          ) : null}
-          <ActionButton
-            type="submit"
-            variant="primary"
-            loading={submitting}
-            className="!bg-[#174B4A] hover:!bg-[#103B39] sm:min-w-[170px]"
-          >
-            Lưu sở thích
-          </ActionButton>
-        </div>
-      </div>
     </form>
   );
 }
