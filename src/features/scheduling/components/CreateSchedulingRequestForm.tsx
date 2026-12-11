@@ -33,12 +33,23 @@ import { radiusWarning } from '../utils/itineraryPresentation';
 import { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
 import { LazyRadiusMap } from './maps/LazyMaps';
 import { PickedPlace, PlacePickerDialog, type PlacePickerTab } from './PlacePickerDialog';
+import {
+  addSinglePoi,
+  appendMandatoryFavorites,
+  applyExplorationFavorites,
+  favoriteOriginPoisOf,
+  MAX_MANDATORY_POIS,
+  maxFavoritesForExplorationOf,
+  PlanningPoiSelectionState,
+  promotePrimaryPoi,
+  remainingSlotsOf,
+  removeMandatoryPoi,
+} from '../utils/planningPoiSelection';
 import { TravelServicesQuickDrawer } from '@/features/commercial-services/TravelServicesQuickDrawer';
 import type { TravelServiceTab } from '@/features/commercial-services/TravelServicesTabs';
 
 export { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
 
-const MAX_MANDATORY_POIS = 6;
 // Mirrors the BE limit on SchedulingRequest.StartLocationNameMaxLength.
 const MAX_START_LOCATION_NAME_LENGTH = 200;
 // Same bounds as the API (and the mobile app): Da Nang to Hue is about 85 km.
@@ -148,11 +159,14 @@ export function CreateSchedulingRequestForm({
       });
     return () => controller.abort();
   }, [stayPoiId]);
-  const [explorationPoi, setExplorationPoi] = useState<PickedPlace | null>(
-    draft?.explorationPoi ?? null,
-  );
+  const [poiSelection, setPoiSelection] = useState<PlanningPoiSelectionState>(() => ({
+    explorationPoi: draft?.explorationPoi ?? null,
+    mandatoryPois: draft?.mandatoryPois ?? [],
+    searchOriginIds: [],
+  }));
+  const explorationPoi = poiSelection.explorationPoi;
+  const mandatoryPois = poiSelection.mandatoryPois;
   const [endPoi, setEndPoi] = useState<PickedPlace | null>(draft?.endPoi ?? null);
-  const [mandatoryPois, setMandatoryPois] = useState<SelectablePoi[]>(draft?.mandatoryPois ?? []);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   const [pickerInitialQuery, setPickerInitialQuery] = useState<string | undefined>(undefined);
   const [pickerInitialTab, setPickerInitialTab] = useState<PlacePickerTab>('places');
@@ -365,52 +379,55 @@ export function CreateSchedulingRequestForm({
         }
         setValidationErrors((prev) => ({ ...prev, startPoint: '' }));
         break;
-      case 'exploration': {
-        const previousPrimaryPoiId = explorationPoi?.poi?.id;
-        setExplorationPoi(place);
-        if (place.poi) {
-          const newPoi = place.poi;
-          setMandatoryPois((prev) => {
-            const filtered = previousPrimaryPoiId
-              ? prev.filter((p) => p.id !== previousPrimaryPoiId)
-              : prev;
-            const validAroundNewCenter = filtered.filter((p) => {
-              const dist = calculateDistanceKm(place.latitude, place.longitude, p.latitude, p.longitude);
-              return dist <= searchRadiusKm;
-            });
-            return validAroundNewCenter.some((p) => p.id === newPoi.id)
-              ? validAroundNewCenter
-              : [newPoi, ...validAroundNewCenter].slice(0, MAX_MANDATORY_POIS);
-          });
-        } else {
-          setMandatoryPois((prev) => {
-            const filtered = previousPrimaryPoiId
-              ? prev.filter((p) => p.id !== previousPrimaryPoiId)
-              : prev;
-            return filtered.filter((p) => {
-              const dist = calculateDistanceKm(place.latitude, place.longitude, p.latitude, p.longitude);
-              return dist <= searchRadiusKm;
-            });
-          });
+      case 'exploration':
+      case 'mandatory': {
+        const poi = place.poi;
+        if (!poi) {
+          if (target === 'exploration') {
+            setPoiSelection((prev) => ({
+              ...prev,
+              explorationPoi: prev.explorationPoi ?? place,
+            }));
+            setValidationErrors((prev) => ({ ...prev, exploration: '' }));
+          }
+          break;
         }
-        setValidationErrors((prev) => ({ ...prev, exploration: '' }));
+        if (
+          poiSelection.mandatoryPois.length >= MAX_MANDATORY_POIS &&
+          !poiSelection.mandatoryPois.some((item) => item.id === poi.id)
+        ) {
+          setFeedback({ tone: 'warning', message: 'Tối đa 6 điểm' });
+          break;
+        }
+        setPoiSelection((prev) => addSinglePoi(prev, poi, true));
+        if (target === 'exploration') {
+          setValidationErrors((prev) => ({ ...prev, exploration: '' }));
+        }
         break;
       }
       case 'end':
         setEndPoi(place);
         setValidationErrors((prev) => ({ ...prev, endPoi: '' }));
         break;
-      case 'mandatory': {
-        const poi = place.poi;
-        if (!poi) break;
-        setMandatoryPois((prev) =>
-          prev.length >= MAX_MANDATORY_POIS || prev.some((item) => item.id === poi.id)
-            ? prev
-            : [...prev, poi]);
-        break;
-      }
       default:
         break;
+    }
+  };
+
+  const handleConfirmFavorites = (pickedFavorites: SelectablePoi[]) => {
+    const target = pickerTarget;
+    setPickerTarget(null);
+    setPickerInitialQuery(undefined);
+    setPickerInitialTab('places');
+    setFeedback(null);
+    setInfeasibilityFix(null);
+    setPoiSelection((prev) =>
+      target === 'exploration'
+        ? applyExplorationFavorites(prev, pickedFavorites)
+        : appendMandatoryFavorites(prev, pickedFavorites),
+    );
+    if (target === 'exploration') {
+      setValidationErrors((prev) => ({ ...prev, exploration: '' }));
     }
   };
 
@@ -1328,8 +1345,11 @@ export function CreateSchedulingRequestForm({
                     pois={mandatoryPois}
                     primaryPoiId={explorationPoi?.poi?.id}
                     disabled={isSubmitting}
+                    onMakePrimary={(poi) =>
+                      setPoiSelection((prev) => promotePrimaryPoi(prev, poi))
+                    }
                     onRemove={(id) =>
-                      setMandatoryPois((prev) => prev.filter((item) => item.id !== id))
+                      setPoiSelection((prev) => removeMandatoryPoi(prev, id))
                     }
                   />
                 </div>
@@ -1346,7 +1366,9 @@ export function CreateSchedulingRequestForm({
                       </span>
                     </div>
                     <p className="mt-0.5 text-[11px] text-[#5B6E69]">
-                      Thêm tối đa {MAX_MANDATORY_POIS} nơi bạn không muốn bỏ lỡ trong khu vực khám phá.
+                      {mandatoryPois.length >= MAX_MANDATORY_POIS
+                        ? 'Đã chọn tối đa 6 điểm.'
+                        : `Thêm tối đa ${MAX_MANDATORY_POIS} nơi bạn không muốn bỏ lỡ trong khu vực khám phá.`}
                     </p>
                     {mandatoryPois.length > 0 && (
                       <div className="mt-2.5">
@@ -1354,8 +1376,11 @@ export function CreateSchedulingRequestForm({
                           pois={mandatoryPois}
                           primaryPoiId={explorationPoi?.poi?.id}
                           disabled={isSubmitting}
+                          onMakePrimary={(poi) =>
+                            setPoiSelection((prev) => promotePrimaryPoi(prev, poi))
+                          }
                           onRemove={(id) =>
-                            setMandatoryPois((prev) => prev.filter((item) => item.id !== id))
+                            setPoiSelection((prev) => removeMandatoryPoi(prev, id))
                           }
                         />
                       </div>
@@ -1552,21 +1577,6 @@ export function CreateSchedulingRequestForm({
                     onChange={(e) => {
                       const newRadius = Number(e.target.value);
                       setSearchRadiusKm(newRadius);
-                      setMandatoryPois((prev) => {
-                        if (!explorationPoi) return [];
-                        return prev.filter((p) => {
-                          if (explorationPoi.poi && p.id === explorationPoi.poi.id) {
-                            return true;
-                          }
-                          const dist = calculateDistanceKm(
-                            explorationPoi.latitude,
-                            explorationPoi.longitude,
-                            p.latitude,
-                            p.longitude,
-                          );
-                          return dist <= newRadius;
-                        });
-                      });
                     }}
                     className="mt-2 h-2 w-full cursor-pointer accent-[#174B4A]"
                   />
@@ -1678,6 +1688,27 @@ export function CreateSchedulingRequestForm({
           initialQuery={pickerInitialQuery}
           allowAddresses={pickerTarget === 'start'}
           allowStays={pickerTarget === 'start'}
+          allowFavorites={pickerTarget === 'exploration' || pickerTarget === 'mandatory'}
+          isExploration={pickerTarget === 'exploration'}
+          primaryPoiId={explorationPoi?.poi?.id}
+          hasLockedPrimary={
+            pickerTarget === 'exploration' &&
+            explorationPoi?.poi != null &&
+            poiSelection.searchOriginIds.includes(explorationPoi.poi.id)
+          }
+          initialFavoriteSelections={
+            pickerTarget === 'exploration' ? favoriteOriginPoisOf(poiSelection) : []
+          }
+          alreadySelectedIds={
+            pickerTarget === 'exploration'
+              ? poiSelection.searchOriginIds
+              : mandatoryPois.map((poi) => poi.id)
+          }
+          maxSelectableCount={
+            pickerTarget === 'exploration'
+              ? maxFavoritesForExplorationOf(poiSelection)
+              : remainingSlotsOf(poiSelection)
+          }
           initialTab={pickerTarget === 'start' ? pickerInitialTab : 'places'}
           excludeAccommodation={pickerTarget === 'mandatory' || pickerTarget === 'exploration'}
           near={
@@ -1695,6 +1726,7 @@ export function CreateSchedulingRequestForm({
                 : null
           }
           onSelect={handlePicked}
+          onConfirmFavorites={handleConfirmFavorites}
           onClose={() => {
             setPickerTarget(null);
             setPickerInitialQuery(undefined);
@@ -1737,11 +1769,13 @@ function MandatoryPoiChips({
   pois,
   primaryPoiId,
   disabled,
+  onMakePrimary,
   onRemove,
 }: {
   pois: SelectablePoi[];
   primaryPoiId?: number;
   disabled: boolean;
+  onMakePrimary?: (poi: SelectablePoi) => void;
   onRemove: (id: number) => void;
 }) {
   return (
@@ -1751,17 +1785,29 @@ function MandatoryPoiChips({
         return (
           <li
             key={poi.id}
-            className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-xs font-semibold ${
+            className={`inline-flex flex-wrap items-center gap-1.5 rounded-full border py-1 pl-3 pr-1.5 text-xs font-semibold ${
               isPrimary
                 ? 'border-[#174B4A]/30 bg-[#E8F0EA] text-[#174B4A]'
                 : 'border-[#DCE2DD] bg-[#F7F5EF] text-[#1C2928]'
             }`}
           >
             <span>{poi.name}</span>
-            {isPrimary && (
+            {isPrimary ? (
               <span className="rounded-full bg-[#174B4A]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#174B4A]">
                 Điểm khám phá chính
               </span>
+            ) : (
+              onMakePrimary && (
+                <button
+                  type="button"
+                  onClick={() => onMakePrimary(poi)}
+                  disabled={disabled}
+                  aria-label={`Đặt ${poi.name} làm điểm chính`}
+                  className="rounded-full border border-[#DCE2DD] bg-white px-2 py-0.5 text-[10px] font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  ☆ Đặt làm điểm chính
+                </button>
+              )
             )}
             <button
               type="button"

@@ -22,6 +22,7 @@ import {
   PlaceSearchError,
   retrieveAddress,
   searchSelectablePois,
+  searchSelectablePoisPage,
   SelectablePoi,
   suggestAddresses,
 } from '../services/placeSearchApi';
@@ -34,8 +35,10 @@ export interface PickedPlace extends GeoPoint {
   stayPoiId?: number;
 }
 
-export type PlacePickerTab = 'places' | 'stays';
+export type PlacePickerTab = 'places' | 'stays' | 'favorites';
 type StayQuickFilter = 'all' | 'accepting' | 'inquired';
+
+const FAVORITES_PAGE_SIZE = 20;
 
 interface PlacePickerDialogProps {
   title: string;
@@ -45,6 +48,15 @@ interface PlacePickerDialogProps {
   allowAddresses: boolean;
   /** Enables the integrated "Cơ sở lưu trú" quick-pick tab (used for Starting Point). */
   allowStays?: boolean;
+  /** Enables the integrated "Yêu thích ♥" multi-select tab. */
+  allowFavorites?: boolean;
+  /** True when opened from "Khu vực khám phá" (updates existing favorite selection & marks ★ Điểm chính). */
+  isExploration?: boolean;
+  primaryPoiId?: number;
+  hasLockedPrimary?: boolean;
+  initialFavoriteSelections?: SelectablePoi[];
+  alreadySelectedIds?: number[];
+  maxSelectableCount?: number;
   /** Which tab opens first when allowStays is true. */
   initialTab?: PlacePickerTab;
   /** Optional custom loader for stays (defaults to live stayRequest API). */
@@ -56,6 +68,7 @@ interface PlacePickerDialogProps {
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
   onSelect: (place: PickedPlace) => void;
+  onConfirmFavorites?: (pois: SelectablePoi[]) => void;
   onClose: () => void;
 }
 
@@ -64,6 +77,13 @@ export function PlacePickerDialog({
   initialQuery,
   allowAddresses,
   allowStays = false,
+  allowFavorites = false,
+  isExploration = false,
+  primaryPoiId,
+  hasLockedPrimary = false,
+  initialFavoriteSelections = [],
+  alreadySelectedIds = [],
+  maxSelectableCount = 6,
   initialTab = 'places',
   loadStays,
   near,
@@ -71,10 +91,17 @@ export function PlacePickerDialog({
   excludeFoodAndDrink = false,
   excludeAccommodation = false,
   onSelect,
+  onConfirmFavorites,
   onClose,
 }: PlacePickerDialogProps) {
   const showAddresses = allowAddresses && isAddressSearchAvailable();
-  const [activeTab, setActiveTab] = useState<PlacePickerTab>(allowStays ? initialTab : 'places');
+  const [activeTab, setActiveTab] = useState<PlacePickerTab>(
+    allowStays && initialTab === 'stays'
+      ? 'stays'
+      : allowFavorites && initialTab === 'favorites'
+        ? 'favorites'
+        : 'places',
+  );
   const [query, setQuery] = useState(initialQuery ?? '');
   const [hasSearched, setHasSearched] = useState(false);
   const [places, setPlaces] = useState<SelectablePoi[]>([]);
@@ -83,6 +110,20 @@ export function PlacePickerDialog({
   const [addressesError, setAddressesError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+
+  // Favorites quick-pick state
+  const [favorites, setFavorites] = useState<SelectablePoi[]>([]);
+  const [favoritesTotalCount, setFavoritesTotalCount] = useState(0);
+  const [hiddenFavoriteCount, setHiddenFavoriteCount] = useState(0);
+  const [favoritesPage, setFavoritesPage] = useState(1);
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
+  const [favoritesLoading, setFavoritesLoading] = useState(false);
+  const [favoritesLoadingMore, setFavoritesLoadingMore] = useState(false);
+  const [favoritesError, setFavoritesError] = useState<string | null>(null);
+  const [selectedFavorites, setSelectedFavorites] = useState<SelectablePoi[]>(
+    () => [...initialFavoriteSelections],
+  );
+  const favoritesFetchStartedRef = useRef(false);
 
   // Stays quick-pick state
   const [stayQuery, setStayQuery] = useState('');
@@ -95,6 +136,7 @@ export function PlacePickerDialog({
 
   const sessionRef = useRef(createAddressSession());
   const searchGeneration = useRef(0);
+  const favoritesGeneration = useRef(0);
   const staySearchGeneration = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const stayInputRef = useRef<HTMLInputElement>(null);
@@ -112,7 +154,7 @@ export function PlacePickerDialog({
   useEffect(() => {
     if (activeTab === 'stays') {
       stayInputRef.current?.focus({ preventScroll: true });
-    } else {
+    } else if (activeTab === 'places') {
       inputRef.current?.focus({ preventScroll: true });
     }
   }, [activeTab]);
@@ -184,6 +226,98 @@ export function PlacePickerDialog({
       }
     }
   };
+
+  const loadFavorites = async (pageToLoad = 1) => {
+    if (pageToLoad === 1) {
+      favoritesFetchStartedRef.current = true;
+    }
+    const generation = ++favoritesGeneration.current;
+    if (pageToLoad === 1) {
+      setFavoritesLoading(true);
+    } else {
+      setFavoritesLoadingMore(true);
+    }
+    setFavoritesError(null);
+    try {
+      const result = await searchSelectablePoisPage({
+        near,
+        favoritesOnly: true,
+        page: pageToLoad,
+        pageSize: FAVORITES_PAGE_SIZE,
+        ...(excludeFoodAndDrink ? { excludeFoodAndDrink: true } : {}),
+        ...(excludeAccommodation ? { excludeAccommodation: true } : {}),
+      });
+      if (generation !== favoritesGeneration.current) return;
+      setFavoritesPage(pageToLoad);
+      setFavoritesTotalCount(result.totalCount);
+      setHiddenFavoriteCount(result.hiddenFavoriteCount);
+      setFavoritesLoaded(true);
+      setFavorites((prev) => {
+        if (pageToLoad === 1) return result.items;
+        const seen = new Set(prev.map((item) => item.id));
+        return [...prev, ...result.items.filter((item) => !seen.has(item.id))];
+      });
+    } catch (error) {
+      if (generation !== favoritesGeneration.current) return;
+      if (pageToLoad === 1) {
+        setFavorites([]);
+      }
+      setFavoritesError(messageOf(error));
+    } finally {
+      if (generation === favoritesGeneration.current) {
+        setFavoritesLoading(false);
+        setFavoritesLoadingMore(false);
+      }
+    }
+  };
+
+  const loadMoreFavorites = () => {
+    if (favoritesLoading || favoritesLoadingMore || favorites.length >= favoritesTotalCount) {
+      return;
+    }
+    void loadFavorites(favoritesPage + 1);
+  };
+
+  useEffect(() => {
+    if (
+      !allowFavorites ||
+      activeTab !== 'favorites' ||
+      favoritesLoaded ||
+      favoritesLoading ||
+      favoritesFetchStartedRef.current
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (!favoritesFetchStartedRef.current) {
+        void loadFavorites(1);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowFavorites, activeTab, favoritesLoaded, favoritesLoading]);
+
+  const toggleFavorite = (poi: SelectablePoi) => {
+    setSelectedFavorites((prev) => {
+      const exists = prev.some((item) => item.id === poi.id);
+      if (exists) {
+        return prev.filter((item) => item.id !== poi.id);
+      }
+      if (prev.length >= maxSelectableCount) {
+        return prev;
+      }
+      return [...prev, poi];
+    });
+  };
+
+  const candidatePrimaryId = (() => {
+    if (!isExploration) return primaryPoiId;
+    if (hasLockedPrimary) return undefined;
+    if (primaryPoiId !== undefined && selectedFavorites.some((p) => p.id === primaryPoiId)) {
+      return primaryPoiId;
+    }
+    return selectedFavorites[0]?.id;
+  })();
 
   // Load traveler's recent stay inquiries silently when Stays tab is active & user is signed in
   useEffect(() => {
@@ -371,7 +505,190 @@ export function PlacePickerDialog({
           </div>
         )}
 
-        {activeTab === 'stays' && allowStays ? (
+        {!allowStays && allowFavorites && (
+          <div
+            role="tablist"
+            aria-label="Nguồn chọn địa điểm"
+            className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'places'}
+              onClick={() => setActiveTab('places')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
+                activeTab === 'places'
+                  ? 'bg-white text-[#174B4A] shadow-2xs'
+                  : 'text-[#5B6E69] hover:text-[#1C2928]'
+              }`}
+            >
+              Tìm kiếm
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'favorites'}
+              onClick={() => {
+                setActiveTab('favorites');
+                if (
+                  !favoritesLoaded &&
+                  !favoritesLoading &&
+                  !favoritesFetchStartedRef.current
+                ) {
+                  void loadFavorites(1);
+                }
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
+                activeTab === 'favorites'
+                  ? 'bg-white text-[#174B4A] shadow-2xs'
+                  : 'text-[#5B6E69] hover:text-[#1C2928]'
+              }`}
+            >
+              Yêu thích ♥
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'favorites' && allowFavorites ? (
+          <div className="flex min-h-0 flex-1 flex-col">
+            {!favoritesLoading && !favoritesError && favorites.length > 0 && (
+              <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2">
+                <span
+                  className={`text-xs font-semibold ${
+                    selectedFavorites.length > 0 ||
+                    selectedFavorites.length >= maxSelectableCount
+                      ? 'text-[#174B4A]'
+                      : 'text-[#5B6E69]'
+                  }`}
+                >
+                  Đã tích {selectedFavorites.length}/{maxSelectableCount} điểm
+                  {selectedFavorites.length >= maxSelectableCount
+                    ? ' • Tối đa 6 điểm'
+                    : ''}
+                </span>
+                {selectedFavorites.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFavorites([])}
+                    className="shrink-0 text-xs font-bold text-[#174B4A] underline-offset-2 hover:underline"
+                  >
+                    Bỏ chọn hết
+                  </button>
+                )}
+              </div>
+            )}
+            <div
+              className="min-h-[200px] flex-1 overflow-y-auto pr-0.5"
+              aria-live="polite"
+              onScroll={(event) => {
+                const el = event.currentTarget;
+                if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+                  loadMoreFavorites();
+                }
+              }}
+            >
+              {favoritesLoading ? (
+                <p className="py-8 text-center text-xs text-slate-500">
+                  Đang tải địa điểm yêu thích…
+                </p>
+              ) : favoritesError ? (
+                <div className="rounded-xl border border-[#FECDD3] bg-[#FDECEF] p-4 text-center">
+                  <p className="text-xs font-semibold text-[#991B1B]">{favoritesError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void loadFavorites(1)}
+                    className="mt-2.5 rounded-lg border border-[#991B1B]/20 bg-white px-3 py-1.5 text-xs font-bold text-[#991B1B] hover:bg-[#FFF5F6]"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : favorites.length === 0 ? (
+                <p className="py-8 text-center text-xs text-[#5B6E69]">
+                  Chưa có địa điểm yêu thích. Bấm ♥ ở trang địa điểm để lưu lại đây.
+                </p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {favorites.map((poi) => {
+                    const isLocked = alreadySelectedIds.includes(poi.id);
+                    const isChecked = selectedFavorites.some((item) => item.id === poi.id);
+                    const atLimit = selectedFavorites.length >= maxSelectableCount;
+                    const isDisabled = isLocked || (!isChecked && atLimit);
+                    const isPrimary = poi.id === candidatePrimaryId;
+                    const distKm = near
+                      ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
+                      : null;
+                    return (
+                      <li key={poi.id}>
+                        <label
+                          className={`flex cursor-pointer items-center gap-3 rounded-xl border border-[#DCE2DD] px-3 py-2.5 transition hover:border-[#174B4A]/40 ${
+                            isDisabled && !isLocked ? 'cursor-not-allowed opacity-45' : ''
+                          } ${isLocked ? 'bg-[#F7F5EF] cursor-not-allowed' : 'bg-white'}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked || isLocked}
+                            disabled={isDisabled}
+                            onChange={() => toggleFavorite(poi)}
+                            className="h-4 w-4 accent-[#174B4A]"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-[#1C2928]">
+                              {poi.name}
+                            </span>
+                            <span className="block text-xs text-[#5B6E69]">
+                              {poi.categoryName || 'Điểm tham quan'}
+                              {distKm !== null && (
+                                <span className="ml-1.5 font-medium text-[#174B4A]">
+                                  • {distKm.toFixed(1).replace('.', ',')} km
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                          {isLocked ? (
+                            <span className="shrink-0 rounded-full bg-[#DCE2DD]/60 px-2 py-0.5 text-[10px] font-bold text-[#5B6E69]">
+                              Đã chọn
+                            </span>
+                          ) : isPrimary ? (
+                            <span className="shrink-0 rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[10px] font-bold text-[#174B4A]">
+                              ★ Điểm chính
+                            </span>
+                          ) : null}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {favorites.length < favoritesTotalCount && !favoritesLoading && (
+                <div className="mt-2 text-center">
+                  <button
+                    type="button"
+                    disabled={favoritesLoadingMore}
+                    onClick={loadMoreFavorites}
+                    className="rounded-lg border border-[#DCE2DD] px-3 py-1.5 text-xs font-semibold text-[#174B4A] hover:bg-[#F7F5EF]"
+                  >
+                    {favoritesLoadingMore ? 'Đang tải thêm…' : 'Tải thêm'}
+                  </button>
+                </div>
+              )}
+            </div>
+            {hiddenFavoriteCount > 0 && (
+              <p className="mt-2 text-xs text-[#5B6E69]">
+                {hiddenFavoriteCount} điểm yêu thích bị ẩn (khách sạn hoặc chưa đủ thông tin).
+              </p>
+            )}
+            <div className="mt-3 border-t border-[#DCE2DD]/70 pt-3">
+              <button
+                type="button"
+                disabled={selectedFavorites.length === 0 && initialFavoriteSelections.length === 0}
+                onClick={() => onConfirmFavorites?.(selectedFavorites)}
+                className="w-full rounded-xl bg-[#174B4A] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isExploration ? `Chọn (${selectedFavorites.length})` : `Thêm (${selectedFavorites.length})`}
+              </button>
+            </div>
+          </div>
+        ) : activeTab === 'stays' && allowStays ? (
           <>
             <form
               role="search"
