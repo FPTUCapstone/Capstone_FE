@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountModerationForm } from './AccountModerationForm';
 
-const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const { refresh, push } = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push }) }));
 
 const account = { fullName: 'Nguyen Van A', email: null, role: 'TourOperator', statusLabel: 'Pending contract signature' };
 
@@ -24,6 +24,15 @@ describe('AccountModerationForm', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     refresh.mockReset();
+    push.mockReset();
+  });
+
+  it('returns to the account list when the unlocked account leaves the viewer scope (BR-217)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ updated: true })));
+    render(<AccountModerationForm accountId="42" locked account={account} leaveAfterUnlock />);
+    fireEvent.click(within(openConfirmation(actions[0])).getByRole('button', { name: 'Confirm unlock' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/admin/users'));
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it.each(actions)('requires confirmation before sending $action', async (action) => {
