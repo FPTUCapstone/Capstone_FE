@@ -120,9 +120,22 @@ export function creationSuccessMessage(provenance: SchedulingProvenanceDto | nul
   return { messageCode: 'MSG30', message: 'Khởi tạo lịch trình thành công!' };
 }
 
-/** The one way a stop is named in the UI: its place name, or its position for an unnamed stop. */
-export function stopDisplayName(item: Pick<ItineraryDetailItemDto, 'poiName' | 'sequenceNo'>): string {
-  return item.poiName ?? `điểm dừng ${item.sequenceNo}`;
+/** The reason the backend gives a planned lunch break (Capstone_BE docs/UC-10-1a-api-contract.md, "Lunch break"). */
+export const LUNCH_BREAK_LABEL = 'Nghỉ ăn trưa';
+
+/** UC-10 phase 1a: the lunch break is a rest stop without a place, told apart from free rest by its reason. */
+export function isLunchBreak(
+  item: Partial<Pick<ItineraryDetailItemDto, 'poiId' | 'recommendationReason'>>,
+): boolean {
+  return item.poiId === null && item.recommendationReason?.trim() === LUNCH_BREAK_LABEL;
+}
+
+/** The one way a stop is named in the UI: its place name, the lunch break, or its position for an unnamed stop. */
+export function stopDisplayName(
+  item: Pick<ItineraryDetailItemDto, 'poiName' | 'sequenceNo'> &
+    Partial<Pick<ItineraryDetailItemDto, 'poiId' | 'recommendationReason'>>,
+): string {
+  return item.poiName ?? (isLunchBreak(item) ? LUNCH_BREAK_LABEL : `điểm dừng ${item.sequenceNo}`);
 }
 
 export interface ItineraryCostSplit {

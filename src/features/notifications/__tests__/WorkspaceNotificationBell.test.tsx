@@ -57,6 +57,12 @@ describe('WorkspaceNotificationBell', () => {
     expect(mocks.markRead.mock.invocationCallOrder[0]).toBeLessThan(mocks.push.mock.invocationCallOrder[0]);
   });
 
+  it('opens the review form from a review reminder and the ticket from a departure reminder (TM-247)', () => {
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'TripReviewReminder', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/account/reviews/commerceBooking/88');
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'TripDepartureReminder', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/bookings/88/ticket');
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'TripReviewReminder', relatedEntityType: 'Booking', relatedEntityId: null }))).toBeUndefined();
+  });
+
   it('resolves operator tour and pending-change notification hrefs accurately (A-13)', () => {
     expect(resolveNotificationHref('TourOperator', baseItem({ type: 'TourApproved', relatedEntityType: 'Tour', relatedEntityId: 42 }))).toBe('/partner/tours/42/edit');
     expect(resolveNotificationHref('TourOperator', baseItem({ type: 'TourRejected', relatedEntityType: 'Tour', relatedEntityId: 42 }))).toBe('/partner/tours/42/edit');
@@ -69,6 +75,10 @@ describe('WorkspaceNotificationBell', () => {
     expect(resolveNotificationHref('Traveler', baseItem({ type: 'EmergencyDepartureStopped', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/account/trips');
     expect(resolveNotificationHref('Traveler', baseItem({ type: 'BookingCancelledByOperator', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/account/trips');
     expect(resolveNotificationHref('TourOperator', baseItem({ type: 'BookingCancelledByTraveler', relatedEntityType: 'Booking', relatedEntityId: 88 }))).toBe('/partner/bookings');
+  });
+
+  it('takes the Traveler from a service booking notice to the page where it is paid or cancelled (TM-231)', () => {
+    expect(resolveNotificationHref('Traveler', baseItem({ type: 'ServiceBookingRequestUpdated', relatedEntityType: 'ServiceBooking', relatedEntityId: 42 }))).toBe('/services/requests');
   });
 
   it('navigates TourOperator to tour edit on TourRejected and to tours list on TourPendingChangeRejected with TourPendingChangeSet (A-13)', async () => {

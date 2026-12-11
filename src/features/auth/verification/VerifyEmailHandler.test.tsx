@@ -161,6 +161,27 @@ describe('TM-245 VerifyEmailHandler return target', () => {
     expect(screen.getByText('Xác minh thất bại')).toBeDefined();
   });
 
+  it('TM-252: hands off to sign-in when the hosted page continues without a returnUrl', () => {
+    render(<VerifyEmailHandler isContinueStep />);
+
+    expect(screen.getByText('Tiếp tục đăng nhập')).toBeDefined();
+    expect(screen.queryByText('Xác minh thất bại')).toBeNull();
+    expect(screen.queryByText(/Đã xác minh/)).toBeNull();
+    expect(screen.queryByText(/quay lại trang đang xem/)).toBeNull();
+    expect(screen.getByRole('link', { name: /Đến trang đăng nhập/ }).getAttribute('href')).toBe('/sign-in');
+    expect(firebaseMocks.applyActionCode).not.toHaveBeenCalled();
+    expect(apiMocks.webVerifyEmail).not.toHaveBeenCalled();
+  });
+
+  it('TM-252: still fails when a partial or wrong Firebase link carries the continue step', () => {
+    const { unmount } = render(<VerifyEmailHandler mode="verifyEmail" isContinueStep />);
+    expect(screen.getByText('Xác minh thất bại')).toBeDefined();
+    unmount();
+
+    render(<VerifyEmailHandler mode="resetPassword" oobCode="abc" isContinueStep />);
+    expect(screen.getByText('Xác minh thất bại')).toBeDefined();
+  });
+
   it('keeps the existing failure screen when opened with nothing at all', () => {
     render(<VerifyEmailHandler />);
 

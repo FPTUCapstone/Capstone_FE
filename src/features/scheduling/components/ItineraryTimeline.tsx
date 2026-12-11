@@ -14,6 +14,8 @@ import {
 } from '../types/schedulingTypes';
 import {
   arrivalShiftLabel,
+  isLunchBreak,
+  LUNCH_BREAK_LABEL,
   lunchCardAfterIndex,
   MOTORBIKE_ESTIMATE_NOTE,
   stopDisplayName,
@@ -213,6 +215,9 @@ export function ItineraryTimeline({
           const isDining = item.costKind === 'AverageSpend' ||
             Boolean(item.category && /ẩm thực|quán|nhà hàng|food|restaurant|cafe|coffee|ăn uống/i.test(item.category));
           const isRestCard = isRest || isDining;
+          const isLunch = isRest && isLunchBreak(item);
+          const stopTitle = item.poiName || (isLunch ? LUNCH_BREAK_LABEL : 'Điểm dừng chân theo lộ trình');
+          const explanation = stopExplanation(item);
           const isLast = index === items.length - 1;
           const arrivalTime = formatTime(item.plannedArrival);
           const departureTime = formatTime(item.plannedDeparture);
@@ -232,11 +237,13 @@ export function ItineraryTimeline({
                 vietnamDayKey(item.plannedArrival));
           const badgeLabel = isDining
             ? 'Ăn uống / Nghỉ ngơi'
-            : isRest
-              ? item.poiId === null
-                ? 'Nghỉ tự do — chưa chọn địa điểm'
-                : 'Nghỉ ngơi'
-              : 'Điểm tham quan';
+            : isLunch
+              ? 'Nghỉ trưa — chưa chọn quán'
+              : isRest
+                ? item.poiId === null
+                  ? 'Nghỉ tự do — chưa chọn địa điểm'
+                  : 'Nghỉ ngơi'
+                : 'Điểm tham quan';
 
           return (
             <div
@@ -345,6 +352,11 @@ export function ItineraryTimeline({
                             : 'bg-[#E8F0EA] text-[#174B4A]'
                         }`}
                       >
+                        {isLunch && (
+                          <span className="material-symbols-outlined mr-1 !text-[14px]" aria-hidden="true">
+                            restaurant
+                          </span>
+                        )}
                         {badgeLabel}
                       </span>
 
@@ -390,17 +402,17 @@ export function ItineraryTimeline({
 
                   {/* Stop title */}
                   <h3 className="mt-2 text-base font-bold text-[#1C2928] sm:text-[17px]">
-                    {item.poiName || 'Điểm dừng chân theo lộ trình'}
+                    {stopTitle}
                   </h3>
 
                   {/* Editorial explanation with subtle left accent bar (UC-10) */}
-                  {stopExplanation(item) && (
+                  {explanation && explanation !== stopTitle && (
                     <p
                       className={`mt-2 border-l-2 pl-3 text-xs leading-relaxed text-[#5B6E69] sm:text-sm ${
                         isRestCard ? 'border-[#B96D4C]/60' : 'border-[#174B4A]/50'
                       }`}
                     >
-                      {stopExplanation(item)}
+                      {explanation}
                     </p>
                   )}
 

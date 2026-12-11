@@ -1,4 +1,4 @@
-import { sanitizeReturnUrl } from '@/features/auth/routing/returnUrl';
+import { sanitizeReturnUrl, withReturnUrl } from '@/features/auth/routing/returnUrl';
 
 export type VerificationFlow = 'operator' | 'operator-mobile';
 
@@ -6,6 +6,24 @@ type VerificationFlowInput = {
   flow?: string;
   continueUrl?: string;
 };
+
+const CONTINUE_STEP = 'continue';
+
+/**
+ * TM-252: where Firebase's hosted action page sends the user after it applied the code.
+ * The `step` marker tells that hand-off apart from `/verify-email` opened with nothing.
+ */
+export function verificationContinuePath({
+  flow,
+  returnUrl,
+}: { flow?: 'operator'; returnUrl?: string } = {}): string {
+  const query = flow ? `flow=${flow}&step=${CONTINUE_STEP}` : `step=${CONTINUE_STEP}`;
+  return withReturnUrl(`/verify-email?${query}`, returnUrl);
+}
+
+export function isVerificationContinueStep(step: string | undefined): boolean {
+  return step === CONTINUE_STEP;
+}
 
 function asVerificationFlow(value: string | null | undefined): VerificationFlow | undefined {
   return value === 'operator' || value === 'operator-mobile' ? value : undefined;
