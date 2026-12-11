@@ -21,7 +21,7 @@ export const preferenceMessages = {
       [PREFERENCE_ERROR_CODES.invalidOption]: 'Lựa chọn này không còn khả dụng. Vui lòng chọn từ danh sách hiện tại.',
       [PREFERENCE_ERROR_CODES.tooManyInterests]: 'Bạn có thể chọn tối đa 10 sở thích.',
       [PREFERENCE_ERROR_CODES.foodNoRestrictionExclusive]:
-        'Không thể chọn “Không kiêng” cùng với chế độ ăn khác.',
+        'Không thể chọn “Không kiêng cữ” cùng với chế độ ăn khác.',
       [PREFERENCE_ERROR_CODES.valueTooLong]: 'Các giá trị đã chọn quá dài. Vui lòng bỏ bớt lựa chọn.',
     } as Record<string, string>,
     unknownField: 'Một số giá trị không hợp lệ. Vui lòng kiểm tra lại lựa chọn.',

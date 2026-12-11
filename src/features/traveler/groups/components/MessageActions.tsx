@@ -9,7 +9,7 @@ import { sendChatGroupMessage } from '../services/chatGroupApi';
 import { postGroupMessage } from '../services/travelGroupApi';
 import type { Thread } from './useMessenger';
 
-const choices = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+const choices = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏', '🎉', '😍', '🤝', '💯'];
 const replyPattern = /^tripmate:reply:([1-9][0-9]{0,15})\n([\s\S]+)$/;
 export function parseReply(content: string) {
   const match = replyPattern.exec(content);
@@ -42,31 +42,49 @@ export function ReplyPreview({ thread, id, jump, own, revision }: { thread: Thre
   </div>;
 }
 
-export function MessageReactions({ thread, id, disabled, side }: { thread: Thread; id: number; disabled: boolean; side: 'left' | 'right' }) {
-  const [value, setValue] = useState<Reactions>({ counts: {}, mine: null });
+export function MessageReactions({
+  thread,
+  id,
+  disabled,
+  side,
+  initialReactions,
+  onReactionsChanged,
+}: {
+  thread: Thread;
+  id: number;
+  disabled: boolean;
+  side: 'left' | 'right';
+  initialReactions?: Reactions | null;
+  onReactionsChanged?: (next: Reactions) => void;
+}) {
+  const [fetched, setFetched] = useState<Reactions>({ counts: {}, mine: null });
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const url = messageActionPath(thread, id);
   useEffect(() => {
+    if (initialReactions !== undefined) return;
     const abort = new AbortController();
-    chatRequest<Details>(url, 'GET', undefined, abort.signal).then(result => setValue(result.reactions)).catch(() => {});
+    chatRequest<Details>(url, 'GET', undefined, abort.signal).then(result => setFetched(result.reactions)).catch(() => {});
     return () => abort.abort();
-  }, [url]);
+  }, [url, initialReactions]);
+  const value = initialReactions ?? fetched;
   const react = async (emoji: string) => {
     setBusy(true); setFailed(false);
     try {
-      setValue(await chatRequest<Reactions>(url + '/reaction', 'PUT', { emoji: value.mine === emoji ? null : emoji }));
+      const next = await chatRequest<Reactions>(url + '/reaction', 'PUT', { emoji: value.mine === emoji ? null : emoji });
+      setFetched(next);
+      onReactionsChanged?.(next);
       setOpen(false);
     } catch { setFailed(true); }
     finally { setBusy(false); }
   };
   return <>
-    {!!Object.keys(value.counts).length && <div className="absolute -bottom-2 left-1 z-10 flex gap-1 rounded-full bg-brand-lightTeal px-1 text-[11px] text-brand-teal shadow-sm">
+    {!!Object.keys(value.counts).length && <div className="absolute -bottom-2 left-1 z-10 flex gap-1 rounded-full bg-brand-lightTeal px-1.5 py-0.5 text-[11px] text-brand-teal shadow-sm">
       {Object.entries(value.counts).map(([emoji, count]) => <button key={emoji} type="button" aria-pressed={emoji === value.mine} disabled={disabled || busy} onClick={() => void react(emoji)}>{emoji} {count}</button>)}
     </div>}
-    {!disabled && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal data-[side=left]:right-full data-[side=right]:left-full" data-side={side} aria-label="Thả cảm xúc"><span className="material-symbols-outlined text-base" aria-hidden="true">add_reaction</span></button>}
-    {open && <div className="absolute bottom-full z-20 flex flex-wrap rounded-xl border border-brand-border bg-white p-1 text-brand-teal shadow-md">
+    {!disabled && <button type="button" aria-expanded={open} data-open={open} onClick={() => setOpen(!open)} className="absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-brand-teal opacity-0 transition-opacity hover:bg-brand-lightTeal group-hover:opacity-100 group-focus-within:opacity-100 data-[open=true]:opacity-100 data-[side=left]:right-full data-[side=right]:left-full" data-side={side} aria-label="Thả cảm xúc"><span className="material-symbols-outlined text-base" aria-hidden="true">add_reaction</span></button>}
+    {open && <div className="absolute bottom-full z-20 flex w-max max-w-52 flex-wrap rounded-xl border border-brand-border bg-white p-1 text-brand-teal shadow-md">
       {choices.map(emoji => <button key={emoji} type="button" aria-label={'Thả cảm xúc ' + emoji} aria-pressed={emoji === value.mine} disabled={busy} onClick={() => void react(emoji)} className="rounded-lg px-2 py-1 hover:bg-brand-lightTeal">{emoji}</button>)}
       {failed && <span role="alert">Không lưu được cảm xúc.</span>}
     </div>}
@@ -134,7 +152,7 @@ export function ManageMessage({ thread, id, details, own, side, threads, refresh
   };
   const button = 'rounded-lg px-2 py-1 text-brand-teal hover:bg-brand-lightTeal disabled:opacity-50';
   return <>
-    <button type="button" aria-label="Quản lý tin nhắn" className="absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-brand-teal hover:bg-brand-lightTeal data-[side=left]:right-[calc(100%+2rem)] data-[side=right]:left-[calc(100%+2rem)]" data-side={side} aria-expanded={mode === 'menu'} onClick={event => {
+    <button type="button" aria-label="Quản lý tin nhắn" data-open={mode === 'menu'} className="absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-brand-teal opacity-0 transition-opacity hover:bg-brand-lightTeal group-hover:opacity-100 group-focus-within:opacity-100 data-[open=true]:opacity-100 data-[side=left]:right-[calc(100%+2rem)] data-[side=right]:left-[calc(100%+2rem)]" data-side={side} aria-expanded={mode === 'menu'} onClick={event => {
       const anchor = event.currentTarget.getBoundingClientRect();
       setMenuPosition({
         left: Math.max(8, Math.min(window.innerWidth - 152, side === 'left' ? anchor.right - 144 : anchor.left)),

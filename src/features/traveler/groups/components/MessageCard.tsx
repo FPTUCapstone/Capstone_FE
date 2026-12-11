@@ -19,15 +19,88 @@ export function metadataOf(message: Message): Record<string, unknown> | null {
 }
 const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 const label = (v: unknown, fallback = '') => typeof v === 'string' ? v : fallback;
+export function avatarInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+function safeAvatarSrc(url?: string | null): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  return null;
+}
+function highlightMatches(text: string, query: string, isActive: boolean) {
+  const q = query.trim();
+  if (!q) return text;
+  const lower = text.toLowerCase();
+  const qLower = q.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  let index = lower.indexOf(qLower, cursor);
+  let key = 0;
+  while (index !== -1) {
+    if (index > cursor) parts.push(text.slice(cursor, index));
+    parts.push(
+      <mark
+        key={key++}
+        className={isActive ? 'rounded bg-amber-300 px-0.5 text-brand-navy' : 'rounded bg-amber-100 px-0.5 text-brand-navy'}
+      >
+        {text.slice(index, index + q.length)}
+      </mark>,
+    );
+    cursor = index + q.length;
+    index = lower.indexOf(qLower, cursor);
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts.length ? parts : text;
+}
+function clusterRadiusClass(self: boolean, first: boolean, last: boolean): string {
+  if (first && last) return 'rounded-2xl';
+  if (self) {
+    if (first) return 'rounded-2xl rounded-br-md';
+    if (last) return 'rounded-2xl rounded-tr-md';
+    return 'rounded-2xl rounded-r-md';
+  }
+  if (first) return 'rounded-2xl rounded-bl-md';
+  if (last) return 'rounded-2xl rounded-tl-md';
+  return 'rounded-2xl rounded-l-md';
+}
 export function messageTime(value: string) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
-export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr, onEdit, onVoters, compact = false, jump, threads, onManaged, onReply, revision = 0 }: {
+export function MessageCard({
+  message: m,
+  thread,
+  userId,
+  busy,
+  onInteract,
+  onQr,
+  onEdit,
+  onVoters,
+  compact = false,
+  jump,
+  threads,
+  onManaged,
+  onReply,
+  revision = 0,
+  isFirstInCluster = true,
+  isLastInCluster = true,
+  senderAvatarUrl,
+  searchQuery = '',
+  isActiveSearchMatch = false,
+}: {
   message: Message; thread: Thread; userId: number; busy: boolean; compact?: boolean; jump?: (id: string) => boolean; threads?: Thread[]; onManaged?: (operation: string) => void; onReply?: () => void; revision?: number;
+  isFirstInCluster?: boolean; isLastInCluster?: boolean; senderAvatarUrl?: string | null; searchQuery?: string; isActiveSearchMatch?: boolean;
   onInteract: (message: GroupMessageApiDto, action: 'read' | 'present' | 'paid' | 'vote', option?: number) => void;
   onQr: (data: SplitBillData, message: GroupMessageApiDto) => void;
   onEdit?: (message: GroupMessageApiDto) => void;
   onVoters?: (message: GroupMessageApiDto) => void;
 }) {
   const [timePosition, setTimePosition] = useState<{ left: number; top: number } | null>(null);
+  const [timeExpanded, setTimeExpanded] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   useEffect(() => {
     if (!timePosition) return;
     const hide = () => setTimePosition(null);
@@ -63,7 +136,7 @@ export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr
   } else if (sharedItinerary) {
     card = <ItinerarySnapshotCard key={sharedItinerary} shareId={sharedItinerary} />;
   } else if (sharedLocation) {
-    card = <LocationSnapshotCard key={sharedLocation} shareId={sharedLocation} />;
+    card = <LocationSnapshotCard key={sharedLocation} shareId={sharedLocation} thread={thread} fallbackSenderName={m.senderName} timeLabel={messageTime(m.createdAtUtc)} />;
   } else if (group?.messageType === 'poll' && data && Array.isArray(data.options) && data.options.length >= 2 && data.options.every(o => o && typeof o === 'object' && typeof o.text === 'string')) {
     const options = data.options as { text: string }[];
     const total = Object.values(group.pollVoteCounts).reduce((sum, n) => sum + n, 0);
@@ -87,21 +160,80 @@ export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr
     card = <div className="space-y-3"><p className="text-xs font-bold uppercase">Chia tiền chuyến đi</p><h3 className="font-bold">{label(data.title, m.content)}</h3>{Number.isFinite(total) && <p>Tổng: {money(total)}</p>}{valid && share ? <><p>Phần của bạn: <strong>{money(share.amount)}</strong></p><button className={button} disabled={busy || paid || share.amount === 0 || thread.group?.status !== 'Active'} onClick={() => onQr({ title: label(data.title, m.content), payerName: label(data.payerName), payerBankName: label(data.payerBankName), payerBankAccount: label(data.payerBankAccount), totalAmount: total, perPersonAmount: share.amount, participantNames: participants.map(p => p.displayName), paidUserIds: group.paidUserIds }, group)}>{paid ? 'Bạn đã đánh dấu chuyển tiền' : 'Quét VietQR chuyển tiền'}</button></> : <p className="text-sm text-brand-textSecondary">Không có phần chia hợp lệ cho bạn. Hãy liên hệ người lập khoản chi.</p>}<p className="text-xs">{group.paidUserIds.length} người đã đánh dấu chuyển tiền. Đây là xác nhận của thành viên, không phải xác minh từ ngân hàng.</p></div>;
   }
   const canManage = details && !details.recalled && !thread.isClosed && thread.group?.status !== 'Closed' && threads && onManaged;
-  return <article onMouseEnter={event => showTime(event.currentTarget)} onMouseLeave={() => setTimePosition(null)} onFocus={event => showTime(event.currentTarget)} onBlur={() => setTimePosition(null)} data-message-id={m.messageId} className={`group flex ${canManage ? (self ? 'pl-16 pr-8' : 'pl-8 pr-16') : 'px-8'} ${self ? 'justify-end' : 'justify-start'}`}>
-    <div className={`flex min-w-0 max-w-[90%] flex-col ${self ? 'items-end' : 'items-start'} ${card ? 'w-full' : ''} ${compact ? '' : 'sm:max-w-[75%]'}`}>
+  const resolvedAvatar = safeAvatarSrc(senderAvatarUrl);
+  const showAvatar = !self && isLastInCluster;
+  const radiusClass = card ? 'rounded-2xl' : clusterRadiusClass(self, isFirstInCluster, isLastInCluster);
+  const surfaceClass = details?.recalled
+    ? 'border border-dashed border-brand-border bg-brand-surface/70 italic text-brand-textSecondary'
+    : card
+      ? 'w-full border border-brand-border bg-white text-brand-textPrimary'
+      : self
+        ? 'bg-brand-navy text-white'
+        : 'border border-brand-border bg-white text-brand-textPrimary';
+  const showFooterTime = !compact && (timeExpanded || isLastInCluster);
+  const timeStatus = `${messageTime(m.createdAtUtc)}${self && !group ? ('isReadByOther' in m && m.isReadByOther ? ' · Đã đọc' : ' · Đã gửi') : ''}`;
+
+  return <article onMouseEnter={event => showTime(event.currentTarget)} onMouseLeave={() => setTimePosition(null)} onFocus={event => showTime(event.currentTarget)} onBlur={() => setTimePosition(null)} data-message-id={m.messageId} className={`group flex items-end gap-2 ${canManage ? (self ? 'pl-16 pr-4' : 'pl-3 pr-16') : 'px-4'} ${self ? 'justify-end' : 'justify-start'}`}>
+    {!self && (
+      <div className="mb-0.5 flex size-7 shrink-0 items-center justify-center">
+        {showAvatar ? (
+          resolvedAvatar && !avatarFailed ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={resolvedAvatar}
+              alt={m.senderName}
+              onError={() => setAvatarFailed(true)}
+              className="size-7 rounded-full border border-brand-border object-cover"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="grid size-7 place-items-center rounded-full bg-brand-lightTeal text-[11px] font-bold text-brand-navy"
+            >
+              {avatarInitials(m.senderName)}
+            </span>
+          )
+        ) : null}
+      </div>
+    )}
+    <div className={`flex min-w-0 max-w-[85%] flex-col ${self ? 'items-end' : 'items-start'} ${card ? 'w-full' : ''} ${compact ? '' : 'sm:max-w-[75%]'}`}>
       {!details?.recalled && reply && <ReplyPreview thread={thread} id={reply.id} jump={jump} own={self} revision={revision} />}
-      <div tabIndex={compact ? 0 : undefined} className={`relative min-w-0 max-w-full rounded-2xl text-sm ${compact ? 'px-3 py-2 leading-5' : 'px-4 py-3 shadow-sm'} ${card ? 'w-full border border-brand-border bg-white text-brand-textPrimary' : self ? 'bg-brand-navy text-white' : 'border border-brand-border bg-white text-brand-textPrimary'}`}>
-      {(!compact || group) && <p className={`mb-0.5 font-medium ${compact ? 'text-[10px] leading-4' : 'text-xs'} ${self && !card ? 'text-white/80' : 'text-brand-textSecondary'}`}>{m.senderName}{thread.group?.hostUserId === m.senderUserId ? ' · Trưởng nhóm' : ''}</p>}
-      {details?.recalled || details?.edited ? <p className="whitespace-pre-wrap break-words">{details.content}{details.edited && <small className="ml-2">Đã chỉnh sửa</small>}</p> : card ?? <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{reply?.body ?? m.content}</p>}
-      {!details?.recalled && <MessageReactions side={self ? 'left' : 'right'} thread={thread} id={m.messageId} disabled={thread.isClosed === true || thread.group?.status === 'Closed'} />}
+      <div
+        tabIndex={compact ? 0 : undefined}
+        onClick={(event) => {
+          if (!(event.target as HTMLElement).closest('button,a,input,textarea')) {
+            setTimeExpanded((prev) => !prev);
+          }
+        }}
+        className={`relative min-w-0 max-w-full ${radiusClass} text-sm ${compact ? 'px-3 py-2 leading-5' : 'px-4 py-2.5 shadow-sm'} ${surfaceClass} ${isActiveSearchMatch ? 'ring-2 ring-amber-400' : ''}`}
+      >
+      {(!compact || group) && isFirstInCluster && <p className={`mb-0.5 font-medium ${compact ? 'text-[10px] leading-4' : 'text-xs'} ${self && !card && !details?.recalled ? 'text-white/80' : 'text-brand-textSecondary'}`}>{m.senderName}{thread.group?.hostUserId === m.senderUserId ? ' · Trưởng nhóm' : ''}</p>}
+      {details?.recalled || details?.edited ? (
+        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          {highlightMatches(details.content, searchQuery, isActiveSearchMatch)}
+          {details.edited && <small className={`ml-2 text-[10px] ${self && !details.recalled ? 'text-white/75' : 'text-brand-textSecondary'}`}>(Đã chỉnh sửa)</small>}
+        </p>
+      ) : (
+        card ?? <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{highlightMatches(reply?.body ?? m.content, searchQuery, isActiveSearchMatch)}</p>
+      )}
+      {!details?.recalled && (
+        <MessageReactions
+          side={self ? 'left' : 'right'}
+          thread={thread}
+          id={m.messageId}
+          disabled={thread.isClosed === true || thread.group?.status === 'Closed'}
+          initialReactions={details ? details.reactions : null}
+          onReactionsChanged={(next) => setDetails((prev) => (prev ? { ...prev, reactions: next } : prev))}
+        />
+      )}
       {canManage && <ManageMessage side={self ? 'left' : 'right'} thread={thread} id={m.messageId} details={details} own={self} threads={threads} refresh={onManaged} onReply={onReply} />}
       {!details?.recalled && group && card && <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-brand-teal">
         {group.messageType === 'poll' && onVoters && <button type="button" className="min-h-8 underline underline-offset-2" onClick={() => onVoters(group)}>Xem người bình chọn</button>}
         {self && onEdit && thread.group?.status === 'Active' && ['poll', 'broadcast', 'split_bill'].includes(group.messageType) && <button type="button" className="min-h-8 underline underline-offset-2 disabled:opacity-50" disabled={busy} onClick={() => onEdit(group)}>Chỉnh sửa</button>}
       </div>}
-      <p className={`${compact ? 'sr-only' : 'mt-2 text-right text-[11px]'} ${compact ? '' : self && !card ? 'text-white/75' : 'text-brand-textSecondary'}`}><time dateTime={m.createdAtUtc}>{messageTime(m.createdAtUtc)}</time>{self && !group ? ('isReadByOther' in m && m.isReadByOther ? ' · Đã đọc' : ' · Đã gửi') : ''}</p>
+      <p className={`${showFooterTime ? 'mt-1.5 text-right text-[11px]' : 'sr-only'} ${showFooterTime ? (self && !card && !details?.recalled ? 'text-white/75' : 'text-brand-textSecondary') : ''}`}><time dateTime={m.createdAtUtc}>{messageTime(m.createdAtUtc)}</time>{self && !group ? ('isReadByOther' in m && m.isReadByOther ? ' · Đã đọc' : ' · Đã gửi') : ''}</p>
     </div>
     </div>
-    {compact && timePosition && createPortal(<div aria-hidden="true" className="pointer-events-none fixed z-[100] whitespace-nowrap rounded-md bg-brand-navy px-2 py-1 text-[11px] leading-4 text-white shadow-sm" style={timePosition}>{messageTime(m.createdAtUtc)}{self && !group ? ('isReadByOther' in m && m.isReadByOther ? ' · Đã đọc' : ' · Đã gửi') : ''}</div>, document.body)}
+    {compact && timePosition && createPortal(<div aria-hidden="true" className="pointer-events-none fixed z-[100] whitespace-nowrap rounded-md bg-brand-navy px-2 py-1 text-[11px] leading-4 text-white shadow-sm" style={timePosition}>{timeStatus}</div>, document.body)}
   </article>;
 }
