@@ -36,6 +36,7 @@ vi.mock('../services/placeSearchApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/placeSearchApi')>()),
   getBrowserLocation: vi.fn(async () => ({ latitude: 15.9686, longitude: 108.2607 })),
   searchSelectablePois: vi.fn(async () => [CHAM_MUSEUM, MY_KHE]),
+  searchSelectablePoisPage: vi.fn(async () => ({ items: [CHAM_MUSEUM, MY_KHE], totalCount: 2, hiddenFavoriteCount: 0 })),
   isAddressSearchAvailable: () => false,
 }));
 
@@ -466,32 +467,124 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(createSpy).not.toHaveBeenCalled();
     });
 
-    it('clears previous primary POI when the area changes to a new POI', async () => {
+    it('appends new POI picked for exploration without replacing existing primary and promotes on ☆', async () => {
       render(<CreateSchedulingRequestForm />);
       await chooseStartAndArea();
       expect(screen.getByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeDefined();
 
       await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
 
-      // Previous primary POI (Cham Museum) is cleared, and new primary POI (My Khe) is auto-bound
-      expect(screen.queryByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeNull();
+      // §3a: Existing primary POI (Cham Museum) stays primary, My Khe is appended.
+      expect(screen.getByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeDefined();
       expect(screen.getByRole('button', { name: `Bỏ ${MY_KHE.name}` })).toBeDefined();
       expect(screen.getByText('Điểm khám phá chính')).toBeDefined();
+
+      fireEvent.click(screen.getByRole('button', { name: `Đặt ${MY_KHE.name} làm điểm chính` }));
+      expect(
+        screen.getByRole('button', { name: `Đặt ${CHAM_MUSEUM.name} làm điểm chính` }),
+      ).toBeDefined();
     });
 
-    it('auto-binds catalog POI chosen for exploration into mandatory POIs with distinct badge', async () => {
+    it('auto-binds catalog POI chosen for exploration and promotes next POI when primary chip is removed', async () => {
       render(<CreateSchedulingRequestForm />);
       await chooseStartAndArea();
+      await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
 
-      // Cham Museum is auto-bound
+      // Cham Museum is primary; removing it promotes My Khe as primary
       expect(screen.getAllByText(CHAM_MUSEUM.name).length).toBeGreaterThanOrEqual(2);
       expect(screen.getByText('Điểm khám phá chính')).toBeDefined();
-      expect(screen.getByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeDefined();
 
-      // Clicking remove chip removes it from mandatory without clearing exploration area
       fireEvent.click(screen.getByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` }));
-      expect(screen.queryByText('Điểm khám phá chính')).toBeNull();
-      expect(screen.getByRole('button', { name: new RegExp(CHAM_MUSEUM.name) })).toBeDefined();
+      expect(screen.queryByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeNull();
+      expect(screen.getByText('Điểm khám phá chính')).toBeDefined();
+      expect(
+        screen.getByRole('button', { name: new RegExp(`^Khu vực khám phá: ${MY_KHE.name}`) }),
+      ).toBeDefined();
+    });
+
+    it('keeps primary and existing 6 POIs intact when Search picks a 7th POI', async () => {
+      const favs = [1, 2, 3, 4, 5, 6].map((idx) => ({
+        id: 40000 + idx,
+        name: `Điểm Yêu Thích ${idx}`,
+        categoryName: 'Attraction',
+        address: null,
+        latitude: 16.05 + idx * 0.01,
+        longitude: 108.22,
+      }));
+      vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValueOnce({
+        items: favs,
+        totalCount: favs.length,
+        hiddenFavoriteCount: 0,
+      });
+
+      render(<CreateSchedulingRequestForm />);
+      fireEvent.click(screen.getByRole('button', { name: /Dùng vị trí hiện tại/ }));
+      await flush();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Khu vực khám phá:/ }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('tab', { name: /Yêu thích/i }));
+      await flush();
+
+      for (const poi of favs) {
+        fireEvent.click(within(dialog).getByLabelText(new RegExp(poi.name)));
+      }
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Chọn (6)' }));
+      await flush();
+
+      await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
+
+      expect(screen.getByText('Tối đa 6 điểm')).toBeDefined();
+      expect(
+        screen.getByRole('button', { name: new RegExp(`^Khu vực khám phá: ${favs[0].name}`) }),
+      ).toBeDefined();
+      expect(screen.queryByRole('button', { name: `Bỏ ${MY_KHE.name}` })).toBeNull();
+    });
+
+    it('keeps distant POIs when radius slider decreases and fills form from Favorites tab', async () => {
+      const baNa = {
+        id: 30001,
+        name: 'Bà Nà Hills',
+        categoryName: 'Theme park',
+        address: null,
+        latitude: 15.9977,
+        longitude: 107.9881,
+      };
+      const hoiAn = {
+        id: 30002,
+        name: 'Hội An',
+        categoryName: 'Heritage',
+        address: null,
+        latitude: 15.877,
+        longitude: 108.3261,
+      };
+      vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValueOnce({
+        items: [baNa, hoiAn],
+        totalCount: 2,
+        hiddenFavoriteCount: 1,
+      });
+
+      render(<CreateSchedulingRequestForm />);
+      fireEvent.click(screen.getByRole('button', { name: /Dùng vị trí hiện tại/ }));
+      await flush();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Khu vực khám phá:/ }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('tab', { name: /Yêu thích/i }));
+      await flush();
+
+      fireEvent.click(within(dialog).getByLabelText(/Bà Nà Hills/));
+      fireEvent.click(within(dialog).getByLabelText(/Hội An/));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Chọn (2)' }));
+      await flush();
+
+      expect(screen.getByRole('button', { name: `Bỏ ${baNa.name}` })).toBeDefined();
+      expect(screen.getByRole('button', { name: `Bỏ ${hoiAn.name}` })).toBeDefined();
+
+      // Shrink radius slider to 5 km -> Hội An (~28km from start / ~38km from Bà Nà) must NOT be deleted.
+      const slider = screen.getByRole('slider');
+      fireEvent.change(slider, { target: { value: '5' } });
+      expect(screen.getByRole('button', { name: `Bỏ ${hoiAn.name}` })).toBeDefined();
     });
 
     it('displays travel feasibility soft warning when round-trip travel exceeds 50% of duration', async () => {

@@ -13,6 +13,7 @@ vi.mock('../services/placeSearchApi', async () => {
   return {
     ...actual,
     searchSelectablePois: vi.fn(),
+    searchSelectablePoisPage: vi.fn(),
     isAddressSearchAvailable: vi.fn(() => false),
   };
 });
@@ -194,5 +195,167 @@ describe('PlacePickerDialog', () => {
         stayPoiId: 777,
       }),
     );
+  });
+
+  it('favorites tab picks multiple POIs, promotes primary on uncheck, and shows hidden count', async () => {
+    const favorites: placeSearchApi.SelectablePoi[] = [
+      { id: 101, name: 'Bà Nà', categoryName: 'Theme park', address: null, latitude: 15.9977, longitude: 107.9881 },
+      { id: 102, name: 'Cầu Rồng', categoryName: 'Culture', address: null, latitude: 16.0611, longitude: 108.23 },
+      { id: 103, name: 'Hội An', categoryName: 'Heritage', address: null, latitude: 15.877, longitude: 108.3261 },
+    ];
+    vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValueOnce({
+      items: favorites,
+      totalCount: 3,
+      hiddenFavoriteCount: 1,
+    });
+
+    const onConfirmFavorites = vi.fn();
+    render(
+      <PlacePickerDialog
+        title="Chọn khu vực khám phá"
+        allowAddresses={false}
+        allowFavorites
+        isExploration
+        near={defaultNear}
+        onSelect={vi.fn()}
+        onConfirmFavorites={onConfirmFavorites}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Yêu thích/i }));
+
+    expect(await screen.findByText('Bà Nà')).toBeDefined();
+    expect(screen.getByText(/1 điểm yêu thích bị ẩn/)).toBeDefined();
+    expect(vi.mocked(placeSearchApi.searchSelectablePoisPage)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        favoritesOnly: true,
+        near: defaultNear,
+      }),
+    );
+
+    const baNaCheckbox = screen.getByLabelText(/Bà Nà/);
+    const cauRongCheckbox = screen.getByLabelText(/Cầu Rồng/);
+    const hoiAnCheckbox = screen.getByLabelText(/Hội An/);
+
+    fireEvent.click(baNaCheckbox);
+    expect(screen.getByText('★ Điểm chính')).toBeDefined();
+
+    fireEvent.click(cauRongCheckbox);
+    fireEvent.click(hoiAnCheckbox);
+
+    // Uncheck Bà Nà -> Cầu Rồng becomes primary, then re-tick Bà Nà
+    fireEvent.click(baNaCheckbox);
+    expect(within(cauRongCheckbox.closest('label')!).getByText('★ Điểm chính')).toBeDefined();
+    fireEvent.click(baNaCheckbox);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn (3)' }));
+    expect(onConfirmFavorites).toHaveBeenCalledWith([favorites[1], favorites[2], favorites[0]]);
+  });
+
+  it('favorites tab in mandatory mode disables already selected items and caps at maxSelectableCount', async () => {
+    const favorites: placeSearchApi.SelectablePoi[] = [
+      { id: 101, name: 'Bà Nà', categoryName: 'Theme park', address: null, latitude: 15.9977, longitude: 107.9881 },
+      { id: 102, name: 'Cầu Rồng', categoryName: 'Culture', address: null, latitude: 16.0611, longitude: 108.23 },
+      { id: 103, name: 'Hội An', categoryName: 'Heritage', address: null, latitude: 15.877, longitude: 108.3261 },
+    ];
+    vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValueOnce({
+      items: favorites,
+      totalCount: 3,
+      hiddenFavoriteCount: 0,
+    });
+
+    const onConfirmFavorites = vi.fn();
+    render(
+      <PlacePickerDialog
+        title="Thêm địa điểm muốn ghé"
+        allowAddresses={false}
+        allowFavorites
+        near={defaultNear}
+        alreadySelectedIds={[101]}
+        maxSelectableCount={1}
+        onSelect={vi.fn()}
+        onConfirmFavorites={onConfirmFavorites}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Yêu thích/i }));
+    expect(await screen.findByText('Đã chọn')).toBeDefined();
+
+    expect((screen.getByLabelText(/Bà Nà/) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText(/Cầu Rồng/));
+    expect((screen.getByLabelText(/Hội An/) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/Tối đa 6 điểm/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm (1)' }));
+    expect(onConfirmFavorites).toHaveBeenCalledWith([favorites[1]]);
+  });
+
+  it('favorites tab shows network error with retry and empty state', async () => {
+    vi.mocked(placeSearchApi.searchSelectablePoisPage)
+      .mockRejectedValueOnce(new placeSearchApi.PlaceSearchError('Mạng lỗi'))
+      .mockResolvedValueOnce({ items: [], totalCount: 0, hiddenFavoriteCount: 0 });
+
+    render(
+      <PlacePickerDialog
+        title="Chọn khu vực khám phá"
+        allowAddresses={false}
+        allowFavorites
+        isExploration
+        near={defaultNear}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Yêu thích/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
+
+    expect(
+      await screen.findByText('Chưa có địa điểm yêu thích. Bấm ♥ ở trang địa điểm để lưu lại đây.'),
+    ).toBeDefined();
+  });
+
+  it('favorites tab shows selected count strip and clears all on Bỏ chọn hết', async () => {
+    const favorites: placeSearchApi.SelectablePoi[] = [
+      { id: 101, name: 'Bà Nà', categoryName: 'Theme park', address: null, latitude: 15.9977, longitude: 107.9881 },
+      { id: 102, name: 'Cầu Rồng', categoryName: 'Culture', address: null, latitude: 16.0611, longitude: 108.23 },
+    ];
+    vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValueOnce({
+      items: favorites,
+      totalCount: 2,
+      hiddenFavoriteCount: 0,
+    });
+
+    render(
+      <PlacePickerDialog
+        title="Chọn khu vực khám phá"
+        allowAddresses={false}
+        allowFavorites
+        isExploration
+        near={defaultNear}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Yêu thích/i }));
+    await screen.findByText('Bà Nà');
+
+    expect(screen.queryByRole('button', { name: 'Bỏ chọn hết' })).toBeNull();
+
+    const baNaCheckbox = screen.getByLabelText(/Bà Nà/) as HTMLInputElement;
+    const cauRongCheckbox = screen.getByLabelText(/Cầu Rồng/) as HTMLInputElement;
+    fireEvent.click(baNaCheckbox);
+    fireEvent.click(cauRongCheckbox);
+
+    expect(screen.getByText(/Đã tích 2\/6 điểm/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn hết' }));
+
+    expect(baNaCheckbox.checked).toBe(false);
+    expect(cauRongCheckbox.checked).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Bỏ chọn hết' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Chọn (0)' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

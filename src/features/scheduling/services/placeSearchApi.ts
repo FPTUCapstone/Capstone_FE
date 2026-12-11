@@ -40,24 +40,42 @@ export class PlaceSearchError extends Error {
   }
 }
 
-export async function searchSelectablePois(params: {
+export interface SelectablePoiSearchParams {
   query?: string;
   near?: GeoPoint | null;
   radiusKm?: number | null;
+  page?: number;
   pageSize?: number;
   /** Must-see places cannot be restaurants (Review 2, D2): the traveler adds food after generation. */
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
-}): Promise<SelectablePoi[]> {
-  const search = new URLSearchParams({ page: '1', pageSize: String(params.pageSize ?? 30) });
+  favoritesOnly?: boolean;
+}
+
+export interface SelectablePoiSearchResult {
+  items: SelectablePoi[];
+  totalCount: number;
+  hiddenFavoriteCount: number;
+}
+
+export async function searchSelectablePoisPage(
+  params: SelectablePoiSearchParams,
+): Promise<SelectablePoiSearchResult> {
+  const search = new URLSearchParams({
+    page: String(params.page ?? 1),
+    pageSize: String(params.pageSize ?? 30),
+  });
   const query = params.query?.trim();
   if (query) search.set('query', query);
   if (params.excludeFoodAndDrink) search.set('excludeFoodAndDrink', 'true');
   if (params.excludeAccommodation) search.set('excludeAccommodation', 'true');
-  if (params.near && params.radiusKm) {
+  if (params.favoritesOnly) search.set('favoritesOnly', 'true');
+  if (params.near && (params.radiusKm || params.favoritesOnly)) {
     search.set('latitude', String(params.near.latitude));
     search.set('longitude', String(params.near.longitude));
-    search.set('radiusKm', String(Math.round(params.radiusKm)));
+    if (params.radiusKm) {
+      search.set('radiusKm', String(Math.round(params.radiusKm)));
+    }
   }
 
   const token = AuthStorage.getContext()?.accessToken;
@@ -74,12 +92,19 @@ export async function searchSelectablePois(params: {
     throw new PlaceSearchError('Không thể kết nối máy chủ TripMate để tìm địa điểm.');
   }
   if (!response.ok) {
+    if (params.favoritesOnly && response.status === 401) {
+      throw new PlaceSearchError('Vui lòng đăng nhập để xem địa điểm yêu thích.');
+    }
     throw new PlaceSearchError('Không tìm được địa điểm lúc này. Vui lòng thử lại.');
   }
 
-  const body = (await response.json()) as { items?: unknown };
-  const items = Array.isArray(body.items) ? body.items : [];
-  return items.flatMap((raw) => {
+  const body = (await response.json()) as {
+    items?: unknown;
+    totalCount?: unknown;
+    hiddenFavoriteCount?: unknown;
+  };
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  const items = rawItems.flatMap((raw) => {
     const item = raw as Record<string, unknown>;
     if (
       typeof item.id !== 'number' ||
@@ -98,6 +123,22 @@ export async function searchSelectablePois(params: {
       longitude: item.longitude,
     }];
   });
+  const totalCount =
+    typeof body.totalCount === 'number' && Number.isFinite(body.totalCount) && body.totalCount >= 0
+      ? body.totalCount
+      : items.length;
+  const hiddenFavoriteCount =
+    typeof body.hiddenFavoriteCount === 'number' &&
+    Number.isFinite(body.hiddenFavoriteCount) &&
+    body.hiddenFavoriteCount >= 0
+      ? body.hiddenFavoriteCount
+      : 0;
+  return { items, totalCount, hiddenFavoriteCount };
+}
+
+export async function searchSelectablePois(params: SelectablePoiSearchParams): Promise<SelectablePoi[]> {
+  const result = await searchSelectablePoisPage(params);
+  return result.items;
 }
 
 const MAPBOX_BASE = 'https://api.mapbox.com/search/searchbox/v1';
