@@ -1,18 +1,18 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Thread } from './useMessenger';
 import { uploadChatImage, chatImageContent } from './ChatImage';
 
 function Preview({ file }: { file: File }) {
-  const [url, setUrl] = useState('');
+  const imageRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const preview = URL.createObjectURL(file);
-    setUrl(preview);
+    if (imageRef.current) imageRef.current.src = preview;
     return () => URL.revokeObjectURL(preview);
   }, [file]);
   // eslint-disable-next-line @next/next/no-img-element
-  return url && <img src={url} alt={file.name} className="size-16 rounded-lg object-contain" />;
+  return <img ref={imageRef} alt={file.name} className="size-16 rounded-lg object-contain" />;
 }
 
 export function ChatImageComposer({ thread, disabled, send, composer }: {

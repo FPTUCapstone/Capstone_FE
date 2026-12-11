@@ -319,7 +319,8 @@ function Messenger({ userId, role, backHref, name, dock = false, embeddedInPartn
     const target = document.getElementById(jumpTarget);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center' });
-    setJumpTarget(null);
+    const reset = requestAnimationFrame(() => setJumpTarget(null));
+    return () => cancelAnimationFrame(reset);
   }, [jumpTarget]);
 
   const [reply, setReply] = useState<{ threadKey: string; quote: string; prefix: string } | null>(null);
