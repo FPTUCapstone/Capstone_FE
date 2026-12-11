@@ -207,6 +207,7 @@ export async function chatRequest<T>(
   body?: unknown,
   signal?: AbortSignal,
   extraHeaders?: Record<string, string>,
+  responseType: 'json' | 'blob' = 'json',
 ): Promise<T> {
   if (bffBasePath) {
     let response: Response;
@@ -230,7 +231,7 @@ export async function chatRequest<T>(
     if (response.ok) {
       if (response.status === 204) return {} as T;
       try {
-        return (await response.json()) as T;
+        return (await (responseType === 'blob' ? response.blob() : response.json())) as T;
       } catch {
         throw new TravelGroupHttpError(502, 'Dữ liệu phản hồi từ máy chủ không hợp lệ.', 'server.malformed_response');
       }
@@ -291,7 +292,7 @@ export async function chatRequest<T>(
   if (response.ok) {
     if (response.status === 204) return {} as T;
     try {
-      return (await response.json()) as T;
+      return (await (responseType === 'blob' ? response.blob() : response.json())) as T;
     } catch {
       throw new TravelGroupHttpError(502, 'Dữ liệu phản hồi từ máy chủ không hợp lệ.', 'server.malformed_response');
     }

@@ -284,7 +284,7 @@ export function AdminSidebar({
     <>
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex flex-col border-r border-[#103B39] transition-all duration-300 ease-in-out shrink-0 sticky top-0 h-screen z-30 overflow-x-hidden ${
+        className={`hidden md:flex flex-col border-r border-[#103B39] transition-all duration-300 ease-in-out fixed inset-y-0 left-0 z-30 overflow-x-hidden ${
           collapsed ? 'w-[72px]' : 'w-[260px]'
         }`}
         aria-label="Thanh bên quản trị"

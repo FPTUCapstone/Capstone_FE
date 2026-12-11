@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { chatRequest } from '../services/travelGroupApi';
+import { ManageMessage, MessageReactions, ReplyPreview, parseReply, messageActionPath } from './MessageActions';
+import { ChatImage, chatImageIds } from './ChatImage';
 import { itineraryShareId } from '../services/itinerarySharesApi';
 import { locationShareId } from '../services/locationSharesApi';
 import { ItinerarySnapshotCard } from './ItinerarySnapshotCard';
@@ -17,8 +20,8 @@ export function metadataOf(message: Message): Record<string, unknown> | null {
 const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 const label = (v: unknown, fallback = '') => typeof v === 'string' ? v : fallback;
 export function messageTime(value: string) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
-export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr, onEdit, onVoters, compact = false }: {
-  message: Message; thread: Thread; userId: number; busy: boolean; compact?: boolean;
+export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr, onEdit, onVoters, compact = false, jump, threads, onManaged, onReply, revision = 0 }: {
+  message: Message; thread: Thread; userId: number; busy: boolean; compact?: boolean; jump?: (id: string) => boolean; threads?: Thread[]; onManaged?: (operation: string) => void; onReply?: () => void; revision?: number;
   onInteract: (message: GroupMessageApiDto, action: 'read' | 'present' | 'paid' | 'vote', option?: number) => void;
   onQr: (data: SplitBillData, message: GroupMessageApiDto) => void;
   onEdit?: (message: GroupMessageApiDto) => void;
@@ -38,14 +41,26 @@ export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr
     const top = box.top - 30 >= Math.max(8, logTop) ? box.top - 30 : box.bottom + 4;
     setTimePosition({ left: Math.max(8, Math.min(box.left, window.innerWidth - 160)), top: Math.min(top, window.innerHeight - 32) });
   };
+  const [details, setDetails] = useState<{ senderName: string; content: string; recalled: boolean; edited: boolean; pinned: boolean; reactions: { counts: Record<string, number>; mine: string | null } } | null>(null);
+  const actionUrl = messageActionPath(thread, m.messageId);
+  useEffect(() => {
+    const abort = new AbortController();
+    chatRequest<NonNullable<typeof details>>(actionUrl, 'GET', undefined, abort.signal).then(setDetails).catch(() => {});
+    return () => abort.abort();
+  }, [actionUrl, revision]);
+
   const self = m.senderUserId === userId;
   const group = 'groupId' in m ? m : null;
   const data = metadataOf(m);
   const button = 'rounded-xl border border-brand-border bg-white px-3 py-2 text-sm font-semibold text-brand-navy focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60';
   let card;
+  const reply = parseReply(m.content);
   const sharedItinerary = (!group || group.messageType === 'text') ? itineraryShareId(m.content) : null;
   const sharedLocation = (!group || group.messageType === 'text') ? locationShareId(m.content) : null;
-  if (sharedItinerary) {
+  const imageIds = chatImageIds(m.content);
+  if (imageIds.length) {
+    card = <div className={imageIds.length > 1 ? "grid grid-cols-2 gap-2" : ""}>{imageIds.map(id => <ChatImage key={id} thread={thread} id={id} />)}</div>;
+  } else if (sharedItinerary) {
     card = <ItinerarySnapshotCard key={sharedItinerary} shareId={sharedItinerary} />;
   } else if (sharedLocation) {
     card = <LocationSnapshotCard key={sharedLocation} shareId={sharedLocation} />;
@@ -71,15 +86,21 @@ export function MessageCard({ message: m, thread, userId, busy, onInteract, onQr
     const paid = group.paidUserIds.includes(userId);
     card = <div className="space-y-3"><p className="text-xs font-bold uppercase">Chia tiền chuyến đi</p><h3 className="font-bold">{label(data.title, m.content)}</h3>{Number.isFinite(total) && <p>Tổng: {money(total)}</p>}{valid && share ? <><p>Phần của bạn: <strong>{money(share.amount)}</strong></p><button className={button} disabled={busy || paid || share.amount === 0 || thread.group?.status !== 'Active'} onClick={() => onQr({ title: label(data.title, m.content), payerName: label(data.payerName), payerBankName: label(data.payerBankName), payerBankAccount: label(data.payerBankAccount), totalAmount: total, perPersonAmount: share.amount, participantNames: participants.map(p => p.displayName), paidUserIds: group.paidUserIds }, group)}>{paid ? 'Bạn đã đánh dấu chuyển tiền' : 'Quét VietQR chuyển tiền'}</button></> : <p className="text-sm text-brand-textSecondary">Không có phần chia hợp lệ cho bạn. Hãy liên hệ người lập khoản chi.</p>}<p className="text-xs">{group.paidUserIds.length} người đã đánh dấu chuyển tiền. Đây là xác nhận của thành viên, không phải xác minh từ ngân hàng.</p></div>;
   }
-  return <article onMouseEnter={event => showTime(event.currentTarget)} onMouseLeave={() => setTimePosition(null)} onFocus={event => showTime(event.currentTarget)} onBlur={() => setTimePosition(null)} data-message-id={m.messageId} className={`group flex ${self ? 'justify-end' : 'justify-start'}`}>
-    <div tabIndex={compact ? 0 : undefined} className={`relative min-w-0 max-w-[90%] rounded-2xl text-sm ${compact ? 'px-3 py-2 leading-5' : 'px-4 py-3 shadow-sm sm:max-w-[75%]'} ${card ? 'w-full border border-brand-border bg-white text-brand-textPrimary' : self ? 'bg-brand-navy text-white' : 'border border-brand-border bg-white text-brand-textPrimary'}`}>
+  const canManage = details && !details.recalled && !thread.isClosed && thread.group?.status !== 'Closed' && threads && onManaged;
+  return <article onMouseEnter={event => showTime(event.currentTarget)} onMouseLeave={() => setTimePosition(null)} onFocus={event => showTime(event.currentTarget)} onBlur={() => setTimePosition(null)} data-message-id={m.messageId} className={`group flex ${canManage ? (self ? 'pl-16 pr-8' : 'pl-8 pr-16') : 'px-8'} ${self ? 'justify-end' : 'justify-start'}`}>
+    <div className={`flex min-w-0 max-w-[90%] flex-col ${self ? 'items-end' : 'items-start'} ${card ? 'w-full' : ''} ${compact ? '' : 'sm:max-w-[75%]'}`}>
+      {!details?.recalled && reply && <ReplyPreview thread={thread} id={reply.id} jump={jump} own={self} revision={revision} />}
+      <div tabIndex={compact ? 0 : undefined} className={`relative min-w-0 max-w-full rounded-2xl text-sm ${compact ? 'px-3 py-2 leading-5' : 'px-4 py-3 shadow-sm'} ${card ? 'w-full border border-brand-border bg-white text-brand-textPrimary' : self ? 'bg-brand-navy text-white' : 'border border-brand-border bg-white text-brand-textPrimary'}`}>
       {(!compact || group) && <p className={`mb-0.5 font-medium ${compact ? 'text-[10px] leading-4' : 'text-xs'} ${self && !card ? 'text-white/80' : 'text-brand-textSecondary'}`}>{m.senderName}{thread.group?.hostUserId === m.senderUserId ? ' · Trưởng nhóm' : ''}</p>}
-      {card ?? <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.content}</p>}
-      {group && card && <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-brand-teal">
+      {details?.recalled || details?.edited ? <p className="whitespace-pre-wrap break-words">{details.content}{details.edited && <small className="ml-2">Đã chỉnh sửa</small>}</p> : card ?? <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{reply?.body ?? m.content}</p>}
+      {!details?.recalled && <MessageReactions side={self ? 'left' : 'right'} thread={thread} id={m.messageId} disabled={thread.isClosed === true || thread.group?.status === 'Closed'} />}
+      {canManage && <ManageMessage side={self ? 'left' : 'right'} thread={thread} id={m.messageId} details={details} own={self} threads={threads} refresh={onManaged} onReply={onReply} />}
+      {!details?.recalled && group && card && <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-brand-teal">
         {group.messageType === 'poll' && onVoters && <button type="button" className="min-h-8 underline underline-offset-2" onClick={() => onVoters(group)}>Xem người bình chọn</button>}
         {self && onEdit && thread.group?.status === 'Active' && ['poll', 'broadcast', 'split_bill'].includes(group.messageType) && <button type="button" className="min-h-8 underline underline-offset-2 disabled:opacity-50" disabled={busy} onClick={() => onEdit(group)}>Chỉnh sửa</button>}
       </div>}
       <p className={`${compact ? 'sr-only' : 'mt-2 text-right text-[11px]'} ${compact ? '' : self && !card ? 'text-white/75' : 'text-brand-textSecondary'}`}><time dateTime={m.createdAtUtc}>{messageTime(m.createdAtUtc)}</time>{self && !group ? ('isReadByOther' in m && m.isReadByOther ? ' · Đã đọc' : ' · Đã gửi') : ''}</p>
+    </div>
     </div>
     {compact && timePosition && createPortal(<div aria-hidden="true" className="pointer-events-none fixed z-[100] whitespace-nowrap rounded-md bg-brand-navy px-2 py-1 text-[11px] leading-4 text-white shadow-sm" style={timePosition}>{messageTime(m.createdAtUtc)}{self && !group ? ('isReadByOther' in m && m.isReadByOther ? ' · Đã đọc' : ' · Đã gửi') : ''}</div>, document.body)}
   </article>;

@@ -42,7 +42,7 @@ export function DualLineChart({
   const points = data.map((d, index) => {
     const x = paddingX + (index / (data.length - 1 || 1)) * innerWidth;
     const y1 = paddingY + innerHeight - (d.primaryValue / (maxPrimary * 1.15)) * innerHeight;
-    const y2 = d.secondaryValue !== undefined
+    const y2 = d.secondaryValue != null
       ? paddingY + innerHeight - (d.secondaryValue / (maxSecondary * 1.15)) * innerHeight
       : undefined;
     return { x, y1, y2, ...d };
@@ -199,7 +199,7 @@ export function DualLineChart({
             <p className="mt-0.5 font-bold text-white text-xs">
               {primaryLabel}: {activePoint.primaryValue}
             </p>
-            {activePoint.secondaryValue !== undefined ? (
+            {activePoint.secondaryValue != null ? (
               <p className="text-[11px] font-medium text-[#5B6E69]">
                 {secondaryLabel}: {activePoint.secondaryValue}
               </p>

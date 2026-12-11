@@ -16,7 +16,7 @@ export function AdminConsoleShell({ role, notificationSessionKey, children }: Ad
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[#F7F5EF] text-[#1C2928]">
+    <div className={`flex min-h-dvh bg-[#F7F5EF] text-[#1C2928] transition-[padding] duration-300 ease-in-out ${collapsed ? 'md:pl-[72px]' : 'md:pl-[260px]'}`}>
       {/* Role-Aware Collapsible Sidebar */}
       <AdminSidebar
         role={role}

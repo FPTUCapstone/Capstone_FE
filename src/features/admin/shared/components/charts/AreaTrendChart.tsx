@@ -30,7 +30,8 @@ export function AreaTrendChart({
   const gradientId = customGradientId ?? autoGradientId;
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const formatVal = (val: number) => {
+  const formatVal = (val: number | null) => {
+    if (val === null || !Number.isFinite(val)) return '—';
     if (valueFormatter) return valueFormatter(val);
     return `${valuePrefix}${val.toLocaleString()}${valueSuffix}`;
   };
@@ -64,7 +65,7 @@ export function AreaTrendChart({
   const points = data.map((d, index) => {
     const x = paddingX + (index / (data.length - 1 || 1)) * innerWidth;
     const y = paddingY + innerHeight - (d.primaryValue / maxVal) * innerHeight;
-    const y2 = d.secondaryValue !== undefined
+    const y2 = d.secondaryValue != null && Number.isFinite(d.secondaryValue)
       ? paddingY + innerHeight - (d.secondaryValue / maxVal) * innerHeight
       : undefined;
     return { x, y, y2, ...d };
@@ -78,7 +79,7 @@ export function AreaTrendChart({
 
   const secondaryPathD = points.reduce((acc, pt, idx) => {
     if (pt.y2 === undefined) return acc;
-    return idx === 0 ? `M ${pt.x} ${pt.y2}` : `${acc} L ${pt.x} ${pt.y2}`;
+    return points[idx - 1]?.y2 === undefined ? `${acc} M ${pt.x} ${pt.y2}` : `${acc} L ${pt.x} ${pt.y2}`;
   }, '');
 
   const gridLines = Array.from({ length: gridCount + 1 }, (_, i) => {
@@ -261,7 +262,7 @@ export function AreaTrendChart({
             <p className="mt-0.5 font-bold text-white text-xs">
               {primaryLabel}: {formatVal(activePoint.primaryValue)}
             </p>
-            {activePoint.secondaryValue !== undefined ? (
+            {activePoint.y2 !== undefined && activePoint.secondaryValue != null ? (
               <p className="text-[11px] font-medium text-[#D19B86]">
                 {secondaryLabel}: {formatVal(activePoint.secondaryValue)}
               </p>
@@ -285,7 +286,7 @@ export function AreaTrendChart({
             <tr key={idx}>
               <td>{item.label}</td>
               <td>{valuePrefix}{item.primaryValue}{valueSuffix}</td>
-              {item.secondaryValue !== undefined ? (
+              {item.secondaryValue != null ? (
                 <td>{valuePrefix}{item.secondaryValue}{valueSuffix}</td>
               ) : null}
             </tr>

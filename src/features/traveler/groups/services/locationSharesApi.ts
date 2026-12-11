@@ -36,6 +36,7 @@ export function formatThreadPreview(preview: string | null): string {
   const isSelf = preview.startsWith('Bạn: ');
   const body = (isSelf ? preview.slice(5) : preview).trim();
   const prefix = isSelf ? 'Bạn: ' : '';
+  if (/^tripmate:chat-image:[a-f0-9-]{36}(,[a-f0-9-]{36}){0,4}$/i.test(body)) return prefix + 'Đã gửi ảnh';
 
   if (itineraryShareId(body) || body.toLowerCase().startsWith('tripmate:itinerary-share:')) {
     return `${prefix}Đã chia sẻ lịch trình`;

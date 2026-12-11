@@ -57,10 +57,10 @@ export function RevenueDetailTable({
                   <th scope="col" className="px-4 py-3">
                     {financeEn.revenue.detailTable.colTour}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-center">
+                  <th scope="col" className="px-4 py-3 text-right">
                     {financeEn.revenue.detailTable.colBookings}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-center">
+                  <th scope="col" className="px-4 py-3 text-right">
                     {financeEn.revenue.detailTable.colParticipants}
                   </th>
                   <th scope="col" className="px-4 py-3 text-right">
@@ -88,22 +88,22 @@ export function RevenueDetailTable({
                         {tour.tourCode}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-center font-medium">
+                    <td className="px-4 py-3.5 text-right tabular-nums font-medium">
                       {tour.bookingsCount}
                     </td>
-                    <td className="px-4 py-3.5 text-center font-medium">
+                    <td className="px-4 py-3.5 text-right tabular-nums font-medium">
                       {tour.participantsCount}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-medium text-emerald-700">
+                    <td className="px-4 py-3.5 text-right tabular-nums font-medium text-emerald-700">
                       {formatVndCurrency(tour.grossRevenue)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-medium text-rose-600">
+                    <td className="px-4 py-3.5 text-right tabular-nums font-medium text-rose-600">
                       {formatVndCurrency(tour.refundedAmount)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-medium text-amber-700">
+                    <td className="px-4 py-3.5 text-right tabular-nums font-medium text-amber-700">
                       {formatVndCurrency(tour.commission)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-bold text-[#174B4A]">
+                    <td className="px-4 py-3.5 text-right tabular-nums font-bold text-[#174B4A]">
                       {formatVndCurrency(tour.netAmount)}
                     </td>
                   </tr>

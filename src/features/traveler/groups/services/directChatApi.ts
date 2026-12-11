@@ -31,8 +31,8 @@ function message(v: unknown): v is DirectMessage {
     && typeof x.createdAtUtc === 'string' && Number.isFinite(Date.parse(x.createdAtUtc));
 }
 export async function searchChatUsers(search: string, signal?: AbortSignal): Promise<ChatUser[]> {
-  if (search.trim().length < 2) return [];
-  const data = await chatRequest<ChatUser[]>(`${base()}/users?${new URLSearchParams({ search: search.trim(), limit: '20' })}`, 'GET', undefined, signal);
+  if (!/^[0-9]{10,11}$/.test(search.trim())) return [];
+  const data = await chatRequest<ChatUser[]>(`${base()}/users?${new URLSearchParams({ phone: search.trim() })}`, 'GET', undefined, signal);
   if (!Array.isArray(data) || !data.every(u => u && typeof u === 'object' && id(u.userId) && typeof u.displayName === 'string' && nullable(u.avatarUrl))) throw failure();
   return data;
 }
