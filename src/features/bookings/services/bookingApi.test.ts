@@ -192,6 +192,16 @@ describe('bookingApi service (UC-27, UC-28, UC-29)', () => {
       });
     });
 
+    it('explains when the tour operator cannot take new bookings (BR-216)', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+        Response.json({ errorCode: 'tour_booking.operator_bookings_suspended' }, { status: 409 }),
+      ));
+
+      await expect(
+        createBooking({ tourScheduleId: '123', participants: [{ fullName: 'Test Traveler', participantType: 'Adult' }] }),
+      ).rejects.toMatchObject({ status: 409, message: expect.stringContaining('tạm ngừng nhận đơn mới') });
+    });
+
     it('explains when the tour itinerary cannot be booked', async () => {
       vi.stubGlobal(
         'fetch',
