@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 
+import { verificationContinuePath } from '@/features/auth/verification/verificationFlow';
 import { PartnerShell } from '@/components/layout/PartnerShell';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
@@ -120,7 +121,7 @@ export function OperatorRegistrationForm() {
       setSubmitted(true);
       try {
         await sendEmailVerification(user, {
-          url: `${window.location.origin}/verify-email?flow=operator`,
+          url: `${window.location.origin}${verificationContinuePath({ flow: 'operator' })}`,
           handleCodeInApp: true,
         });
       } catch {

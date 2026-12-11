@@ -145,7 +145,7 @@ describe('VerifyAccountForm', () => {
     );
     expect(mocks.sendEmailVerification).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'operator@example.com' }),
-      expect.objectContaining({ url: expect.stringContaining('/verify-email?flow=operator') }),
+      expect.objectContaining({ url: expect.stringContaining('/verify-email?flow=operator&step=continue') }),
     );
   });
 });

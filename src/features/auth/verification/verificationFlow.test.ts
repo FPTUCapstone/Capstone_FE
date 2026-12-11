@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveVerificationFlow, resolveVerificationReturnUrl } from './verificationFlow';
+import {
+  isVerificationContinueStep,
+  resolveVerificationFlow,
+  resolveVerificationReturnUrl,
+  verificationContinuePath,
+} from './verificationFlow';
 
 describe('resolveVerificationFlow', () => {
   it.each(['operator', 'operator-mobile'] as const)('keeps the supported direct %s flow', (flow) => {
@@ -48,5 +53,22 @@ describe('TM-245 resolveVerificationReturnUrl', () => {
     expect(resolveVerificationReturnUrl({ returnUrl: 'https://evil.example' })).toBeNull();
     expect(resolveVerificationReturnUrl({ continueUrl: 'not a url' })).toBeNull();
     expect(resolveVerificationReturnUrl({})).toBeNull();
+  });
+});
+
+describe('TM-252 verificationContinuePath', () => {
+  it('always marks the link as the continue step of the hosted page', () => {
+    expect(verificationContinuePath()).toBe('/verify-email?step=continue');
+    expect(verificationContinuePath({ flow: 'operator' })).toBe('/verify-email?flow=operator&step=continue');
+    expect(verificationContinuePath({ returnUrl: '/tours/5/book?scheduleId=9' })).toBe(
+      '/verify-email?step=continue&returnUrl=%2Ftours%2F5%2Fbook%3FscheduleId%3D9',
+    );
+    expect(verificationContinuePath({ returnUrl: 'https://evil.example' })).toBe('/verify-email?step=continue');
+  });
+
+  it('recognises only the continue step', () => {
+    expect(isVerificationContinueStep('continue')).toBe(true);
+    expect(isVerificationContinueStep('other')).toBe(false);
+    expect(isVerificationContinueStep(undefined)).toBe(false);
   });
 });
