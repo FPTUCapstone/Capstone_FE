@@ -116,6 +116,25 @@ describe('ItineraryTimeline (UC-11)', () => {
     expect(screen.queryByText('Ăn uống / Nghỉ ngơi')).toBeNull();
   });
 
+  it('names the planned lunch break instead of calling it a free rest', () => {
+    const lunchBreak = {
+      ...mockItems[1],
+      poiId: null,
+      poiName: null,
+      category: null,
+      costKind: undefined,
+      recommendationReason: 'Nghỉ ăn trưa',
+      friendlyExplanation: null,
+    };
+    render(<ItineraryTimeline items={[mockItems[0], lunchBreak]} />);
+    expect(screen.getByRole('heading', { name: 'Nghỉ ăn trưa' })).toBeDefined();
+    expect(screen.getByText('Nghỉ trưa — chưa chọn quán')).toBeDefined();
+    // The reason is already the title, so it is not repeated as the explanation.
+    expect(screen.getAllByText('Nghỉ ăn trưa').length).toBe(1);
+    expect(screen.queryByText('Nghỉ tự do — chưa chọn địa điểm')).toBeNull();
+    expect(screen.queryByText('Điểm dừng chân theo lộ trình')).toBeNull();
+  });
+
   it('labels a named non-dining automatic rest without claiming it provides shelter', () => {
     render(<ItineraryTimeline items={[{ ...mockItems[1], poiId: 999, category: 'Rest Area', costKind: undefined }]} />);
     expect(screen.getByText('Nghỉ ngơi')).toBeDefined();
