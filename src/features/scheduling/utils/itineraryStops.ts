@@ -23,22 +23,36 @@ function asLegMode(value: unknown): LegTransportMode | undefined {
     : undefined;
 }
 
-function stop(poiId: number, mode: LegTransportMode | undefined): ItineraryStopInput {
-  return mode ? { poiId, transportModeToNext: mode } : { poiId };
+function stop(
+  poiId: number,
+  mode: LegTransportMode | undefined,
+  stayMinutes?: number,
+): ItineraryStopInput {
+  return {
+    poiId,
+    ...(mode ? { transportModeToNext: mode } : {}),
+    ...(stayMinutes !== undefined ? { stayMinutes } : {}),
+  };
 }
 
-/** The last stop has no outgoing leg. */
+/** The last stop has no outgoing leg, while preserving any custom stayMinutes. */
 function normalize(stops: ItineraryStopInput[]): ItineraryStopInput[] {
   return stops.map((entry, index) =>
-    index === stops.length - 1 ? { poiId: entry.poiId } : entry);
+    index === stops.length - 1 ? stop(entry.poiId, undefined, entry.stayMinutes) : entry);
 }
 
-/** Visit stops in order; each carries the mode of the leg leaving it (the next item's incoming mode). */
+/** Visit stops in order; each carries the mode of the leg leaving it and any custom stayMinutes. */
 export function currentStops(items: ItineraryDetailItemDto[]): ItineraryStopInput[] {
   const stops: ItineraryStopInput[] = [];
   items.forEach((item, index) => {
     if (!isVisitStop(item)) return;
-    stops.push(stop(item.poiId, asLegMode(items[index + 1]?.transportModeFromPrevious)));
+    stops.push(
+      stop(
+        item.poiId,
+        asLegMode(items[index + 1]?.transportModeFromPrevious),
+        item.isStayCustom ? item.stayDurationMinutes : undefined,
+      ),
+    );
   });
   return normalize(stops);
 }
@@ -48,7 +62,26 @@ export function withLegMode(
   fromPoiId: number,
   mode: LegTransportMode,
 ): ItineraryStopInput[] {
-  return normalize(stops.map((entry) => (entry.poiId === fromPoiId ? stop(entry.poiId, mode) : entry)));
+  return normalize(
+    stops.map((entry) =>
+      entry.poiId === fromPoiId ? stop(entry.poiId, mode, entry.stayMinutes) : entry,
+    ),
+  );
+}
+
+export function withStayMinutes(
+  stops: ItineraryStopInput[],
+  stayOverrides: ReadonlyMap<number, number>,
+): ItineraryStopInput[] {
+  return normalize(
+    stops.map((entry) =>
+      stop(
+        entry.poiId,
+        entry.transportModeToNext,
+        stayOverrides.get(entry.poiId) ?? entry.stayMinutes,
+      ),
+    ),
+  );
 }
 
 /**
@@ -87,9 +120,15 @@ export function replaceStop(
 export function reorderStops(stops: ItineraryStopInput[], orderedPoiIds: number[]): ItineraryStopInput[] {
   const nextOf = new Map(stops.map((entry, index) => [entry.poiId, stops[index + 1]?.poiId ?? null]));
   const modeOf = new Map(stops.map((entry) => [entry.poiId, entry.transportModeToNext]));
+  const stayOf = new Map(stops.map((entry) => [entry.poiId, entry.stayMinutes]));
   return normalize(
     orderedPoiIds.map((poiId, index) =>
-      stop(poiId, nextOf.get(poiId) === (orderedPoiIds[index + 1] ?? null) ? modeOf.get(poiId) : undefined)),
+      stop(
+        poiId,
+        nextOf.get(poiId) === (orderedPoiIds[index + 1] ?? null) ? modeOf.get(poiId) : undefined,
+        stayOf.get(poiId),
+      ),
+    ),
   );
 }
 

@@ -62,6 +62,14 @@ interface ItineraryTimelineProps {
   returnLeg?: ItineraryBoundaryLegDto | null;
   /** TM-234: risk text per flagged item id (pre-trip check); those stops carry a "Cần xem lại" badge. */
   riskTexts?: ReadonlyMap<number, string>;
+  /** UC-10 draft overflow: show "Mới" badges and draft stay editing controls. */
+  isDraft?: boolean;
+  stayDrafts?: ReadonlyMap<number, string>;
+  onChangeStayMinutes?: (poiId: number, value: string) => void;
+  onRescheduleStays?: () => void;
+  hasStayChanges?: boolean;
+  stayValidationError?: string | null;
+  onDismissFillStop?: (item: ItineraryDetailItemDto) => void;
 }
 
 export function ItineraryTimeline({
@@ -87,6 +95,13 @@ export function ItineraryTimeline({
   initialLeg = null,
   returnLeg = null,
   riskTexts,
+  isDraft = false,
+  stayDrafts,
+  onChangeStayMinutes,
+  onRescheduleStays,
+  hasStayChanges = false,
+  stayValidationError = null,
+  onDismissFillStop,
 }: ItineraryTimelineProps) {
   if (!items || items.length === 0) {
     return (
@@ -170,11 +185,27 @@ export function ItineraryTimeline({
 
   return (
     <div className="relative space-y-5">
-      <div className="flex flex-col gap-1 border-b border-[#DCE2DD] pb-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-[#DCE2DD] pb-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-bold text-[#1C2928] sm:text-lg">
           Lộ trình tham quan chi tiết ({items.length} điểm dừng)
         </h2>
+        {editable && onRescheduleStays && visitCount > 0 && (
+          <button
+            type="button"
+            onClick={onRescheduleStays}
+            disabled={busy || !hasStayChanges}
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#174B4A] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Xếp lại lịch
+          </button>
+        )}
       </div>
+
+      {stayValidationError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-800">
+          {stayValidationError}
+        </div>
+      )}
 
       {hasMotorbikeLeg && (
         <p className="text-xs text-[#5B6E69]">{MOTORBIKE_ESTIMATE_NOTE}</p>
@@ -378,6 +409,26 @@ export function ItineraryTimeline({
                         </span>
                       )}
 
+                      {isDraft && item.addedByFill && (
+                        <span
+                          data-testid={`fill-new-badge-${item.itemId}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800"
+                        >
+                          <span>Mới</span>
+                          {editable && onDismissFillStop && item.poiId !== null && visitCount > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => onDismissFillStop(item)}
+                              disabled={busy}
+                              aria-label={`Bỏ điểm gợi ý ${stopTitle}`}
+                              className="inline-flex h-4 w-4 items-center justify-center rounded-full text-xs leading-none hover:bg-emerald-200/80 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <span aria-hidden="true">×</span>
+                            </button>
+                          )}
+                        </span>
+                      )}
+
                       {item.isUnavailable && (
                         <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
                           Tạm ngưng hoạt động
@@ -431,6 +482,23 @@ export function ItineraryTimeline({
                           {item.stayDurationMinutes} phút
                         </strong>
                       </span>
+                      {editable && !isRest && item.poiId !== null && onChangeStayMinutes && (
+                        <label className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-[#F7F5EF] px-2 py-0.5 text-[11px] font-medium text-[#5B6E69]">
+                          <span>Chỉnh:</span>
+                          <input
+                            type="number"
+                            min={15}
+                            max={600}
+                            step={5}
+                            disabled={busy}
+                            aria-label={`Thời gian dừng tại ${stopTitle} (phút)`}
+                            value={stayDrafts?.get(item.poiId) ?? String(item.stayDurationMinutes)}
+                            onChange={(e) => onChangeStayMinutes(item.poiId!, e.target.value)}
+                            className="w-16 rounded border border-[#DCE2DD] bg-white px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-[#1C2928] focus:border-[#174B4A] focus:outline-none disabled:opacity-60"
+                          />
+                          <span>phút</span>
+                        </label>
+                      )}
                       {item.isDurationCompressed && (
                         <span
                           className="inline-flex items-center rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[10px] font-semibold text-[#174B4A]"
