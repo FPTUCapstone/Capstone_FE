@@ -14,6 +14,7 @@ import { PoiFavoriteButton } from './PoiFavoriteButton';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation';
+import { interestLabel } from '@/features/account/preferences/resources/labels';
 import { TripadvisorReviews } from './TripadvisorReviews';
 import { AddPoiToItinerary } from './AddPoiToItinerary';
 
@@ -131,6 +132,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
   const hours = new Map(detail.openingHours.map((item) => [item.dayOfWeek, item]));
   const heroPhotos = detail.photos.slice(0, 5);
+  const photoCredits = heroPhotos.filter((photo) => photo.caption?.trim());
 
   return (
     <div className="min-h-screen bg-white text-[#1C2928]" lang="vi">
@@ -153,6 +155,12 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
             ))}
           </div> : null}
         </section>
+        {photoCredits.length > 0 ? (
+          // Open-licence photos (CC BY / BY-SA) must credit their author where they are shown.
+          <ul aria-label="Nguồn ảnh" className="mt-2 space-y-0.5 px-1 text-[11px] leading-relaxed text-[#68767c]">
+            {photoCredits.map((photo) => <li key={photo.id}>{photo.caption}</li>)}
+          </ul>
+        ) : null}
 
         <section className="py-7 sm:py-9">
           <div className="flex flex-wrap gap-2 text-xs font-extrabold">
@@ -205,7 +213,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               <section className="mt-8" aria-labelledby="poi-tags-heading">
                 <h3 id="poi-tags-heading" className="text-xs font-black uppercase tracking-[.14em] text-[#526068]">Thẻ danh mục và đặc trưng</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {detail.tags.map((tag) => <span key={tag.id} className="rounded-full bg-[#e8edef] px-3 py-2 text-sm font-bold text-[#35474f]">{tag.name}</span>)}
+                  {detail.tags.map((tag) => <span key={tag.id} className="rounded-full bg-[#e8edef] px-3 py-2 text-sm font-bold text-[#35474f]">{interestLabel(tag.name)}</span>)}
                 </div>
               </section>
             ) : null}

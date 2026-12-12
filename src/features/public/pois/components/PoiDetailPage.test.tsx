@@ -117,6 +117,40 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByText('Mô tả địa điểm đang được cập nhật.')).toBeNull();
   });
 
+  it('credits each shown photo with its caption and skips photos without one', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      photos: [
+        { id: 1, url: 'https://example.test/a.jpg', caption: 'Núi Thủy Sơn — Ảnh: Chainwit., CC BY 4.0 (Wikimedia Commons)', sortOrder: 0 },
+        { id: 2, url: 'https://example.test/b.jpg', caption: null, sortOrder: 1 },
+      ],
+    });
+    render(<PoiDetailPage id="42" />);
+
+    const credits = await screen.findByRole('list', { name: 'Nguồn ảnh' });
+    expect(credits.querySelectorAll('li')).toHaveLength(1);
+    expect(credits.textContent).toContain('Ảnh: Chainwit., CC BY 4.0 (Wikimedia Commons)');
+  });
+
+  it('shows no photo credit list when the place has no photo', async () => {
+    render(<PoiDetailPage id="42" />);
+    await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
+
+    expect(screen.queryByRole('list', { name: 'Nguồn ảnh' })).toBeNull();
+  });
+
+  it('shows Vietnamese labels for English catalogue tags and keeps other tags as they are', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      tags: [{ id: 1, name: 'heritage' }, { id: 2, name: 'Di tích quốc gia' }],
+    });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('Di sản')).toBeTruthy();
+    expect(screen.getByText('Di tích quốc gia')).toBeTruthy();
+    expect(screen.queryByText('heritage')).toBeNull();
+  });
+
   it('warns that the opening hours are not verified only when the backend says so', async () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, isVerified: false });
     const view = render(<PoiDetailPage id="42" />);
