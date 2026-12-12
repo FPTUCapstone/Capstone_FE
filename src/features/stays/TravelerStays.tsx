@@ -322,16 +322,16 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                 }
                 footer={
                   <>
-                    <p className="max-w-[9.5rem] text-[11px] font-medium leading-snug text-[#5B6E69]">
+                    <p className="min-w-0 max-w-[9.5rem] flex-1 basis-0 text-[11px] font-medium leading-snug text-[#5B6E69]">
                       {accepting ? 'Giá phòng theo phản hồi của cơ sở' : 'Chưa nhận yêu cầu trực tuyến'}
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
                       {canUseStayStartPoint(facility) && (
                         <Link
                           href={`/plan?stayPoiId=${facility.poiId}`}
                           aria-label="Dùng làm điểm xuất phát"
                           title="Dùng làm điểm xuất phát"
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#DAE8DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40"
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#C2D6CC] bg-[#E8F0EA] text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#DAE8DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40"
                         >
                           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                             trip_origin
