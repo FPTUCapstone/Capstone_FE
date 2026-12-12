@@ -45,6 +45,7 @@ import {
   PROVENANCE_BADGE_CLASS,
   stopDisplayName,
 } from '../utils/itineraryPresentation';
+import { fetchPoiDetail } from '@/features/public/pois/services/poiApi';
 import {
   currentStops,
   insertAfterItem,
@@ -52,6 +53,7 @@ import {
   reorderStops,
   replaceStop,
   withLegMode,
+  withStayMinutes,
 } from '../utils/itineraryStops';
 import { buildItineraryMapModel, MARKER_COLORS, MapMarkerKind } from '../utils/mapGeometry';
 import { ItineraryReorderDialog } from './ItineraryReorderDialog';
@@ -150,6 +152,9 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const [removalFor, setRemovalFor] = useState<ItineraryDetailItemDto | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
   const [serviceDrawerTab, setServiceDrawerTab] = useState<TravelServiceTab | null>(null);
+  const [stayDrafts, setStayDrafts] = useState<Map<number, string>>(() => new Map());
+  const [stayValidationError, setStayValidationError] = useState<string | null>(null);
+  const [unplacedPoiNames, setUnplacedPoiNames] = useState<Record<number, string>>({});
   // Map ↔ timeline synchronization and active marker selection
   const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
   // The preview card opens only from a map marker. Opening it on hover changed the page height under the
@@ -300,6 +305,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         // The edit that moved us here already returned this version.
         setItinerary(handoff.itinerary);
         setLastEdit(handoff.lastEdit);
+        setStayDrafts(new Map());
+        setStayValidationError(null);
         setError(null);
         setLoading(false);
         return;
@@ -307,6 +314,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       setLoading(true);
       setError(null);
       setItinerary(null);
+      setStayDrafts(new Map());
+      setStayValidationError(null);
 
       try {
         const data = await getItineraryById(itineraryId);
@@ -349,6 +358,36 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   // TM-234: weather and closure risks for a trip today or tomorrow; null shows no banner.
   const preTripCheck = usePreTripCheck(itinerary);
 
+  // UC-10 draft overflow: resolve display names for unplaced mandatory POIs.
+  const unplacedPoiIds = useMemo(
+    () => (itinerary?.status === 'Draft' ? itinerary.overflow?.unplacedPoiIds ?? [] : []),
+    [itinerary],
+  );
+  useEffect(() => {
+    const missing = unplacedPoiIds.filter((id) => unplacedPoiNames[id] === undefined);
+    if (missing.length === 0) return;
+    const controller = new AbortController();
+    void Promise.all(
+      missing.map(async (id) => {
+        try {
+          const detail = await fetchPoiDetail(String(id), controller.signal);
+          return [id, detail.name] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      if (controller.signal.aborted) return;
+      const resolved = entries.filter((entry): entry is readonly [number, string] => entry !== null);
+      if (resolved.length === 0) return;
+      setUnplacedPoiNames((prev) => ({
+        ...prev,
+        ...Object.fromEntries(resolved),
+      }));
+    });
+    return () => controller.abort();
+  }, [unplacedPoiIds, unplacedPoiNames]);
+
   const errorPresentation = getErrorPresentation(error?.status);
   const signInHref = `${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.itinerary(itineraryId))}`;
 
@@ -384,6 +423,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       setEditingOrder(false);
       setItinerary(successor);
       setLastEdit(nextEdit);
+      setStayDrafts(new Map());
+      setStayValidationError(null);
       if (successor.itineraryId !== before.itineraryId) {
         // The [id] page remounts for the new id: hand it the result so badges and Undo survive.
         handOffEdit({ itinerary: successor, lastEdit: nextEdit });
@@ -539,6 +580,63 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   );
 
   const showAcceptPrimary = Boolean(itinerary?.canManage && itinerary.status === 'Draft');
+  const isDraft = itinerary?.status === 'Draft';
+  const overflow = isDraft ? itinerary?.overflow ?? null : null;
+  const lateMinutes = overflow?.lateMinutes ?? 0;
+  const showOverflowBanner = Boolean(
+    overflow && (lateMinutes > 0 || overflow.unplacedPoiIds.length > 0),
+  );
+
+  const hasStayChanges = useMemo(() => {
+    if (!itinerary) return false;
+    for (const item of itinerary.items) {
+      if (item.kind !== 'Visit' || item.poiId === null) continue;
+      const draft = stayDrafts.get(item.poiId);
+      if (draft !== undefined && draft.trim() !== String(item.stayDurationMinutes)) {
+        return true;
+      }
+    }
+    return false;
+  }, [itinerary, stayDrafts]);
+
+  const handleStayMinutesChange = (poiId: number, value: string) => {
+    setStayValidationError(null);
+    setStayDrafts((prev) => {
+      const next = new Map(prev);
+      next.set(poiId, value);
+      return next;
+    });
+  };
+
+  const handleRescheduleStays = () => {
+    if (!itinerary) return;
+    const overrides = new Map<number, number>();
+    for (const item of itinerary.items) {
+      if (item.kind !== 'Visit' || item.poiId === null) continue;
+      const raw = stayDrafts.get(item.poiId);
+      if (raw === undefined) continue;
+      const trimmed = raw.trim();
+      if (!/^\d+$/.test(trimmed)) {
+        setStayValidationError('Thời gian dừng mỗi điểm phải từ 15 đến 600 phút.');
+        return;
+      }
+      const minutes = Number(trimmed);
+      if (!Number.isInteger(minutes) || minutes < 15 || minutes > 600) {
+        setStayValidationError('Thời gian dừng mỗi điểm phải từ 15 đến 600 phút.');
+        return;
+      }
+      if (minutes !== item.stayDurationMinutes) {
+        overrides.set(item.poiId, minutes);
+      }
+    }
+    setStayValidationError(null);
+    applyStops(withStayMinutes(currentStops(itinerary.items), overrides));
+  };
+
+  const handleDismissFillStop = (item: ItineraryDetailItemDto) => {
+    if (!itinerary || item.poiId === null) return;
+    applyStops(removeStop(currentStops(itinerary.items), item.poiId));
+  };
 
   if (status === 'restoring') {
     return (
@@ -727,7 +825,9 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                         disabled={mutationPending}
                         className="inline-flex items-center rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        Chấp nhận lịch trình
+                        {lateMinutes > 0
+                          ? `Chấp nhận (về trễ ${lateMinutes} phút)`
+                          : 'Chấp nhận lịch trình'}
                       </button>
                     )}
 
@@ -787,6 +887,33 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               {mutationError && !editingOrder && (
                 <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                   {mutationError}
+                </div>
+              )}
+
+              {showOverflowBanner && overflow && (
+                <div
+                  data-testid="draft-overflow-banner"
+                  role="status"
+                  className="rounded-2xl border border-amber-300/80 bg-[#FEF3E2] p-4 text-xs text-amber-950 shadow-2xs sm:text-sm"
+                >
+                  <p className="font-bold text-amber-900">
+                    {lateMinutes > 0
+                      ? `Bản nháp vượt giờ: về lúc ${formatVietnamTime(overflow.plannedReturnUtc ?? undefined)} (trễ ${lateMinutes} phút so với khung giờ kết thúc ${formatVietnamTime(overflow.windowEndUtc)})`
+                      : 'Một số điểm bạn chọn chưa kịp xếp trước 24:00'}
+                  </p>
+                  {overflow.unplacedPoiIds.length > 0 && (
+                    <div className="mt-2">
+                      <p className="font-semibold text-amber-900">Không xếp được:</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-amber-950">
+                        {overflow.unplacedPoiIds.map((poiId) => (
+                          <li key={poiId}>{unplacedPoiNames[poiId] ?? `Địa điểm #${poiId}`}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="mt-2 text-xs text-amber-900/90">
+                    Bạn có thể chỉnh số phút dừng ở từng điểm rồi bấm Xếp lại lịch, bỏ bớt điểm, hoặc vẫn chấp nhận lịch trình này.
+                  </p>
                 </div>
               )}
 
@@ -909,6 +1036,13 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     endLocation={itinerary.endLocation}
                     initialLeg={itinerary.initialLeg}
                     returnLeg={itinerary.returnLeg}
+                    isDraft={isDraft}
+                    stayDrafts={stayDrafts}
+                    onChangeStayMinutes={handleStayMinutesChange}
+                    onRescheduleStays={handleRescheduleStays}
+                    hasStayChanges={hasStayChanges}
+                    stayValidationError={stayValidationError}
+                    onDismissFillStop={handleDismissFillStop}
                   />
                 </div>
 

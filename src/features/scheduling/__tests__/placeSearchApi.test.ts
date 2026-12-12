@@ -21,6 +21,19 @@ describe('searchSelectablePois', () => {
     expect(new URL(url, 'http://localhost').searchParams.has('excludeFoodAndDrink')).toBe(false);
   });
 
+  it('sends coordinates without radiusKm for general search so results are sorted nearest-first without limit', async () => {
+    await searchSelectablePois({
+      query: 'Bà Nà',
+      near: { latitude: 16.06, longitude: 108.22 },
+      radiusKm: null,
+    });
+
+    const params = new URL(String(vi.mocked(global.fetch).mock.calls[0][0]), 'http://localhost').searchParams;
+    expect(params.get('latitude')).toBe('16.06');
+    expect(params.get('longitude')).toBe('108.22');
+    expect(params.has('radiusKm')).toBe(false);
+  });
+
   it('sends favoritesOnly=true with coordinates and without radiusKm, and parses hiddenFavoriteCount', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

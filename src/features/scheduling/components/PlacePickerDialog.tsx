@@ -177,7 +177,7 @@ export function PlacePickerDialog({
     const [placeResult, addressResult] = await Promise.allSettled([
       searchSelectablePois({
         query: q,
-        near: radiusKm ? near : null,
+        near: near ?? null,
         radiusKm,
         ...(excludeFoodAndDrink ? { excludeFoodAndDrink: true } : {}),
         ...(excludeAccommodation ? { excludeAccommodation: true } : {}),

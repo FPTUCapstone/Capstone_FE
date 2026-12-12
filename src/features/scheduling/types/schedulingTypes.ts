@@ -22,6 +22,8 @@ export interface ItineraryStopInput {
   poiId: number;
   /** Omitted → trip default; ignored on the last stop. */
   transportModeToNext?: LegTransportMode;
+  /** Custom stay in minutes (15–600); omitted uses the place's usual stay. */
+  stayMinutes?: number;
 }
 
 /** Why the traveler removed a stop (UC-10 feedback, D10). Only `NotInterested` counts as a dislike. */
@@ -52,6 +54,7 @@ export interface CreateSchedulingRequestPayload {
   mandatoryPoiIds?: number[];
   restPreference: RestPreference;
   startLocationName?: string | null;
+  lunchBreak?: boolean;
 }
 
 export interface SchedulingItemDto {
@@ -119,6 +122,7 @@ export interface SchedulingResponseDto {
   explanationPending?: boolean;
   initialLeg?: ItineraryBoundaryLegDto | null;
   returnLeg?: ItineraryBoundaryLegDto | null;
+  overflow?: ItineraryOverflowDto | null;
 }
 
 export interface SchedulingFormValues {
@@ -204,6 +208,15 @@ export interface ItineraryDetailItemDto {
   transportModeFromPrevious?: TransportMode | null;
   address?: string | null;
   isDurationCompressed?: boolean;
+  isStayCustom?: boolean;
+  addedByFill?: boolean;
+}
+
+export interface ItineraryOverflowDto {
+  windowEndUtc: string;
+  plannedReturnUtc: string | null;
+  lateMinutes: number;
+  unplacedPoiIds: number[];
 }
 
 export interface ItineraryLocationDto {
@@ -265,6 +278,7 @@ export interface ItineraryDetailDto {
   provenance?: SchedulingProvenanceDto | null;
   initialLeg?: ItineraryBoundaryLegDto | null;
   returnLeg?: ItineraryBoundaryLegDto | null;
+  overflow?: ItineraryOverflowDto | null;
 }
 
 const isTransportMode = isOneOf(TRANSPORT_MODES);
@@ -289,6 +303,21 @@ function isValidBoundaryLeg(value: unknown): value is ItineraryBoundaryLegDto {
     value.durationMinutes >= 0 &&
     isOptional(value.distanceMeters, (d): d is number => isNumber(d) && d >= 0) &&
     isTransportMode(value.transportMode)
+  );
+}
+
+function isValidOverflow(value: unknown): value is ItineraryOverflowDto {
+  if (!isRecord(value)) return false;
+  return (
+    isString(value.windowEndUtc) &&
+    (value.plannedReturnUtc === null ||
+      value.plannedReturnUtc === undefined ||
+      isString(value.plannedReturnUtc)) &&
+    typeof value.lateMinutes === 'number' &&
+    Number.isInteger(value.lateMinutes) &&
+    value.lateMinutes >= 0 &&
+    Array.isArray(value.unplacedPoiIds) &&
+    value.unplacedPoiIds.every((id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0)
   );
 }
 
@@ -346,7 +375,8 @@ export function isValidItineraryDetailDto(data: unknown): data is ItineraryDetai
     !isOptional(candidate.budgetVnd, isNumber) ||
     !isOptional(candidate.provenance, isValidSchedulingProvenance) ||
     !isOptional(candidate.initialLeg, isValidBoundaryLeg) ||
-    !isOptional(candidate.returnLeg, isValidBoundaryLeg)
+    !isOptional(candidate.returnLeg, isValidBoundaryLeg) ||
+    !isOptional(candidate.overflow, isValidOverflow)
   ) {
     return false;
   }
@@ -381,7 +411,9 @@ export function isValidItineraryDetailDto(data: unknown): data is ItineraryDetai
       !isOptional(i.travelDistanceFromPreviousMeters, isNumber) ||
       !isOptional(i.transportModeFromPrevious, isTransportMode) ||
       !isOptional(i.address, isString) ||
-      !isOptional(i.isDurationCompressed, isBoolean)
+      !isOptional(i.isDurationCompressed, isBoolean) ||
+      !isOptional(i.isStayCustom, isBoolean) ||
+      !isOptional(i.addedByFill, isBoolean)
     ) {
       return false;
     }
@@ -414,7 +446,8 @@ export function isValidSchedulingResponseDto(data: unknown): data is SchedulingR
   }
   if (
     !isOptional(candidate.initialLeg, isValidBoundaryLeg) ||
-    !isOptional(candidate.returnLeg, isValidBoundaryLeg)
+    !isOptional(candidate.returnLeg, isValidBoundaryLeg) ||
+    !isOptional(candidate.overflow, isValidOverflow)
   ) {
     return false;
   }

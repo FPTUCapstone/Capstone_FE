@@ -105,6 +105,30 @@ describe('PlacePickerDialog', () => {
     expect(distanceBadges[1].textContent).toContain('Cách bạn 5,0 km');
   });
 
+  it('passes near coordinates without radiusKm when radius is unlimited and still displays distance', async () => {
+    render(
+      <PlacePickerDialog
+        title="Thêm địa điểm muốn ghé"
+        allowAddresses={false}
+        allowFavorites
+        near={defaultNear}
+        radiusKm={null}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const section = await screen.findByRole('region', { name: 'Địa điểm tham quan' });
+    expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        near: defaultNear,
+        radiusKm: null,
+      }),
+    );
+    expect(screen.queryByText(/Chỉ hiển thị địa điểm trong bán kính/)).toBeNull();
+    expect(within(section).getAllByText(/Cách bạn/).length).toBe(2);
+  });
+
   it('calls onSelect when a place is chosen', async () => {
     const onSelect = vi.fn();
     render(
