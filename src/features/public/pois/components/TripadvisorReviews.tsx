@@ -18,7 +18,8 @@ interface TripadvisorReviewsProps {
   canTranslate?: boolean;
   /**
    * When set, the block renders its own titled card and hides entirely (no empty frame) while loading and
-   * when the POI is not linked or Tripadvisor is switched off (`source: null`).
+   * when the POI is not linked or Tripadvisor is switched off (`source: null`). A failed load (network,
+   * 429 when many visitors share one address) also hides it: the block is optional on a public page.
    */
   heading?: string;
 }
@@ -52,7 +53,8 @@ export function TripadvisorReviews({ poiId, canTranslate = false, heading }: Tri
   }, [poiId]);
 
   const frame = (content: ReactNode) => heading ? (
-    <section id="danh-gia" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
+    // data-nosnippet: Terra terms keep Tripadvisor content out of search results (robots.ts blocks the API too).
+    <section id="danh-gia" data-nosnippet="" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
       <h3 id="external-reviews-heading" className="mb-3 text-xl font-black">{heading}</h3>
       {content}
     </section>
@@ -67,7 +69,8 @@ export function TripadvisorReviews({ poiId, canTranslate = false, heading }: Tri
     );
   }
   if (state.status === 'error') {
-    return frame(<p className="text-xs text-slate-500">{state.message}</p>);
+    if (heading) return null;
+    return <p className="text-xs text-slate-500">{state.message}</p>;
   }
 
   const { data } = state;
