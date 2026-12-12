@@ -70,10 +70,10 @@ export async function searchSelectablePoisPage(
   if (params.excludeFoodAndDrink) search.set('excludeFoodAndDrink', 'true');
   if (params.excludeAccommodation) search.set('excludeAccommodation', 'true');
   if (params.favoritesOnly) search.set('favoritesOnly', 'true');
-  if (params.near && (params.radiusKm || params.favoritesOnly)) {
+  if (params.near) {
     search.set('latitude', String(params.near.latitude));
     search.set('longitude', String(params.near.longitude));
-    if (params.radiusKm) {
+    if (params.radiusKm != null && params.radiusKm > 0) {
       search.set('radiusKm', String(Math.round(params.radiusKm)));
     }
   }

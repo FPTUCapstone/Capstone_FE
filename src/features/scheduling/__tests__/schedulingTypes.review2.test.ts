@@ -83,6 +83,42 @@ describe('Review 2 itinerary detail contract (§3.1)', () => {
     expect(isValidItineraryDetailDto({ ...baseDetail, budgetVnd: null })).toBe(true);
     expect(isValidItineraryDetailDto({ ...baseDetail, budgetVnd: '800000' })).toBe(false);
   });
+
+  it('accepts UC-10 draft overflow fields and rejects malformed overflow/item flags', () => {
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        overflow: {
+          windowEndUtc: '2026-12-12T07:00:00+00:00',
+          plannedReturnUtc: '2026-12-12T11:15:00+00:00',
+          lateMinutes: 255,
+          unplacedPoiIds: [3801],
+        },
+        items: [{ ...baseItem, isStayCustom: true, addedByFill: true }],
+      }),
+    ).toBe(true);
+    expect(isValidItineraryDetailDto({ ...baseDetail, overflow: null })).toBe(true);
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        overflow: { windowEndUtc: '2026-12-12T07:00:00Z', plannedReturnUtc: null, lateMinutes: 0, unplacedPoiIds: [] },
+      }),
+    ).toBe(true);
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        overflow: { windowEndUtc: '2026-12-12T07:00:00Z', plannedReturnUtc: null, lateMinutes: -1, unplacedPoiIds: [] },
+      }),
+    ).toBe(false);
+    expect(
+      isValidItineraryDetailDto({
+        ...baseDetail,
+        overflow: { windowEndUtc: '2026-12-12T07:00:00Z', plannedReturnUtc: null, lateMinutes: 10, unplacedPoiIds: ['bad'] },
+      }),
+    ).toBe(false);
+    expect(isValidItineraryDetailDto({ ...baseDetail, items: [{ ...baseItem, isStayCustom: 'yes' }] })).toBe(false);
+    expect(isValidItineraryDetailDto({ ...baseDetail, items: [{ ...baseItem, addedByFill: 1 }] })).toBe(false);
+  });
 });
 
 describe('Review 2 suggestions contract (§3.5)', () => {
