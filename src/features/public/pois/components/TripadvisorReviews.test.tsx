@@ -137,11 +137,21 @@ describe('TripadvisorReviews (D6, §3.6)', () => {
     expect(container.textContent).toBe('');
   });
 
+  it('hides its titled card when the reviews cannot be loaded, e.g. 429 (public page)', async () => {
+    vi.mocked(getExternalReviews).mockRejectedValue(new Error('Too Many Requests'));
+    const { container } = render(<TripadvisorReviews poiId={42} heading="Đánh giá từ du khách" />);
+
+    await vi.waitFor(() => expect(getExternalReviews).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(container.textContent).toBe('');
+  });
+
   it('shows the titled card once linked reviews are loaded', async () => {
     vi.mocked(getExternalReviews).mockResolvedValue(linked);
     render(<TripadvisorReviews poiId={42} heading="Đánh giá từ du khách" />);
 
-    expect(await screen.findByRole('heading', { name: 'Đánh giá từ du khách' })).toBeTruthy();
+    const heading = await screen.findByRole('heading', { name: 'Đánh giá từ du khách' });
+    expect(heading.closest('section')?.hasAttribute('data-nosnippet')).toBe(true);
   });
 
   it('translates a review on demand and can show the original again', async () => {
