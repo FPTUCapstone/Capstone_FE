@@ -119,6 +119,31 @@ describe('TripadvisorReviews (D6, §3.6)', () => {
     await vi.waitFor(() => expect(container.textContent).toBe(''));
   });
 
+  it('hides its titled card entirely when Tripadvisor is off (UAT A1)', async () => {
+    vi.mocked(getExternalReviews).mockResolvedValue({
+      ...linked,
+      source: null,
+      rating: null,
+      reviewCount: 0,
+      ratingImageUrl: null,
+      url: null,
+      reviews: [],
+    });
+    const { container } = render(<TripadvisorReviews poiId={42} heading="Đánh giá từ du khách" />);
+
+    expect(container.textContent).toBe('');
+    await vi.waitFor(() => expect(getExternalReviews).toHaveBeenCalled());
+    await vi.waitFor(() => expect(container.querySelector('#danh-gia')).toBeNull());
+    expect(container.textContent).toBe('');
+  });
+
+  it('shows the titled card once linked reviews are loaded', async () => {
+    vi.mocked(getExternalReviews).mockResolvedValue(linked);
+    render(<TripadvisorReviews poiId={42} heading="Đánh giá từ du khách" />);
+
+    expect(await screen.findByRole('heading', { name: 'Đánh giá từ du khách' })).toBeTruthy();
+  });
+
   it('translates a review on demand and can show the original again', async () => {
     vi.mocked(getExternalReviews).mockResolvedValue(linked);
     vi.mocked(translateExternalReview).mockResolvedValue({

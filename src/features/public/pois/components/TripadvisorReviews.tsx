@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import {
   ExternalReviewDto,
@@ -16,6 +16,11 @@ interface TripadvisorReviewsProps {
   poiId: number;
   /** Translation spends a paid quota, so only signed-in Travelers get the button; others see a hint. */
   canTranslate?: boolean;
+  /**
+   * When set, the block renders its own titled card and hides entirely (no empty frame) while loading and
+   * when the POI is not linked or Tripadvisor is switched off (`source: null`).
+   */
+  heading?: string;
 }
 
 type LoadState =
@@ -29,7 +34,7 @@ type LoadState =
  * render so review text never appears in server-rendered HTML (Terra policy). Hidden when the POI is not
  * linked. Reviews are read inside TripMate only: nothing here links out to Tripadvisor.
  */
-export function TripadvisorReviews({ poiId, canTranslate = false }: TripadvisorReviewsProps) {
+export function TripadvisorReviews({ poiId, canTranslate = false, heading }: TripadvisorReviewsProps) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   useEffect(() => {
@@ -46,7 +51,15 @@ export function TripadvisorReviews({ poiId, canTranslate = false }: TripadvisorR
     return () => controller.abort();
   }, [poiId]);
 
+  const frame = (content: ReactNode) => heading ? (
+    <section id="danh-gia" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
+      <h3 id="external-reviews-heading" className="mb-3 text-xl font-black">{heading}</h3>
+      {content}
+    </section>
+  ) : content;
+
   if (state.status === 'loading') {
+    if (heading) return null;
     return (
       <p className="text-xs text-slate-500" aria-busy="true">
         Đang tải đánh giá Tripadvisor…
@@ -54,14 +67,14 @@ export function TripadvisorReviews({ poiId, canTranslate = false }: TripadvisorR
     );
   }
   if (state.status === 'error') {
-    return <p className="text-xs text-slate-500">{state.message}</p>;
+    return frame(<p className="text-xs text-slate-500">{state.message}</p>);
   }
 
   const { data } = state;
   if (data.source === null) return null;
   const hasForeignReview = data.reviews.some((review) => review.language !== 'vi');
 
-  return (
+  return frame(
     <section aria-label="Đánh giá" className="space-y-3">
       <TripadvisorAttribution rating={data.rating} reviewCount={data.reviewCount} />
 

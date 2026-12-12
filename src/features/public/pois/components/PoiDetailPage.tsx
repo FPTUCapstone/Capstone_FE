@@ -133,6 +133,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
   const hours = new Map(detail.openingHours.map((item) => [item.dayOfWeek, item]));
   const heroPhotos = detail.photos.slice(0, 5);
+  const thumbnails = heroPhotos.slice(1);
   const photoCredits = heroPhotos.filter((photo) => photo.caption?.trim());
 
   return (
@@ -150,17 +151,21 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
         <section className={`grid min-h-[300px] gap-3 overflow-hidden rounded-[28px] sm:min-h-[420px] ${heroPhotos.length > 1 ? 'lg:grid-cols-[1.08fr_.92fr]' : ''}`} aria-label="Hình ảnh địa điểm">
           <PoiImage src={heroPhotos[0]?.url ?? null} alt={heroPhotos[0]?.caption ?? detail.name} className="h-full min-h-[300px] w-full rounded-[24px]" />
-          {heroPhotos.length > 1 ? <div className="hidden grid-cols-2 grid-rows-2 gap-3 lg:grid">
-            {[1, 2, 3, 4].map((index) => (
-              <PoiImage key={index} src={heroPhotos[index]?.url ?? null} alt={heroPhotos[index]?.caption ?? `${detail.name} - ảnh ${index + 1}`} className="h-full min-h-0 w-full rounded-[18px]" />
+          {/* Only real photos: no "Đang cập nhật ảnh" tiles next to a POI that has 2–4 photos. */}
+          {thumbnails.length > 0 ? <div data-testid="poi-thumbnails" className={`hidden gap-3 lg:grid ${thumbnailGridClass(thumbnails.length)}`}>
+            {thumbnails.map((photo, offset) => (
+              <PoiImage key={photo.id} src={photo.url} alt={photo.caption ?? `${detail.name} - ảnh ${offset + 2}`} className={`h-full min-h-0 w-full rounded-[18px] ${thumbnails.length === 3 && offset === 0 ? 'col-span-2' : ''}`} />
             ))}
           </div> : null}
         </section>
         {photoCredits.length > 0 ? (
           // Open-licence photos (CC BY / BY-SA) must credit their author where they are shown.
-          <ul aria-label="Nguồn ảnh" className="mt-2 space-y-0.5 px-1 text-[11px] leading-relaxed text-[#68767c]">
-            {photoCredits.map((photo) => <li key={photo.id}>{photo.caption}</li>)}
-          </ul>
+          <div className="mt-2 px-1 text-[11px] leading-relaxed text-[#68767c]">
+            <p id="poi-photo-credits-heading" className="font-bold">Nguồn ảnh</p>
+            <ul aria-labelledby="poi-photo-credits-heading" className="space-y-0.5">
+              {photoCredits.map((photo) => <li key={photo.id}>{photo.caption}</li>)}
+            </ul>
+          </div>
         ) : null}
 
         <section className="py-7 sm:py-9">
@@ -219,10 +224,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               </section>
             ) : null}
             {/* Public like the rest of the page; translation spends a paid quota and stays with Travelers. */}
-            <section id="danh-gia" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
-              <h3 id="external-reviews-heading" className="mb-3 text-xl font-black">Đánh giá từ du khách</h3>
-              <TripadvisorReviews poiId={detail.id} canTranslate={isTraveler} />
-            </section>
+            <TripadvisorReviews poiId={detail.id} canTranslate={isTraveler} heading="Đánh giá từ du khách" />
             {showPlanCard ? (
               <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -322,6 +324,12 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 }
 
 /** Host and path without the scheme or a trailing slash, e.g. "madamelan.vn". */
+function thumbnailGridClass(count: number): string {
+  if (count === 1) return 'grid-cols-1 grid-rows-1';
+  if (count === 2) return 'grid-cols-1 grid-rows-2';
+  return 'grid-cols-2 grid-rows-2';
+}
+
 function websiteLabel(url: string): string {
   return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 }

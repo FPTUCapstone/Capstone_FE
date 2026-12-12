@@ -132,6 +132,20 @@ describe('PoiDetailPage', () => {
     const credits = await screen.findByRole('list', { name: 'Nguồn ảnh' });
     expect(credits.querySelectorAll('li')).toHaveLength(1);
     expect(credits.textContent).toContain('Ảnh: Chainwit., CC BY 4.0 (Wikimedia Commons)');
+    // UAT A1: the label is visible text, not only the list's accessible name.
+    expect(screen.getByText('Nguồn ảnh', { selector: 'p' })).toBeTruthy();
+  });
+
+  it('shows only the real photos next to the main one, without "Đang cập nhật ảnh" tiles', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      photos: [1, 2, 3].map((id) => ({ id, url: `https://example.test/${id}.jpg`, caption: null, sortOrder: id })),
+    });
+    render(<PoiDetailPage id="42" />);
+
+    const thumbnails = await screen.findByTestId('poi-thumbnails');
+    expect(thumbnails.children).toHaveLength(2);
+    expect(screen.queryByText('Đang cập nhật ảnh')).toBeNull();
   });
 
   it('shows no photo credit list when the place has no photo', async () => {
