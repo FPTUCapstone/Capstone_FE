@@ -8,6 +8,7 @@ import {
   reorderStops,
   replaceStop,
   withLegMode,
+  withStayMinutes,
 } from '../utils/itineraryStops';
 
 function item(overrides: Partial<ItineraryDetailItemDto>): ItineraryDetailItemDto {
@@ -120,6 +121,44 @@ describe('itinerary stops (§3.4 body)', () => {
     expect(removeStop(currentStops(items), 35)).toEqual([
       { poiId: 12, transportModeToNext: 'Motorbike' },
       { poiId: 88 },
+    ]);
+  });
+
+  it('preserves stayMinutes for custom stays across all stop edits, including on the last stop', () => {
+    const customItems = [
+      item({ itemId: 11, sequenceNo: 1, poiId: 12, stayDurationMinutes: 45, isStayCustom: true }),
+      item({ itemId: 12, sequenceNo: 2, poiId: 88, stayDurationMinutes: 60, isStayCustom: false, transportModeFromPrevious: 'Motorbike' }),
+      item({ itemId: 13, sequenceNo: 3, poiId: 35, stayDurationMinutes: 120, isStayCustom: true, transportModeFromPrevious: 'Car' }),
+    ];
+
+    const stops = currentStops(customItems);
+    expect(stops).toEqual([
+      { poiId: 12, transportModeToNext: 'Motorbike', stayMinutes: 45 },
+      { poiId: 88, transportModeToNext: 'Car' },
+      { poiId: 35, stayMinutes: 120 },
+    ]);
+
+    expect(withLegMode(stops, 88, 'Walking')).toEqual([
+      { poiId: 12, transportModeToNext: 'Motorbike', stayMinutes: 45 },
+      { poiId: 88, transportModeToNext: 'Walking' },
+      { poiId: 35, stayMinutes: 120 },
+    ]);
+
+    expect(reorderStops(stops, [35, 12, 88])).toEqual([
+      { poiId: 35, stayMinutes: 120 },
+      { poiId: 12, transportModeToNext: 'Motorbike', stayMinutes: 45 },
+      { poiId: 88 },
+    ]);
+
+    expect(removeStop(stops, 88)).toEqual([
+      { poiId: 12, transportModeToNext: 'Motorbike', stayMinutes: 45 },
+      { poiId: 35, stayMinutes: 120 },
+    ]);
+
+    expect(withStayMinutes(stops, new Map([[88, 30]]))).toEqual([
+      { poiId: 12, transportModeToNext: 'Motorbike', stayMinutes: 45 },
+      { poiId: 88, transportModeToNext: 'Car', stayMinutes: 30 },
+      { poiId: 35, stayMinutes: 120 },
     ]);
   });
 });
