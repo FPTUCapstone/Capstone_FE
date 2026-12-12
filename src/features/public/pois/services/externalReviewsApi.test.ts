@@ -103,6 +103,23 @@ describe('external reviews API (§3.6)', () => {
     );
   });
 
+  it('explains a rate-limited review request', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({ status: 429, ok: false, json: async () => ({}) });
+
+    await expect(getExternalReviews(42)).rejects.toMatchObject({
+      message: 'Bạn tải đánh giá quá nhanh. Vui lòng thử lại sau ít phút.',
+      status: 429,
+    });
+  });
+
+  it('asks a guest to sign in as a Traveler to translate', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({ status: 401, ok: false, json: async () => ({}) });
+
+    await expect(translateExternalReview(42, 900)).rejects.toMatchObject({
+      message: 'Đăng nhập tài khoản Du khách để dịch đánh giá.',
+    });
+  });
+
   it('explains when translation is switched off', async () => {
     global.fetch = vi.fn().mockResolvedValueOnce({
       status: 503,

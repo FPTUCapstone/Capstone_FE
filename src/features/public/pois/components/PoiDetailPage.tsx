@@ -15,6 +15,7 @@ import { formatPriceLabel } from '@/lib/priceLabel';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation';
 import { interestLabel } from '@/features/account/preferences/resources/labels';
+import { safeHttpsUrl } from '@/lib/safeUrl';
 import { TripadvisorReviews } from './TripadvisorReviews';
 import { AddPoiToItinerary } from './AddPoiToItinerary';
 
@@ -217,12 +218,11 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                 </div>
               </section>
             ) : null}
-            {isTraveler ? (
-              <section id="danh-gia" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
-                <h3 id="external-reviews-heading" className="mb-3 text-xl font-black">Đánh giá từ du khách</h3>
-                <TripadvisorReviews poiId={detail.id} />
-              </section>
-            ) : null}
+            {/* Public like the rest of the page; translation spends a paid quota and stays with Travelers. */}
+            <section id="danh-gia" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
+              <h3 id="external-reviews-heading" className="mb-3 text-xl font-black">Đánh giá từ du khách</h3>
+              <TripadvisorReviews poiId={detail.id} canTranslate={isTraveler} />
+            </section>
             {showPlanCard ? (
               <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -272,6 +272,34 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               </div>
             </section>
 
+            {detail.phoneNumber || detail.websiteUrl ? (
+              <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="contact-heading">
+                <h2 id="contact-heading" className="text-xl font-black">Liên hệ</h2>
+                <dl className="mt-3 space-y-3 text-sm">
+                  {detail.phoneNumber ? (
+                    <div>
+                      <dt className="text-xs font-black uppercase tracking-[.11em] text-[#526068]">Điện thoại</dt>
+                      <dd className="mt-1">
+                        <a href={`tel:${detail.phoneNumber.replace(/[^\d+]/g, '')}`} className="font-bold text-[#174B4A] hover:underline">{detail.phoneNumber}</a>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {detail.websiteUrl ? (
+                    <div>
+                      <dt className="text-xs font-black uppercase tracking-[.11em] text-[#526068]">Website</dt>
+                      <dd className="mt-1 break-all">
+                        {safeHttpsUrl(detail.websiteUrl) ? (
+                          <a href={safeHttpsUrl(detail.websiteUrl)!} target="_blank" rel="noopener noreferrer nofollow" className="font-bold text-[#174B4A] hover:underline">{websiteLabel(detail.websiteUrl)}</a>
+                        ) : (
+                          <span className="font-bold text-[#35474f]">{websiteLabel(detail.websiteUrl)}</span>
+                        )}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </section>
+            ) : null}
+
             <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="location-heading">
               <h2 id="location-heading" className="text-xl font-black">Vị trí và tọa độ</h2>
               <p className="mt-3 text-sm leading-relaxed text-[#46575f]">{detail.address ?? 'Địa chỉ đang được cập nhật'}</p>
@@ -291,6 +319,11 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
       </main>
     </div>
   );
+}
+
+/** Host and path without the scheme or a trailing slash, e.g. "madamelan.vn". */
+function websiteLabel(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 }
 
 interface InfoCardProps {

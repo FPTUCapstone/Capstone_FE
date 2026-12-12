@@ -128,7 +128,7 @@ describe('TripadvisorReviews (D6, §3.6)', () => {
       text: 'Đáng để leo.',
       machineTranslated: true,
     });
-    render(<TripadvisorReviews poiId={42} />);
+    render(<TripadvisorReviews poiId={42} canTranslate />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Dịch sang tiếng Việt' }));
 
@@ -142,10 +142,21 @@ describe('TripadvisorReviews (D6, §3.6)', () => {
 
   it('offers no translation when it is switched off', async () => {
     vi.mocked(getExternalReviews).mockResolvedValue({ ...linked, translationAvailable: false });
-    render(<TripadvisorReviews poiId={42} />);
+    render(<TripadvisorReviews poiId={42} canTranslate />);
 
     await screen.findByText('Worth the climb.');
     expect(screen.queryByRole('button', { name: 'Dịch sang tiếng Việt' })).toBeNull();
+    expect(screen.queryByText(/để dịch đánh giá/)).toBeNull();
+  });
+
+  it('shows reviews to a guest and asks them to sign in to translate instead of offering the button', async () => {
+    vi.mocked(getExternalReviews).mockResolvedValue(linked);
+    render(<TripadvisorReviews poiId={42} />);
+
+    expect(await screen.findByText('Worth the climb.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Dịch sang tiếng Việt' })).toBeNull();
+    expect(screen.getByText('Đăng nhập tài khoản Du khách để dịch đánh giá sang tiếng Việt.')).toBeDefined();
+    expect(translateExternalReview).not.toHaveBeenCalled();
   });
 
   it('says so when reviews cannot be loaded', async () => {

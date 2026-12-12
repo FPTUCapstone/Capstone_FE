@@ -38,7 +38,9 @@ vi.mock('@/features/auth/session/useWebSession', () => ({
 }));
 
 vi.mock('./TripadvisorReviews', () => ({
-  TripadvisorReviews: ({ poiId }: { poiId: number }) => <div data-testid="tripadvisor-reviews">{poiId}</div>,
+  TripadvisorReviews: ({ poiId, canTranslate }: { poiId: number; canTranslate?: boolean }) => (
+    <div data-testid="tripadvisor-reviews" data-can-translate={String(Boolean(canTranslate))}>{poiId}</div>
+  ),
 }));
 
 const mockDetail = {
@@ -193,16 +195,47 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByText('Miễn phí')).toBeNull();
   });
 
-  it('loads Tripadvisor reviews for a signed-in Traveler only (Review 2, D6)', async () => {
+  it('shows Tripadvisor reviews to every visitor and lets only a Traveler translate them', async () => {
     session.role = 'Traveler';
     const { unmount } = render(<PoiDetailPage id="42" />);
-    expect((await screen.findByTestId('tripadvisor-reviews')).textContent).toBe('42');
+    const forTraveler = await screen.findByTestId('tripadvisor-reviews');
+    expect(forTraveler.textContent).toBe('42');
+    expect(forTraveler.dataset.canTranslate).toBe('true');
     unmount();
 
     session.role = null;
     render(<PoiDetailPage id="42" />);
+    const forGuest = await screen.findByTestId('tripadvisor-reviews');
+    expect(forGuest.textContent).toBe('42');
+    expect(forGuest.dataset.canTranslate).toBe('false');
+  });
+
+  it('shows the contact card with a dialable phone and an https website link', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      phoneNumber: '0236 3616 226',
+      websiteUrl: 'https://madamelan.vn/',
+    });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByRole('heading', { name: 'Liên hệ' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '0236 3616 226' }).getAttribute('href')).toBe('tel:02363616226');
+    const website = screen.getByRole('link', { name: 'madamelan.vn' });
+    expect(website.getAttribute('href')).toBe('https://madamelan.vn/');
+    expect(website.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('shows a non-https website as text and hides the contact card when there is no contact', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, phoneNumber: null, websiteUrl: 'http://example.vn' });
+    const view = render(<PoiDetailPage id="42" />);
+    expect(await screen.findByText('example.vn')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'example.vn' })).toBeNull();
+    view.unmount();
+
+    vi.mocked(fetchPoiDetail).mockResolvedValue(mockDetail);
+    render(<PoiDetailPage id="42" />);
     await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
-    expect(screen.queryByTestId('tripadvisor-reviews')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Liên hệ' })).toBeNull();
   });
 
   it('rejects an invalid route id without requesting detail data', async () => {

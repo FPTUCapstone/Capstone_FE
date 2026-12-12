@@ -108,6 +108,9 @@ export interface PoiDetail extends Omit<PoiSummary, 'thumbnailUrl' | 'distanceKm
   updatedAtUtc: string;
   /** false = hours and details are not yet verified by TripMate; absent on older backends. */
   isVerified?: boolean;
+  /** Public contact details; null when unknown (and absent on older backends). */
+  phoneNumber?: string | null;
+  websiteUrl?: string | null;
 }
 
 export interface ApiProblem {

@@ -14,6 +14,8 @@ import { errorText } from '@/lib/vietnameseText';
 
 interface TripadvisorReviewsProps {
   poiId: number;
+  /** Translation spends a paid quota, so only signed-in Travelers get the button; others see a hint. */
+  canTranslate?: boolean;
 }
 
 type LoadState =
@@ -23,11 +25,11 @@ type LoadState =
 
 
 /**
- * Tripadvisor rating + recent reviews (Review 2, D6). Loaded in the browser after render so review text
- * never appears in server-rendered HTML (Terra policy). Hidden when the POI is not linked. Reviews are read
- * inside TripMate only: nothing here links out to Tripadvisor.
+ * Tripadvisor rating + recent reviews (Review 2, D6), shown to every visitor. Loaded in the browser after
+ * render so review text never appears in server-rendered HTML (Terra policy). Hidden when the POI is not
+ * linked. Reviews are read inside TripMate only: nothing here links out to Tripadvisor.
  */
-export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
+export function TripadvisorReviews({ poiId, canTranslate = false }: TripadvisorReviewsProps) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   useEffect(() => {
@@ -57,6 +59,7 @@ export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
 
   const { data } = state;
   if (data.source === null) return null;
+  const hasForeignReview = data.reviews.some((review) => review.language !== 'vi');
 
   return (
     <section aria-label="Đánh giá" className="space-y-3">
@@ -72,11 +75,14 @@ export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
               key={review.id}
               poiId={poiId}
               review={review}
-              canTranslate={data.translationAvailable && review.language !== 'vi'}
+              canTranslate={canTranslate && data.translationAvailable && review.language !== 'vi'}
             />
           ))}
         </ul>
       )}
+      {!canTranslate && data.translationAvailable && hasForeignReview ? (
+        <p className="text-xs text-slate-500">Đăng nhập tài khoản Du khách để dịch đánh giá sang tiếng Việt.</p>
+      ) : null}
     </section>
   );
 }
