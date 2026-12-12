@@ -23,6 +23,7 @@ export interface PlanDraft {
   transportMode?: TransportMode;
   restPreference: RestPreference;
   budgetVnd: number | '';
+  lunchBreak?: boolean;
 }
 
 export function loadPlanDraft(userId: string | number): PlanDraft | null {

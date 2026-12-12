@@ -609,38 +609,42 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(submitBtn.hasAttribute('disabled')).toBe(false);
     });
 
-    it('handles 422 infeasibility with quantified explanation and 1-click fix resubmission', async () => {
+    it('shows backend 422 constraint reason without a blocking increase-hours quick fix button', async () => {
       const createSpy = vi
         .spyOn(schedulingApi, 'createSchedulingRequest')
         .mockRejectedValueOnce({
           status: 422,
           code: 'planning.constraints_infeasible',
-          message: 'The mandatory locations cannot fit within the selected time.',
-        })
-        .mockResolvedValueOnce(mockSuccessResponse);
+          message: 'Địa điểm đã chọn đóng cửa cả ngày.',
+        });
 
       render(<CreateSchedulingRequestForm />);
       await chooseStartAndArea();
 
-      // First submit fails with 422
       fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
       await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), { timeout: 4000 });
 
-      // ADR-002 (G3): the backend reason is shown as is; the client no longer invents a time shortfall.
-      expect(await screen.findByText(/The mandatory locations cannot fit within the selected time\./)).toBeDefined();
-      expect(screen.queryByText(/Không thể xếp lịch: Các điểm bắt buộc cần tối thiểu/)).toBeNull();
-      const fixBtn = screen.getByRole('button', { name: /Tăng thời lượng lên \d+ giờ và thử lại/i });
-      expect(fixBtn).toBeDefined();
-
-      // Click 1-click fix button
-      fireEvent.click(fixBtn);
-      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
-
-      // After resubmission succeeds, success message is displayed
-      expect(await screen.findByText('Khởi tạo lịch trình thành công!')).toBeDefined();
+      expect(await screen.findByText(/Địa điểm đã chọn đóng cửa cả ngày\./)).toBeDefined();
+      expect(screen.queryByRole('button', { name: /Tăng thời lượng lên \d+ giờ và thử lại/i })).toBeNull();
     });
 
-    it('allows a search radius up to 100 km and uses it for must-see places and the request', async () => {
+    it('opens generated draft normally when backend returns 201 for an over-time plan', async () => {
+      const onSuccess = vi.fn();
+      const draftResponse = {
+        ...mockSuccessResponse,
+        data: { ...mockSuccessResponse.data, status: 'Draft', itineraryId: 999 },
+      };
+      vi.spyOn(schedulingApi, 'createSchedulingRequest').mockResolvedValueOnce(draftResponse);
+
+      render(<CreateSchedulingRequestForm onSuccess={onSuccess} />);
+      await chooseStartAndArea();
+
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+      await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(draftResponse.data), { timeout: 4000 });
+      expect(screen.queryByRole('button', { name: /Tăng thời lượng lên \d+ giờ/i })).toBeNull();
+    });
+
+    it('allows a search radius up to 100 km for the request while must-see search has no radius limit', async () => {
       const createSpy = vi
         .spyOn(schedulingApi, 'createSchedulingRequest')
         .mockResolvedValueOnce(mockSuccessResponse);
@@ -655,12 +659,38 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       openOptionalSection();
       await pickPlace(/Thêm địa điểm muốn ghé/, MY_KHE.name);
       expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
-        expect.objectContaining({ radiusKm: 100 }),
+        expect.objectContaining({
+          near: expect.objectContaining({ latitude: CHAM_MUSEUM.latitude, longitude: CHAM_MUSEUM.longitude }),
+          radiusKm: null,
+        }),
       );
 
       fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
       await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), { timeout: 4000 });
       expect(createSpy.mock.calls[0][0].searchRadiusKm).toBe(100);
+    });
+
+    it('defaults lunchBreak toggle to off and sends lunchBreak=true when enabled', async () => {
+      const createSpy = vi
+        .spyOn(schedulingApi, 'createSchedulingRequest')
+        .mockResolvedValue(mockSuccessResponse);
+
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+
+      const lunchToggle = screen.getByRole('checkbox', { name: /Nghỉ trưa 45 phút/i }) as HTMLInputElement;
+      expect(lunchToggle.checked).toBe(false);
+
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), { timeout: 4000 });
+      expect(createSpy.mock.calls[0][0].lunchBreak).toBe(false);
+
+      fireEvent.click(lunchToggle);
+      expect(lunchToggle.checked).toBe(true);
+
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
+      expect(createSpy.mock.calls[1][0].lunchBreak).toBe(true);
     });
 
     it('warns only when the radius is wider than 30 km (Review 2, D9)', () => {

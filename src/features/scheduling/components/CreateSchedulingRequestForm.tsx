@@ -198,6 +198,7 @@ export function CreateSchedulingRequestForm({
   const [restPreference, setRestPreference] = useState<RestPreference>(
     draft?.restPreference ?? 'Auto',
   );
+  const [lunchBreak, setLunchBreak] = useState<boolean>(draft?.lunchBreak ?? false);
   const [budgetVnd, setBudgetVnd] = useState<number | ''>(draft?.budgetVnd ?? '');
   const [optionalOpen, setOptionalOpen] = useState(false);
 
@@ -225,6 +226,7 @@ export function CreateSchedulingRequestForm({
       transportMode: transportTouched.current ? transportMode : undefined,
       restPreference,
       budgetVnd,
+      lunchBreak,
     });
   }, [
     userId,
@@ -244,6 +246,7 @@ export function CreateSchedulingRequestForm({
     transportMode,
     restPreference,
     budgetVnd,
+    lunchBreak,
   ]);
 
   useEffect(() => {
@@ -314,11 +317,6 @@ export function CreateSchedulingRequestForm({
     message: string;
   } | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
-  const [infeasibilityFix, setInfeasibilityFix] = useState<{
-    requiredMinutes: number;
-    currentMinutes: number;
-    suggestedHours: number;
-  } | null>(null);
 
   const focusField = (fieldId: string) => {
     if (typeof window === 'undefined') return;
@@ -366,7 +364,6 @@ export function CreateSchedulingRequestForm({
     setPickerInitialQuery(undefined);
     setPickerInitialTab('places');
     setFeedback(null);
-    setInfeasibilityFix(null);
     switch (target) {
       case 'start':
         setStartPoint(place);
@@ -420,7 +417,6 @@ export function CreateSchedulingRequestForm({
     setPickerInitialQuery(undefined);
     setPickerInitialTab('places');
     setFeedback(null);
-    setInfeasibilityFix(null);
     setPoiSelection((prev) =>
       target === 'exploration'
         ? applyExplorationFavorites(prev, pickedFavorites)
@@ -543,12 +539,10 @@ export function CreateSchedulingRequestForm({
   };
 
   // Form submit implementation
-  const executeSubmit = async (overrideAvailableMinutes?: number) => {
+  const executeSubmit = async () => {
     setFeedback(null);
-    setInfeasibilityFix(null);
 
-    const activeAvailableMinutes = overrideAvailableMinutes ?? duration.minutes;
-    if (!overrideAvailableMinutes && !validate()) {
+    if (!validate()) {
       setFeedback({
         tone: 'error',
         title: 'Thông tin chưa hợp lệ',
@@ -574,7 +568,7 @@ export function CreateSchedulingRequestForm({
       explorationLongitude: explorationPoi!.longitude,
       endPoiId: returnToStart ? null : endPoi?.poi?.id ?? null,
       returnToStart,
-      availableMinutes: activeAvailableMinutes ?? 0,
+      availableMinutes: duration.minutes ?? 0,
       transportMode,
       searchRadiusKm,
       budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
@@ -582,6 +576,7 @@ export function CreateSchedulingRequestForm({
       restPreference,
       startLocationName:
         startPoint?.label.trim().slice(0, MAX_START_LOCATION_NAME_LENGTH) || null,
+      lunchBreak,
     };
 
     // Stable idempotency key lifecycle across retries for the same payload
@@ -618,61 +613,21 @@ export function CreateSchedulingRequestForm({
       const is422 = apiErr.status === 422 || apiErr.code === 'planning.constraints_infeasible';
 
       if (is422) {
-        const speed = SPEED_KMH[transportMode] ?? 35;
-        const outboundKm = startPoint && explorationPoi
-          ? calculateDistanceKm(
-              startPoint.latitude,
-              startPoint.longitude,
-              explorationPoi.latitude,
-              explorationPoi.longitude,
-            )
-          : 0;
-        const inboundKm = !returnToStart && endPoi && explorationPoi
-          ? calculateDistanceKm(
-              explorationPoi.latitude,
-              explorationPoi.longitude,
-              endPoi.latitude,
-              endPoi.longitude,
-            )
-          : outboundKm;
-        const transitMinutes = Math.round(((outboundKm + inboundKm) / speed) * 60);
-        const totalVisitMinutes = mandatoryPois.reduce((acc, poi) => {
-          return acc + ((poi as unknown as { averageVisitDurationMinutes?: number }).averageVisitDurationMinutes ?? 60);
-        }, 0);
-        const currentMins = activeAvailableMinutes ?? 0;
-        const requiredMinutes = Math.max(
-          currentMins + 60,
-          transitMinutes + Math.max(totalVisitMinutes, 120),
-        );
-        const suggestedHours = Math.max(
-          Math.ceil(currentMins / 60) + 2,
-          Math.ceil(requiredMinutes / 60),
-        );
-
-        setInfeasibilityFix({
-          requiredMinutes,
-          currentMinutes: currentMins,
-          suggestedHours,
-        });
-
-        // ADR-002 (G3): show the backend reason (budget, closed place, area, time...) instead of an
-        // invented time shortfall; extending the trip stays available as an optional quick fix.
         setFeedback({
           tone: 'error',
           title: 'Không thể xếp lịch với các ràng buộc hiện tại',
           message: `Lý do từ hệ thống: ${
             apiErr.message ||
-            'các ràng buộc về thời gian, ngân sách hoặc khu vực không khả thi.'
+            'các ràng buộc về ngân sách, giờ mở cửa hoặc khu vực không khả thi.'
           }`,
         });
       } else {
-        setInfeasibilityFix(null);
         setFeedback({
           tone: 'error',
           title: 'Không thể tạo lịch trình tối ưu',
           message:
             apiErr.message ||
-            'Ràng buộc không khả thi hoặc hệ thống đang bận. Vui lòng mở rộng bán kính hoặc tăng thời lượng chuyến đi.',
+            'Ràng buộc không khả thi hoặc hệ thống đang bận. Vui lòng thử lại sau.',
         });
       }
       focusField('scheduling-feedback');
@@ -685,16 +640,6 @@ export function CreateSchedulingRequestForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void executeSubmit();
-  };
-
-  const handleApplyFixAndResubmit = async (suggestedHours: number) => {
-    const hoursText = String(suggestedHours);
-    setDurationHours(hoursText);
-    setDurationMinutes('0');
-    if (!DURATION_PRESETS.some((preset) => preset.hours === hoursText)) {
-      setCustomDurationOpen(true);
-    }
-    await executeSubmit(suggestedHours * 60);
   };
 
   const showCustomDuration =
@@ -736,17 +681,6 @@ export function CreateSchedulingRequestForm({
           >
             {feedback.message}
           </FeedbackAlert>
-          {infeasibilityFix && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => void handleApplyFixAndResubmit(infeasibilityFix.suggestedHours)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39]"
-              >
-                Tăng thời lượng lên {infeasibilityFix.suggestedHours} giờ và thử lại
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -1249,6 +1183,30 @@ export function CreateSchedulingRequestForm({
                     {validationErrors.availableHours}
                   </p>
                 )}
+
+                <div className="mt-3 border-t border-[#DCE2DD]/60 pt-3">
+                  <label className="flex cursor-pointer items-center justify-between gap-3">
+                    <div>
+                      <span className="block text-xs font-bold text-[#1C2928]">
+                        Nghỉ trưa 45 phút
+                      </span>
+                      <span className="block text-[11px] text-[#5B6E69]">
+                        Tự động chèn khoảng nghỉ trưa 45 phút nếu lịch trình qua buổi trưa
+                      </span>
+                    </div>
+                    <span className="relative inline-flex shrink-0 items-center">
+                      <input
+                        type="checkbox"
+                        checked={lunchBreak}
+                        disabled={isSubmitting}
+                        onChange={(e) => setLunchBreak(e.target.checked)}
+                        className="peer sr-only"
+                      />
+                      <span className="h-6 w-11 rounded-full bg-[#DCE2DD] transition-colors peer-checked:bg-[#174B4A] peer-focus-visible:ring-2 peer-focus-visible:ring-[#174B4A]/30" />
+                      <span className="pointer-events-none absolute left-1 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-5" />
+                    </span>
+                  </label>
+                </div>
               </div>
 
               {/* Transport mode (3 supported modes only) */}
@@ -1719,11 +1677,9 @@ export function CreateSchedulingRequestForm({
                 : startPoint
           }
           radiusKm={
-            pickerTarget === 'mandatory'
-              ? searchRadiusKm
-              : pickerTarget === 'exploration' && startPoint
-                ? 100
-                : null
+            pickerTarget === 'exploration' && startPoint
+              ? 100
+              : null
           }
           onSelect={handlePicked}
           onConfirmFavorites={handleConfirmFavorites}
