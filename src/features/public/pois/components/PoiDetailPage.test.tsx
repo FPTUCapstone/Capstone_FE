@@ -132,7 +132,7 @@ describe('PoiDetailPage', () => {
 
     expect(await screen.findByText('Chưa có giờ mở cửa')).toBeTruthy();
     expect(screen.getByText(/Chưa có thông tin giờ mở cửa/)).toBeTruthy();
-    expect(screen.queryByText('○ Hiện đang đóng cửa')).toBeNull();
+    expect(screen.queryByText(/Đang đóng cửa/)).toBeNull();
     expect(screen.queryByText('Đóng cửa')).toBeNull();
   });
 

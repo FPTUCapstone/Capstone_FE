@@ -8,6 +8,7 @@ import { fetchPoiDetail } from '../services/poiApi';
 import { PoiApiError, type PoiDetail } from '../types/poi';
 import { formatDuration, formatReviewCount, isPlaceholderDescription } from '../utils/poiPresentation';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
+import { describeNextOpeningChange } from '../utils/openingStatus';
 import { PoiImage } from './PoiImage';
 import { PoiDetailMapboxView } from './PoiDetailMapboxView';
 import { PoiFavoriteButton } from './PoiFavoriteButton';
@@ -67,7 +68,8 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
-  const [todayVietnam] = useState(() => new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCDay());
+  const [openedAtMs] = useState(() => Date.now());
+  const todayVietnam = new Date(openedAtMs + 7 * 60 * 60 * 1000).getUTCDay();
 
   useEffect(() => {
     if (!validId) return;
@@ -133,6 +135,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
   const hours = new Map(detail.openingHours.map((item) => [item.dayOfWeek, item]));
   const hasOpeningHours = detail.openingHours.length > 0;
+  const nextOpeningChange = hasOpeningHours ? describeNextOpeningChange(detail.openingHours, detail.isOpenNow, openedAtMs) : null;
   const heroPhotos = detail.photos.slice(0, 5);
   const thumbnails = heroPhotos.slice(1);
   const photoCredits = heroPhotos.filter((photo) => photo.caption?.trim());
@@ -175,7 +178,8 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
             {/* No hours recorded is unknown, not closed: the backend reports isOpenNow=false in that case. */}
             {hasOpeningHours ? (
               <span className={`rounded-full px-3 py-2 ${detail.isOpenNow ? 'bg-[#d9f3ed] text-[#174B4A]' : 'bg-[#e8edef] text-[#4f5e65]'}`}>
-                {detail.isOpenNow ? '● Đang mở cửa hôm nay' : '○ Hiện đang đóng cửa'}
+                {detail.isOpenNow ? '● Đang mở cửa' : '○ Đang đóng cửa'}
+                {nextOpeningChange ? <span className="font-semibold"> · {nextOpeningChange}</span> : null}
               </span>
             ) : (
               <span className="rounded-full bg-[#e8edef] px-3 py-2 text-[#4f5e65]">Chưa có giờ mở cửa</span>
