@@ -111,6 +111,8 @@ export interface PoiDetail extends Omit<PoiSummary, 'thumbnailUrl' | 'distanceKm
   /** Public contact details; null when unknown (and absent on older backends). */
   phoneNumber?: string | null;
   websiteUrl?: string | null;
+  /** Practical visiting tips (line breaks as \n); null when none (and absent on older backends). */
+  visitTips?: string | null;
 }
 
 export interface ApiProblem {

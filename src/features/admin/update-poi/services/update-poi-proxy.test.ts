@@ -14,7 +14,7 @@ import {
   ADMIN_SESSION_SECRET_ENV,
   createAdminSessionSeal,
 } from '@/lib/server/adminSession';
-import { proxyPoiContactUpdate, proxyPoiDetail, proxyPoiUpdate } from './update-poi-proxy';
+import { proxyPoiContactUpdate, proxyPoiDetail, proxyPoiUpdate, proxyPoiVisitTipsUpdate } from './update-poi-proxy';
 
 const SECRET = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString('base64url');
 const URL_ = 'http://localhost:3001/api/admin/pois/42';
@@ -67,6 +67,29 @@ describe('proxyPoiContactUpdate (PUT /contact)', () => {
     const response = await proxyPoiContactUpdate(put({ expectedUpdatedAtUtc: UPDATED_AT_VERBATIM }), '42');
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ errorCode: 'Poi.StaleVersion' });
+  });
+});
+
+describe('proxyPoiVisitTipsUpdate (PUT /visit-tips)', () => {
+  it('forwards only the tips fields to the visit-tips endpoint with the bearer token', async () => {
+    fetchBackendMock.mockResolvedValue(upstream(ADMIN_POI_DETAIL_JSON, 200));
+    const response = await proxyPoiVisitTipsUpdate(
+      put({ visitTips: 'Đi buổi sáng.', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, name: 'injected' }),
+      '42',
+    );
+    expect(response.status).toBe(200);
+    expect(fetchBackendMock.mock.calls[0][0]).toBe('/api/v1/admin/pois/42/visit-tips');
+    expect(fetchBackendMock.mock.calls[0][1].headers.Authorization).toBe('Bearer staff-token');
+    expect(JSON.parse(fetchBackendMock.mock.calls[0][1].body)).toEqual({
+      visitTips: 'Đi buổi sáng.', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM,
+    });
+  });
+
+  it('rejects a cross-origin request and a request without a session before the backend', async () => {
+    expect((await proxyPoiVisitTipsUpdate(put({}, { origin: 'https://evil.example', 'content-type': 'application/json' }), '42')).status).toBe(403);
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyPoiVisitTipsUpdate(put({}), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
   });
 });
 
