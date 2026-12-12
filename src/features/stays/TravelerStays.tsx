@@ -3,6 +3,23 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
+import {
+  TRAVEL_SERVICE_BTN_PRIMARY,
+  TRAVEL_SERVICE_BTN_SECONDARY,
+  TRAVEL_SERVICE_CATALOG_GRID,
+  TRAVEL_SERVICE_CONTAINER,
+  TravelServiceCard,
+  TravelServiceCardHeading,
+  TravelServiceEmptyState,
+  TravelServiceErrorAlert,
+  TravelServiceFilterChip,
+  TravelServiceHero,
+  TravelServicePage,
+  TravelServiceResultsBar,
+  TravelServiceSkeletonGrid,
+  TravelServiceStatusBadge,
+} from '@/features/commercial-services/TravelServiceCatalogUi';
+
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import {
@@ -205,222 +222,157 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
     }
   }
 
+  function search(next: string) {
+    if (next === term) return;
+    setItems([]);
+    setNextId(undefined);
+    setLoading(true);
+    setError('');
+    setTerm(next);
+  }
+
+  const initialLoading = loading && items.length === 0;
+  const hasFilter = term !== '' || statusFilter !== 'all';
+
   return (
-    <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
-      <main className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6 lg:px-8">
-        {/* Compact Header + Search & Status Filter Toolbar */}
-        <section className={`${SURFACE_CARD} space-y-3 p-3.5 sm:p-4`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h1 className="font-display text-lg font-bold tracking-tight text-[#1C2928] sm:text-xl">
-                Lưu trú
-              </h1>
-              {!loading && !error && (
-                <span className="text-xs text-[#5B6E69]">
-                  <strong className="text-[#1C2928]">{visibleItems.length}</strong> cơ sở
-                </span>
-              )}
-            </div>
+    <TravelServicePage active="stays" itineraryId={itineraryId}>
+      <TravelServiceHero
+        icon="hotel"
+        kicker="Lưu trú khách sạn & homestay"
+        title="Tìm nơi ở phù hợp cho chuyến đi của bạn"
+        description={STAY_DIRECT_EXCHANGE_NOTICE}
+        search={{
+          id: 'stay-search-input',
+          label: 'Tìm theo tên cơ sở hoặc khu vực',
+          placeholder: 'Tìm khách sạn, homestay hoặc khu vực (Hội An, Huế...)',
+          value: query,
+          maxLength: 150,
+          onChange: setQuery,
+          onSubmit: () => search(query.trim()),
+        }}
+      />
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  ['all', 'Tất cả'],
-                  ['open', 'Đang nhận yêu cầu'],
-                  ['closed', 'Chưa mở nhận yêu cầu'],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStatusFilter(key)}
-                  aria-pressed={statusFilter === key}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-                    statusFilter === key
-                      ? 'border-[#174B4A] bg-[#174B4A] text-white'
-                      : 'border-[#DCE2DD] bg-[#FBF9F4] text-[#5B6E69] hover:border-[#174B4A] hover:text-[#174B4A]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <form
-            className="flex flex-col gap-2 sm:flex-row sm:items-center"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const next = query.trim();
-              if (next !== term) {
-                setLoading(true);
-                setError('');
-                setTerm(next);
-              }
+      <TravelServiceResultsBar
+        summary={
+          initialLoading
+            ? 'Đang tải danh sách nơi ở...'
+            : `Đang hiển thị ${visibleItems.length} cơ sở lưu trú${term ? ` cho “${term}”` : ''}`
+        }
+      >
+        <div role="group" aria-label="Lọc theo trạng thái nhận yêu cầu" className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ['all', 'Tất cả'],
+              ['open', 'Đang nhận yêu cầu'],
+              ['closed', 'Chưa mở nhận yêu cầu'],
+            ] as const
+          ).map(([key, label]) => (
+            <TravelServiceFilterChip key={key} pressed={statusFilter === key} onClick={() => setStatusFilter(key)}>
+              {label}
+            </TravelServiceFilterChip>
+          ))}
+        </div>
+        {hasFilter ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setStatusFilter('all');
+              search('');
             }}
+            className="font-bold text-[#174B4A] hover:underline"
           >
-            <div className="relative min-w-0 flex-1">
-              <label htmlFor="stay-search-input" className="sr-only">
-                Tìm theo tên cơ sở hoặc khu vực
-              </label>
-              <span
-                className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-[#5B6E69]"
-                aria-hidden="true"
-              >
-                search
-              </span>
-              <input
-                id="stay-search-input"
-                className="block w-full rounded-xl border border-[#BFC9C3] bg-white py-2 pl-9 pr-3 text-sm text-[#1C2928] placeholder:text-[#7C8E89] focus:border-[#174B4A] focus:outline-none focus:ring-3 focus:ring-[#174B4A]/10"
-                maxLength={150}
-                placeholder="Tìm theo tên khách sạn, homestay hoặc khu vực (Hội An, Đà Nẵng, Huế...)"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button type="submit" className={`${BTN_PRIMARY} py-2 text-xs`}>
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  search
-                </span>
-                Tìm nơi ở
-              </button>
-              {(term || statusFilter !== 'all') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setStatusFilter('all');
-                    if (term !== '') {
-                      setLoading(true);
-                      setError('');
-                      setTerm('');
-                    }
-                  }}
-                  className={`${BTN_SECONDARY} py-2 text-xs`}
-                >
-                  Đặt lại
-                </button>
-              )}
-            </div>
-          </form>
-        </section>
+            Xóa bộ lọc
+          </button>
+        ) : null}
+      </TravelServiceResultsBar>
 
-        {error && (
-          <div
-            role="alert"
-            className="flex items-center gap-2.5 rounded-2xl border border-[#FECDD3] bg-[#FDECEF] px-4 py-3 text-sm font-semibold text-[#991B1B]"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              error
-            </span>
-            <span>{error}</span>
-          </div>
-        )}
+      {error ? (
+        <div className="mb-4">
+          <TravelServiceErrorAlert message={error} />
+        </div>
+      ) : null}
 
-        {!loading && !error && visibleItems.length === 0 && (
-          <div className={`${SURFACE_CARD} flex flex-col items-center px-6 py-10 text-center`}>
-            <span className="material-symbols-outlined text-[32px] text-[#5B6E69]" aria-hidden="true">
-              hotel
-            </span>
-            <p className="mt-2 text-sm font-bold text-[#1C2928]">
-              Chưa tìm thấy cơ sở lưu trú phù hợp.
-            </p>
-            <p className="mt-1 text-xs text-[#5B6E69]">
-              Hãy thử từ khóa khu vực khác hoặc đổi bộ lọc trạng thái nhận yêu cầu.
-            </p>
-          </div>
-        )}
-
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {initialLoading ? (
+        <TravelServiceSkeletonGrid />
+      ) : !error && visibleItems.length === 0 ? (
+        <TravelServiceEmptyState
+          icon="hotel"
+          title="Chưa tìm thấy cơ sở lưu trú phù hợp"
+          hint="Hãy thử từ khóa khu vực khác hoặc đổi bộ lọc trạng thái nhận yêu cầu."
+        />
+      ) : (
+        <ul className={TRAVEL_SERVICE_CATALOG_GRID}>
           {visibleItems.map((facility) => {
             const detailHref = `/stays/${facility.poiId}${itineraryId ? `?itineraryId=${itineraryId}` : ''}`;
+            const accepting = facility.acceptingRequests;
             return (
-              <li
+              <TravelServiceCard
                 key={facility.poiId}
-                className={`flex flex-col overflow-hidden rounded-2xl border transition hover:border-[#174B4A] ${
-                  facility.acceptingRequests
-                    ? 'border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]'
-                    : 'border-[#DCE2DD] bg-[#FCFCFA]'
-                }`}
-              >
-                <Link href={detailHref} className="block">
-                  <StayPhotoHeader facility={facility} />
-                </Link>
-                <div className="flex flex-1 flex-col gap-2 p-3.5">
-                  <Link
-                    href={detailHref}
-                    className="line-clamp-1 font-display text-base font-bold leading-snug text-[#1C2928] transition hover:text-[#174B4A]"
-                  >
-                    {facility.name}
-                  </Link>
-                  {facility.address && (
-                    <p className="flex items-start gap-1 text-xs leading-snug text-[#5B6E69]">
-                      <span className="material-symbols-outlined mt-0.5 shrink-0 text-[14px]" aria-hidden="true">
-                        location_on
-                      </span>
-                      <span className="line-clamp-1">{facility.address}</span>
+                href={detailHref}
+                imageUrl={facility.imageUrl}
+                imageAlt={facility.name}
+                fallbackIcon="hotel"
+                fallbackLabel="Cơ sở lưu trú TripMate"
+                badge={
+                  <TravelServiceStatusBadge
+                    open={accepting}
+                    label={accepting ? 'Đang nhận yêu cầu' : 'Chưa mở nhận yêu cầu'}
+                  />
+                }
+                footer={
+                  <>
+                    <p className="max-w-[9.5rem] text-[11px] font-medium leading-snug text-[#5B6E69]">
+                      {accepting ? 'Giá phòng theo phản hồi của cơ sở' : 'Chưa nhận yêu cầu trực tuyến'}
                     </p>
-                  )}
-                  {facility.description && (
-                    <p className="line-clamp-2 text-xs leading-snug text-[#5B6E69]">
-                      {facility.description}
-                    </p>
-                  )}
-
-                  {/* Compact single-row actions: primary inquiry + optional start-point icon link */}
-                  <div className="mt-auto flex items-center gap-2 border-t border-[#EEF1ED] pt-2.5">
-                    <Link
-                      href={detailHref}
-                      className={
-                        facility.acceptingRequests
-                          ? `${BTN_PRIMARY} flex-1 px-3 py-1.5 text-xs`
-                          : `${BTN_SECONDARY} flex-1 px-3 py-1.5 text-xs`
-                      }
-                    >
-                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                        {facility.acceptingRequests ? 'mail' : 'info'}
-                      </span>
-                      {facility.acceptingRequests ? 'Gửi yêu cầu' : 'Xem thông tin'}
-                    </Link>
-                    {canUseStayStartPoint(facility) && (
+                    <div className="flex items-center gap-2">
+                      {canUseStayStartPoint(facility) && (
+                        <Link
+                          href={`/plan?stayPoiId=${facility.poiId}`}
+                          aria-label="Dùng làm điểm xuất phát"
+                          title="Dùng làm điểm xuất phát"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#DAE8DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40"
+                        >
+                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                            trip_origin
+                          </span>
+                        </Link>
+                      )}
                       <Link
-                        href={`/plan?stayPoiId=${facility.poiId}`}
-                        aria-label="Dùng làm điểm xuất phát"
-                        title="Dùng làm điểm xuất phát"
-                        className={`${BTN_TEAL_SOFT} shrink-0 px-2.5 py-1.5 text-xs`}
+                        href={detailHref}
+                        className={accepting ? TRAVEL_SERVICE_BTN_PRIMARY : TRAVEL_SERVICE_BTN_SECONDARY}
                       >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                          trip_origin
-                        </span>
-                        <span className="hidden xl:inline">Điểm xuất phát</span>
+                        {accepting ? 'Gửi yêu cầu' : 'Xem thông tin'}
                       </Link>
-                    )}
-                  </div>
-                </div>
-              </li>
+                    </div>
+                  </>
+                }
+              >
+                <TravelServiceCardHeading
+                  href={detailHref}
+                  title={facility.name}
+                  location={facility.address}
+                  description={facility.description}
+                />
+              </TravelServiceCard>
             );
           })}
         </ul>
+      )}
 
-        {loading && (
-          <div role="status" className="flex items-center justify-center gap-2 py-6 text-sm font-semibold text-[#5B6E69]">
-            <span className="material-symbols-outlined animate-spin text-[20px] text-[#174B4A]" aria-hidden="true">
-              progress_activity
-            </span>
-            Đang tìm nơi ở…
-          </div>
-        )}
-
-        {nextId && (
-          <div className="flex justify-center pt-2">
-            <button type="button" className={BTN_SECONDARY} disabled={loading} onClick={() => void loadMore()}>
-              Xem thêm cơ sở lưu trú
-            </button>
-          </div>
-        )}
-      </main>
-    </div>
+      {nextId && !initialLoading ? (
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            className={TRAVEL_SERVICE_BTN_SECONDARY}
+            disabled={loading}
+            onClick={() => void loadMore()}
+          >
+            {loading ? 'Đang tải thêm…' : 'Xem thêm cơ sở lưu trú'}
+          </button>
+        </div>
+      ) : null}
+    </TravelServicePage>
   );
 }
 
@@ -532,7 +484,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+      <main className={`${TRAVEL_SERVICE_CONTAINER} space-y-5 py-8`}>
         {/* Breadcrumb */}
         <nav aria-label="Đường dẫn điều hướng" className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[#5B6E69]">
           <div className="flex flex-wrap items-center gap-2">
@@ -907,7 +859,7 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#995436]">

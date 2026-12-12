@@ -30,6 +30,7 @@ import {
   type CommercialServiceSlot,
   type CommercialServiceSubmission,
 } from './commercialServiceApi';
+import { TRAVEL_SERVICE_CONTAINER } from './TravelServiceCatalogUi';
 import { TravelServicesTabs, type TravelServiceTab } from './TravelServicesTabs';
 import { errorText } from '@/lib/vietnameseText';
 
@@ -266,7 +267,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
     <div className="min-h-screen bg-[#F7F5EF]">
       <TravelServicesTabs active={activeTab} itineraryId={itineraryId} />
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className={`${TRAVEL_SERVICE_CONTAINER} py-8`}>
         <div className="mb-5 flex items-center gap-2 text-xs font-semibold text-[#5B6E69]">
           <Link
             href={itineraryId ? `/services?category=${activeTab}&itineraryId=${itineraryId}` : `/services?category=${activeTab}`}

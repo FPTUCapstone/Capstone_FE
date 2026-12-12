@@ -1,0 +1,107 @@
+import React from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CommercialServicesCatalog } from './CommercialServicesCatalog';
+import * as commercialServiceApi from './commercialServiceApi';
+import { StayCatalog } from '@/features/stays/TravelerStays';
+import * as stayApi from '@/features/stays/stayApi';
+
+vi.mock('@/features/auth/session/useAuthContext', () => ({ useAuthContext: () => null }));
+
+const OPEN_STAY: stayApi.StayFacility = {
+  poiId: 367,
+  name: 'Phố Cổ Riverside Homestay',
+  address: '188 Cửa Đại, Hội An',
+  latitude: 15.8801,
+  longitude: 108.338,
+  description: 'Homestay ven sông Thu Bồn.',
+  published: true,
+  acceptingRequests: true,
+};
+
+const CLOSED_STAY: stayApi.StayFacility = {
+  ...OPEN_STAY,
+  poiId: 377,
+  name: 'Khách sạn Cố Đô Huế',
+  acceptingRequests: false,
+};
+
+const VEHICLE: commercialServiceApi.CommercialServiceListItem = {
+  id: 55,
+  category: 'Vehicle',
+  name: 'Honda Vision 2024',
+  providerName: 'Thuê xe Minh Phát',
+  description: 'Giao xe tận khách sạn',
+  priceAmount: 130000,
+  currencyCode: 'VND',
+  priceUnit: 'PerDay',
+  priceIncludesTax: true,
+  refundableDepositAmount: null,
+  capacity: 2,
+  attributes: {},
+  coverImageUrl: null,
+  poiId: null,
+  fulfilmentLocationLabel: 'Hải Châu, Đà Nẵng',
+  lastUpdatedAtUtc: '2026-10-01T00:00:00Z',
+};
+
+describe('Travel service catalogs share one layout', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('renders the stays catalog with the same hero, results bar and card list as the services catalog', async () => {
+    vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce([OPEN_STAY, CLOSED_STAY]);
+    render(<StayCatalog itineraryId={4} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Tìm nơi ở phù hợp cho chuyến đi của bạn' })).toBeDefined();
+    expect(screen.getByRole('navigation', { name: 'Danh mục dịch vụ du lịch' })).toBeDefined();
+    expect(screen.getByRole('search')).toBeDefined();
+    expect(await screen.findByText('Đang hiển thị 2 cơ sở lưu trú')).toBeDefined();
+
+    const cards = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]).getByRole('link', { name: 'Gửi yêu cầu' }).getAttribute('href')).toBe('/stays/367?itineraryId=4');
+    expect(within(cards[1]).getByRole('link', { name: 'Xem thông tin' }).getAttribute('href')).toBe('/stays/377?itineraryId=4');
+  });
+
+  it('filters stays by request status from the results bar and clears the filter', async () => {
+    vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce([OPEN_STAY, CLOSED_STAY]);
+    render(<StayCatalog />);
+    await screen.findByText('Phố Cổ Riverside Homestay');
+
+    const filters = screen.getByRole('group', { name: 'Lọc theo trạng thái nhận yêu cầu' });
+    fireEvent.click(within(filters).getByRole('button', { name: 'Đang nhận yêu cầu' }));
+    expect(screen.queryByText('Khách sạn Cố Đô Huế')).toBeNull();
+    expect(screen.getByText('Đang hiển thị 1 cơ sở lưu trú')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(screen.getByText('Khách sạn Cố Đô Huế')).toBeDefined();
+    expect(within(filters).getByRole('button', { name: 'Tất cả' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('renders the vehicle catalog with the shared hero and card list', async () => {
+    vi.spyOn(commercialServiceApi, 'exploreCommercialServices').mockResolvedValueOnce({
+      page: 1,
+      pageSize: 12,
+      totalCount: 1,
+      totalPages: 1,
+      items: [VEHICLE],
+    });
+    render(<CommercialServicesCatalog category="Vehicle" itineraryId={4} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Thuê xe linh hoạt theo lịch trình của bạn' })).toBeDefined();
+    expect(screen.getByRole('search')).toBeDefined();
+    expect(await screen.findByText('Tìm thấy 1 phương tiện đang mở nhận yêu cầu')).toBeDefined();
+
+    const cards = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(cards).toHaveLength(1);
+    expect(within(cards[0]).getByText('Đang mở đặt')).toBeDefined();
+    expect(within(cards[0]).getByRole('link', { name: 'Xem & thuê' }).getAttribute('href')).toBe('/services/55?itineraryId=4');
+  });
+});
