@@ -172,6 +172,15 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByText('Đang cập nhật ảnh')).toBeNull();
   });
 
+  it('uses the category placeholder, not the generic one, when the place has no photo (UAT A2)', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, categoryName: 'Food & Drink', photos: [] });
+    render(<PoiDetailPage id="42" />);
+
+    const placeholder = await screen.findByRole('img', { name: /Chưa cập nhật ảnh cho/ });
+    expect(placeholder.textContent).toContain('Ẩm thực');
+    expect(placeholder.textContent).not.toContain('Đang cập nhật ảnh');
+  });
+
   it('shows no photo credit list when the place has no photo', async () => {
     render(<PoiDetailPage id="42" />);
     await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
@@ -213,7 +222,8 @@ describe('PoiDetailPage', () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, categoryName: 'Theme park' });
     render(<PoiDetailPage id="42" />);
 
-    expect(await screen.findByText('Công viên chủ đề')).toBeTruthy();
+    // Shown on the category chip and on the no-photo placeholder.
+    expect((await screen.findAllByText('Công viên chủ đề')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Theme park')).toBeNull();
     expect(document.body.textContent).not.toMatch(/catalogue/i);
   });
