@@ -150,7 +150,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
         </div>
 
         <section className={`grid min-h-[300px] gap-3 overflow-hidden rounded-[28px] sm:min-h-[420px] ${heroPhotos.length > 1 ? 'lg:grid-cols-[1.08fr_.92fr]' : ''}`} aria-label="Hình ảnh địa điểm">
-          <PoiImage src={heroPhotos[0]?.url ?? null} alt={heroPhotos[0]?.caption ?? detail.name} className="h-full min-h-[300px] w-full rounded-[24px]" />
+          <PoiImage src={heroPhotos[0]?.url ?? null} alt={heroPhotos[0]?.caption ?? detail.name} categoryName={getPoiCategoryLabel(detail.categoryName)} className="h-full min-h-[300px] w-full rounded-[24px]" />
           {/* Only real photos: no "Đang cập nhật ảnh" tiles next to a POI that has 2–4 photos. */}
           {thumbnails.length > 0 ? <div data-testid="poi-thumbnails" className={`hidden gap-3 lg:grid ${thumbnailGridClass(thumbnails.length)}`}>
             {thumbnails.map((photo, offset) => (
