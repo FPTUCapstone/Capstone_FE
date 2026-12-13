@@ -135,3 +135,32 @@ export function reorderStops(stops: ItineraryStopInput[], orderedPoiIds: number[
 export function removeStop(stops: ItineraryStopInput[], poiId: number): ItineraryStopInput[] {
   return normalize(stops.filter((entry) => entry.poiId !== poiId));
 }
+
+export function insertFillSuggestions(
+  stops: ItineraryStopInput[],
+  additions: ReadonlyArray<{ poiId: number; insertIndex?: number | null }>,
+): ItineraryStopInput[] {
+  const existingIds = new Set(stops.map((entry) => entry.poiId));
+  const uniqueAdditions: Array<{ poiId: number; index: number; order: number }> = [];
+  const seen = new Set<number>();
+  additions.forEach((entry, order) => {
+    if (existingIds.has(entry.poiId) || seen.has(entry.poiId)) return;
+    seen.add(entry.poiId);
+    const rawIndex = typeof entry.insertIndex === 'number' && Number.isFinite(entry.insertIndex)
+      ? Math.trunc(entry.insertIndex)
+      : stops.length;
+    uniqueAdditions.push({
+      poiId: entry.poiId,
+      index: Math.max(0, Math.min(stops.length, rawIndex)),
+      order,
+    });
+  });
+
+  uniqueAdditions.sort((a, b) => (b.index - a.index) || (b.order - a.order));
+  const next = [...stops];
+  for (const addition of uniqueAdditions) {
+    const legMode = addition.index > 0 ? next[addition.index - 1]?.transportModeToNext : undefined;
+    next.splice(addition.index, 0, stop(addition.poiId, legMode));
+  }
+  return normalize(next);
+}

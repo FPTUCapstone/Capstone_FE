@@ -94,6 +94,7 @@ const baseOverflowItinerary: ItineraryDetailDto = {
 describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.sessionStorage.clear();
     mockUseWebSession.mockReturnValue({
       status: 'authenticated',
       context: {
@@ -107,6 +108,13 @@ describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
     });
     vi.spyOn(schedulingApi, 'getItineraryWeatherTips').mockResolvedValue(null);
     vi.spyOn(schedulingApi, 'getItineraryPreTripCheck').mockResolvedValue(null);
+    vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValue({
+      itineraryId: 700,
+      kind: 'Fill',
+      searchRadiusKm: 10,
+      items: [],
+      spareMinutes: 0,
+    });
     vi.spyOn(poiApi, 'fetchPoiDetail').mockResolvedValue({
       id: 901,
       name: 'Highlands Coffee Bà Nà',
@@ -229,5 +237,159 @@ describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
     await screen.findByText('Lịch trình Bà Nà');
     expect(screen.queryByTestId('draft-overflow-banner')).toBeNull();
     expect(screen.queryByTestId('fill-new-badge-2')).toBeNull();
+    expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull();
+  });
+
+  it('shows spare-time fill notification banner on Draft with >= 60m spare and inserts selected POIs on confirmation', async () => {
+    const spareDraft: ItineraryDetailDto = {
+      ...baseOverflowItinerary,
+      overflow: {
+        windowEndUtc: '2026-12-12T07:00:00+00:00',
+        plannedReturnUtc: '2026-12-12T05:30:00+00:00', // 90 minutes spare
+        lateMinutes: 0,
+        unplacedPoiIds: [],
+      },
+      items: [baseOverflowItinerary.items[0]],
+    };
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(spareDraft);
+    const suggestSpy = vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValueOnce({
+      itineraryId: 700,
+      kind: 'Fill',
+      searchRadiusKm: 10,
+      spareMinutes: 90,
+      items: [
+        {
+          poiId: 301,
+          name: 'Bãi Tắm Tân Trà',
+          category: 'Beach',
+          thumbnailUrl: 'https://cdn.example.com/tan-tra.jpg',
+          address: null,
+          costKind: 'AdmissionTicket',
+          estimatedCost: 0,
+          distanceFromPreviousMeters: 1500,
+          detourMinutes: 5,
+          distanceSource: 'Road',
+          estimatedArrival: '2026-12-12T12:45:00+07:00',
+          openAtArrival: true,
+          closesAt: '18:00',
+          fitsItinerary: true,
+          unfitReason: null,
+          unfitPoiId: null,
+          overflowMinutes: null,
+          overflowVnd: null,
+          tripadvisor: null,
+          insertIndex: 1,
+          stayDurationMinutes: 45,
+        },
+        {
+          poiId: 302,
+          name: 'Công viên Biển Đông',
+          category: 'Thiên nhiên',
+          thumbnailUrl: null,
+          address: null,
+          costKind: 'AdmissionTicket',
+          estimatedCost: 0,
+          distanceFromPreviousMeters: 2000,
+          detourMinutes: 8,
+          distanceSource: 'Road',
+          estimatedArrival: '2026-12-12T13:30:00+07:00',
+          openAtArrival: true,
+          closesAt: '21:00',
+          fitsItinerary: true,
+          unfitReason: null,
+          unfitPoiId: null,
+          overflowMinutes: null,
+          overflowVnd: null,
+          tripadvisor: null,
+          insertIndex: 0,
+          stayDurationMinutes: 30,
+        },
+      ],
+    });
+    const updateSpy = vi.spyOn(schedulingApi, 'updateItineraryStops').mockResolvedValueOnce({
+      ...spareDraft,
+      version: 2,
+    });
+
+    render(<ViewSuggestedItineraryPage itineraryId="700" />);
+
+    const banner = await screen.findByTestId('spare-time-fill-banner');
+    expect(suggestSpy).toHaveBeenCalledWith(700, { kind: 'Fill' }, expect.any(Object));
+    expect(banner.textContent).toContain('Thời gian còn nhiều');
+    expect(banner.textContent).toContain('Gợi ý thêm điểm tiện đường');
+    expect(banner.textContent).toContain('Bãi Tắm Tân Trà');
+    expect(banner.textContent).toContain('Bãi biển');
+    expect(banner.textContent).toContain('Công viên Biển Đông');
+
+    // Only suggestions with a thumbnailUrl render an <img>, and broken images auto-hide cleanly.
+    const imgs = within(banner).getAllByRole('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0].getAttribute('src')).toBe('https://cdn.example.com/tan-tra.jpg');
+    fireEvent.error(imgs[0]);
+    expect(within(banner).queryAllByRole('img')).toHaveLength(0);
+
+    // Uncheck the second suggestion, confirm with dynamic count CTA.
+    expect(within(banner).getByRole('button', { name: 'Thêm 2 điểm vào lịch trình' })).toBeDefined();
+    const secondCheckbox = within(banner).getByRole('checkbox', { name: /Công viên Biển Đông/i });
+    fireEvent.click(secondCheckbox);
+    fireEvent.click(within(banner).getByRole('button', { name: 'Thêm 1 điểm vào lịch trình' }));
+
+    await waitFor(() =>
+      expect(updateSpy).toHaveBeenCalledWith(700, [{ poiId: 101 }, { poiId: 301 }]),
+    );
+  });
+
+  it('hides spare-time fill banner without saving when user clicks "Không, giữ nguyên lịch"', async () => {
+    const spareDraft: ItineraryDetailDto = {
+      ...baseOverflowItinerary,
+      overflow: {
+        windowEndUtc: '2026-12-12T07:00:00+00:00',
+        plannedReturnUtc: '2026-12-12T05:30:00+00:00',
+        lateMinutes: 0,
+        unplacedPoiIds: [],
+      },
+      items: [baseOverflowItinerary.items[0]],
+    };
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(spareDraft);
+    vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValueOnce({
+      itineraryId: 700,
+      kind: 'Fill',
+      searchRadiusKm: 10,
+      spareMinutes: 90,
+      items: [
+        {
+          poiId: 301,
+          name: 'Bãi Tắm Tân Trà',
+          category: 'Beach',
+          thumbnailUrl: 'https://cdn.example.com/tan-tra.jpg',
+          address: null,
+          costKind: 'AdmissionTicket',
+          estimatedCost: 0,
+          distanceFromPreviousMeters: 1500,
+          detourMinutes: 5,
+          distanceSource: 'Road',
+          estimatedArrival: null,
+          openAtArrival: true,
+          closesAt: null,
+          fitsItinerary: true,
+          unfitReason: null,
+          unfitPoiId: null,
+          overflowMinutes: null,
+          overflowVnd: null,
+          tripadvisor: null,
+          insertIndex: 1,
+          stayDurationMinutes: 45,
+        },
+      ],
+    });
+    const updateSpy = vi.spyOn(schedulingApi, 'updateItineraryStops');
+
+    render(<ViewSuggestedItineraryPage itineraryId="700" />);
+
+    const banner = await screen.findByTestId('spare-time-fill-banner');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Không, giữ nguyên lịch' }));
+
+    expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull();
+    expect(updateSpy).not.toHaveBeenCalled();
   });
 });

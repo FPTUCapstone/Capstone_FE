@@ -4,6 +4,7 @@ import { ItineraryDetailItemDto } from '../types/schedulingTypes';
 import {
   currentStops,
   insertAfterItem,
+  insertFillSuggestions,
   removeStop,
   reorderStops,
   replaceStop,
@@ -159,6 +160,28 @@ describe('itinerary stops (§3.4 body)', () => {
       { poiId: 12, transportModeToNext: 'Motorbike', stayMinutes: 45 },
       { poiId: 88, transportModeToNext: 'Car', stayMinutes: 30 },
       { poiId: 35, stayMinutes: 120 },
+    ]);
+  });
+
+  it('inserts opt-in fill suggestions at descending indices, preserves order on ties, and dedupes existing POIs', () => {
+    const base = [
+      { poiId: 12, transportModeToNext: 'Motorbike' as const, stayMinutes: 45 },
+      { poiId: 88 },
+    ];
+
+    const result = insertFillSuggestions(base, [
+      { poiId: 12, insertIndex: 0 }, // already in stops -> skipped
+      { poiId: 201, insertIndex: 1 },
+      { poiId: 202, insertIndex: 1 }, // tie at index 1 -> 201 before 202
+      { poiId: 203, insertIndex: 0 },
+    ]);
+
+    expect(result).toEqual([
+      { poiId: 203 },
+      { poiId: 12, transportModeToNext: 'Motorbike', stayMinutes: 45 },
+      { poiId: 201, transportModeToNext: 'Motorbike' },
+      { poiId: 202, transportModeToNext: 'Motorbike' },
+      { poiId: 88 },
     ]);
   });
 });
