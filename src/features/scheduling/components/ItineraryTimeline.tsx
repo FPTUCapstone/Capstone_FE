@@ -72,6 +72,8 @@ interface ItineraryTimelineProps {
   hasStayChanges?: boolean;
   stayValidationError?: string | null;
   onDismissFillStop?: (item: ItineraryDetailItemDto) => void;
+  /** Resolved POI cover URLs keyed by poiId. */
+  poiPhotoUrls?: Record<number, string | null | undefined>;
 }
 
 export function ItineraryTimeline({
@@ -104,6 +106,7 @@ export function ItineraryTimeline({
   hasStayChanges = false,
   stayValidationError = null,
   onDismissFillStop,
+  poiPhotoUrls,
 }: ItineraryTimelineProps) {
   const [failedThumbnails, setFailedThumbnails] = useState<Set<string>>(() => new Set());
 
@@ -258,6 +261,12 @@ export function ItineraryTimeline({
           const isRestCard = isRest || isDining;
           const isLunch = isRest && isLunchBreak(item);
           const stopTitle = item.poiName || (isLunch ? LUNCH_BREAK_LABEL : 'Điểm dừng chân theo lộ trình');
+          const primaryThumb =
+            !isRest && item.poiId !== null
+              ? (item.thumbnailUrl?.trim() || poiPhotoUrls?.[item.poiId]?.trim() || null)
+              : null;
+          const resolvedPhotoUrl =
+            primaryThumb && !failedThumbnails.has(primaryThumb) ? primaryThumb : null;
           const explanation = stopExplanation(item);
           const isLast = index === items.length - 1;
           const arrivalTime = formatTime(item.plannedArrival);
@@ -346,7 +355,9 @@ export function ItineraryTimeline({
 
               {/* Stop Card */}
               <div
-                className={`relative ml-11 sm:ml-12 rounded-2xl border p-4 shadow-2xs transition sm:p-5 ${
+                className={`relative ml-11 sm:ml-12 rounded-2xl border shadow-2xs transition ${
+                  resolvedPhotoUrl ? 'flex flex-col sm:flex-row' : 'p-4 sm:p-5'
+                } ${
                   highlightedItemId === item.itemId ? 'ring-2 ring-[#174B4A]/45 border-[#174B4A]/50 ' : ''
                 }${
                   item.isUnavailable
@@ -377,30 +388,33 @@ export function ItineraryTimeline({
                   {item.sequenceNo}
                 </div>
 
+                {/* Large POI Cover Media (left on desktop, top on narrow viewports) */}
+                {resolvedPhotoUrl && (
+                  <div className="relative h-44 shrink-0 overflow-hidden rounded-t-[15px] bg-[#E8F0EA] sm:h-auto sm:w-52 sm:rounded-l-[15px] sm:rounded-tr-none">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- external POI thumbnails come from arbitrary CDN hosts */}
+                    <img
+                      src={resolvedPhotoUrl}
+                      alt={stopTitle}
+                      loading="lazy"
+                      onError={() => {
+                        setFailedThumbnails((prev) => {
+                          if (prev.has(resolvedPhotoUrl)) return prev;
+                          const next = new Set(prev);
+                          next.add(resolvedPhotoUrl);
+                          return next;
+                        });
+                      }}
+                      className="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#102A29]/45 via-transparent to-transparent"
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
+
                 {/* Content body */}
-                <div className="flex items-start gap-3.5">
-                  {(() => {
-                    const thumbUrl = item.poiId !== null ? item.thumbnailUrl?.trim() || null : null;
-                    if (!thumbUrl || failedThumbnails.has(thumbUrl)) return null;
-                    return (
-                      // eslint-disable-next-line @next/next/no-img-element -- external POI thumbnails come from arbitrary CDN hosts
-                      <img
-                        src={thumbUrl}
-                        alt={stopTitle}
-                        loading="lazy"
-                        onError={() =>
-                          setFailedThumbnails((prev) => {
-                            if (prev.has(thumbUrl)) return prev;
-                            const next = new Set(prev);
-                            next.add(thumbUrl);
-                            return next;
-                          })
-                        }
-                        className="h-16 w-16 shrink-0 rounded-xl border border-[#DCE2DD]/70 object-cover"
-                      />
-                    );
-                  })()}
-                  <div className="min-w-0 flex-1">
+                <div className={`min-w-0 flex-1 ${resolvedPhotoUrl ? 'p-4 sm:p-5' : ''}`}>
                   {/* Top row: Time-first schedule + quiet tags + actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -561,7 +575,6 @@ export function ItineraryTimeline({
                         Chọn quán
                       </button>
                     ) : null}
-                  </div>
                   </div>
                 </div>
               </div>
