@@ -8,6 +8,7 @@ import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { getMapboxPublicToken } from '@/lib/mapboxToken';
+import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
 import { formatVnd } from '@/lib/priceLabel';
 import { ROUTES } from '@/lib/routes';
 
@@ -44,7 +45,6 @@ import {
   diffArrivalMinutes,
   formatMinutes,
   formatPoiCategoryVi,
-  PROVENANCE_BADGE_CLASS,
   stopDisplayName,
 } from '../utils/itineraryPresentation';
 import { fetchPoiDetail } from '@/features/public/pois/services/poiApi';
@@ -179,6 +179,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const [selectedFillPoiIds, setSelectedFillPoiIds] = useState<Set<number>>(() => new Set());
   const [dismissedFillKeys, setDismissedFillKeys] = useState<Set<string>>(() => new Set());
   const [failedFillThumbnails, setFailedFillThumbnails] = useState<Set<string>>(() => new Set());
+  const [poiPhotoUrls, setPoiPhotoUrls] = useState<Record<number, string | null>>({});
   // Map ↔ timeline synchronization and active marker selection
   const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
   // The preview card opens only from a map marker. Opening it on hover changed the page height under the
@@ -411,6 +412,52 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     });
     return () => controller.abort();
   }, [unplacedPoiIds, unplacedPoiNames]);
+
+  const timelinePoiIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (itinerary?.items ?? [])
+            .filter((item) => !item.thumbnailUrl?.trim())
+            .map((item) => item.poiId)
+            .filter((id): id is number => typeof id === 'number' && id > 0),
+        ),
+      ),
+    [itinerary],
+  );
+  useEffect(() => {
+    const missing = timelinePoiIds.filter((id) => poiPhotoUrls[id] === undefined);
+    if (missing.length === 0) return;
+    const controller = new AbortController();
+    void Promise.all(
+      missing.map(async (id) => {
+        try {
+          const detail = await fetchPoiDetail(String(id), controller.signal);
+          const photoUrl = detail?.photos?.[0]?.url?.trim() || null;
+          return [id, photoUrl] as const;
+        } catch {
+          return [id, null] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (controller.signal.aborted || entries.length === 0) return;
+      setPoiPhotoUrls((prev) => ({
+        ...prev,
+        ...Object.fromEntries(entries),
+      }));
+    });
+    return () => controller.abort();
+  }, [timelinePoiIds, poiPhotoUrls]);
+
+  const resolvedPoiPhotoUrls = useMemo(() => {
+    const resolved: Record<number, string | null> = { ...poiPhotoUrls };
+    for (const item of itinerary?.items ?? []) {
+      if (typeof item.poiId !== 'number' || item.kind === 'Rest') continue;
+      const direct = item.thumbnailUrl?.trim() || resolved[item.poiId] || null;
+      resolved[item.poiId] = resolvePoiCoverImage(item.poiName, item.address ?? item.category, direct);
+    }
+    return resolved;
+  }, [itinerary, poiPhotoUrls]);
 
   const errorPresentation = getErrorPresentation(error?.status);
   const signInHref = `${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.itinerary(itineraryId))}`;
@@ -866,8 +913,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                 </div>
               )}
 
-              {/* Journey Header Card */}
-              <div className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-2xs sm:p-6">
+              {/* Journey Header Card (Coastal Teal Editorial Gradient) */}
+              <div className="rounded-2xl bg-gradient-to-br from-[#174B4A] to-[#103B39] p-5 text-white shadow-[0_10px_28px_rgba(16,59,57,0.16)] sm:p-6">
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0 flex-1 space-y-2">
                     {/* Quiet Meta Status Row */}
@@ -875,50 +922,50 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           itinerary.status === 'Active'
-                            ? 'bg-[#E8F0EA] text-[#174B4A]'
+                            ? 'bg-[#149E6E] text-white'
                             : itinerary.status === 'Draft'
-                            ? 'bg-[#FEF3E2] text-[#995436]'
-                            : 'bg-[#F7F5EF] text-[#5B6E69]'
+                            ? 'bg-[#C86D4B] text-white'
+                            : 'bg-white/20 text-white'
                         }`}
                       >
                         {itineraryStatusLabel(itinerary.status)}
                       </span>
-                      <span className="font-medium text-[#5B6E69]">#{itinerary.itineraryId}</span>
-                      <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
-                      <span className="font-medium text-[#5B6E69]">v{itinerary.version}</span>
+                      <span className="font-medium text-white/80">#{itinerary.itineraryId}</span>
+                      <span aria-hidden="true" className="text-white/40">•</span>
+                      <span className="font-medium text-white/80">v{itinerary.version}</span>
                       {scheduleSource && (
                         <span
                           data-testid="schedule-source-badge"
                           title={scheduleSource.detail}
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PROVENANCE_BADGE_CLASS[scheduleSource.tone]}`}
+                          className="inline-flex items-center rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white"
                         >
                           {scheduleSource.label}
                         </span>
                       )}
                       {!itinerary.canManage && (
-                        <span className="rounded-full bg-[#FEF3E2] px-2.5 py-0.5 text-xs font-semibold text-[#995436]">
+                        <span className="rounded-full bg-[#C86D4B] px-2.5 py-0.5 text-xs font-semibold text-white">
                           Chỉ xem
                         </span>
                       )}
                     </div>
 
                     {/* Itinerary Title */}
-                    <h1 className="text-xl font-bold tracking-tight text-[#1C2928] sm:text-2xl">
+                    <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
                       {itinerary.title || 'Lịch trình khám phá'}
                     </h1>
 
                     {/* Destination & Date/Time Range Sub-meta */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5B6E69] sm:text-sm">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-white/85 sm:text-sm">
                       <span>{destinationLabel}</span>
                       {scheduleDateLabel && (
                         <>
-                          <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
+                          <span aria-hidden="true" className="text-white/40">•</span>
                           <span className="capitalize">{scheduleDateLabel}</span>
                         </>
                       )}
                       {itinerary.transportMode && (
                         <>
-                          <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
+                          <span aria-hidden="true" className="text-white/40">•</span>
                           <span>
                             {itinerary.transportMode === 'Walking'
                               ? 'Đi bộ'
@@ -938,7 +985,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                         type="button"
                         onClick={() => void applyMutation(() => acceptItinerary(itinerary.itineraryId))}
                         disabled={mutationPending}
-                        className="inline-flex items-center rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-xl bg-[#C86D4B] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#B25C3C] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {lateMinutes > 0
                           ? `Chấp nhận (về trễ ${lateMinutes} phút)`
@@ -952,7 +999,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                           type="button"
                           onClick={startAdjustingOrder}
                           disabled={mutationPending || editingOrder}
-                          className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2928] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           Chỉnh sửa thứ tự
                         </button>
@@ -960,7 +1007,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                           type="button"
                           onClick={() => setPendingConfirm({ kind: 'regenerate' })}
                           disabled={mutationPending}
-                          className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2928] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           Tạo lại lịch trình
                         </button>
@@ -971,8 +1018,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       href={ROUTES.plan}
                       className={
                         showAcceptPrimary
-                          ? 'inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2928] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF]'
-                          : 'inline-flex items-center rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39]'
+                          ? 'inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25'
+                          : 'inline-flex items-center rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#174B4A] shadow-2xs transition hover:bg-[#F7F5EF]'
                       }
                     >
                       Tùy chỉnh lại
@@ -981,7 +1028,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     <button
                       type="button"
                       onClick={handlePrint}
-                      className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] hover:text-[#1C2928]"
+                      className="inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25"
                     >
                       In lịch trình
                     </button>
@@ -1306,6 +1353,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     hasStayChanges={hasStayChanges}
                     stayValidationError={stayValidationError}
                     onDismissFillStop={handleDismissFillStop}
+                    poiPhotoUrls={resolvedPoiPhotoUrls}
                   />
                 </div>
 

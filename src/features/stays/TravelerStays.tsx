@@ -52,6 +52,7 @@ import { TravelerOfferCard } from './TravelerOfferCard';
 import { buildStayOfferComparison } from './stayOfferCompare';
 import { useStayPages } from './useStayPages';
 import { errorText } from '@/lib/vietnameseText';
+import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
 
 const SURFACE_CARD =
   'rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]';
@@ -134,12 +135,13 @@ function StayPhotoHeader({
   tall?: boolean;
 }) {
   const heightClass = tall ? 'h-48 sm:h-60' : 'h-36';
-  if (facility.imageUrl) {
+  const resolvedImage = resolvePoiCoverImage(facility.name, facility.address, facility.imageUrl);
+  if (resolvedImage) {
     return (
       <div className={`relative ${heightClass} overflow-hidden bg-[#E8F0EA]`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={facility.imageUrl}
+          src={resolvedImage}
           alt={facility.name}
           className="h-full w-full object-cover"
         />
@@ -306,11 +308,16 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
           {visibleItems.map((facility) => {
             const detailHref = `/stays/${facility.poiId}${itineraryId ? `?itineraryId=${itineraryId}` : ''}`;
             const accepting = facility.acceptingRequests;
+            const resolvedImage = resolvePoiCoverImage(
+              facility.name,
+              facility.address,
+              facility.imageUrl,
+            );
             return (
               <TravelServiceCard
                 key={facility.poiId}
                 href={detailHref}
-                imageUrl={facility.imageUrl}
+                imageUrl={resolvedImage}
                 imageAlt={facility.name}
                 fallbackIcon="hotel"
                 fallbackLabel="Cơ sở lưu trú TripMate"
@@ -321,31 +328,29 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                   />
                 }
                 footer={
-                  <>
-                    <p className="min-w-0 max-w-[9.5rem] flex-1 basis-0 text-[11px] font-medium leading-snug text-[#5B6E69]">
-                      {accepting ? 'Giá phòng theo phản hồi của cơ sở' : 'Chưa nhận yêu cầu trực tuyến'}
-                    </p>
-                    <div className="ml-auto flex shrink-0 items-center gap-2">
-                      {canUseStayStartPoint(facility) && (
-                        <Link
-                          href={`/plan?stayPoiId=${facility.poiId}`}
-                          aria-label="Dùng làm điểm xuất phát"
-                          title="Dùng làm điểm xuất phát"
-                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#C2D6CC] bg-[#E8F0EA] text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#DAE8DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/40"
-                        >
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                            trip_origin
-                          </span>
-                        </Link>
-                      )}
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                    {canUseStayStartPoint(facility) ? (
                       <Link
-                        href={detailHref}
-                        className={accepting ? TRAVEL_SERVICE_BTN_PRIMARY : TRAVEL_SERVICE_BTN_SECONDARY}
+                        href={`/plan?stayPoiId=${facility.poiId}`}
+                        className={`${BTN_TEAL_SOFT} flex-1 justify-center`}
                       >
-                        {accepting ? 'Gửi yêu cầu' : 'Xem thông tin'}
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                          trip_origin
+                        </span>
+                        <span>Dùng làm điểm xuất phát</span>
                       </Link>
-                    </div>
-                  </>
+                    ) : (
+                      <span className="text-[11px] font-medium text-[#5B6E69]">
+                        {accepting ? 'Giá phòng theo phản hồi của cơ sở' : 'Chưa nhận yêu cầu trực tuyến'}
+                      </span>
+                    )}
+                    <Link
+                      href={detailHref}
+                      className={`${accepting ? TRAVEL_SERVICE_BTN_PRIMARY : TRAVEL_SERVICE_BTN_SECONDARY} shrink-0`}
+                    >
+                      {accepting ? 'Gửi yêu cầu' : 'Xem thông tin'}
+                    </Link>
+                  </div>
                 }
               >
                 <TravelServiceCardHeading

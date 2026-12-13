@@ -66,7 +66,9 @@ export function TravelServiceHero({
   }
 
   return (
-    <section className={`${TRAVEL_SERVICE_SURFACE_CARD} overflow-hidden p-6 sm:p-8`}>
+    <section
+      className={`${TRAVEL_SERVICE_SURFACE_CARD} overflow-hidden bg-gradient-to-br from-white via-[#F4F7F4] to-[#E8F0EA] p-6 sm:p-8`}
+    >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C2D6CC] bg-[#E8F0EA] px-3 py-1 text-xs font-bold text-[#174B4A]">
