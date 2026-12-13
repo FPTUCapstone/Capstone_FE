@@ -69,12 +69,10 @@ async function pickPlace(fieldName: RegExp, placeName: string) {
   await flush();
 }
 
-/** Opens the custom duration inputs when collapsed. */
-function openCustomDuration() {
-  const toggle = screen.getByRole('button', { name: 'Tùy chỉnh' });
-  if (toggle.getAttribute('aria-expanded') !== 'true') {
-    fireEvent.click(toggle);
-  }
+/** Sets both start and end time on the form directly. */
+function setTimeRange(startTime: string, endTime: string) {
+  fireEvent.change(screen.getByLabelText(/Giờ xuất phát/i), { target: { value: startTime } });
+  fireEvent.change(screen.getByLabelText(/Giờ kết thúc/i), { target: { value: endTime } });
 }
 
 /** Opens the collapsible optional preferences section when collapsed. */
@@ -246,12 +244,8 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       const dateInput = screen.getByLabelText(/Ngày bắt đầu/i);
       fireEvent.change(dateInput, { target: { value: '2026-10-01' } });
 
-      // Start at 09:00 (future by 1 hour) with 3 hours duration so it completes before 24:00
-      const timeInput = screen.getByLabelText(/Giờ xuất phát/i);
-      fireEvent.change(timeInput, { target: { value: '09:00' } });
-
-      openCustomDuration();
-      fireEvent.change(screen.getByLabelText('Số giờ'), { target: { value: '3' } });
+      // Start at 09:00 (future by 1 hour) and end at 12:00 (3 hours duration)
+      setTimeRange('09:00', '12:00');
 
       const submitBtn = screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i });
       fireEvent.click(submitBtn);
@@ -331,11 +325,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       const dateInput = screen.getByLabelText(/Ngày bắt đầu/i);
       fireEvent.change(dateInput, { target: { value: '2026-10-01' } });
 
-      const timeInput = screen.getByLabelText(/Giờ xuất phát/i);
-      fireEvent.change(timeInput, { target: { value: '19:30' } });
-
-      openCustomDuration();
-      fireEvent.change(screen.getByLabelText('Số giờ'), { target: { value: '3' } });
+      setTimeRange('19:30', '22:30');
 
       const submitBtn = screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i });
       fireEvent.click(submitBtn);
@@ -593,10 +583,8 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
 
       // Switch to Walking mode (low speed = 4.5 km/h)
       fireEvent.click(screen.getByRole('button', { name: /Đi bộ/ }));
-      // Set duration to 1 hour
-      openCustomDuration();
-      const hoursInput = screen.getByLabelText('Số giờ');
-      fireEvent.change(hoursInput, { target: { value: '1' } });
+      // Set time range to 1 hour (08:00 -> 09:00)
+      fireEvent.change(screen.getByLabelText(/Giờ kết thúc/i), { target: { value: '09:00' } });
       await flush();
 
       // Soft warning should appear
@@ -787,8 +775,8 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
         await screen.findByText(/TripMate đã tự động điền phương tiện từ sở thích du lịch đã lưu của bạn/i),
       ).toBeDefined();
       expect(screen.getByRole('button', { name: /Ô tô/i }).className).toContain('border-[#103B39]');
-      openCustomDuration();
-      expect((screen.getByLabelText('Số giờ') as HTMLInputElement).value).toBe('8');
+      expect((screen.getByLabelText(/Giờ xuất phát/i) as HTMLInputElement).value).toBe('08:00');
+      expect((screen.getByLabelText(/Giờ kết thúc/i) as HTMLInputElement).value).toBe('16:00');
       expect(screen.queryByText(/sở thích trải nghiệm/i)).toBeNull();
     });
 
@@ -1013,50 +1001,55 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
   /* ------------------------------------------------------------------ */
   /* Standard Form Validation & Submission Tests                        */
   /* ------------------------------------------------------------------ */
-  it('updates duration and live end-time calculation', () => {
+  it('computes live duration from start and end time', () => {
     render(<CreateSchedulingRequestForm />);
 
-    const timeInput = screen.getByLabelText(/Giờ xuất phát/i);
-    fireEvent.change(timeInput, { target: { value: '09:00' } });
-    openCustomDuration();
-    fireEvent.change(screen.getByLabelText('Số giờ'), { target: { value: '3' } });
-    fireEvent.change(screen.getByLabelText('Số phút'), { target: { value: '15' } });
+    setTimeRange('09:00', '12:15');
 
-    expect(screen.getByText('12:15')).toBeDefined();
-    expect(screen.getByText(/\(cùng ngày\)/i)).toBeDefined();
+    expect(screen.getByText('3 giờ 15 phút')).toBeDefined();
+    expect(screen.getByText(/09:00 → 12:15 · cùng ngày/i)).toBeDefined();
   });
 
-  it('allows a trip of up to 16 hours that runs past midnight', () => {
+  it('allows an overnight trip up to 16 hours when end time wraps past midnight', () => {
     render(<CreateSchedulingRequestForm />);
 
-    fireEvent.change(screen.getByLabelText(/Giờ xuất phát/i), { target: { value: '20:00' } });
-    openCustomDuration();
-    fireEvent.change(screen.getByLabelText('Số giờ'), { target: { value: '16' } });
-    fireEvent.change(screen.getByLabelText('Số phút'), { target: { value: '0' } });
+    setTimeRange('20:00', '12:00');
 
-    expect(screen.getByText('12:00')).toBeDefined();
-    expect(screen.getByText(/\(sau 1 ngày\)/i)).toBeDefined();
+    expect(screen.getByText('16 giờ')).toBeDefined();
+    expect(screen.getByText(/20:00 → 12:00 · sang ngày/i)).toBeDefined();
     expect(screen.queryByText('Lịch trình tối đa 16 giờ trong một ngày.')).toBeNull();
   });
 
-  it('offers no multi-day preset', () => {
+  it('keeps end time valid by auto-shifting when start time moves past current end window', () => {
     render(<CreateSchedulingRequestForm />);
 
-    expect(screen.getByRole('button', { name: '12 giờ' })).toBeDefined();
+    // Default is 08:00 -> 16:00 (8h). Moving start to 19:30 makes 19:30 -> 16:00 = 20h30 (>16h),
+    // so end time shifts forward by 8h to 03:30 instead of flashing a spurious error.
+    fireEvent.change(screen.getByLabelText(/Giờ xuất phát/i), { target: { value: '19:30' } });
+
+    expect((screen.getByLabelText(/Giờ kết thúc/i) as HTMLInputElement).value).toBe('03:30');
+    expect(screen.getByText('8 giờ')).toBeDefined();
+  });
+
+  it('offers session presets and no multi-day preset', () => {
+    render(<CreateSchedulingRequestForm />);
+
+    expect(screen.getByRole('button', { name: /^Sáng\s+08:00–12:00/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Chiều\s+13:30–17:30/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Cả ngày\s+08:00–17:00/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Tối\s+17:30–21:30/i })).toBeDefined();
     expect(screen.queryByRole('button', { name: '2 ngày' })).toBeNull();
     expect(screen.queryByRole('button', { name: '3 ngày' })).toBeNull();
   });
 
   it.each([
-    ['0', '45', 'Thời lượng tối thiểu là 1 giờ.'],
-    ['16', '1', 'Lịch trình tối đa 16 giờ trong một ngày.'],
-    ['2', '75', 'Nhập số giờ nguyên và số phút từ 0 đến 59.'],
-  ])('rejects %s h %s min', (hours, minutes, message) => {
+    ['08:00', '08:45', 'Thời lượng tối thiểu là 1 giờ.'],
+    ['08:00', '00:01', 'Lịch trình tối đa 16 giờ trong một ngày.'],
+    ['08:00', '25:00', 'Nhập giờ kết thúc hợp lệ (HH:mm, VD: 16:00).'],
+  ])('rejects range %s -> %s', (start, end, message) => {
     render(<CreateSchedulingRequestForm />);
 
-    openCustomDuration();
-    fireEvent.change(screen.getByLabelText('Số giờ'), { target: { value: hours } });
-    fireEvent.change(screen.getByLabelText('Số phút'), { target: { value: minutes } });
+    setTimeRange(start, end);
 
     expect(screen.getAllByText(message).length).toBeGreaterThan(0);
   });
@@ -1146,7 +1139,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     );
   });
 
-  it('updates availableMinutes in BE payload when quick duration chips are clicked', async () => {
+  it('updates startAt and availableMinutes in BE payload when session preset chips are clicked', async () => {
     const createSpy = vi
       .spyOn(schedulingApi, 'createSchedulingRequest')
       .mockResolvedValue(mockSuccessResponse);
@@ -1154,15 +1147,17 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     render(<CreateSchedulingRequestForm />);
     await chooseStartAndArea();
 
-    fireEvent.click(screen.getByRole('button', { name: '4 giờ' }));
+    fireEvent.click(screen.getByRole('button', { name: /Sáng/i }));
     fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), { timeout: 4000 });
     expect(createSpy.mock.calls[0][0].availableMinutes).toBe(240);
+    expect(createSpy.mock.calls[0][0].startAt).toContain('T08:00:00+07:00');
 
-    fireEvent.click(screen.getByRole('button', { name: '12 giờ' }));
+    fireEvent.click(screen.getByRole('button', { name: /Cả ngày/i }));
     fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
-    expect(createSpy.mock.calls[1][0].availableMinutes).toBe(720);
+    expect(createSpy.mock.calls[1][0].availableMinutes).toBe(540);
+    expect(createSpy.mock.calls[1][0].startAt).toContain('T08:00:00+07:00');
   });
 
   it('opens PlacePickerDialog pre-filled and searching when a quick destination chip is clicked', async () => {
@@ -1196,7 +1191,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     expect(screen.getByLabelText(/Ngân sách dự kiến/i)).toBeDefined();
   });
 
-  it('allows changing departure time via the single inline time input popover and sends updated startAt', async () => {
+  it('allows changing departure and end time via inline time input popovers and sends updated startAt & availableMinutes', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-01T01:00:00.000Z'));
 
@@ -1214,7 +1209,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     fireEvent.click(within(popover).getByRole('button', { name: '09:00' }));
 
     expect((screen.getByLabelText(/Giờ xuất phát/i) as HTMLInputElement).value).toBe('09:00');
-    expect(screen.getByText('17:00')).toBeDefined();
+    expect((screen.getByLabelText(/Giờ kết thúc/i) as HTMLInputElement).value).toBe('16:00');
 
     fireEvent.click(screen.getByLabelText(/Giờ xuất phát/i));
     const reopenedPopover = screen.getByRole('region', { name: 'Bảng chọn giờ' });
@@ -1222,13 +1217,18 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     fireEvent.change(within(reopenedPopover).getByLabelText('Chọn phút'), { target: { value: '30' } });
 
     expect((screen.getByLabelText(/Giờ xuất phát/i) as HTMLInputElement).value).toBe('10:30');
-    expect(screen.getByText('18:30')).toBeDefined();
+
+    fireEvent.click(screen.getByLabelText(/Giờ kết thúc/i));
+    const endPopover = screen.getByRole('region', { name: 'Bảng chọn giờ kết thúc' });
+    fireEvent.click(within(endPopover).getByRole('button', { name: '18:00' }));
+    expect((screen.getByLabelText(/Giờ kết thúc/i) as HTMLInputElement).value).toBe('18:00');
 
     fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
     await vi.advanceTimersByTimeAsync(0);
 
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(createSpy.mock.calls[0][0].startAt).toBe('2026-10-02T10:30:00+07:00');
+    expect(createSpy.mock.calls[0][0].availableMinutes).toBe(450);
   });
 });
 

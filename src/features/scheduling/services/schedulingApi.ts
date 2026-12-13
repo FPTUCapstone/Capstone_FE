@@ -752,7 +752,9 @@ export async function getItinerarySuggestions(
   const search =
     query.kind === 'Food'
       ? `kind=Food&afterItemId=${query.afterItemId}`
-      : `kind=Replace&replaceItemId=${query.replaceItemId}${query.indoorOnly ? '&indoorOnly=true' : ''}`;
+      : query.kind === 'Fill'
+        ? 'kind=Fill'
+        : `kind=Replace&replaceItemId=${query.replaceItemId}${query.indoorOnly ? '&indoorOnly=true' : ''}`;
 
   const response = await requestJson(`${getApiBase()}/itineraries/${itineraryId}/suggestions?${search}`, {
     accessToken: options?.accessToken ?? AuthStorage.getContext()?.accessToken,

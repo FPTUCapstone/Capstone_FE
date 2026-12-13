@@ -397,3 +397,35 @@ export function stopExplanation(
   const reason = item.recommendationReason?.trim();
   return reason ? reason : null;
 }
+
+const POI_CATEGORY_VI_MAP: Record<string, string> = {
+  nature: 'Thiên nhiên',
+  'natural attraction': 'Thiên nhiên',
+  beach: 'Bãi biển',
+  culture: 'Văn hóa',
+  heritage: 'Di sản',
+  'culture & museum': 'Bảo tàng & Văn hóa',
+  'culture & heritage': 'Văn hóa & Di sản',
+  museum: 'Bảo tàng',
+  shopping: 'Mua sắm',
+  entertainment: 'Giải trí',
+  viewpoint: 'Điểm ngắm cảnh',
+  relaxation: 'Thư giãn',
+  architecture: 'Kiến trúc',
+  'food & drink': 'Ẩm thực',
+  restaurant: 'Ẩm thực',
+  cafe: 'Cà phê',
+  'theme park': 'Công viên giải trí',
+  'water park': 'Công viên nước',
+  park: 'Công viên',
+  religious: 'Tâm linh',
+  landmark: 'Danh thắng',
+  nightlife: 'Giải trí đêm',
+};
+
+/** Maps common English POI category names to Vietnamese; preserves already-localized strings. */
+export function formatPoiCategoryVi(category?: string | null): string | null {
+  const trimmed = category?.trim();
+  if (!trimmed) return null;
+  return POI_CATEGORY_VI_MAP[trimmed.toLowerCase()] ?? trimmed;
+}

@@ -31,6 +31,7 @@ async function fillForm() {
   await flush();
   fireEvent.change(field('start-date'), { target: { value: '2099-05-20' } });
   fireEvent.change(field('start-time'), { target: { value: '09:30' } });
+  fireEvent.change(field('end-time'), { target: { value: '18:00' } });
 }
 
 /** Leaving the page unmounts the form; coming back mounts a new one. */
@@ -60,6 +61,7 @@ describe('planning form draft', () => {
     expect(startLabel()).toBe('Vị trí hiện tại');
     expect(field('start-date').value).toBe('2099-05-20');
     expect(field('start-time').value).toBe('09:30');
+    expect(field('end-time').value).toBe('18:00');
   });
 
   it('does not show the draft to another account', async () => {

@@ -18,14 +18,16 @@ import { registerExplanationPending } from '../utils/explanationRefresh';
 import { loadPlanDraft, savePlanDraft } from '../utils/planDraft';
 import {
   buildVietnamStartAtIso,
-  calculateTripEnd,
+  calculateDurationFromRange,
   CreateSchedulingRequestPayload,
+  formatTripDurationVi,
   getVietnamCalendarDate,
   getVietnamTomorrowDateString,
   isFutureVietnamStartAt,
   parseAvailableDuration,
   RestPreference,
   SchedulingResponseDto,
+  shiftTimeByMinutes,
   TransportMode,
   TRIPMATE_TIME_ZONE,
 } from '../types/schedulingTypes';
@@ -63,10 +65,11 @@ const EXPLORATION_QUICK_SUGGESTIONS = [
   'Cầu Rồng',
   'Mỹ Khê',
 ] as const;
-const DURATION_PRESETS = [
-  { label: '4 giờ', hours: '4', minutes: '0' },
-  { label: '1 ngày (8h)', hours: '8', minutes: '0' },
-  { label: '12 giờ', hours: '12', minutes: '0' },
+const TIME_SESSION_PRESETS = [
+  { id: 'morning', label: 'Sáng', startTime: '08:00', endTime: '12:00' },
+  { id: 'afternoon', label: 'Chiều', startTime: '13:30', endTime: '17:30' },
+  { id: 'full-day', label: 'Cả ngày', startTime: '08:00', endTime: '17:00' },
+  { id: 'evening', label: 'Tối', startTime: '17:30', endTime: '21:30' },
 ] as const;
 const QUICK_DEPARTURE_TIMES = [
   '06:00',
@@ -82,6 +85,20 @@ const QUICK_DEPARTURE_TIMES = [
   '19:00',
   '20:00',
 ] as const;
+const QUICK_END_TIMES = [
+  '11:30',
+  '12:00',
+  '15:00',
+  '16:00',
+  '17:00',
+  '17:30',
+  '18:00',
+  '19:00',
+  '20:00',
+  '21:00',
+  '21:30',
+  '22:00',
+] as const;
 const TIME_24H_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const HOURS_24 = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, '0'));
 const MINUTE_STEPS = ['00', '15', '30', '45'] as const;
@@ -94,7 +111,7 @@ const ERROR_FIELD_IDS: Record<string, string> = {
   endPoi: 'end-poi-picker',
   startDate: 'start-date',
   startTime: 'start-time',
-  availableHours: 'duration-hours',
+  endTime: 'end-time',
   searchRadiusKm: 'radius-slider',
   budgetVnd: 'budget-input',
 };
@@ -180,14 +197,33 @@ export function CreateSchedulingRequestForm({
       : getVietnamTomorrowDateString(),
   );
   const [startTime, setStartTime] = useState(draft?.startTime ?? '08:00');
-  const [timePickerOpen, setTimePickerOpen] = useState(false);
-  const timePickerRef = useRef<HTMLDivElement>(null);
-  // "Thời lượng" is typed freely (hours + minutes): 1 hour to 3 days, and the trip may run
-  // past midnight.
-  const [durationHours, setDurationHours] = useState(draft?.durationHours ?? '8');
-  const [durationMinutes, setDurationMinutes] = useState(draft?.durationMinutes ?? '0');
-  const [customDurationOpen, setCustomDurationOpen] = useState(draft?.customDurationOpen ?? false);
-  const duration = parseAvailableDuration(durationHours, durationMinutes);
+  const [endTime, setEndTime] = useState(() => {
+    if (draft?.endTime && TIME_24H_PATTERN.test(draft.endTime)) {
+      return draft.endTime;
+    }
+    if (draft?.durationHours !== undefined || draft?.durationMinutes !== undefined) {
+      const legacyDuration = parseAvailableDuration(
+        draft.durationHours ?? '8',
+        draft.durationMinutes ?? '0',
+      );
+      if (legacyDuration.minutes !== null) {
+        const shifted = shiftTimeByMinutes(draft.startTime ?? '08:00', legacyDuration.minutes);
+        if (shifted) return shifted;
+      }
+    }
+    return '16:00';
+  });
+  const [openTimePicker, setOpenTimePicker] = useState<'start' | 'end' | null>(null);
+  const startTimePickerRef = useRef<HTMLDivElement>(null);
+  const endTimePickerRef = useRef<HTMLDivElement>(null);
+  const lastValidMinutesRef = useRef<number>(480);
+  const timeRange = calculateDurationFromRange(startDate, startTime, endTime);
+
+  useEffect(() => {
+    if (timeRange.minutes !== null) {
+      lastValidMinutesRef.current = timeRange.minutes;
+    }
+  }, [timeRange.minutes]);
 
   // Constraints
   const [searchRadiusKm, setSearchRadiusKm] = useState(draft?.searchRadiusKm ?? 10);
@@ -218,9 +254,7 @@ export function CreateSchedulingRequestForm({
       mandatoryPois,
       startDate,
       startTime,
-      durationHours,
-      durationMinutes,
-      customDurationOpen,
+      endTime,
       searchRadiusKm,
       returnToStart,
       transportMode: transportTouched.current ? transportMode : undefined,
@@ -238,9 +272,7 @@ export function CreateSchedulingRequestForm({
     mandatoryPois,
     startDate,
     startTime,
-    durationHours,
-    durationMinutes,
-    customDurationOpen,
+    endTime,
     searchRadiusKm,
     returnToStart,
     transportMode,
@@ -269,16 +301,19 @@ export function CreateSchedulingRequestForm({
   }, []);
 
   useEffect(() => {
-    if (!timePickerOpen) return;
+    if (!openTimePicker) return;
 
     const handlePointerDown = (event: MouseEvent) => {
-      if (timePickerRef.current && !timePickerRef.current.contains(event.target as Node)) {
-        setTimePickerOpen(false);
+      const targetNode = event.target as Node;
+      const inStart = startTimePickerRef.current?.contains(targetNode) ?? false;
+      const inEnd = endTimePickerRef.current?.contains(targetNode) ?? false;
+      if (!inStart && !inEnd) {
+        setOpenTimePicker(null);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setTimePickerOpen(false);
+        setOpenTimePicker(null);
       }
     };
 
@@ -288,11 +323,33 @@ export function CreateSchedulingRequestForm({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [timePickerOpen]);
+  }, [openTimePicker]);
 
   const applyStartTime = (nextTime: string) => {
     setStartTime(nextTime);
-    setValidationErrors((prev) => ({ ...prev, startTime: '', startDate: '' }));
+    if (
+      TIME_24H_PATTERN.test(nextTime) &&
+      TIME_24H_PATTERN.test(endTime) &&
+      calculateDurationFromRange(startDate, nextTime, endTime).error !== null
+    ) {
+      const shiftedEnd = shiftTimeByMinutes(nextTime, lastValidMinutesRef.current);
+      if (shiftedEnd) {
+        setEndTime(shiftedEnd);
+      }
+    }
+    setValidationErrors((prev) => ({ ...prev, startTime: '', startDate: '', endTime: '' }));
+  };
+
+  const applyEndTime = (nextTime: string) => {
+    setEndTime(nextTime);
+    setValidationErrors((prev) => ({ ...prev, endTime: '' }));
+  };
+
+  const applySessionPreset = (nextStart: string, nextEnd: string) => {
+    setStartTime(nextStart);
+    setEndTime(nextEnd);
+    setOpenTimePicker(null);
+    setValidationErrors((prev) => ({ ...prev, startTime: '', startDate: '', endTime: '' }));
   };
 
   const chooseTransportMode = (mode: TransportMode) => {
@@ -428,7 +485,7 @@ export function CreateSchedulingRequestForm({
   };
 
   const travelFeasibility = (() => {
-    if (!startPoint || !explorationPoi || !duration.minutes || duration.minutes <= 0) {
+    if (!startPoint || !explorationPoi || !timeRange.minutes || timeRange.minutes <= 0) {
       return null;
     }
     const speed = SPEED_KMH[transportMode] ?? 35;
@@ -450,7 +507,7 @@ export function CreateSchedulingRequestForm({
     const totalTransitKm = outboundKm + inboundKm;
     const transitMinutes = Math.round((totalTransitKm / speed) * 60);
     const transitHours = Math.round((transitMinutes / 60) * 10) / 10;
-    const isWarning = transitMinutes > 0.5 * duration.minutes;
+    const isWarning = transitMinutes > 0.5 * timeRange.minutes;
     const suggestedHours = Math.max(6, Math.ceil((transitMinutes * 2) / 60));
 
     return {
@@ -478,12 +535,9 @@ export function CreateSchedulingRequestForm({
     [radiusCenterLatitude, radiusCenterLongitude],
   );
 
-  // Live end time (the trip may end on a later day)
+  // Live range check
   const isStartTimeValid = TIME_24H_PATTERN.test(startTime);
-  const tripEnd =
-    duration.minutes === null || !isStartTimeValid
-      ? null
-      : calculateTripEnd(startDate, startTime, duration.minutes);
+  const isEndTimeValid = TIME_24H_PATTERN.test(endTime);
 
   // Validate form
   const validate = (): boolean => {
@@ -516,9 +570,12 @@ export function CreateSchedulingRequestForm({
         'Thời gian bắt đầu phải sau thời điểm hiện tại theo giờ Việt Nam (Asia/Ho_Chi_Minh).';
     }
 
-    if (duration.error) {
-      errors.availableHours = duration.error;
-      setCustomDurationOpen(true);
+    if (!endTime) {
+      errors.endTime = 'Vui lòng chọn giờ kết thúc.';
+    } else if (!isEndTimeValid) {
+      errors.endTime = 'Nhập giờ kết thúc hợp lệ (HH:mm, VD: 16:00).';
+    } else if (isStartTimeValid && timeRange.error) {
+      errors.endTime = timeRange.error;
     }
 
     if (searchRadiusKm < MIN_SEARCH_RADIUS_KM || searchRadiusKm > MAX_SEARCH_RADIUS_KM) {
@@ -568,7 +625,7 @@ export function CreateSchedulingRequestForm({
       explorationLongitude: explorationPoi!.longitude,
       endPoiId: returnToStart ? null : endPoi?.poi?.id ?? null,
       returnToStart,
-      availableMinutes: duration.minutes ?? 0,
+      availableMinutes: timeRange.minutes ?? 0,
       transportMode,
       searchRadiusKm,
       budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
@@ -642,16 +699,7 @@ export function CreateSchedulingRequestForm({
     void executeSubmit();
   };
 
-  const showCustomDuration =
-    customDurationOpen ||
-    Boolean(duration.error || validationErrors.availableHours);
-
-  const [selectedHour, selectedMinute] = isStartTimeValid
-    ? startTime.split(':')
-    : ['08', '00'];
-  const minuteOptions = MINUTE_STEPS.includes(selectedMinute as (typeof MINUTE_STEPS)[number])
-    ? MINUTE_STEPS
-    : ([...MINUTE_STEPS, selectedMinute].sort() as string[]);
+  // Time picker helpers rendered via TimeInputField below
 
   const transportLabel =
     transportMode === 'Walking'
@@ -916,273 +964,132 @@ export function CreateSchedulingRequestForm({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="start-date"
-                    className="mb-1.5 block text-xs font-bold text-[#1C2928]"
-                  >
-                    Ngày bắt đầu
-                  </label>
-                  <input
-                    id="start-date"
-                    type="date"
-                    value={startDate}
-                    min={getVietnamCalendarDate()}
-                    onClick={(e) => {
-                      try {
-                        e.currentTarget.showPicker?.();
-                      } catch {
-                        // Native picker trigger is optional across embedded webviews.
-                      }
-                    }}
-                    onChange={(e) => {
-                      setStartDate(e.target.value);
-                      setValidationErrors((prev) => ({ ...prev, startDate: '' }));
-                    }}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-[#1C2928] transition focus:outline-hidden focus:ring-2 ${
-                      validationErrors.startDate
-                        ? 'border-[#E02D4D] bg-[#FDECEF]/40 focus:border-[#E02D4D] focus:ring-[#E02D4D]/20'
-                        : 'border-[#DCE2DD] bg-white focus:border-[#174B4A] focus:ring-[#174B4A]/20'
-                    }`}
-                  />
-                  {validationErrors.startDate && (
-                    <p className="mt-1 text-xs text-[#E02D4D]">
-                      {validationErrors.startDate}
-                    </p>
-                  )}
-                </div>
+              <div>
+                <label
+                  htmlFor="start-date"
+                  className="mb-1.5 block text-xs font-bold text-[#1C2928]"
+                >
+                  Ngày bắt đầu
+                </label>
+                <input
+                  id="start-date"
+                  type="date"
+                  value={startDate}
+                  min={getVietnamCalendarDate()}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.();
+                    } catch {
+                      // Native picker trigger is optional across embedded webviews.
+                    }
+                  }}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setValidationErrors((prev) => ({ ...prev, startDate: '' }));
+                  }}
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-[#1C2928] transition focus:outline-hidden focus:ring-2 ${
+                    validationErrors.startDate
+                      ? 'border-[#E02D4D] bg-[#FDECEF]/40 focus:border-[#E02D4D] focus:ring-[#E02D4D]/20'
+                      : 'border-[#DCE2DD] bg-white focus:border-[#174B4A] focus:ring-[#174B4A]/20'
+                  }`}
+                />
+                {validationErrors.startDate && (
+                  <p className="mt-1 text-xs text-[#E02D4D]">
+                    {validationErrors.startDate}
+                  </p>
+                )}
+              </div>
 
-                <div ref={timePickerRef} className="relative">
-                  <label
-                    htmlFor="start-time"
-                    className="mb-1.5 block text-xs font-bold text-[#1C2928]"
-                  >
-                    Giờ xuất phát
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="start-time"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={5}
-                      autoComplete="off"
-                      placeholder="08:00"
-                      value={startTime}
-                      onClick={() => setTimePickerOpen(true)}
-                      onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) => applyStartTime(e.target.value)}
-                      className={`w-full rounded-xl border px-3.5 py-2.5 pr-9 text-sm text-[#1C2928] transition focus:outline-hidden focus:ring-2 ${
-                        validationErrors.startTime
-                          ? 'border-[#E02D4D] bg-[#FDECEF]/40 focus:border-[#E02D4D] focus:ring-[#E02D4D]/20'
-                          : timePickerOpen
-                            ? 'border-[#174B4A] bg-white ring-2 ring-[#174B4A]/20'
-                            : 'border-[#DCE2DD] bg-white focus:border-[#174B4A] focus:ring-[#174B4A]/20'
-                      }`}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#5B6E69]"
-                    >
-                      {timePickerOpen ? '▴' : '▾'}
-                    </span>
-                  </div>
-
-                  {timePickerOpen && (
-                    <div
-                      role="region"
-                      aria-label="Bảng chọn giờ"
-                      className="absolute right-0 z-30 mt-2 w-full min-w-[272px] rounded-2xl border border-[#DCE2DD] bg-white p-3.5 shadow-xl"
-                    >
-                      <div className="mb-2.5 flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#1C2928]">Chọn giờ &amp; phút (24h)</span>
-                        <button
-                          type="button"
-                          onClick={() => setTimePickerOpen(false)}
-                          className="text-xs font-semibold text-[#5B6E69] hover:text-[#1C2928]"
+              {/* Quick Session Presets */}
+              <div className="mt-4">
+                <p className="mb-2 text-xs font-bold text-[#1C2928]">Khung giờ nhanh</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {TIME_SESSION_PRESETS.map((preset) => {
+                    const active =
+                      startTime === preset.startTime && endTime === preset.endTime;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applySessionPreset(preset.startTime, preset.endTime)}
+                        className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                          active
+                            ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                            : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]'
+                        }`}
+                      >
+                        <span className="text-xs font-bold">{preset.label}</span>
+                        <span
+                          className={`mt-0.5 text-[11px] font-medium ${
+                            active ? 'text-white/85' : 'text-[#5B6E69]'
+                          }`}
                         >
-                          Đóng
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <span className="mb-1 block text-[11px] font-medium text-[#5B6E69]">Giờ</span>
-                          <select
-                            aria-label="Chọn giờ"
-                            value={selectedHour}
-                            onChange={(e) => applyStartTime(`${e.target.value}:${selectedMinute}`)}
-                            className="w-full rounded-xl border border-[#DCE2DD] bg-white px-2.5 py-2 text-sm font-semibold text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
-                          >
-                            {HOURS_24.map((hour) => (
-                              <option key={hour} value={hour}>
-                                {hour} giờ
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <span className="mb-1 block text-[11px] font-medium text-[#5B6E69]">Phút</span>
-                          <select
-                            aria-label="Chọn phút"
-                            value={selectedMinute}
-                            onChange={(e) => applyStartTime(`${selectedHour}:${e.target.value}`)}
-                            className="w-full rounded-xl border border-[#DCE2DD] bg-white px-2.5 py-2 text-sm font-semibold text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
-                          >
-                            {minuteOptions.map((minute) => (
-                              <option key={minute} value={minute}>
-                                {minute} phút
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 border-t border-[#DCE2DD]/60 pt-2.5">
-                        <span className="mb-1.5 block text-[11px] font-medium text-[#5B6E69]">
-                          Khung giờ phổ biến
+                          {preset.startTime}–{preset.endTime}
                         </span>
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {QUICK_DEPARTURE_TIMES.map((presetTime) => {
-                            const active = startTime === presetTime;
-                            return (
-                              <button
-                                key={presetTime}
-                                type="button"
-                                onClick={() => {
-                                  applyStartTime(presetTime);
-                                  setTimePickerOpen(false);
-                                }}
-                                className={`rounded-lg border py-1.5 text-center text-xs font-semibold transition ${
-                                  active
-                                    ? 'border-[#174B4A] bg-[#174B4A] text-white'
-                                    : 'border-[#DCE2DD] bg-[#F7F5EF]/60 text-[#1C2928] hover:border-[#174B4A]'
-                                }`}
-                              >
-                                {presetTime}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {validationErrors.startTime && (
-                    <p className="mt-1 text-xs text-[#E02D4D]">
-                      {validationErrors.startTime}
-                    </p>
-                  )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Duration Quick Chips & Custom Inputs */}
+              {/* Start & End Time Pickers */}
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <TimeInputField
+                  containerRef={startTimePickerRef}
+                  id="start-time"
+                  label="Giờ xuất phát"
+                  placeholder="08:00"
+                  popoverLabel="Bảng chọn giờ"
+                  value={startTime}
+                  isValid={isStartTimeValid}
+                  isOpen={openTimePicker === 'start'}
+                  quickTimes={QUICK_DEPARTURE_TIMES}
+                  error={validationErrors.startTime}
+                  onOpen={() => setOpenTimePicker('start')}
+                  onClose={() => setOpenTimePicker(null)}
+                  onChange={applyStartTime}
+                />
+                <TimeInputField
+                  containerRef={endTimePickerRef}
+                  id="end-time"
+                  label="Giờ kết thúc"
+                  placeholder="16:00"
+                  popoverLabel="Bảng chọn giờ kết thúc"
+                  value={endTime}
+                  isValid={isEndTimeValid}
+                  isOpen={openTimePicker === 'end'}
+                  quickTimes={QUICK_END_TIMES}
+                  error={validationErrors.endTime}
+                  onOpen={() => setOpenTimePicker('end')}
+                  onClose={() => setOpenTimePicker(null)}
+                  onChange={applyEndTime}
+                />
+              </div>
+
+              {/* Computed Duration & Lunch Break */}
               <div className="mt-4 border-t border-[#DCE2DD]/60 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold text-[#1C2928]">Thời lượng dự kiến</p>
-                  {duration.error || !tripEnd ? (
-                    <span className="inline-flex items-center rounded-full bg-[#FDECEF] px-3 py-1 text-xs font-semibold text-[#E02D4D]">
-                      {duration.error ?? (!isStartTimeValid ? 'Nhập giờ định dạng HH:mm (VD: 08:00).' : 'Chọn ngày và giờ xuất phát.')}
+                  {timeRange.error || timeRange.minutes === null ? (
+                    <span
+                      role="status"
+                      className="inline-flex items-center rounded-full bg-[#FDECEF] px-3 py-1 text-xs font-semibold text-[#E02D4D]"
+                    >
+                      {timeRange.error}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-medium text-[#174B4A]">
-                      <span>Bắt đầu {startTime} →</span>
-                      <strong className="font-bold">{tripEnd.time}</strong>
+                    <span className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-medium text-[#174B4A]">
+                      <span>Thời lượng:</span>
+                      <strong className="font-bold">{formatTripDurationVi(timeRange.minutes)}</strong>
                       <span>
-                        {tripEnd.dayOffset === 0
-                          ? '(cùng ngày)'
-                          : `ngày ${tripEnd.date} (sau ${tripEnd.dayOffset} ngày)`}
+                        ({startTime} → {endTime}{' '}
+                        {timeRange.dayOffset === 0
+                          ? '· cùng ngày'
+                          : `· sang ngày ${timeRange.endDate}`})
                       </span>
                     </span>
                   )}
                 </div>
-
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {DURATION_PRESETS.map((preset) => {
-                    const active =
-                      !customDurationOpen &&
-                      durationHours === preset.hours &&
-                      durationMinutes === preset.minutes;
-                    return (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => {
-                          setDurationHours(preset.hours);
-                          setDurationMinutes(preset.minutes);
-                          setCustomDurationOpen(false);
-                          setValidationErrors((prev) => ({ ...prev, availableHours: '' }));
-                        }}
-                        className={`rounded-full border px-2.5 py-1.5 text-xs transition ${
-                          active
-                            ? 'border-[#174B4A] bg-[#174B4A] font-bold text-white'
-                            : 'border-[#DCE2DD] bg-white font-semibold text-[#1C2928] hover:border-[#174B4A]'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    aria-expanded={showCustomDuration}
-                    onClick={() => setCustomDurationOpen((prev) => !prev)}
-                    className={`rounded-full border px-2.5 py-1.5 text-xs transition ${
-                      showCustomDuration
-                        ? 'border-[#174B4A] bg-[#E8F0EA] font-bold text-[#174B4A]'
-                        : 'border-[#DCE2DD] bg-white font-semibold text-[#5B6E69] hover:border-[#174B4A] hover:text-[#1C2928]'
-                    }`}
-                  >
-                    Tùy chỉnh
-                  </button>
-                </div>
-
-                {showCustomDuration && (
-                  <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/70 p-3">
-                    <div>
-                      <label htmlFor="duration-hours" className="text-xs font-semibold text-[#5B6E69]">
-                        Số giờ
-                      </label>
-                      <input
-                        id="duration-hours"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={2}
-                        value={durationHours}
-                        onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) => {
-                          setDurationHours(e.target.value.replace(/\D/g, ''));
-                          setValidationErrors((prev) => ({ ...prev, availableHours: '' }));
-                        }}
-                        className="mt-1 w-full rounded-xl border border-[#DCE2DD] bg-white px-3 py-2 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="duration-minutes" className="text-xs font-semibold text-[#5B6E69]">
-                        Số phút
-                      </label>
-                      <input
-                        id="duration-minutes"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={2}
-                        value={durationMinutes}
-                        onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) => {
-                          setDurationMinutes(e.target.value.replace(/\D/g, ''));
-                          setValidationErrors((prev) => ({ ...prev, availableHours: '' }));
-                        }}
-                        className="mt-1 w-full rounded-xl border border-[#DCE2DD] bg-white px-3 py-2 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {validationErrors.availableHours && (
-                  <p className="mt-2 text-xs text-[#E02D4D]">
-                    {validationErrors.availableHours}
-                  </p>
-                )}
 
                 <div className="mt-3 border-t border-[#DCE2DD]/60 pt-3">
                   <label className="flex cursor-pointer items-center justify-between gap-3">
@@ -1572,8 +1479,9 @@ export function CreateSchedulingRequestForm({
                         : 'Chưa chọn hành trình'}
                 </span>
                 <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 font-semibold text-[#1C2928]">
-                  {durationHours}h{durationMinutes !== '0' ? ` ${durationMinutes}p` : ''}
-                  {tripEnd ? ` (${formatDisplayDate(startDate)} • ${startTime}–${tripEnd.time})` : ''}
+                  {timeRange.minutes !== null
+                    ? `${formatTripDurationVi(timeRange.minutes)} (${formatDisplayDate(startDate)} • ${startTime}–${endTime})`
+                    : `${formatDisplayDate(startDate)} • Chưa hợp lệ`}
                 </span>
                 <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 font-semibold text-[#1C2928]">
                   {transportLabel}
@@ -1854,6 +1762,158 @@ function PlaceField({
         </span>
       </button>
       {error && <p className="mt-1.5 text-xs text-[#E02D4D]">{error}</p>}
+    </div>
+  );
+}
+
+function TimeInputField({
+  containerRef,
+  id,
+  label,
+  placeholder,
+  popoverLabel,
+  value,
+  isValid,
+  isOpen,
+  quickTimes,
+  error,
+  onOpen,
+  onClose,
+  onChange,
+}: {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  id: string;
+  label: string;
+  placeholder: string;
+  popoverLabel: string;
+  value: string;
+  isValid: boolean;
+  isOpen: boolean;
+  quickTimes: readonly string[];
+  error?: string;
+  onOpen: () => void;
+  onClose: () => void;
+  onChange: (nextTime: string) => void;
+}) {
+  const [selectedHour, selectedMinute] = isValid ? value.split(':') : placeholder.split(':');
+  const minuteOptions = MINUTE_STEPS.includes(selectedMinute as (typeof MINUTE_STEPS)[number])
+    ? MINUTE_STEPS
+    : ([...MINUTE_STEPS, selectedMinute].sort() as string[]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-bold text-[#1C2928]">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          maxLength={5}
+          autoComplete="off"
+          placeholder={placeholder}
+          value={value}
+          onClick={onOpen}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => onChange(e.target.value)}
+          className={`w-full rounded-xl border px-3.5 py-2.5 pr-9 text-sm text-[#1C2928] transition focus:outline-hidden focus:ring-2 ${
+            error
+              ? 'border-[#E02D4D] bg-[#FDECEF]/40 focus:border-[#E02D4D] focus:ring-[#E02D4D]/20'
+              : isOpen
+                ? 'border-[#174B4A] bg-white ring-2 ring-[#174B4A]/20'
+                : 'border-[#DCE2DD] bg-white focus:border-[#174B4A] focus:ring-[#174B4A]/20'
+          }`}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#5B6E69]"
+        >
+          {isOpen ? '▴' : '▾'}
+        </span>
+      </div>
+
+      {isOpen && (
+        <div
+          role="region"
+          aria-label={popoverLabel}
+          className="absolute right-0 z-30 mt-2 w-full min-w-[272px] rounded-2xl border border-[#DCE2DD] bg-white p-3.5 shadow-xl"
+        >
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-xs font-bold text-[#1C2928]">Chọn giờ &amp; phút (24h)</span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-xs font-semibold text-[#5B6E69] hover:text-[#1C2928]"
+            >
+              Đóng
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <span className="mb-1 block text-[11px] font-medium text-[#5B6E69]">Giờ</span>
+              <select
+                aria-label="Chọn giờ"
+                value={selectedHour}
+                onChange={(e) => onChange(`${e.target.value}:${selectedMinute}`)}
+                className="w-full rounded-xl border border-[#DCE2DD] bg-white px-2.5 py-2 text-sm font-semibold text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
+              >
+                {HOURS_24.map((hour) => (
+                  <option key={hour} value={hour}>
+                    {hour} giờ
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <span className="mb-1 block text-[11px] font-medium text-[#5B6E69]">Phút</span>
+              <select
+                aria-label="Chọn phút"
+                value={selectedMinute}
+                onChange={(e) => onChange(`${selectedHour}:${e.target.value}`)}
+                className="w-full rounded-xl border border-[#DCE2DD] bg-white px-2.5 py-2 text-sm font-semibold text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
+              >
+                {minuteOptions.map((minute) => (
+                  <option key={minute} value={minute}>
+                    {minute} phút
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-3 border-t border-[#DCE2DD]/60 pt-2.5">
+            <span className="mb-1.5 block text-[11px] font-medium text-[#5B6E69]">
+              Khung giờ phổ biến
+            </span>
+            <div className="grid grid-cols-4 gap-1.5">
+              {quickTimes.map((presetTime) => {
+                const active = value === presetTime;
+                return (
+                  <button
+                    key={presetTime}
+                    type="button"
+                    onClick={() => {
+                      onChange(presetTime);
+                      onClose();
+                    }}
+                    className={`rounded-lg border py-1.5 text-center text-xs font-semibold transition ${
+                      active
+                        ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                        : 'border-[#DCE2DD] bg-[#F7F5EF]/60 text-[#1C2928] hover:border-[#174B4A]'
+                    }`}
+                  >
+                    {presetTime}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="mt-1 text-xs text-[#E02D4D]">{error}</p>}
     </div>
   );
 }

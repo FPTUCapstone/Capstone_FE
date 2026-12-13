@@ -812,4 +812,32 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
     expect(screen.queryByText('đã tính thêm thời gian dự phòng')).toBeNull();
     expect(screen.getAllByTestId('leg-row')).toHaveLength(1);
   });
+
+  it('renders compact POI thumbnail only when thumbnailUrl is present and hides cleanly on load error', () => {
+    const itemsWithPhoto: ItineraryDetailItemDto[] = [
+      {
+        ...stops[0],
+        category: 'Museum',
+        thumbnailUrl: 'https://cdn.example.com/cham-museum.jpg',
+      },
+      {
+        ...stops[1],
+        thumbnailUrl: null,
+      },
+    ];
+
+    render(<ItineraryTimeline items={itemsWithPhoto} />);
+
+    // English category is localized to Vietnamese.
+    expect(screen.getByText('Bảo tàng')).toBeDefined();
+
+    // Only the stop with thumbnailUrl renders an <img>.
+    const imgs = screen.getAllByRole('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0].getAttribute('src')).toBe('https://cdn.example.com/cham-museum.jpg');
+
+    // Broken image auto-hides with no placeholder box left behind.
+    fireEvent.error(imgs[0]);
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
+  });
 });

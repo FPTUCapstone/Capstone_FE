@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
 import {
@@ -14,6 +15,7 @@ import {
 } from '../types/schedulingTypes';
 import {
   arrivalShiftLabel,
+  formatPoiCategoryVi,
   isLunchBreak,
   LUNCH_BREAK_LABEL,
   lunchCardAfterIndex,
@@ -103,6 +105,8 @@ export function ItineraryTimeline({
   stayValidationError = null,
   onDismissFillStop,
 }: ItineraryTimelineProps) {
+  const [failedThumbnails, setFailedThumbnails] = useState<Set<string>>(() => new Set());
+
   if (!items || items.length === 0) {
     return (
       <div className="rounded-2xl border border-[#DCE2DD] bg-white p-8 text-center text-[#5B6E69] shadow-2xs">
@@ -374,7 +378,29 @@ export function ItineraryTimeline({
                 </div>
 
                 {/* Content body */}
-                <div className="min-w-0">
+                <div className="flex items-start gap-3.5">
+                  {(() => {
+                    const thumbUrl = item.poiId !== null ? item.thumbnailUrl?.trim() || null : null;
+                    if (!thumbUrl || failedThumbnails.has(thumbUrl)) return null;
+                    return (
+                      // eslint-disable-next-line @next/next/no-img-element -- external POI thumbnails come from arbitrary CDN hosts
+                      <img
+                        src={thumbUrl}
+                        alt={stopTitle}
+                        loading="lazy"
+                        onError={() =>
+                          setFailedThumbnails((prev) => {
+                            if (prev.has(thumbUrl)) return prev;
+                            const next = new Set(prev);
+                            next.add(thumbUrl);
+                            return next;
+                          })
+                        }
+                        className="h-16 w-16 shrink-0 rounded-xl border border-[#DCE2DD]/70 object-cover"
+                      />
+                    );
+                  })()}
+                  <div className="min-w-0 flex-1">
                   {/* Top row: Time-first schedule + quiet tags + actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -399,7 +425,7 @@ export function ItineraryTimeline({
 
                       {item.category && (
                         <span className="inline-flex items-center rounded-full border border-[#DCE2DD]/80 bg-[#F7F5EF] px-2.5 py-0.5 text-[11px] font-medium text-[#5B6E69]">
-                          {item.category}
+                          {formatPoiCategoryVi(item.category)}
                         </span>
                       )}
 
@@ -535,6 +561,7 @@ export function ItineraryTimeline({
                         Chọn quán
                       </button>
                     ) : null}
+                  </div>
                   </div>
                 </div>
               </div>

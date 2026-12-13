@@ -14,9 +14,10 @@ export interface PlanDraft {
   mandatoryPois: SelectablePoi[];
   startDate: string;
   startTime: string;
-  durationHours: string;
-  durationMinutes: string;
-  customDurationOpen: boolean;
+  endTime?: string;
+  durationHours?: string;
+  durationMinutes?: string;
+  customDurationOpen?: boolean;
   searchRadiusKm: number;
   returnToStart: boolean;
   /** Only set when chosen by hand, so the saved travel preference still applies otherwise. */

@@ -14,6 +14,7 @@ import { ROUTES } from '@/lib/routes';
 import {
   acceptItinerary,
   getItineraryById,
+  getItinerarySuggestions,
   ItineraryHttpError,
   NAVIGATION_IN_PROGRESS_CODE,
   regenerateItinerary,
@@ -42,6 +43,7 @@ import {
   describeStopInfeasible,
   diffArrivalMinutes,
   formatMinutes,
+  formatPoiCategoryVi,
   PROVENANCE_BADGE_CLASS,
   stopDisplayName,
 } from '../utils/itineraryPresentation';
@@ -49,6 +51,7 @@ import { fetchPoiDetail } from '@/features/public/pois/services/poiApi';
 import {
   currentStops,
   insertAfterItem,
+  insertFillSuggestions,
   removeStop,
   reorderStops,
   replaceStop,
@@ -97,6 +100,19 @@ type PendingConfirmation =
   | { kind: 'remove-mandatory'; item: ItineraryDetailItemDto }
   | { kind: 'replace-mandatory'; item: ItineraryDetailItemDto; indoorOnly?: boolean }
   | { kind: 'regenerate' };
+
+function fillDismissKey(itineraryId: number, version: number): string {
+  return `tripmate_fill_dismissed:${itineraryId}:v${version}`;
+}
+
+function isFillDismissedInSession(key: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function computeExtendedEndTime(
   itinerary: ItineraryDetailDto,
@@ -155,6 +171,14 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const [stayDrafts, setStayDrafts] = useState<Map<number, string>>(() => new Map());
   const [stayValidationError, setStayValidationError] = useState<string | null>(null);
   const [unplacedPoiNames, setUnplacedPoiNames] = useState<Record<number, string>>({});
+  const [fillFetchState, setFillFetchState] = useState<{
+    key: string;
+    items: ItinerarySuggestionDto[];
+    spareMinutes: number | null;
+  } | null>(null);
+  const [selectedFillPoiIds, setSelectedFillPoiIds] = useState<Set<number>>(() => new Set());
+  const [dismissedFillKeys, setDismissedFillKeys] = useState<Set<string>>(() => new Set());
+  const [failedFillThumbnails, setFailedFillThumbnails] = useState<Set<string>>(() => new Set());
   // Map ↔ timeline synchronization and active marker selection
   const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
   // The preview card opens only from a map marker. Opening it on hover changed the page height under the
@@ -586,6 +610,97 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const showOverflowBanner = Boolean(
     overflow && (lateMinutes > 0 || overflow.unplacedPoiIds.length > 0),
   );
+  const spareMinutes = useMemo(() => {
+    if (
+      !itinerary ||
+      !isDraft ||
+      !itinerary.canManage ||
+      itinerary.isNavigationInProgress ||
+      !overflow ||
+      overflow.lateMinutes > 0 ||
+      !overflow.plannedReturnUtc
+    ) {
+      return 0;
+    }
+    const diff = Math.floor(
+      (Date.parse(overflow.windowEndUtc) - Date.parse(overflow.plannedReturnUtc)) / 60_000,
+    );
+    return Number.isFinite(diff) && diff > 0 ? diff : 0;
+  }, [itinerary, isDraft, overflow]);
+  const fillKey = itinerary ? fillDismissKey(itinerary.itineraryId, itinerary.version) : null;
+  const fillDismissed =
+    fillKey !== null && (dismissedFillKeys.has(fillKey) || isFillDismissedInSession(fillKey));
+  const canShowFill =
+    Boolean(itinerary) &&
+    isDraft &&
+    Boolean(itinerary?.canManage) &&
+    !itinerary?.isNavigationInProgress &&
+    spareMinutes >= 60 &&
+    !fillDismissed;
+  const fillSuggestions =
+    canShowFill && fillFetchState && fillFetchState.key === fillKey ? fillFetchState.items : [];
+  const fillSpareMinutesFromApi =
+    canShowFill && fillFetchState && fillFetchState.key === fillKey
+      ? fillFetchState.spareMinutes
+      : null;
+
+  useEffect(() => {
+    if (!itinerary || !fillKey || !canShowFill) {
+      return;
+    }
+    const controller = new AbortController();
+    void getItinerarySuggestions(itinerary.itineraryId, { kind: 'Fill' }, { signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setFillFetchState({
+          key: fillKey,
+          items: res.items,
+          spareMinutes: res.spareMinutes ?? null,
+        });
+        setSelectedFillPoiIds(new Set(res.items.map((item) => item.poiId)));
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setFillFetchState({ key: fillKey, items: [], spareMinutes: null });
+        setSelectedFillPoiIds(new Set());
+      });
+    return () => controller.abort();
+  }, [itinerary, fillKey, canShowFill]);
+
+  const handleToggleFillPoi = (poiId: number) => {
+    setSelectedFillPoiIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(poiId)) {
+        next.delete(poiId);
+      } else {
+        next.add(poiId);
+      }
+      return next;
+    });
+  };
+
+  const handleAcceptFillSuggestions = () => {
+    if (!itinerary || selectedFillPoiIds.size === 0) return;
+    const chosen = fillSuggestions.filter((item) => selectedFillPoiIds.has(item.poiId));
+    if (chosen.length === 0) return;
+    applyStops(insertFillSuggestions(currentStops(itinerary.items), chosen));
+  };
+
+  const handleDismissFillBanner = () => {
+    if (!fillKey) return;
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(fillKey, '1');
+      } catch {
+        // Ignore storage errors (private browsing / disabled storage).
+      }
+    }
+    setDismissedFillKeys((prev) => {
+      const next = new Set(prev);
+      next.add(fillKey);
+      return next;
+    });
+  };
 
   const hasStayChanges = useMemo(() => {
     if (!itinerary) return false;
@@ -919,6 +1034,154 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
               {/* Summary Stats Cards */}
               <ItinerarySummaryCards itinerary={itinerary} />
+
+              {overflow && !fillDismissed && fillSuggestions.length > 0 && (
+                <div
+                  data-testid="spare-time-fill-banner"
+                  role="status"
+                  className="space-y-2.5 rounded-2xl border border-[#174B4A]/25 bg-white p-3.5 text-xs text-[#1C2928] shadow-2xs sm:p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-bold text-[#174B4A]">Thời gian còn nhiều</span>
+                      <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                        Dư {formatMinutes(fillSpareMinutesFromApi ?? spareMinutes)} trước{' '}
+                        {formatVietnamTime(overflow.windowEndUtc)}
+                      </span>
+                      <span className="text-[#5B6E69]">— Gợi ý thêm điểm tiện đường:</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={mutationPending}
+                      onClick={handleDismissFillBanner}
+                      aria-label="Đóng gợi ý thêm điểm"
+                      className="rounded-md px-1.5 py-0.5 text-xs font-bold text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div
+                    className={`grid grid-cols-1 gap-2 ${
+                      fillSuggestions.length > 1 ? 'md:grid-cols-2 lg:grid-cols-3' : ''
+                    }`}
+                  >
+                    {fillSuggestions.map((suggestion) => {
+                      const checked = selectedFillPoiIds.has(suggestion.poiId);
+                      const thumbUrl = suggestion.thumbnailUrl?.trim() || null;
+                      const showThumb = Boolean(thumbUrl && !failedFillThumbnails.has(thumbUrl));
+                      const categoryLabel = formatPoiCategoryVi(suggestion.category);
+                      const costLabel =
+                        suggestion.estimatedCost === null || suggestion.estimatedCost === undefined
+                          ? null
+                          : suggestion.estimatedCost === 0
+                            ? 'Miễn phí'
+                            : formatVnd(suggestion.estimatedCost);
+                      return (
+                        <label
+                          key={suggestion.poiId}
+                          className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 transition ${
+                            checked
+                              ? 'border-[#174B4A] bg-[#F4F8F5]'
+                              : 'border-[#DCE2DD] bg-white hover:border-[#174B4A]/45'
+                          } ${mutationPending ? 'cursor-not-allowed opacity-60' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={mutationPending}
+                            onChange={() => handleToggleFillPoi(suggestion.poiId)}
+                            className="sr-only"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold transition ${
+                              checked
+                                ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                : 'border-[#B8C4BE] bg-white text-transparent'
+                            }`}
+                          >
+                            ✓
+                          </span>
+                          {showThumb && thumbUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element -- external POI thumbnails come from arbitrary CDN hosts
+                            <img
+                              src={thumbUrl}
+                              alt={suggestion.name}
+                              loading="lazy"
+                              onError={() =>
+                                setFailedFillThumbnails((prev) => {
+                                  if (prev.has(thumbUrl)) return prev;
+                                  const next = new Set(prev);
+                                  next.add(thumbUrl);
+                                  return next;
+                                })
+                              }
+                              className="h-11 w-11 shrink-0 rounded-lg border border-[#DCE2DD]/60 object-cover"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-bold text-[#1C2928]">
+                                {suggestion.name}
+                              </span>
+                              {categoryLabel && (
+                                <span className="shrink-0 rounded-full bg-[#E8F0EA] px-1.5 py-0.5 text-[11px] font-medium text-[#174B4A]">
+                                  {categoryLabel}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-[#5B6E69]">
+                              {suggestion.stayDurationMinutes != null && (
+                                <span>{suggestion.stayDurationMinutes} phút</span>
+                              )}
+                              {costLabel && (
+                                <span>
+                                  {suggestion.stayDurationMinutes != null ? ' · ' : ''}
+                                  {costLabel}
+                                </span>
+                              )}
+                              <span>
+                                {suggestion.stayDurationMinutes != null || costLabel ? ' · ' : ''}
+                                <Link
+                                  href={ROUTES.poi(suggestion.poiId)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="font-semibold text-[#174B4A] hover:underline"
+                                >
+                                  Chi tiết ↗
+                                </Link>
+                              </span>
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={mutationPending}
+                      onClick={handleDismissFillBanner}
+                      className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A]/40 hover:text-[#1C2928] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Không, giữ nguyên lịch
+                    </button>
+                    <button
+                      type="button"
+                      disabled={selectedFillPoiIds.size === 0 || mutationPending}
+                      onClick={handleAcceptFillSuggestions}
+                      className="inline-flex items-center rounded-xl bg-[#174B4A] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {selectedFillPoiIds.size > 0
+                        ? `Thêm ${selectedFillPoiIds.size} điểm vào lịch trình`
+                        : 'Thêm vào lịch trình'}
+                    </button>
+                  </div>
+                </div>
+              )}
               {preTripCheck !== null && (
                 <PreTripCheckBanner
                   check={preTripCheck}
