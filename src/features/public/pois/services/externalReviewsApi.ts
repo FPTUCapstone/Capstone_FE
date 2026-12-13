@@ -1,5 +1,6 @@
 /**
- * Tripadvisor (Terra) reviews through the TripMate API (Review 2, §3.6). Signed-in Travelers only.
+ * Tripadvisor (Terra) reviews through the TripMate API (Review 2, §3.6). Reading is public; translating a
+ * review needs a signed-in Traveler.
  * Terra policy: review text must never be server-rendered, so these calls run in the browser after the
  * page has rendered, and robots.txt disallows the review path.
  */
@@ -112,9 +113,12 @@ export async function getExternalReviews(
   const size = options?.size ?? 5;
   const { status, body } = await get(`/pois/${poiId}/external-reviews?size=${size}`, options);
   if (status !== 200) {
-    const signIn = 'Đăng nhập tài khoản Du khách để xem đánh giá Tripadvisor.';
     throw new ExternalReviewsError(
-      messageForStatus(status, { 401: signIn, 403: signIn }, 'Không tải được đánh giá Tripadvisor lúc này.'),
+      messageForStatus(
+        status,
+        { 429: 'Bạn tải đánh giá quá nhanh. Vui lòng thử lại sau ít phút.' },
+        'Không tải được đánh giá Tripadvisor lúc này.',
+      ),
       status,
     );
   }
@@ -132,7 +136,15 @@ export async function translateExternalReview(
   const { status, body } = await get(`/pois/${poiId}/external-reviews/${reviewId}/translation?target=vi`, options);
   if (status !== 200) {
     throw new ExternalReviewsError(
-      messageForStatus(status, { 503: 'Tính năng dịch đang tạm tắt.' }, 'Không dịch được đánh giá này lúc này.'),
+      messageForStatus(
+        status,
+        {
+          401: 'Đăng nhập tài khoản Du khách để dịch đánh giá.',
+          403: 'Đăng nhập tài khoản Du khách để dịch đánh giá.',
+          503: 'Tính năng dịch đang tạm tắt.',
+        },
+        'Không dịch được đánh giá này lúc này.',
+      ),
       status,
     );
   }

@@ -14,7 +14,7 @@ import {
   ADMIN_SESSION_SECRET_ENV,
   createAdminSessionSeal,
 } from '@/lib/server/adminSession';
-import { proxyPoiDetail, proxyPoiUpdate } from './update-poi-proxy';
+import { proxyPoiContactUpdate, proxyPoiDetail, proxyPoiUpdate } from './update-poi-proxy';
 
 const SECRET = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString('base64url');
 const URL_ = 'http://localhost:3001/api/admin/pois/42';
@@ -37,6 +37,37 @@ beforeEach(() => {
 });
 afterEach(() => {
   if (previous === undefined) delete process.env[ADMIN_SESSION_SECRET_ENV]; else process.env[ADMIN_SESSION_SECRET_ENV] = previous;
+});
+
+describe('proxyPoiContactUpdate (PUT /contact)', () => {
+  it('forwards only the contact fields to the contact endpoint with the bearer token', async () => {
+    fetchBackendMock.mockResolvedValue(upstream(ADMIN_POI_DETAIL_JSON, 200));
+    const response = await proxyPoiContactUpdate(
+      put({ phoneNumber: '0236 3822 456', websiteUrl: 'https://a.vn/', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, name: 'injected' }),
+      '42',
+    );
+    expect(response.status).toBe(200);
+    expect(fetchBackendMock.mock.calls[0][0]).toBe('/api/v1/admin/pois/42/contact');
+    expect(fetchBackendMock.mock.calls[0][1].method).toBe('PUT');
+    expect(fetchBackendMock.mock.calls[0][1].headers.Authorization).toBe('Bearer staff-token');
+    expect(JSON.parse(fetchBackendMock.mock.calls[0][1].body)).toEqual({
+      phoneNumber: '0236 3822 456', websiteUrl: 'https://a.vn/', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM,
+    });
+  });
+
+  it('rejects a cross-origin request and a request without a session before the backend', async () => {
+    expect((await proxyPoiContactUpdate(put({}, { origin: 'https://evil.example', 'content-type': 'application/json' }), '42')).status).toBe(403);
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyPoiContactUpdate(put({}), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('passes the stale-version code through and drops backend internals', async () => {
+    fetchBackendMock.mockResolvedValue(upstream({ errorCode: 'Poi.StaleVersion', traceId: 'abc', detail: 'sql' }, 409));
+    const response = await proxyPoiContactUpdate(put({ expectedUpdatedAtUtc: UPDATED_AT_VERBATIM }), '42');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ errorCode: 'Poi.StaleVersion' });
+  });
 });
 
 describe('proxyPoiDetail (GET)', () => {

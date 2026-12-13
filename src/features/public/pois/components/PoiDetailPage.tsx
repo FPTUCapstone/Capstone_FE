@@ -14,6 +14,8 @@ import { PoiFavoriteButton } from './PoiFavoriteButton';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation';
+import { interestLabel } from '@/features/account/preferences/resources/labels';
+import { safeHttpsUrl } from '@/lib/safeUrl';
 import { TripadvisorReviews } from './TripadvisorReviews';
 import { AddPoiToItinerary } from './AddPoiToItinerary';
 
@@ -131,6 +133,8 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
   const hours = new Map(detail.openingHours.map((item) => [item.dayOfWeek, item]));
   const heroPhotos = detail.photos.slice(0, 5);
+  const thumbnails = heroPhotos.slice(1);
+  const photoCredits = heroPhotos.filter((photo) => photo.caption?.trim());
 
   return (
     <div className="min-h-screen bg-white text-[#1C2928]" lang="vi">
@@ -146,13 +150,23 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
         </div>
 
         <section className={`grid min-h-[300px] gap-3 overflow-hidden rounded-[28px] sm:min-h-[420px] ${heroPhotos.length > 1 ? 'lg:grid-cols-[1.08fr_.92fr]' : ''}`} aria-label="Hình ảnh địa điểm">
-          <PoiImage src={heroPhotos[0]?.url ?? null} alt={heroPhotos[0]?.caption ?? detail.name} className="h-full min-h-[300px] w-full rounded-[24px]" />
-          {heroPhotos.length > 1 ? <div className="hidden grid-cols-2 grid-rows-2 gap-3 lg:grid">
-            {[1, 2, 3, 4].map((index) => (
-              <PoiImage key={index} src={heroPhotos[index]?.url ?? null} alt={heroPhotos[index]?.caption ?? `${detail.name} - ảnh ${index + 1}`} className="h-full min-h-0 w-full rounded-[18px]" />
+          <PoiImage src={heroPhotos[0]?.url ?? null} alt={heroPhotos[0]?.caption ?? detail.name} categoryName={getPoiCategoryLabel(detail.categoryName)} className="h-full min-h-[300px] w-full rounded-[24px]" />
+          {/* Only real photos: no "Đang cập nhật ảnh" tiles next to a POI that has 2–4 photos. */}
+          {thumbnails.length > 0 ? <div data-testid="poi-thumbnails" className={`hidden gap-3 lg:grid ${thumbnailGridClass(thumbnails.length)}`}>
+            {thumbnails.map((photo, offset) => (
+              <PoiImage key={photo.id} src={photo.url} alt={photo.caption ?? `${detail.name} - ảnh ${offset + 2}`} className={`h-full min-h-0 w-full rounded-[18px] ${thumbnails.length === 3 && offset === 0 ? 'col-span-2' : ''}`} />
             ))}
           </div> : null}
         </section>
+        {photoCredits.length > 0 ? (
+          // Open-licence photos (CC BY / BY-SA) must credit their author where they are shown.
+          <div className="mt-2 px-1 text-[11px] leading-relaxed text-[#68767c]">
+            <p id="poi-photo-credits-heading" className="font-bold">Nguồn ảnh</p>
+            <ul aria-labelledby="poi-photo-credits-heading" className="space-y-0.5">
+              {photoCredits.map((photo) => <li key={photo.id}>{photo.caption}</li>)}
+            </ul>
+          </div>
+        ) : null}
 
         <section className="py-7 sm:py-9">
           <div className="flex flex-wrap gap-2 text-xs font-extrabold">
@@ -205,16 +219,12 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               <section className="mt-8" aria-labelledby="poi-tags-heading">
                 <h3 id="poi-tags-heading" className="text-xs font-black uppercase tracking-[.14em] text-[#526068]">Thẻ danh mục và đặc trưng</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {detail.tags.map((tag) => <span key={tag.id} className="rounded-full bg-[#e8edef] px-3 py-2 text-sm font-bold text-[#35474f]">{tag.name}</span>)}
+                  {detail.tags.map((tag) => <span key={tag.id} className="rounded-full bg-[#e8edef] px-3 py-2 text-sm font-bold text-[#35474f]">{interestLabel(tag.name)}</span>)}
                 </div>
               </section>
             ) : null}
-            {isTraveler ? (
-              <section id="danh-gia" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
-                <h3 id="external-reviews-heading" className="mb-3 text-xl font-black">Đánh giá từ du khách</h3>
-                <TripadvisorReviews poiId={detail.id} />
-              </section>
-            ) : null}
+            {/* Public like the rest of the page; translation spends a paid quota and stays with Travelers. */}
+            <TripadvisorReviews poiId={detail.id} canTranslate={isTraveler} heading="Đánh giá từ du khách" />
             {showPlanCard ? (
               <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -264,6 +274,34 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               </div>
             </section>
 
+            {detail.phoneNumber || detail.websiteUrl ? (
+              <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="contact-heading">
+                <h2 id="contact-heading" className="text-xl font-black">Liên hệ</h2>
+                <dl className="mt-3 space-y-3 text-sm">
+                  {detail.phoneNumber ? (
+                    <div>
+                      <dt className="text-xs font-black uppercase tracking-[.11em] text-[#526068]">Điện thoại</dt>
+                      <dd className="mt-1">
+                        <a href={`tel:${detail.phoneNumber.replace(/[^\d+]/g, '')}`} className="font-bold text-[#174B4A] hover:underline">{detail.phoneNumber}</a>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {detail.websiteUrl ? (
+                    <div>
+                      <dt className="text-xs font-black uppercase tracking-[.11em] text-[#526068]">Website</dt>
+                      <dd className="mt-1 break-all">
+                        {safeHttpsUrl(detail.websiteUrl) ? (
+                          <a href={safeHttpsUrl(detail.websiteUrl)!} target="_blank" rel="noopener noreferrer nofollow" className="font-bold text-[#174B4A] hover:underline">{websiteLabel(detail.websiteUrl)}</a>
+                        ) : (
+                          <span className="font-bold text-[#35474f]">{websiteLabel(detail.websiteUrl)}</span>
+                        )}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </section>
+            ) : null}
+
             <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="location-heading">
               <h2 id="location-heading" className="text-xl font-black">Vị trí và tọa độ</h2>
               <p className="mt-3 text-sm leading-relaxed text-[#46575f]">{detail.address ?? 'Địa chỉ đang được cập nhật'}</p>
@@ -283,6 +321,17 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
       </main>
     </div>
   );
+}
+
+/** Host and path without the scheme or a trailing slash, e.g. "madamelan.vn". */
+function thumbnailGridClass(count: number): string {
+  if (count === 1) return 'grid-cols-1 grid-rows-1';
+  if (count === 2) return 'grid-cols-1 grid-rows-2';
+  return 'grid-cols-2 grid-rows-2';
+}
+
+function websiteLabel(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 }
 
 interface InfoCardProps {
