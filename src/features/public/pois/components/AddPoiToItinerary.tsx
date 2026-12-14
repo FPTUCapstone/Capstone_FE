@@ -111,11 +111,18 @@ export function AddPoiToItinerary({ poiId, accessToken }: { poiId: number; acces
             className="min-h-11 w-full rounded-xl border border-brand-border bg-white px-3 text-sm"
           >
             <option value="">Chọn một lịch trình</option>
-            {itineraries.map((trip) => (
-              <option key={trip.itineraryId} value={trip.itineraryId}>
-                {trip.title?.trim() || `Lịch trình #${trip.itineraryId}`}
-              </option>
-            ))}
+            {itineraries.map((trip) => {
+              const baseTitle = trip.title?.trim() || `Lịch trình #${trip.itineraryId}`;
+              const daySuffix =
+                trip.tripId != null && trip.dayNo != null && trip.dayCount != null
+                  ? ` (Ngày ${trip.dayNo}/${trip.dayCount})`
+                  : '';
+              return (
+                <option key={trip.itineraryId} value={trip.itineraryId}>
+                  {`${baseTitle}${daySuffix}`}
+                </option>
+              );
+            })}
           </select>
         </div>
       )}

@@ -14,7 +14,7 @@ export interface ItinerarySnapshot {
   items: { sequenceNo: number; name: string; arrivalUtc: string | null; departureUtc: string | null;
     stayDurationMinutes: number; latitude: number | null; longitude: number | null; address: string | null }[];
 }
-export interface ShareableItinerary { itineraryId: number; title: string | null; version: number; canManage: boolean; stopCount: number }
+export interface ShareableItinerary { itineraryId: number; title: string | null; version: number; canManage: boolean; stopCount: number; tripId?: number | null; dayNo?: number | null; dayCount?: number | null }
 export interface ShareableItineraryPage { items: ShareableItinerary[]; page: number; pageSize: number; totalCount: number }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const positive = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
@@ -27,13 +27,15 @@ export function itineraryShareId(content: string): string | null {
   const marker = /^tripmate:itinerary-share:([0-9a-f-]+)$/i.exec(content);
   return marker && uuid.test(marker[1]) ? marker[1].toLowerCase() : null;
 }
+const optionalPositive = (value: unknown): boolean => value === undefined || value === null || positive(value);
 export async function listShareableItineraries(page: number, signal?: AbortSignal): Promise<ShareableItineraryPage> {
   const data = await chatRequest<unknown>(`${getApiBase()}/itineraries?page=${page}&pageSize=20&sort=newest`, 'GET', undefined, boundedSignal(signal));
   if (!record(data) || !Array.isArray(data.items) || !positive(data.page) || !positive(data.pageSize)
     || !Number.isSafeInteger(data.totalCount) || Number(data.totalCount) < 0
     || !data.items.every(item => record(item) && positive(item.itineraryId) && positive(item.version)
       && (item.title === null || typeof item.title === 'string') && typeof item.canManage === 'boolean'
-      && Number.isSafeInteger(item.stopCount) && Number(item.stopCount) >= 0)) throw invalid();
+      && Number.isSafeInteger(item.stopCount) && Number(item.stopCount) >= 0
+      && optionalPositive(item.tripId) && optionalPositive(item.dayNo) && optionalPositive(item.dayCount))) throw invalid();
   return data as unknown as ShareableItineraryPage;
 }
 export async function shareItinerary(payload: ItineraryShareRequest, signal?: AbortSignal): Promise<ItineraryShareReceipt> {

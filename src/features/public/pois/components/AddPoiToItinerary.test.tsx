@@ -86,4 +86,49 @@ describe('AddPoiToItinerary (P1-TM58-1: block finished/cancelled itineraries)', 
     expect(await screen.findByText('Đã thêm địa điểm.')).toBeTruthy();
     expect(save).toHaveBeenCalledWith(7, [{ poiId: 42 }], { accessToken: undefined, requireCurrentVersion: true });
   });
+
+  it('labels multi-day trip days as (Ngày k/N) and shows clear Vietnamese error on 422 trip.place_used_on_another_day (F6)', async () => {
+    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValue({
+      items: [
+        summary({
+          itineraryId: 16,
+          title: 'UAT B4',
+          status: 'Active',
+          tripId: 4,
+          dayNo: 2,
+          dayCount: 4,
+        }),
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+    });
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue({
+      itineraryId: 16,
+      schedulingRequestId: 1,
+      canManage: true,
+      isNavigationInProgress: false,
+      status: 'Active',
+      items: [],
+      tripId: 4,
+      dayNo: 2,
+      dayCount: 4,
+    } as unknown as ItineraryDetailResult);
+    vi.spyOn(schedulingApi, 'updateItineraryStops').mockRejectedValueOnce(
+      new schedulingApi.TripPlaceUsedOnAnotherDayError(422, { poiId: 42, dayNo: 1 }),
+    );
+
+    render(<AddPoiToItinerary poiId={42} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào lịch trình' }));
+
+    expect(await screen.findByRole('option', { name: 'UAT B4 (Ngày 2/4)' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Chọn lịch trình' }), {
+      target: { value: '16' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu địa điểm' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Ngày 1');
+    expect(screen.queryByText('Đã thêm địa điểm.')).toBeNull();
+  });
 });
