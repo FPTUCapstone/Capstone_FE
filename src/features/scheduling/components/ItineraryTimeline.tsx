@@ -443,12 +443,6 @@ export function ItineraryTimeline({
                         </span>
                       )}
 
-                      {item.isMandatory && (
-                        <span className="inline-flex items-center rounded-full border border-rose-200/80 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
-                          Bắt buộc
-                        </span>
-                      )}
-
                       {isDraft && item.addedByFill && (
                         <span
                           data-testid={`fill-new-badge-${item.itemId}`}

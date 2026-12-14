@@ -392,4 +392,120 @@ describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
     expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull();
     expect(updateSpy).not.toHaveBeenCalled();
   });
+
+  describe('asks once per draft', () => {
+    const spareOverflow = {
+      windowEndUtc: '2026-12-12T07:00:00+00:00',
+      plannedReturnUtc: '2026-12-12T05:30:00+00:00', // 90 minutes spare
+      lateMinutes: 0,
+      unplacedPoiIds: [],
+    };
+    const spareDraft: ItineraryDetailDto = {
+      ...baseOverflowItinerary,
+      overflow: spareOverflow,
+      items: [{ ...baseOverflowItinerary.items[0], stayDurationMinutes: 120 }],
+    };
+    const suggestion = {
+      poiId: 301,
+      name: 'Bãi Tắm Tân Trà',
+      category: 'Beach',
+      thumbnailUrl: null,
+      address: null,
+      costKind: 'AdmissionTicket' as const,
+      estimatedCost: 0,
+      distanceFromPreviousMeters: 1500,
+      detourMinutes: 5,
+      distanceSource: 'Road' as const,
+      estimatedArrival: null,
+      openAtArrival: true,
+      closesAt: null,
+      fitsItinerary: true,
+      unfitReason: null,
+      unfitPoiId: null,
+      overflowMinutes: null,
+      overflowVnd: null,
+      tripadvisor: null,
+      insertIndex: 1,
+      stayDurationMinutes: 45,
+    };
+    const fillResponse = {
+      itineraryId: 700,
+      kind: 'Fill' as const,
+      searchRadiusKm: 10,
+      spareMinutes: 90,
+      items: [suggestion],
+    };
+    // The saved successor still has 70 minutes spare and is a new itinerary row of the same request.
+    const afterAdd: ItineraryDetailDto = {
+      ...spareDraft,
+      itineraryId: 701,
+      version: 2,
+      overflow: { ...spareOverflow, plannedReturnUtc: '2026-12-12T05:50:00+00:00' },
+      items: [
+        spareDraft.items[0],
+        { ...baseOverflowItinerary.items[1], poiId: 301, itemId: 3, poiName: 'Bãi Tắm Tân Trà', addedByFill: false },
+      ],
+    };
+
+    it('does not ask again after the traveler adds the suggested places', async () => {
+      vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(spareDraft);
+      const suggestSpy = vi
+        .spyOn(schedulingApi, 'getItinerarySuggestions')
+        .mockResolvedValue({ ...fillResponse, itineraryId: 701 });
+      suggestSpy.mockResolvedValueOnce(fillResponse);
+      vi.spyOn(schedulingApi, 'updateItineraryStops').mockResolvedValueOnce(afterAdd);
+
+      render(<ViewSuggestedItineraryPage itineraryId="700" />);
+      const banner = await screen.findByTestId('spare-time-fill-banner');
+      fireEvent.click(within(banner).getByRole('button', { name: 'Thêm 1 điểm vào lịch trình' }));
+
+      await waitFor(() => expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(suggestSpy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull();
+    });
+
+    it('asks again after the traveler shortens a stay', async () => {
+      vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(spareDraft);
+      const suggestSpy = vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValue(fillResponse);
+      const updateSpy = vi.spyOn(schedulingApi, 'updateItineraryStops').mockResolvedValueOnce(afterAdd);
+      updateSpy.mockResolvedValueOnce({
+        ...afterAdd,
+        itineraryId: 702,
+        version: 3,
+        overflow: spareOverflow,
+        items: [{ ...afterAdd.items[0], stayDurationMinutes: 100, isStayCustom: true }, afterAdd.items[1]],
+      });
+
+      render(<ViewSuggestedItineraryPage itineraryId="700" />);
+      fireEvent.click(
+        within(await screen.findByTestId('spare-time-fill-banner')).getByRole('button', {
+          name: 'Thêm 1 điểm vào lịch trình',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull());
+
+      const stayInput = (await screen.findByLabelText('Thời gian dừng tại Cầu Vàng (phút)')) as HTMLInputElement;
+      fireEvent.change(stayInput, { target: { value: '100' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Xếp lại lịch' }));
+
+      expect(await screen.findByTestId('spare-time-fill-banner')).toBeDefined();
+      expect(suggestSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('says the day is already full for the pace when it is', async () => {
+      vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(spareDraft);
+      vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValueOnce({
+        ...fillResponse,
+        travelPace: 'Moderate',
+        paceStopCount: 5,
+        paceStopLimit: 5,
+      });
+
+      render(<ViewSuggestedItineraryPage itineraryId="700" />);
+      const banner = await screen.findByTestId('spare-time-fill-banner');
+
+      expect(banner.textContent).toContain('Bạn đã có 5 điểm tham quan, đủ cho nhịp Vừa phải.');
+    });
+  });
 });

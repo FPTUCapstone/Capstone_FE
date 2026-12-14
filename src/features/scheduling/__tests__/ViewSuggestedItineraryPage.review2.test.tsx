@@ -301,7 +301,7 @@ describe('ViewSuggestedItineraryPage — Review 2 stop actions (D4, D6, D11)', (
       fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Bỏ khỏi lịch' }));
     };
     removeMandatory();
-    const confirmDialog = screen.getByRole('dialog', { name: 'Bỏ điểm đã chọn bắt buộc?' });
+    const confirmDialog = screen.getByRole('dialog', { name: 'Bỏ điểm bạn đã chọn?' });
     expect(confirmDialog.textContent).toContain('Bảo tàng Chăm');
     fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Giữ lại' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -310,7 +310,7 @@ describe('ViewSuggestedItineraryPage — Review 2 stop actions (D4, D6, D11)', (
     // Confirmed: the reason picker follows (UC-10 feedback, D10), and the stop goes once a reason is picked.
     removeMandatory();
     fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Bỏ điểm đã chọn bắt buộc?' })).getByRole('button', {
+      within(screen.getByRole('dialog', { name: 'Bỏ điểm bạn đã chọn?' })).getByRole('button', {
         name: 'Tiếp tục bỏ điểm',
       }),
     );
@@ -343,7 +343,7 @@ describe('ViewSuggestedItineraryPage — Review 2 stop actions (D4, D6, D11)', (
     fireEvent.click(screen.getByRole('button', { name: 'Thao tác với Bảo tàng Chăm' }));
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Thay địa điểm' }));
 
-    const confirmDialog = screen.getByRole('dialog', { name: 'Thay điểm đã chọn bắt buộc?' });
+    const confirmDialog = screen.getByRole('dialog', { name: 'Thay điểm bạn đã chọn?' });
     expect(suggestions).not.toHaveBeenCalled();
     fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Tiếp tục thay điểm' }));
 
@@ -689,7 +689,7 @@ describe('ViewSuggestedItineraryPage — review fixes (findings 1, 4, 5)', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Thao tác với Bảo tàng Chăm' }));
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Thay địa điểm' }));
 
-    const confirmDialog = screen.getByRole('dialog', { name: 'Thay điểm đã chọn bắt buộc?' });
+    const confirmDialog = screen.getByRole('dialog', { name: 'Thay điểm bạn đã chọn?' });
     expect(suggestions).not.toHaveBeenCalled();
     fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Giữ lại' }));
     expect(suggestions).not.toHaveBeenCalled();
