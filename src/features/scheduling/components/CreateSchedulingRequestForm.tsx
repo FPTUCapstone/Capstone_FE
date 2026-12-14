@@ -22,6 +22,7 @@ import {
   buildVietnamStartAtIso,
   calculateDurationFromRange,
   CreateSchedulingRequestPayload,
+  type CreateTripPayload,
   formatTripDateSpanFromStart,
   formatTripDurationVi,
   getVietnamCalendarDate,
@@ -36,6 +37,7 @@ import {
   shiftTimeByMinutes,
   TransportMode,
   TRIPMATE_TIME_ZONE,
+  type TripResponseDto,
   validateTripDayWindow,
 } from '../types/schedulingTypes';
 import { radiusWarning } from '../utils/itineraryPresentation';
@@ -45,6 +47,7 @@ import { LazyRadiusMap } from './maps/LazyMaps';
 import { PickedPlace, PlacePickerDialog, type PlacePickerTab } from './PlacePickerDialog';
 import { TripDayHoursEditor, type TripDayHoursEntry } from './TripDayHoursEditor';
 import { TripLodgingField } from './TripLodgingField';
+import { useMultiDayTripSubmit } from './useMultiDayTripSubmit';
 import {
   addSinglePoi,
   appendMandatoryFavorites,
@@ -158,6 +161,7 @@ interface CreateSchedulingRequestFormProps {
   userId?: string | number | null;
   stayPoiId?: number;
   onSuccess?: (itinerary: SchedulingResponseDto) => void;
+  onSuccessTrip?: (trip: TripResponseDto) => void;
 }
 
 type PendingSchedulingAttempt = {
@@ -168,6 +172,7 @@ type PendingSchedulingAttempt = {
 export function CreateSchedulingRequestForm({
   userId,
   onSuccess,
+  onSuccessTrip,
   stayPoiId,
 }: CreateSchedulingRequestFormProps) {
   // Restores what was typed before leaving the page. The page renders this form only in the
@@ -503,6 +508,10 @@ export function CreateSchedulingRequestForm({
 
   // Submission & Optimization state
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isSubmittingTrip, rateLimitRemainingSeconds, submitTrip } = useMultiDayTripSubmit({
+    onSuccessTrip,
+  });
+  const isFormSubmitting = isSubmitting || isSubmittingTrip;
   const [optimizationPhase, setOptimizationPhase] = useState<string | null>(null);
   const [generatedItinerary, setGeneratedItinerary] = useState<SchedulingResponseDto | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -804,16 +813,61 @@ export function CreateSchedulingRequestForm({
       return;
     }
 
-    if (isMultiDay) {
-      return;
-    }
-
     const effectiveStartDate = overrides?.startDate ?? startDate;
     const effectiveStartTime = overrides?.startTime ?? startTime;
     const effectiveEndTime = overrides?.endTime ?? endTime;
     const effectivePoiSelection = overrides?.poiSelection ?? poiSelection;
     const effectiveExplorationPoi = effectivePoiSelection.explorationPoi;
     const effectiveMandatoryPois = effectivePoiSelection.mandatoryPois;
+
+    if (isMultiDay) {
+      if (!startPoint || !effectiveExplorationPoi) return;
+      const activeDays = normalizeTripDayHours(tripDayHours, dayCount);
+      const tripPayload: CreateTripPayload = {
+        title: tripTitle.trim() ? tripTitle.trim().slice(0, MAX_TRIP_TITLE_LENGTH) : null,
+        startDate: effectiveStartDate,
+        days: activeDays.map((day) => ({
+          startTime: day.startTime,
+          endTime: day.endTime,
+        })),
+        timeZoneId: TRIPMATE_TIME_ZONE,
+        startLatitude: startPoint.latitude,
+        startLongitude: startPoint.longitude,
+        startLocationName:
+          startPoint.label.trim().slice(0, MAX_START_LOCATION_NAME_LENGTH) || null,
+        explorationLatitude: effectiveExplorationPoi.latitude,
+        explorationLongitude: effectiveExplorationPoi.longitude,
+        searchRadiusKm,
+        endPoiId: returnToStart ? null : endPoi?.poi?.id ?? null,
+        lodgingPoiId: lodging?.stayPoiId ?? null,
+        transportMode,
+        budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
+        mandatoryPoiIds: effectiveMandatoryPois.map((poi) => poi.id),
+        restPreference,
+        allowShorterVisits: false,
+        lunchBreak,
+      };
+
+      setOptimizationPhase('Đang gửi yêu cầu tạo chuyến nhiều ngày tới TripMate...');
+      const tripResult = await submitTrip(tripPayload);
+      setOptimizationPhase(null);
+      if (tripResult.ok) {
+        setFeedback({
+          tone: 'success',
+          title: 'Tạo chuyến đi thành công!',
+          message: `Đã tạo chuyến đi ${tripResult.trip.dayCount} ngày.`,
+        });
+      } else {
+        setFeedback({
+          tone: 'error',
+          title: tripResult.title,
+          message: tripResult.message,
+        });
+        focusField('scheduling-feedback');
+      }
+      return;
+    }
+
     const effectiveRange = calculateDurationFromRange(
       effectiveStartDate,
       effectiveStartTime,
@@ -1868,7 +1922,7 @@ export function CreateSchedulingRequestForm({
               )}
 
               <div className="mt-4">
-                {isSubmitting ? (
+                {isFormSubmitting ? (
                   <div className="space-y-2.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/70 py-4 text-center">
                     <div
                       className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-[#174B4A] border-t-transparent"
@@ -1886,9 +1940,14 @@ export function CreateSchedulingRequestForm({
                     <ActionButton
                       type="submit"
                       variant="teal"
+                      disabled={isMultiDay && rateLimitRemainingSeconds > 0}
                       className="w-full py-3.5 text-sm font-bold shadow-[0_4px_12px_0_rgba(23,75,74,0.24)]"
                     >
-                      {isMultiDay ? `Tạo lịch trình ${dayCount} ngày` : 'Tạo lịch trình tối ưu'}
+                      {isMultiDay && rateLimitRemainingSeconds > 0
+                        ? `Thử lại sau ${rateLimitRemainingSeconds} giây`
+                        : isMultiDay
+                          ? `Tạo lịch trình ${dayCount} ngày`
+                          : 'Tạo lịch trình tối ưu'}
                     </ActionButton>
                     <p className="text-[11px] text-[#5B6E69]">
                       Tự động sắp xếp thứ tự tham quan, giờ mở cửa và thời gian di chuyển.

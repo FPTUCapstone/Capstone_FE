@@ -227,4 +227,219 @@ describe('CreateSchedulingRequestForm — UC-10 Multi-Day UI & Validation', { ti
     expect(createTripSpy).not.toHaveBeenCalled();
     expect(createSingleSpy).not.toHaveBeenCalled();
   });
+
+  it('submits CreateTripPayload with Idempotency-Key on 201 and calls onSuccessTrip', async () => {
+    vi.spyOn(featureFlags, 'isMultiDayTripsEnabled').mockReturnValue(true);
+    vi.spyOn(schedulingApi, 'generateIdempotencyKey').mockReturnValue('trip-key-1');
+    const tripResponse = {
+      tripId: 42,
+      title: 'Đà Nẵng 2 ngày',
+      startDate: '2099-05-20',
+      dayCount: 2,
+      timeZoneId: 'Asia/Ho_Chi_Minh',
+      budgetVnd: 1_500_000,
+      lodging: { poiId: 3801, name: 'Khách sạn Biển Xanh' },
+      days: [
+        {
+          dayNo: 1,
+          date: '2099-05-20',
+          itineraryId: 901,
+          schedulingRequestId: 801,
+          status: 'Draft',
+          validFrom: '2099-05-20T01:00:00+00:00',
+          validTo: '2099-05-20T13:00:00+00:00',
+          lateMinutes: 0,
+          totalEstimatedCost: 200_000,
+          stopCount: 3,
+        },
+        {
+          dayNo: 2,
+          date: '2099-05-21',
+          itineraryId: 902,
+          schedulingRequestId: 802,
+          status: 'Draft',
+          validFrom: '2099-05-21T01:00:00+00:00',
+          validTo: '2099-05-21T13:00:00+00:00',
+          lateMinutes: 0,
+          totalEstimatedCost: 200_000,
+          stopCount: 3,
+        },
+      ],
+      unplacedPlaces: [],
+    };
+    const createTripSpy = vi
+      .spyOn(schedulingApi, 'createTrip')
+      .mockResolvedValueOnce(tripResponse);
+    const createSingleSpy = vi.spyOn(schedulingApi, 'createSchedulingRequest');
+    const onSuccessTrip = vi.fn();
+
+    savePlanDraft(7, {
+      startPoint: { label: 'Sân bay Đà Nẵng', latitude: 16.054, longitude: 108.202 },
+      hotelStartLabel: null,
+      selectedStayPoiId: null,
+      explorationPoi: {
+        label: MOCK_POIS[0].name,
+        latitude: MOCK_POIS[0].latitude,
+        longitude: MOCK_POIS[0].longitude,
+        poi: MOCK_POIS[0],
+      },
+      endPoi: null,
+      mandatoryPois: [MOCK_POIS[0]],
+      startDate: '2099-05-20',
+      startTime: '08:00',
+      endTime: '16:00',
+      searchRadiusKm: 12,
+      returnToStart: true,
+      restPreference: 'Auto',
+      budgetVnd: 1_500_000,
+      lunchBreak: true,
+      dayCount: 2,
+      tripTitle: 'Đà Nẵng 2 ngày',
+      lodging: {
+        label: 'Khách sạn Biển Xanh',
+        latitude: 16.062,
+        longitude: 108.246,
+        stayPoiId: 3801,
+      },
+    });
+
+    render(<CreateSchedulingRequestForm userId={7} onSuccessTrip={onSuccessTrip} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 2 ngày' }));
+    await flush();
+
+    expect(createSingleSpy).not.toHaveBeenCalled();
+    expect(createTripSpy).toHaveBeenCalledTimes(1);
+    expect(createTripSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Đà Nẵng 2 ngày',
+        startDate: '2099-05-20',
+        days: [
+          { startTime: '08:00', endTime: '20:00' },
+          { startTime: '08:00', endTime: '20:00' },
+        ],
+        lodgingPoiId: 3801,
+        budgetVnd: 1_500_000,
+        lunchBreak: true,
+        mandatoryPoiIds: [1001],
+      }),
+      { idempotencyKey: 'trip-key-1' },
+    );
+    expect(onSuccessTrip).toHaveBeenCalledWith(tripResponse);
+  });
+
+  it('on 422 infeasible in multi-day mode, shows Vietnamese alert naming Ngày 2 and NEVER calls preview or opens InfeasibleScheduleDialog', async () => {
+    vi.spyOn(featureFlags, 'isMultiDayTripsEnabled').mockReturnValue(true);
+    vi.spyOn(schedulingApi, 'createTrip').mockRejectedValueOnce({
+      code: 'planning.constraints_infeasible',
+      message:
+        'Ngày 2 không thể xếp lịch với các ràng buộc hiện tại. Hãy thử giảm số ngày, mở rộng bán kính, tăng ngân sách hoặc điều chỉnh điểm muốn ghé.',
+      status: 422,
+      dayNo: 2,
+    });
+    const previewSpy = vi.spyOn(schedulingApi, 'previewSchedulingRequest');
+
+    savePlanDraft(7, {
+      startPoint: { label: 'Sân bay Đà Nẵng', latitude: 16.054, longitude: 108.202 },
+      hotelStartLabel: null,
+      selectedStayPoiId: null,
+      explorationPoi: {
+        label: MOCK_POIS[0].name,
+        latitude: MOCK_POIS[0].latitude,
+        longitude: MOCK_POIS[0].longitude,
+        poi: MOCK_POIS[0],
+      },
+      endPoi: null,
+      mandatoryPois: [MOCK_POIS[0]],
+      startDate: '2099-05-20',
+      startTime: '08:00',
+      endTime: '16:00',
+      searchRadiusKm: 10,
+      returnToStart: true,
+      restPreference: 'Auto',
+      budgetVnd: '',
+      dayCount: 2,
+    });
+
+    render(<CreateSchedulingRequestForm userId={7} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 2 ngày' }));
+    await flush();
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Ngày 2');
+    expect(previewSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reuses the exact same Idempotency-Key when retrying after 503 and disables submit during 429 countdown', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(featureFlags, 'isMultiDayTripsEnabled').mockReturnValue(true);
+    vi.spyOn(schedulingApi, 'generateIdempotencyKey')
+      .mockReturnValueOnce('retry-key-1')
+      .mockReturnValueOnce('retry-key-2');
+    const createTripSpy = vi
+      .spyOn(schedulingApi, 'createTrip')
+      .mockRejectedValueOnce({
+        code: 'planning.generation_temporarily_unavailable',
+        message: 'Hệ thống tạm thời quá tải.',
+        status: 503,
+      })
+      .mockRejectedValueOnce({
+        code: 'planning.generation_rate_limited',
+        message: 'Bạn vừa tạo lịch trình liên tiếp. Vui lòng chờ 4 giây rồi thử lại.',
+        status: 429,
+        retryAfterSeconds: 4,
+      });
+
+    savePlanDraft(7, {
+      startPoint: { label: 'Sân bay Đà Nẵng', latitude: 16.054, longitude: 108.202 },
+      hotelStartLabel: null,
+      selectedStayPoiId: null,
+      explorationPoi: {
+        label: MOCK_POIS[0].name,
+        latitude: MOCK_POIS[0].latitude,
+        longitude: MOCK_POIS[0].longitude,
+        poi: MOCK_POIS[0],
+      },
+      endPoi: null,
+      mandatoryPois: [MOCK_POIS[0]],
+      startDate: '2099-05-20',
+      startTime: '08:00',
+      endTime: '16:00',
+      searchRadiusKm: 10,
+      returnToStart: true,
+      restPreference: 'Auto',
+      budgetVnd: '',
+      dayCount: 2,
+    });
+
+    render(<CreateSchedulingRequestForm userId={7} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 2 ngày' }));
+    await flush();
+    expect(createTripSpy).toHaveBeenCalledTimes(1);
+
+    // Retry after 503 -> exact same key
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 2 ngày' }));
+    await flush();
+    expect(createTripSpy).toHaveBeenCalledTimes(2);
+    expect(createTripSpy.mock.calls[0][1]?.idempotencyKey).toBe('retry-key-1');
+    expect(createTripSpy.mock.calls[1][1]?.idempotencyKey).toBe('retry-key-1');
+
+    // Now in 429 countdown: button disabled with countdown label
+    const cooldownBtn = screen.getByRole('button', {
+      name: /Thử lại sau 4 giây/i,
+    }) as HTMLButtonElement;
+    expect(cooldownBtn.disabled).toBe(true);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    const enabledBtn = screen.getByRole('button', {
+      name: 'Tạo lịch trình 2 ngày',
+    }) as HTMLButtonElement;
+    expect(enabledBtn.disabled).toBe(false);
+    vi.useRealTimers();
+  });
 });
