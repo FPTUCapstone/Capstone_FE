@@ -98,11 +98,11 @@ describe('PlacePickerDialog', () => {
     const section = await screen.findByRole('region', { name: 'Địa điểm tham quan' });
     expect(within(section).getByText('Cầu Rồng')).toBeDefined();
 
-    // Should display distance text
-    const distanceBadges = within(section).getAllByText(/Cách bạn/);
+    // Should display compact distance text
+    const distanceBadges = within(section).getAllByText(/^\d+(?:,\d+)?\s*(?:km|m)$/);
     expect(distanceBadges.length).toBe(2);
-    expect(distanceBadges[0].textContent).toContain('Cách bạn 2,8 km');
-    expect(distanceBadges[1].textContent).toContain('Cách bạn 5,0 km');
+    expect(distanceBadges[0].textContent).toBe('2,8 km');
+    expect(distanceBadges[1].textContent).toBe('5,0 km');
   });
 
   it('passes near coordinates without radiusKm when radius is unlimited and still displays distance', async () => {
@@ -126,7 +126,7 @@ describe('PlacePickerDialog', () => {
       }),
     );
     expect(screen.queryByText(/Chỉ hiển thị địa điểm trong bán kính/)).toBeNull();
-    expect(within(section).getAllByText(/Cách bạn/).length).toBe(2);
+    expect(within(section).getAllByText(/^\d+(?:,\d+)?\s*(?:km|m)$/).length).toBe(2);
   });
 
   it('calls onSelect when a place is chosen', async () => {
@@ -381,5 +381,104 @@ describe('PlacePickerDialog', () => {
     expect(cauRongCheckbox.checked).toBe(false);
     expect(screen.queryByRole('button', { name: 'Bỏ chọn hết' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Chọn (0)' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('renders Option A opening-hours badges (open, amber mismatch without Ngoài giờ text, and closed) in search and favorites', async () => {
+    const poisWithHours: placeSearchApi.SelectablePoi[] = [
+      {
+        id: 11,
+        name: 'Ngũ Hành Sơn',
+        categoryName: 'Danh thắng',
+        address: 'Đà Nẵng',
+        latitude: 16.0,
+        longitude: 108.26,
+        todayOpenTime: '07:00:00',
+        todayCloseTime: '17:00:00',
+        isClosedToday: false,
+      },
+      {
+        id: 12,
+        name: 'Chợ đêm Sơn Trà',
+        categoryName: 'Chợ đêm',
+        address: 'Sơn Trà, Đà Nẵng',
+        latitude: 16.06,
+        longitude: 108.23,
+        todayOpenTime: '18:00:00',
+        todayCloseTime: '23:30:00',
+        isClosedToday: false,
+      },
+      {
+        id: 13,
+        name: 'Bảo tàng Đồng Đình',
+        categoryName: 'Bảo tàng',
+        address: 'Sơn Trà, Đà Nẵng',
+        latitude: 16.1,
+        longitude: 108.28,
+        todayOpenTime: null,
+        todayCloseTime: null,
+        isClosedToday: true,
+      },
+    ];
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValueOnce(poisWithHours);
+    vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValueOnce({
+      items: poisWithHours,
+      totalCount: 3,
+      hiddenFavoriteCount: 0,
+    });
+
+    const { rerender } = render(
+      <PlacePickerDialog
+        title="Chọn khu vực khám phá"
+        allowAddresses={false}
+        allowFavorites
+        near={defaultNear}
+        plannedStartTime="08:00"
+        plannedEndTime="16:00"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const searchSection = await screen.findByRole('region', { name: 'Địa điểm tham quan' });
+    const openBadge = within(searchSection).getByText('07:00–17:00').closest('[data-tone]');
+    const amberBadge = within(searchSection).getByText('18:00–23:30').closest('[data-tone]');
+    const closedBadge = within(searchSection).getByText('Đóng cửa').closest('[data-tone]');
+
+    expect(openBadge?.getAttribute('data-tone')).toBe('open');
+    expect(amberBadge?.getAttribute('data-tone')).toBe('amber');
+    expect(closedBadge?.getAttribute('data-tone')).toBe('closed');
+    expect(within(searchSection).queryByText(/Ngoài giờ/i)).toBeNull();
+
+    // Quick open-in-window filter keeps only open items in view.
+    fireEvent.click(screen.getByRole('button', { name: /Mở hợp giờ đi/ }));
+    expect(within(searchSection).getByText('Ngũ Hành Sơn')).toBeDefined();
+    expect(within(searchSection).queryByText('Chợ đêm Sơn Trà')).toBeNull();
+    expect(within(searchSection).queryByText('Bảo tàng Đồng Đình')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Tất cả/ }));
+
+    // Favorites tab should also display the same opening-hours status.
+    fireEvent.click(screen.getByRole('tab', { name: /Yêu thích/i }));
+    const favOpen = (await screen.findByText('07:00–17:00')).closest('[data-tone]');
+    const favAmber = screen.getByText('18:00–23:30').closest('[data-tone]');
+    expect(favOpen?.getAttribute('data-tone')).toBe('open');
+    expect(favAmber?.getAttribute('data-tone')).toBe('amber');
+
+    // Evening window marks 07:00–17:00 as closed while 18:00–23:30 stays open.
+    rerender(
+      <PlacePickerDialog
+        title="Chọn khu vực khám phá"
+        allowAddresses={false}
+        allowFavorites
+        near={defaultNear}
+        plannedStartTime="18:30"
+        plannedEndTime="22:00"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /Tìm kiếm/i }));
+    const searchEvening = await screen.findByRole('region', { name: 'Địa điểm tham quan' });
+    expect(within(searchEvening).getByText('07:00–17:00 · Đóng').closest('[data-tone]')?.getAttribute('data-tone')).toBe('closed');
+    expect(within(searchEvening).getByText('18:00–23:30').closest('[data-tone]')?.getAttribute('data-tone')).toBe('open');
   });
 });
