@@ -8,6 +8,7 @@ import { fetchPoiDetail } from '../services/poiApi';
 import { PoiApiError, type PoiDetail } from '../types/poi';
 import { formatDuration, formatReviewCount, isPlaceholderDescription } from '../utils/poiPresentation';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
+import { describeNextOpeningChange } from '../utils/openingStatus';
 import { PoiImage } from './PoiImage';
 import { PoiDetailMapboxView } from './PoiDetailMapboxView';
 import { PoiFavoriteButton } from './PoiFavoriteButton';
@@ -67,7 +68,8 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
-  const [todayVietnam] = useState(() => new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCDay());
+  const [openedAtMs] = useState(() => Date.now());
+  const todayVietnam = new Date(openedAtMs + 7 * 60 * 60 * 1000).getUTCDay();
 
   useEffect(() => {
     if (!validId) return;
@@ -132,6 +134,8 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
   }
 
   const hours = new Map(detail.openingHours.map((item) => [item.dayOfWeek, item]));
+  const hasOpeningHours = detail.openingHours.length > 0;
+  const nextOpeningChange = hasOpeningHours ? describeNextOpeningChange(detail.openingHours, detail.isOpenNow, openedAtMs) : null;
   const heroPhotos = detail.photos.slice(0, 5);
   const thumbnails = heroPhotos.slice(1);
   const photoCredits = heroPhotos.filter((photo) => photo.caption?.trim());
@@ -171,9 +175,15 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
         <section className="py-7 sm:py-9">
           <div className="flex flex-wrap gap-2 text-xs font-extrabold">
             <span className="rounded-full bg-[#103B39] px-3 py-2 text-white">{getPoiCategoryLabel(detail.categoryName)}</span>
-            <span className={`rounded-full px-3 py-2 ${detail.isOpenNow ? 'bg-[#d9f3ed] text-[#174B4A]' : 'bg-[#e8edef] text-[#4f5e65]'}`}>
-              {detail.isOpenNow ? '● Đang mở cửa hôm nay' : '○ Hiện đang đóng cửa'}
-            </span>
+            {/* No hours recorded is unknown, not closed: the backend reports isOpenNow=false in that case. */}
+            {hasOpeningHours ? (
+              <span className={`rounded-full px-3 py-2 ${detail.isOpenNow ? 'bg-[#d9f3ed] text-[#174B4A]' : 'bg-[#e8edef] text-[#4f5e65]'}`}>
+                {detail.isOpenNow ? '● Đang mở cửa' : '○ Đang đóng cửa'}
+                {nextOpeningChange ? <span className="font-semibold"> · {nextOpeningChange}</span> : null}
+              </span>
+            ) : (
+              <span className="rounded-full bg-[#e8edef] px-3 py-2 text-[#4f5e65]">Chưa có giờ mở cửa</span>
+            )}
           </div>
           <div className="mt-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
             <div className="max-w-4xl">
@@ -224,6 +234,12 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               </section>
             ) : null}
             {/* Public like the rest of the page; translation spends a paid quota and stays with Travelers. */}
+            {detail.visitTips ? (
+              <section className="mt-8 rounded-2xl border border-[#f3d9a4] bg-[#fff8e8] p-5" aria-labelledby="visit-tips-heading">
+                <h3 id="visit-tips-heading" className="text-xl font-black">Mẹo tham quan</h3>
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#4f5e65]">{detail.visitTips}</p>
+              </section>
+            ) : null}
             <TripadvisorReviews poiId={detail.id} canTranslate={isTraveler} heading="Đánh giá từ du khách" />
             {showPlanCard ? (
               <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
@@ -257,7 +273,9 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               {detail.isVerified === false ? (
                 <p className="mt-2 text-xs font-semibold text-[#7A3E34]">Giờ mở cửa chưa được xác minh</p>
               ) : null}
-              <div className="mt-4 space-y-1">
+              {!hasOpeningHours ? (
+                <p className="mt-4 text-sm text-[#68767c]">Chưa có thông tin giờ mở cửa. Vui lòng kiểm tra trước khi đến.</p>
+              ) : <div className="mt-4 space-y-1">
                 {DAYS.map((day, dayOfWeek) => {
                   const item = hours.get(dayOfWeek);
                   const hoursLabel = item && !item.isClosed && item.openTime !== null && item.closeTime !== null
@@ -271,7 +289,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                     </div>
                   );
                 })}
-              </div>
+              </div>}
             </section>
 
             {detail.phoneNumber || detail.websiteUrl ? (

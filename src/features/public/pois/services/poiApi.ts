@@ -167,6 +167,7 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     ...(typeof value.isVerified === 'boolean' ? { isVerified: value.isVerified } : {}),
     phoneNumber: typeof value.phoneNumber === 'string' && value.phoneNumber.trim() ? value.phoneNumber.trim() : null,
     websiteUrl: typeof value.websiteUrl === 'string' && value.websiteUrl.trim() ? value.websiteUrl.trim() : null,
+    visitTips: typeof value.visitTips === 'string' && value.visitTips.trim() ? value.visitTips.trim() : null,
     estimatedVisitCost: typeof value.estimatedVisitCost === 'number' ? value.estimatedVisitCost : null,
     costKind: COST_KINDS.includes(value.costKind as CostKind) ? (value.costKind as CostKind) : null,
   };

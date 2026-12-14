@@ -96,6 +96,26 @@ export async function proxyPoiContactUpdate(request: Request, id: string): Promi
   return forward(`/api/v1/admin/pois/${id}/contact`, auth.token, 'PUT', request, JSON.stringify(body));
 }
 
+/** Visiting tips have their own endpoint so the full-replace update never clears them. */
+export async function proxyPoiVisitTipsUpdate(request: Request, id: string): Promise<Response> {
+  if (!isSameOriginRequest(request)) return jsonNoStore({ title: 'Request origin is not allowed.' }, 403);
+  const auth = await authorize();
+  if ('response' in auth) return auth.response;
+  if (!validId(id)) return notFound();
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
+    return jsonNoStore({ title: 'JSON content is required.' }, 415);
+  }
+  let parsed: unknown;
+  try { parsed = await request.json(); } catch { return jsonNoStore({ title: 'Invalid JSON.' }, 400); }
+  if (!isRecord(parsed)) return jsonNoStore({ title: 'Invalid JSON.' }, 400);
+  // Forward only the two contract fields.
+  const body = {
+    visitTips: parsed.visitTips ?? null,
+    expectedUpdatedAtUtc: parsed.expectedUpdatedAtUtc ?? null,
+  };
+  return forward(`/api/v1/admin/pois/${id}/visit-tips`, auth.token, 'PUT', request, JSON.stringify(body));
+}
+
 export async function proxyPoiUpdate(request: Request, id: string): Promise<Response> {
   if (!isSameOriginRequest(request)) return jsonNoStore({ title: 'Request origin is not allowed.' }, 403);
   const auth = await authorize();

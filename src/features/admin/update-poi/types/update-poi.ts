@@ -39,6 +39,13 @@ export interface AdminPoiDetail {
   /** Public contact details; absent on older backends. */
   phoneNumber?: string | null;
   websiteUrl?: string | null;
+  /** Practical visiting tips (line breaks as \n); absent on older backends. */
+  visitTips?: string | null;
+}
+
+export interface UpdatePoiVisitTipsRequest {
+  visitTips: string | null;
+  expectedUpdatedAtUtc: string;
 }
 
 export interface UpdatePoiContactRequest {

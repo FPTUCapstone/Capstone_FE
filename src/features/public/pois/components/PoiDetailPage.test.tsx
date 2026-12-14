@@ -112,6 +112,30 @@ describe('PoiDetailPage', () => {
     expect(await screen.findByText('Mô tả địa điểm đang được cập nhật.')).toBeTruthy();
   });
 
+  it('shows the visit tips with their line breaks, and no tips block when there are none', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, visitTips: 'Đi buổi sáng.\nMang giày bám.' });
+    const { unmount } = render(<PoiDetailPage id="42" />);
+
+    const heading = await screen.findByRole('heading', { name: 'Mẹo tham quan' });
+    expect(heading.parentElement?.textContent).toContain('Đi buổi sáng.\nMang giày bám.');
+    unmount();
+
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, visitTips: null });
+    render(<PoiDetailPage id="42" />);
+    await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
+    expect(screen.queryByRole('heading', { name: 'Mẹo tham quan' })).toBeNull();
+  });
+
+  it('says the hours are unknown instead of closed when none are recorded', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, isOpenNow: false, openingHours: [] });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('Chưa có giờ mở cửa')).toBeTruthy();
+    expect(screen.getByText(/Chưa có thông tin giờ mở cửa/)).toBeTruthy();
+    expect(screen.queryByText(/Đang đóng cửa/)).toBeNull();
+    expect(screen.queryByText('Đóng cửa')).toBeNull();
+  });
+
   it('keeps a real description', async () => {
     render(<PoiDetailPage id="42" />);
 
