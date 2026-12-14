@@ -36,6 +36,15 @@ export interface AdminPoiDetail {
   updatedAtUtc: string;
   commercialLinks: { hasProviderLink: boolean; commercialServiceCount: number };
   references: PoiReferences;
+  /** Public contact details; absent on older backends. */
+  phoneNumber?: string | null;
+  websiteUrl?: string | null;
+}
+
+export interface UpdatePoiContactRequest {
+  phoneNumber: string | null;
+  websiteUrl: string | null;
+  expectedUpdatedAtUtc: string;
 }
 
 export interface UpdatePoiRequest {

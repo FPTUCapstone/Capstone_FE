@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import {
   ExternalReviewDto,
@@ -14,6 +14,14 @@ import { errorText } from '@/lib/vietnameseText';
 
 interface TripadvisorReviewsProps {
   poiId: number;
+  /** Translation spends a paid quota, so only signed-in Travelers get the button; others see a hint. */
+  canTranslate?: boolean;
+  /**
+   * When set, the block renders its own titled card and hides entirely (no empty frame) while loading and
+   * when the POI is not linked or Tripadvisor is switched off (`source: null`). A failed load (network,
+   * 429 when many visitors share one address) also hides it: the block is optional on a public page.
+   */
+  heading?: string;
 }
 
 type LoadState =
@@ -23,11 +31,11 @@ type LoadState =
 
 
 /**
- * Tripadvisor rating + recent reviews (Review 2, D6). Loaded in the browser after render so review text
- * never appears in server-rendered HTML (Terra policy). Hidden when the POI is not linked. Reviews are read
- * inside TripMate only: nothing here links out to Tripadvisor.
+ * Tripadvisor rating + recent reviews (Review 2, D6), shown to every visitor. Loaded in the browser after
+ * render so review text never appears in server-rendered HTML (Terra policy). Hidden when the POI is not
+ * linked. Reviews are read inside TripMate only: nothing here links out to Tripadvisor.
  */
-export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
+export function TripadvisorReviews({ poiId, canTranslate = false, heading }: TripadvisorReviewsProps) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   useEffect(() => {
@@ -44,7 +52,16 @@ export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
     return () => controller.abort();
   }, [poiId]);
 
+  const frame = (content: ReactNode) => heading ? (
+    // data-nosnippet: Terra terms keep Tripadvisor content out of search results (robots.ts blocks the API too).
+    <section id="danh-gia" data-nosnippet="" className="mt-8 rounded-2xl bg-[#f0f4f5] p-5" aria-labelledby="external-reviews-heading">
+      <h3 id="external-reviews-heading" className="mb-3 text-xl font-black">{heading}</h3>
+      {content}
+    </section>
+  ) : content;
+
   if (state.status === 'loading') {
+    if (heading) return null;
     return (
       <p className="text-xs text-slate-500" aria-busy="true">
         Đang tải đánh giá Tripadvisor…
@@ -52,13 +69,15 @@ export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
     );
   }
   if (state.status === 'error') {
+    if (heading) return null;
     return <p className="text-xs text-slate-500">{state.message}</p>;
   }
 
   const { data } = state;
   if (data.source === null) return null;
+  const hasForeignReview = data.reviews.some((review) => review.language !== 'vi');
 
-  return (
+  return frame(
     <section aria-label="Đánh giá" className="space-y-3">
       <TripadvisorAttribution rating={data.rating} reviewCount={data.reviewCount} />
 
@@ -72,11 +91,14 @@ export function TripadvisorReviews({ poiId }: TripadvisorReviewsProps) {
               key={review.id}
               poiId={poiId}
               review={review}
-              canTranslate={data.translationAvailable && review.language !== 'vi'}
+              canTranslate={canTranslate && data.translationAvailable && review.language !== 'vi'}
             />
           ))}
         </ul>
       )}
+      {!canTranslate && data.translationAvailable && hasForeignReview ? (
+        <p className="text-xs text-slate-500">Đăng nhập tài khoản Du khách để dịch đánh giá sang tiếng Việt.</p>
+      ) : null}
     </section>
   );
 }

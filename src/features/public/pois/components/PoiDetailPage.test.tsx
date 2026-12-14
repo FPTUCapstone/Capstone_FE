@@ -38,7 +38,9 @@ vi.mock('@/features/auth/session/useWebSession', () => ({
 }));
 
 vi.mock('./TripadvisorReviews', () => ({
-  TripadvisorReviews: ({ poiId }: { poiId: number }) => <div data-testid="tripadvisor-reviews">{poiId}</div>,
+  TripadvisorReviews: ({ poiId, canTranslate }: { poiId: number; canTranslate?: boolean }) => (
+    <div data-testid="tripadvisor-reviews" data-can-translate={String(Boolean(canTranslate))}>{poiId}</div>
+  ),
 }));
 
 const mockDetail = {
@@ -117,6 +119,63 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByText('Mô tả địa điểm đang được cập nhật.')).toBeNull();
   });
 
+  it('credits each shown photo with its caption and skips photos without one', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      photos: [
+        { id: 1, url: 'https://example.test/a.jpg', caption: 'Núi Thủy Sơn — Ảnh: Chainwit., CC BY 4.0 (Wikimedia Commons)', sortOrder: 0 },
+        { id: 2, url: 'https://example.test/b.jpg', caption: null, sortOrder: 1 },
+      ],
+    });
+    render(<PoiDetailPage id="42" />);
+
+    const credits = await screen.findByRole('list', { name: 'Nguồn ảnh' });
+    expect(credits.querySelectorAll('li')).toHaveLength(1);
+    expect(credits.textContent).toContain('Ảnh: Chainwit., CC BY 4.0 (Wikimedia Commons)');
+    // UAT A1: the label is visible text, not only the list's accessible name.
+    expect(screen.getByText('Nguồn ảnh', { selector: 'p' })).toBeTruthy();
+  });
+
+  it('shows only the real photos next to the main one, without "Đang cập nhật ảnh" tiles', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      photos: [1, 2, 3].map((id) => ({ id, url: `https://example.test/${id}.jpg`, caption: null, sortOrder: id })),
+    });
+    render(<PoiDetailPage id="42" />);
+
+    const thumbnails = await screen.findByTestId('poi-thumbnails');
+    expect(thumbnails.children).toHaveLength(2);
+    expect(screen.queryByText('Đang cập nhật ảnh')).toBeNull();
+  });
+
+  it('uses the category placeholder, not the generic one, when the place has no photo (UAT A2)', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, categoryName: 'Food & Drink', photos: [] });
+    render(<PoiDetailPage id="42" />);
+
+    const placeholder = await screen.findByRole('img', { name: /Chưa cập nhật ảnh cho/ });
+    expect(placeholder.textContent).toContain('Ẩm thực');
+    expect(placeholder.textContent).not.toContain('Đang cập nhật ảnh');
+  });
+
+  it('shows no photo credit list when the place has no photo', async () => {
+    render(<PoiDetailPage id="42" />);
+    await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
+
+    expect(screen.queryByRole('list', { name: 'Nguồn ảnh' })).toBeNull();
+  });
+
+  it('shows Vietnamese labels for English catalogue tags and keeps other tags as they are', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      tags: [{ id: 1, name: 'heritage' }, { id: 2, name: 'Di tích quốc gia' }],
+    });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('Di sản')).toBeTruthy();
+    expect(screen.getByText('Di tích quốc gia')).toBeTruthy();
+    expect(screen.queryByText('heritage')).toBeNull();
+  });
+
   it('warns that the opening hours are not verified only when the backend says so', async () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, isVerified: false });
     const view = render(<PoiDetailPage id="42" />);
@@ -139,7 +198,8 @@ describe('PoiDetailPage', () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, categoryName: 'Theme park' });
     render(<PoiDetailPage id="42" />);
 
-    expect(await screen.findByText('Công viên chủ đề')).toBeTruthy();
+    // Shown on the category chip and on the no-photo placeholder.
+    expect((await screen.findAllByText('Công viên chủ đề')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Theme park')).toBeNull();
     expect(document.body.textContent).not.toMatch(/catalogue/i);
   });
@@ -159,16 +219,47 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByText('Miễn phí')).toBeNull();
   });
 
-  it('loads Tripadvisor reviews for a signed-in Traveler only (Review 2, D6)', async () => {
+  it('shows Tripadvisor reviews to every visitor and lets only a Traveler translate them', async () => {
     session.role = 'Traveler';
     const { unmount } = render(<PoiDetailPage id="42" />);
-    expect((await screen.findByTestId('tripadvisor-reviews')).textContent).toBe('42');
+    const forTraveler = await screen.findByTestId('tripadvisor-reviews');
+    expect(forTraveler.textContent).toBe('42');
+    expect(forTraveler.dataset.canTranslate).toBe('true');
     unmount();
 
     session.role = null;
     render(<PoiDetailPage id="42" />);
+    const forGuest = await screen.findByTestId('tripadvisor-reviews');
+    expect(forGuest.textContent).toBe('42');
+    expect(forGuest.dataset.canTranslate).toBe('false');
+  });
+
+  it('shows the contact card with a dialable phone and an https website link', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      phoneNumber: '0236 3616 226',
+      websiteUrl: 'https://madamelan.vn/',
+    });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByRole('heading', { name: 'Liên hệ' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '0236 3616 226' }).getAttribute('href')).toBe('tel:02363616226');
+    const website = screen.getByRole('link', { name: 'madamelan.vn' });
+    expect(website.getAttribute('href')).toBe('https://madamelan.vn/');
+    expect(website.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('shows a non-https website as text and hides the contact card when there is no contact', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, phoneNumber: null, websiteUrl: 'http://example.vn' });
+    const view = render(<PoiDetailPage id="42" />);
+    expect(await screen.findByText('example.vn')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'example.vn' })).toBeNull();
+    view.unmount();
+
+    vi.mocked(fetchPoiDetail).mockResolvedValue(mockDetail);
+    render(<PoiDetailPage id="42" />);
     await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
-    expect(screen.queryByTestId('tripadvisor-reviews')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Liên hệ' })).toBeNull();
   });
 
   it('rejects an invalid route id without requesting detail data', async () => {
