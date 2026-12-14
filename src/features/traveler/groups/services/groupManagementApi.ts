@@ -59,3 +59,32 @@ async function manage(thread: Thread, action: Action, name?: string, memberId?: 
 export const renameMessengerGroup = (thread: Thread, name: string): Promise<void> => manage(thread, 'rename', name);
 export const removeMessengerGroupMember = (thread: Thread, memberId: number): Promise<void> => manage(thread, 'remove', undefined, memberId);
 export const dissolveMessengerGroup = (thread: Thread): Promise<void> => manage(thread, 'dissolve');
+
+export async function uploadGroupAvatarBase64(
+  kind: 'travel-groups' | 'chat-groups',
+  groupId: number,
+  base64: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (!Number.isSafeInteger(groupId) || groupId <= 0) {
+    throw new TravelGroupHttpError(400, 'Nhóm không hợp lệ.', 'validation.group');
+  }
+  const data = await chatRequest<{ avatarUrl?: string | null }>(
+    `${getApiBase()}/${kind}/${groupId}/avatar`,
+    'PUT',
+    { base64 },
+    signal,
+  );
+  if (!data || typeof data.avatarUrl !== 'string' || !data.avatarUrl.trim()) {
+    throw new TravelGroupHttpError(502, 'Phản hồi ảnh nhóm không hợp lệ.', 'server.invalid_contract');
+  }
+  return data.avatarUrl.trim();
+}
+
+export async function removeMessengerGroupAvatar(thread: Thread): Promise<void> {
+  if (thread.kind !== 'group' || !Number.isSafeInteger(thread.id) || thread.id <= 0) {
+    throw new TravelGroupHttpError(400, 'Nhóm không hợp lệ.', 'validation.group');
+  }
+  const kind = thread.chatGroup ? 'chat-groups' : 'travel-groups';
+  await chatRequest<unknown>(`${getApiBase()}/${kind}/${thread.id}/avatar`, 'DELETE');
+}

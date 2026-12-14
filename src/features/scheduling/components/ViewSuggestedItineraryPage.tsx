@@ -1084,10 +1084,21 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
               {overflow && !fillDismissed && fillSuggestions.length > 0 && (
                 <div
-                  data-testid="spare-time-fill-banner"
-                  role="status"
-                  className="space-y-2.5 rounded-2xl border border-[#174B4A]/25 bg-white p-3.5 text-xs text-[#1C2928] shadow-2xs sm:p-4"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Gợi ý thêm điểm tiện đường"
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget && !mutationPending) {
+                      handleDismissFillBanner();
+                    }
+                  }}
                 >
+                  <div
+                    data-testid="spare-time-fill-banner"
+                    role="status"
+                    className="max-h-[85dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-2xl border border-[#174B4A]/25 bg-white p-4 text-xs text-[#1C2928] shadow-xl sm:p-5"
+                  >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-bold text-[#174B4A]">Thời gian còn nhiều</span>
@@ -1110,7 +1121,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
                   <div
                     className={`grid grid-cols-1 gap-2 ${
-                      fillSuggestions.length > 1 ? 'md:grid-cols-2 lg:grid-cols-3' : ''
+                      fillSuggestions.length > 1 ? 'md:grid-cols-2' : ''
                     }`}
                   >
                     {fillSuggestions.map((suggestion) => {
@@ -1227,6 +1238,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                         : 'Thêm vào lịch trình'}
                     </button>
                   </div>
+                </div>
                 </div>
               )}
               {preTripCheck !== null && (

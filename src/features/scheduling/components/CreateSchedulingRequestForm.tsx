@@ -13,10 +13,11 @@ import { ROUTES } from '@/lib/routes';
 import { formatDisplayDate } from '@/lib/displayDate';
 
 import { getBrowserLocation, PlaceSearchError, SelectablePoi } from '../services/placeSearchApi';
-import { createSchedulingRequest, generateIdempotencyKey } from '../services/schedulingApi';
+import { createSchedulingRequest, generateIdempotencyKey, previewSchedulingRequest } from '../services/schedulingApi';
 import { registerExplanationPending } from '../utils/explanationRefresh';
 import { loadPlanDraft, savePlanDraft } from '../utils/planDraft';
 import {
+  addDaysToVietnamDate,
   buildVietnamStartAtIso,
   calculateDurationFromRange,
   CreateSchedulingRequestPayload,
@@ -25,6 +26,7 @@ import {
   getVietnamTomorrowDateString,
   isFutureVietnamStartAt,
   parseAvailableDuration,
+  type PlanFeasibilityDto,
   RestPreference,
   SchedulingResponseDto,
   shiftTimeByMinutes,
@@ -33,12 +35,14 @@ import {
 } from '../types/schedulingTypes';
 import { radiusWarning } from '../utils/itineraryPresentation';
 import { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
+import { InfeasibleScheduleDialog } from './InfeasibleScheduleDialog';
 import { LazyRadiusMap } from './maps/LazyMaps';
 import { PickedPlace, PlacePickerDialog, type PlacePickerTab } from './PlacePickerDialog';
 import {
   addSinglePoi,
   appendMandatoryFavorites,
   applyExplorationFavorites,
+  dropMandatoryIds,
   favoriteOriginPoisOf,
   MAX_MANDATORY_POIS,
   maxFavoritesForExplorationOf,
@@ -189,6 +193,12 @@ export function CreateSchedulingRequestForm({
   const [pickerInitialTab, setPickerInitialTab] = useState<PlacePickerTab>('places');
   const [serviceDrawerTab, setServiceDrawerTab] = useState<TravelServiceTab | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [infeasibleDialog, setInfeasibleDialog] = useState<{
+    message: string;
+    feasibility: PlanFeasibilityDto | null;
+    tomorrowWindowLabel: string;
+    isNextDayOfSelected: boolean;
+  } | null>(null);
 
   // Time & duration
   const [startDate, setStartDate] = useState(() =>
@@ -595,16 +605,54 @@ export function CreateSchedulingRequestForm({
     return Object.keys(errors).length === 0;
   };
 
-  // Form submit implementation
-  const executeSubmit = async () => {
-    setFeedback(null);
+  const computeTomorrowSchedule = () => {
+    const todayStr = getVietnamCalendarDate();
+    const isNextDayOfSelected = startDate > todayStr;
+    const nextDate = addDaysToVietnamDate(isNextDayOfSelected ? startDate : todayStr, 1);
+    const duration = Math.min(960, Math.max(60, timeRange.minutes ?? lastValidMinutesRef.current));
+    const nextStartTime = '08:00';
+    const nextEndTime = shiftTimeByMinutes(nextStartTime, duration) ?? '16:00';
+    return {
+      startDate: nextDate,
+      startTime: nextStartTime,
+      endTime: nextEndTime,
+      windowLabel: `${nextStartTime} – ${nextEndTime}`,
+      isNextDayOfSelected,
+    };
+  };
 
-    if (!validate()) {
+  // Form submit implementation
+  const executeSubmit = async (overrides?: {
+    startDate?: string;
+    startTime?: string;
+    endTime?: string;
+    poiSelection?: PlanningPoiSelectionState;
+  }) => {
+    setFeedback(null);
+    setInfeasibleDialog(null);
+
+    if (!overrides && !validate()) {
       setFeedback({
         tone: 'error',
         title: 'Thông tin chưa hợp lệ',
         message: 'Vui lòng kiểm tra lại các trường thông tin có viền đỏ bên dưới.',
       });
+      return;
+    }
+
+    const effectiveStartDate = overrides?.startDate ?? startDate;
+    const effectiveStartTime = overrides?.startTime ?? startTime;
+    const effectiveEndTime = overrides?.endTime ?? endTime;
+    const effectivePoiSelection = overrides?.poiSelection ?? poiSelection;
+    const effectiveExplorationPoi = effectivePoiSelection.explorationPoi;
+    const effectiveMandatoryPois = effectivePoiSelection.mandatoryPois;
+    const effectiveRange = calculateDurationFromRange(
+      effectiveStartDate,
+      effectiveStartTime,
+      effectiveEndTime,
+    );
+
+    if (!startPoint || !effectiveExplorationPoi || effectiveRange.minutes === null) {
       return;
     }
 
@@ -615,24 +663,24 @@ export function CreateSchedulingRequestForm({
     setOptimizationPhase('Đang gửi yêu cầu tới máy chủ TripMate...');
 
     // Construct backend payload (validate() guarantees the places are chosen).
-    const startAtIso = buildVietnamStartAtIso(startDate, startTime);
+    const startAtIso = buildVietnamStartAtIso(effectiveStartDate, effectiveStartTime);
     const payload: CreateSchedulingRequestPayload = {
       startAt: startAtIso,
       timeZoneId: TRIPMATE_TIME_ZONE,
-      startLatitude: startPoint!.latitude,
-      startLongitude: startPoint!.longitude,
-      explorationLatitude: explorationPoi!.latitude,
-      explorationLongitude: explorationPoi!.longitude,
+      startLatitude: startPoint.latitude,
+      startLongitude: startPoint.longitude,
+      explorationLatitude: effectiveExplorationPoi.latitude,
+      explorationLongitude: effectiveExplorationPoi.longitude,
       endPoiId: returnToStart ? null : endPoi?.poi?.id ?? null,
       returnToStart,
-      availableMinutes: timeRange.minutes ?? 0,
+      availableMinutes: effectiveRange.minutes,
       transportMode,
       searchRadiusKm,
       budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
-      mandatoryPoiIds: mandatoryPois.map((poi) => poi.id),
+      mandatoryPoiIds: effectiveMandatoryPois.map((poi) => poi.id),
       restPreference,
       startLocationName:
-        startPoint?.label.trim().slice(0, MAX_START_LOCATION_NAME_LENGTH) || null,
+        startPoint.label.trim().slice(0, MAX_START_LOCATION_NAME_LENGTH) || null,
       lunchBreak,
     };
 
@@ -670,13 +718,21 @@ export function CreateSchedulingRequestForm({
       const is422 = apiErr.status === 422 || apiErr.code === 'planning.constraints_infeasible';
 
       if (is422) {
+        const reasonMessage =
+          apiErr.message ||
+          'Các ràng buộc về ngân sách, giờ mở cửa hoặc khu vực không khả thi.';
         setFeedback({
           tone: 'error',
           title: 'Không thể xếp lịch với các ràng buộc hiện tại',
-          message: `Lý do từ hệ thống: ${
-            apiErr.message ||
-            'các ràng buộc về ngân sách, giờ mở cửa hoặc khu vực không khả thi.'
-          }`,
+          message: `Lý do từ hệ thống: ${reasonMessage}`,
+        });
+        const feasibility = await previewSchedulingRequest(payload);
+        const tomorrowSpec = computeTomorrowSchedule();
+        setInfeasibleDialog({
+          message: reasonMessage,
+          feasibility,
+          tomorrowWindowLabel: tomorrowSpec.windowLabel,
+          isNextDayOfSelected: tomorrowSpec.isNextDayOfSelected,
         });
       } else {
         setFeedback({
@@ -686,12 +742,33 @@ export function CreateSchedulingRequestForm({
             apiErr.message ||
             'Ràng buộc không khả thi hoặc hệ thống đang bận. Vui lòng thử lại sau.',
         });
+        focusField('scheduling-feedback');
       }
-      focusField('scheduling-feedback');
     } finally {
       setIsSubmitting(false);
       setOptimizationPhase(null);
     }
+  };
+
+  const handleDropInfeasiblePois = (dropIds: ReadonlySet<number>) => {
+    const nextPoiSelection = dropMandatoryIds(poiSelection, dropIds);
+    setPoiSelection(nextPoiSelection);
+    setInfeasibleDialog(null);
+    void executeSubmit({ poiSelection: nextPoiSelection });
+  };
+
+  const handleScheduleTomorrow = () => {
+    const next = computeTomorrowSchedule();
+    setStartDate(next.startDate);
+    setStartTime(next.startTime);
+    setEndTime(next.endTime);
+    setValidationErrors((prev) => ({ ...prev, startDate: '', startTime: '', endTime: '' }));
+    setInfeasibleDialog(null);
+    void executeSubmit({
+      startDate: next.startDate,
+      startTime: next.startTime,
+      endTime: next.endTime,
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -1595,6 +1672,22 @@ export function CreateSchedulingRequestForm({
             setPickerTarget(null);
             setPickerInitialQuery(undefined);
             setPickerInitialTab('places');
+          }}
+        />
+      )}
+
+      {infeasibleDialog && (
+        <InfeasibleScheduleDialog
+          message={infeasibleDialog.message}
+          feasibility={infeasibleDialog.feasibility}
+          selectedMandatoryPois={mandatoryPois}
+          tomorrowWindowLabel={infeasibleDialog.tomorrowWindowLabel}
+          isNextDayOfSelected={infeasibleDialog.isNextDayOfSelected}
+          onDropPois={handleDropInfeasiblePois}
+          onScheduleTomorrow={handleScheduleTomorrow}
+          onClose={() => {
+            setInfeasibleDialog(null);
+            focusField('scheduling-feedback');
           }}
         />
       )}

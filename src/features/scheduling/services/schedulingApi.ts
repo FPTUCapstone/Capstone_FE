@@ -19,7 +19,9 @@ import {
   isValidItinerarySuggestionsDto,
   parseWeatherTipsResponse,
   parsePreTripCheckResponse,
+  parsePlanFeasibilityResponse,
   PreTripCheckDto,
+  PlanFeasibilityDto,
   WeatherTipsDto,
   isStopInfeasibleReason,
   ItineraryStopInput,
@@ -334,6 +336,29 @@ export async function createSchedulingRequest(
     status: res.status,
     errors: fieldErrors,
   } satisfies SchedulingApiError;
+}
+
+export async function previewSchedulingRequest(
+  payload: CreateSchedulingRequestPayload,
+  options?: { accessToken?: string },
+): Promise<PlanFeasibilityDto | null> {
+  const context = AuthStorage.getContext();
+  const token = options?.accessToken ?? context?.accessToken;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  try {
+    const res = await fetch(`${getApiBase()}/scheduling-requests/preview`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return parsePlanFeasibilityResponse(body);
+  } catch {
+    return null;
+  }
 }
 
 /**

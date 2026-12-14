@@ -10,8 +10,9 @@ import { ROUTES } from '@/lib/routes';
 import { searchChatUsers, type ChatUser } from '../services/directChatApi';
 import { fetchGroupConversations, type GroupMessageApiDto } from '../services/travelGroupApi';
 import type { SplitBillData } from '../types/groupChatTypes';
-import { useMessenger, chatError, groupThread, type Thread } from './useMessenger';
-import { MessageCard, avatarInitials } from './MessageCard';
+import { useMessenger, chatError, compareMessengerThreads, groupThread, type Thread } from './useMessenger';
+import { GroupAvatar } from './GroupAvatar';
+import { MessageCard } from './MessageCard';
 import { messageExcerpt, PinnedMessages } from './MessageActions';
 import { ChatImageComposer } from './ChatImageComposer';
 import { useChatDialog } from './useChatDialog';
@@ -78,39 +79,6 @@ function formatMessageSeparatorTime(iso: string): string {
     month: '2-digit',
   }).format(target);
   return `${day} · ${time}`;
-}
-
-function safeThreadAvatarUrl(url?: string | null): string | null {
-  if (!url) return null;
-  const trimmed = url.trim();
-  if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/')) {
-    return trimmed;
-  }
-  return null;
-}
-
-function ThreadAvatar({ title, avatarUrl }: { title: string; avatarUrl?: string | null }) {
-  const [failed, setFailed] = useState(false);
-  const resolved = safeThreadAvatarUrl(avatarUrl);
-  if (resolved && !failed) {
-    return (
-      /* eslint-disable-next-line @next/next/no-img-element */
-      <img
-        src={resolved}
-        alt=""
-        onError={() => setFailed(true)}
-        className="size-11 shrink-0 rounded-full border border-brand-border object-cover"
-      />
-    );
-  }
-  return (
-    <span
-      className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-lightTeal text-sm font-bold text-brand-navy"
-      aria-hidden="true"
-    >
-      {avatarInitials(title)}
-    </span>
-  );
 }
 
 const control = 'rounded-xl border border-brand-border bg-white px-3 py-2 text-sm font-semibold text-brand-navy transition hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
@@ -264,7 +232,7 @@ function NewConversation({ onClose, onOpen }: { onClose: () => void; onOpen: (us
                   }
                 }}
               >
-                <ThreadAvatar title={friend.displayName} avatarUrl={friend.avatarUrl} />
+                <GroupAvatar title={friend.displayName} avatarUrl={friend.avatarUrl} />
                 <span className="min-w-0 flex-1 truncate font-semibold text-brand-textPrimary">{friend.displayName}</span>
                 <span className="text-xs font-semibold text-brand-teal">Nhắn tin</span>
               </button>
@@ -424,7 +392,7 @@ function Messenger({ userId, role, backHref, name, dock = false, embeddedInPartn
   const toolMenuItems: readonly ['poll' | 'expense' | 'broadcast' | 'rollcall', string][] = canManageGroupNotices
     ? [['poll', 'Tạo bình chọn'], ['expense', 'Chia tiền (VietQR)'], ['broadcast', 'Phát thông báo nhóm'], ['rollcall', 'Tạo điểm danh']]
     : [['poll', 'Tạo bình chọn'], ['expense', 'Chia tiền (VietQR)']];
-  const threads = useMemo(() => chat.threads.filter(t => (filter === 'all' || (filter === 'unread' ? t.unread > 0 : t.kind === filter)) && t.title.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))).sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.key.localeCompare(b.key)), [chat.threads, filter, query]);
+  const threads = useMemo(() => chat.threads.filter(t => (filter === 'all' || (filter === 'unread' ? t.unread > 0 : t.kind === filter)) && t.title.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))).sort(compareMessengerThreads), [chat.threads, filter, query]);
   const unreadThreadCount = useMemo(() => chat.threads.filter(t => t.unread > 0).length, [chat.threads]);
   const directOtherId = chat.selected?.kind === 'direct' ? chat.selected.direct?.otherUserId : undefined;
   const dmFriendship = directOtherId && dmFriendshipState?.otherId === directOtherId ? dmFriendshipState.value : null;
@@ -598,12 +566,12 @@ function Messenger({ userId, role, backHref, name, dock = false, embeddedInPartn
           catch (error) { if (!abort.signal.aborted) setPeopleError(chatError(error)); }
           finally { openingRef.current = false; setOpeningPerson(null); }
         }}><span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-lightTeal font-semibold text-brand-teal" aria-hidden="true">{person.displayName.trim().slice(0, 1)}</span><span className="min-w-0 flex-1 truncate font-semibold">{person.displayName}</span><span className="text-xs text-brand-textSecondary">Nhắn tin</span></button>)}</section>}
-        {threads.map(t => <button key={t.key} aria-label={`Mở ${t.title}`} aria-current={t.key === chat.selected?.key ? 'true' : undefined} className={`mx-2 my-1 flex w-[calc(100%_-_1rem)] min-w-0 items-center gap-3 rounded-xl p-3 text-left transition hover:bg-brand-lightTeal ${chat.selected?.key === t.key ? 'bg-brand-lightTeal' : ''}`} onClick={() => openThread(t)}><ThreadAvatar title={t.title} avatarUrl={t.direct?.avatarUrl} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${t.unread > 0 ? 'font-bold text-brand-textPrimary' : 'font-semibold text-brand-textPrimary'}`}>{t.title}</span>{t.updatedAt && Number.isFinite(Date.parse(t.updatedAt)) && <time className={`shrink-0 text-[11px] ${t.unread > 0 ? 'font-semibold text-brand-teal' : 'text-brand-textSecondary'}`} dateTime={t.updatedAt}>{formatSidebarTime(t.updatedAt)}</time>}</span><span className={`mt-1 block truncate text-xs ${t.unread > 0 ? 'font-semibold text-brand-textPrimary' : 'text-brand-textSecondary'}`}>{formatThreadPreview(t.preview)}</span><span className="mt-1 block text-[11px] text-brand-textSecondary">{t.kind === 'direct' ? 'Tin riêng' : t.chatGroup ? 'Nhóm chat' : t.group?.itinerarySourceType === 'BookedTour' ? 'Nhóm tour' : 'Nhóm lịch trình'}{t.group?.status === 'Closed' ? ' · Đã đóng' : ''}</span></span>{t.unread > 0 && <span aria-label={`${t.unread} tin chưa đọc`} className="shrink-0 rounded-full bg-brand-teal px-2 py-0.5 text-xs font-bold text-white">{t.unread}</span>}</button>)}{chat.hasMoreThreads && <button className={`${control} m-4`} onClick={() => void chat.loadMoreThreads()}>Tải thêm hội thoại</button>}
+        {threads.map(t => <button key={t.key} aria-label={`Mở ${t.title}`} aria-current={t.key === chat.selected?.key ? 'true' : undefined} className={`mx-2 my-1 flex w-[calc(100%_-_1rem)] min-w-0 items-center gap-3 rounded-xl p-3 text-left transition hover:bg-brand-lightTeal ${chat.selected?.key === t.key ? 'bg-brand-lightTeal' : ''}`} onClick={() => openThread(t)}><GroupAvatar title={t.title} avatarUrl={t.kind === 'group' ? (t.avatarUrl ?? t.group?.avatarUrl) : t.direct?.avatarUrl} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${t.unread > 0 ? 'font-bold text-brand-textPrimary' : 'font-semibold text-brand-textPrimary'}`}>{t.title}</span>{t.updatedAt && Number.isFinite(Date.parse(t.updatedAt)) && <time className={`shrink-0 text-[11px] ${t.unread > 0 ? 'font-semibold text-brand-teal' : 'text-brand-textSecondary'}`} dateTime={t.updatedAt}>{formatSidebarTime(t.updatedAt)}</time>}</span><span className={`mt-1 block truncate text-xs ${t.unread > 0 ? 'font-semibold text-brand-textPrimary' : 'text-brand-textSecondary'}`}>{formatThreadPreview(t.preview)}</span><span className="mt-1 block text-[11px] text-brand-textSecondary">{t.kind === 'direct' ? 'Tin riêng' : t.chatGroup ? 'Nhóm chat' : t.group?.itinerarySourceType === 'BookedTour' ? 'Nhóm tour' : 'Nhóm lịch trình'}{t.group?.status === 'Closed' ? ' · Đã đóng' : ''}</span></span>{t.unread > 0 && <span aria-label={`${t.unread} tin chưa đọc`} className="shrink-0 rounded-full bg-brand-teal px-2 py-0.5 text-xs font-bold text-white">{t.unread}</span>}</button>)}{chat.hasMoreThreads && <button className={`${control} m-4`} onClick={() => void chat.loadMoreThreads()}>Tải thêm hội thoại</button>}
       </div>
     </aside>
     <ChatPaneTag hidden={dock && dockView !== 'chat'} aria-label={dock ? 'Cửa sổ trò chuyện' : undefined} className={dock ? `pointer-events-auto fixed bottom-20 right-2 sm:bottom-2 sm:right-20 h-[440px] max-h-[calc(100dvh-10rem)] w-[327px] max-w-[calc(100vw-1.5rem)] sm:max-w-[calc(100vw-6rem)] min-w-0 flex-col overflow-hidden rounded-2xl border border-brand-border bg-brand-surface shadow-xl ${dockView === 'chat' ? 'flex' : 'hidden'}` : `min-w-0 flex-1 flex-col bg-brand-surface md:flex ${detail ? 'flex' : 'hidden'}`}>
       {chat.selected ? <>
-        <header className={`flex items-center border-b border-brand-border bg-white ${dock ? 'gap-1 px-2 py-1.5' : 'gap-3 p-4'}`}><button className={`${control} md:hidden`} aria-label="Quay lại danh sách" onClick={() => { setDetail(false); if (dock) { setListOpen(true); setDockView('closed'); } }}>←</button><button type="button" aria-label={chat.selected.kind === 'group' ? 'Thông tin nhóm và thành viên' : 'Thông tin cuộc trò chuyện'} disabled={chat.selected.kind !== 'group'} onClick={() => { setLeaveRequested(false); setGroupDetailsOpen(true); }} className="min-w-0 flex-1 rounded-lg py-1 text-left hover:bg-brand-lightTeal disabled:hover:bg-transparent"><h2 className={`truncate font-semibold ${dock ? 'text-[13px]' : ''}`}>{chat.selected.title}</h2><p className="text-[11px] text-brand-textSecondary">{chat.selected.kind === 'group' ? `${chat.selected.group?.memberCount} thành viên · Xem nhóm` : 'Tin nhắn riêng 1–1'}</p></button>{dock && <><button className={headerControl} aria-label="Thu nhỏ cuộc trò chuyện" onClick={minimize}>−</button><button className={headerControl} aria-label="Đóng cuộc trò chuyện" onClick={() => { setMinimized(old => old.filter(t => t.key !== chat.selected?.key)); setDockView('closed'); }}>×</button></>}<button className={dock ? headerControl : 'grid size-9 shrink-0 place-items-center rounded-full border border-brand-border bg-white text-brand-navy hover:bg-brand-lightTeal focus-visible:outline-2'} onClick={() => setShowSearch(s => !s)} aria-label="Tìm trong tin nhắn đã tải" title="Tìm trong tin nhắn đã tải"><span className="material-symbols-outlined !text-[18px] leading-none" aria-hidden="true">search</span></button></header>
+        <header className={`flex items-center border-b border-brand-border bg-white ${dock ? 'gap-1 px-2 py-1.5' : 'gap-3 p-4'}`}><button className={`${control} md:hidden`} aria-label="Quay lại danh sách" onClick={() => { setDetail(false); if (dock) { setListOpen(true); setDockView('closed'); } }}>←</button><GroupAvatar title={chat.selected.title} avatarUrl={chat.selected.kind === 'group' ? (chat.selected.avatarUrl ?? chat.selected.group?.avatarUrl) : chat.selected.direct?.avatarUrl} sizeClass={dock ? 'size-8' : 'size-10'} textClass={dock ? 'text-xs' : 'text-sm'} /><button type="button" aria-label={chat.selected.kind === 'group' ? 'Thông tin nhóm và thành viên' : 'Thông tin cuộc trò chuyện'} disabled={chat.selected.kind !== 'group'} onClick={() => { setLeaveRequested(false); setGroupDetailsOpen(true); }} className="min-w-0 flex-1 rounded-lg py-1 text-left hover:bg-brand-lightTeal disabled:hover:bg-transparent"><h2 className={`truncate font-semibold ${dock ? 'text-[13px]' : ''}`}>{chat.selected.title}</h2><p className="text-[11px] text-brand-textSecondary">{chat.selected.kind === 'group' ? `${chat.selected.group?.memberCount} thành viên · Xem nhóm` : 'Tin nhắn riêng 1–1'}</p></button>{dock && <><button className={headerControl} aria-label="Thu nhỏ cuộc trò chuyện" onClick={minimize}>−</button><button className={headerControl} aria-label="Đóng cuộc trò chuyện" onClick={() => { setMinimized(old => old.filter(t => t.key !== chat.selected?.key)); setDockView('closed'); }}>×</button></>}<button className={dock ? headerControl : 'grid size-9 shrink-0 place-items-center rounded-full border border-brand-border bg-white text-brand-navy hover:bg-brand-lightTeal focus-visible:outline-2'} onClick={() => setShowSearch(s => !s)} aria-label="Tìm trong tin nhắn đã tải" title="Tìm trong tin nhắn đã tải"><span className="material-symbols-outlined !text-[18px] leading-none" aria-hidden="true">search</span></button></header>
         {showSearch && (
           <div className="flex flex-wrap items-center gap-2 border-b border-brand-border bg-white px-3 py-2">
             <input

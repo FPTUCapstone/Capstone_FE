@@ -53,7 +53,7 @@ function AttributeChips({ item }: { item: CommercialServiceListItem }) {
       {chips.map((chip) => (
         <span
           key={chip}
-          className="inline-flex items-center rounded-full border border-[#DCE2DD] bg-[#F7F8F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#3B4E4A]"
+          className="inline-flex max-w-full break-words items-center rounded-full border border-[#DCE2DD] bg-[#F7F8F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#3B4E4A]"
         >
           {chip}
         </span>
@@ -183,7 +183,7 @@ function CommercialServicesCatalogContent({
                 badge={<TravelServiceStatusBadge open label="Đang mở đặt" />}
                 footer={
                   <>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <span className="text-base font-extrabold text-[#174B4A]">{formatVnd(item.priceAmount)}</span>
                       <span className="text-xs font-semibold text-[#5B6E69]">{unitLabel}</span>
                       {isVehicle && item.refundableDepositAmount ? (
@@ -194,7 +194,7 @@ function CommercialServicesCatalogContent({
                         <p className="text-[11px] font-medium text-[#5B6E69]">Ước tính · Thanh toán tại nhà hàng</p>
                       ) : null}
                     </div>
-                    <Link href={detailHref} className={TRAVEL_SERVICE_BTN_PRIMARY}>
+                    <Link href={detailHref} className={`${TRAVEL_SERVICE_BTN_PRIMARY} shrink-0`}>
                       {isVehicle ? 'Xem & thuê' : 'Đặt bàn'}
                     </Link>
                   </>

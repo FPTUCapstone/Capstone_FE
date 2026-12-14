@@ -31,6 +31,7 @@ import {
   type CommercialServiceSubmission,
 } from './commercialServiceApi';
 import { TRAVEL_SERVICE_CONTAINER } from './TravelServiceCatalogUi';
+import { TravelServiceCoverImage } from './TravelServiceCoverImage';
 import { TravelServicesTabs, type TravelServiceTab } from './TravelServicesTabs';
 import { errorText } from '@/lib/vietnameseText';
 
@@ -291,20 +292,15 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
             {/* Left column: Service Information & Disclosures */}
             <section className="space-y-5 lg:col-span-7">
               <div className={`${SURFACE_CARD} overflow-hidden`}>
-                {detail.coverImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={detail.coverImageUrl}
+                <div className="h-64 w-full bg-gradient-to-br from-[#E8F0EA] via-[#F2EFE6] to-[#F7F5EF]">
+                  <TravelServiceCoverImage
+                    imageUrl={detail.coverImageUrl}
                     alt={detail.name}
-                    className="h-64 w-full object-cover"
+                    fallbackIcon={isVehicle ? 'two_wheeler' : 'restaurant'}
+                    iconClassName="text-[48px]"
+                    emptyContainerClassName="flex h-full w-full items-center justify-center text-[#174B4A]"
                   />
-                ) : (
-                  <div className="flex h-48 items-center justify-center bg-gradient-to-br from-[#E8F0EA] via-[#F2EFE6] to-[#F7F5EF] text-[#174B4A]">
-                    <span className="material-symbols-outlined text-[48px]" aria-hidden="true">
-                      {isVehicle ? 'two_wheeler' : 'restaurant'}
-                    </span>
-                  </div>
-                )}
+                </div>
 
                 <div className="p-6">
                   <div className="flex flex-wrap items-center gap-2">
@@ -349,11 +345,11 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                       <h2 className="text-xs font-bold uppercase tracking-wide text-[#5B6E69]">
                         {isVehicle ? 'Thông số phương tiện & điều kiện' : 'Thông tin không gian & ẩm thực'}
                       </h2>
-                      <dl className="mt-2 grid grid-cols-2 gap-3 rounded-xl border border-[#EFF2F0] bg-[#FBF9F4] p-4 text-sm">
+                      <dl className="mt-2 grid grid-cols-1 gap-3 rounded-xl border border-[#EFF2F0] bg-[#FBF9F4] p-4 text-sm sm:grid-cols-2">
                         {Object.entries(detail.attributes).map(([key, value]) => (
-                          <div key={key}>
+                          <div key={key} className="min-w-0">
                             <dt className="text-xs font-semibold text-[#5B6E69]">{key}</dt>
-                            <dd className="font-bold text-[#1C2928]">
+                            <dd className="break-words font-bold text-[#1C2928]">
                               {typeof value === 'boolean' ? (value ? 'Bắt buộc' : 'Không') : String(value ?? '—')}
                             </dd>
                           </div>

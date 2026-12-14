@@ -3,7 +3,7 @@ import { chatRequest, TravelGroupHttpError, type GroupMessageApiDto } from './tr
 
 export interface ChatGroupConversation {
   groupId: number; groupName: string; memberCount: number; hostUserId: number;
-  lastMessage: string | null; lastMessageAtUtc: string | null; unreadCount: number; isClosed?: boolean;
+  lastMessage: string | null; lastMessageAtUtc: string | null; createdAtUtc?: string | null; avatarUrl?: string | null; unreadCount: number; isClosed?: boolean;
 }
 export interface ChatGroupPage { items: ChatGroupConversation[]; nextBeforeGroupId: number | null }
 export interface ChatGroupMessage {
@@ -20,7 +20,9 @@ function conversation(v: unknown): v is ChatGroupConversation {
   const x = v as ChatGroupConversation;
   return id(x.groupId) && id(x.hostUserId) && typeof x.groupName === 'string' && count(x.memberCount) && count(x.unreadCount)
     && (x.isClosed === undefined || typeof x.isClosed === 'boolean')
-    && (x.lastMessage === null || typeof x.lastMessage === 'string') && (x.lastMessageAtUtc === null || timestamp(x.lastMessageAtUtc));
+    && (x.lastMessage === null || typeof x.lastMessage === 'string') && (x.lastMessageAtUtc === null || timestamp(x.lastMessageAtUtc))
+    && (x.createdAtUtc === undefined || x.createdAtUtc === null || timestamp(x.createdAtUtc))
+    && (x.avatarUrl === undefined || x.avatarUrl === null || typeof x.avatarUrl === 'string');
 }
 function message(v: unknown): v is ChatGroupMessage {
   if (!v || typeof v !== 'object') return false;

@@ -929,3 +929,102 @@ export function parsePreTripCheckResponse(body: unknown): PreTripCheckDto | null
     tips: body.tips.map((tip) => ({ code: tip.code, severity: tip.severity, text: tip.text })),
   };
 }
+
+export type PlanOptionKind = 'ShorterVisits' | 'EndLater' | 'StartEarlier' | 'DropPlaces' | 'IncreaseBudget';
+
+export interface BlockedPlaceDto {
+  poiId: number;
+  poiName: string;
+  reason: string;
+  closesAt: string | null;
+}
+
+export interface PlanOptionDto {
+  kind: PlanOptionKind;
+  startAtUtc: string;
+  availableMinutes: number;
+  mandatoryPoiIds: number[];
+  allowShorterVisits: boolean;
+  budgetVnd: number | null;
+  endAtUtc: string;
+  droppedPoiIds: number[];
+}
+
+export interface PlanFeasibilityDto {
+  feasible: boolean;
+  requiredMinutes: number | null;
+  options: PlanOptionDto[];
+  blockedPlaces: BlockedPlaceDto[];
+}
+
+function normalizeOptionKind(value: unknown): PlanOptionKind | null {
+  if (typeof value === 'number') {
+    const ordered: readonly PlanOptionKind[] = ['ShorterVisits', 'EndLater', 'StartEarlier', 'DropPlaces', 'IncreaseBudget'];
+    return ordered[value] ?? null;
+  }
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  switch (normalized) {
+    case 'shortervisits':
+    case 'shorter_visits':
+      return 'ShorterVisits';
+    case 'endlater':
+    case 'end_later':
+      return 'EndLater';
+    case 'startearlier':
+    case 'start_earlier':
+      return 'StartEarlier';
+    case 'dropplaces':
+    case 'drop_places':
+      return 'DropPlaces';
+    case 'increasebudget':
+    case 'increase_budget':
+      return 'IncreaseBudget';
+    default:
+      return null;
+  }
+}
+
+export function parsePlanFeasibilityResponse(body: unknown): PlanFeasibilityDto | null {
+  if (!isRecord(body) || !isBoolean(body.feasible)) return null;
+  const blockedRaw = Array.isArray(body.blockedPlaces) ? body.blockedPlaces : [];
+  const optionsRaw = Array.isArray(body.options) ? body.options : [];
+  const blockedPlaces: BlockedPlaceDto[] = [];
+  for (const item of blockedRaw) {
+    if (!isRecord(item) || !isNumber(item.poiId)) continue;
+    blockedPlaces.push({
+      poiId: item.poiId,
+      poiName: isString(item.poiName) ? item.poiName.trim() : '',
+      reason: isString(item.reason) ? item.reason.trim() : '',
+      closesAt: isString(item.closesAt) ? item.closesAt.trim() : null,
+    });
+  }
+  const options: PlanOptionDto[] = [];
+  for (const opt of optionsRaw) {
+    if (!isRecord(opt)) continue;
+    const kind = normalizeOptionKind(opt.kind);
+    if (!kind) continue;
+    options.push({
+      kind,
+      startAtUtc: isString(opt.startAtUtc) ? opt.startAtUtc : '',
+      availableMinutes: isNumber(opt.availableMinutes) ? opt.availableMinutes : 0,
+      mandatoryPoiIds: Array.isArray(opt.mandatoryPoiIds) ? opt.mandatoryPoiIds.filter(isNumber) : [],
+      allowShorterVisits: opt.allowShorterVisits === true,
+      budgetVnd: isNumber(opt.budgetVnd) ? opt.budgetVnd : null,
+      endAtUtc: isString(opt.endAtUtc) ? opt.endAtUtc : '',
+      droppedPoiIds: Array.isArray(opt.droppedPoiIds) ? opt.droppedPoiIds.filter(isNumber) : [],
+    });
+  }
+  return {
+    feasible: body.feasible,
+    requiredMinutes: isNumber(body.requiredMinutes) ? body.requiredMinutes : null,
+    options,
+    blockedPlaces,
+  };
+}
+
+export function addDaysToVietnamDate(yyyyMmDd: string, days: number): string {
+  const date = new Date(`${yyyyMmDd}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return getVietnamTomorrowDateString();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
