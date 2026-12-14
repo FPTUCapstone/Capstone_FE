@@ -11,9 +11,9 @@ const thread: Thread = {
   kind: 'direct',
   id: 5,
   title: 'Minh Anh',
-  unreadCount: 0,
-  lastMessage: null,
-  lastMessageAtUtc: null,
+  preview: null,
+  updatedAt: null,
+  unread: 0,
   createdAtUtc: '2026-12-14T00:00:00Z',
   avatarUrl: null,
 };
