@@ -10,9 +10,12 @@ import { getApiBase } from '@/lib/apiBase';
 import { bodyRecord, messageForStatus, requestJson } from '@/lib/jsonRequest';
 import {
   CreateSchedulingRequestPayload,
+  CreateTripPayload,
   SchedulingResponseDto,
   SchedulingItemDto,
+  TripResponseDto,
   isValidSchedulingResponseDto,
+  isValidTripResponseDto,
   ItineraryDetailDto,
   isValidItineraryDetailDto,
   isValidItineraryId,
@@ -31,7 +34,10 @@ import {
   SuggestionQuery,
   TransportMode,
 } from '../types/schedulingTypes';
-import { creationSuccessMessage } from '../utils/itineraryPresentation';
+import {
+  creationSuccessMessage,
+  describePlaceUsedOnAnotherDay,
+} from '../utils/itineraryPresentation';
 
 export class ItineraryHttpError extends Error {
   readonly status: number;
@@ -64,6 +70,8 @@ export interface SchedulingApiError {
   message: string;
   status?: number;
   errors?: Record<string, string>;
+  dayNo?: number;
+  retryAfterSeconds?: number;
 }
 
 export function generateIdempotencyKey(): string {
@@ -658,6 +666,12 @@ async function mutateItinerary(
   if (code === STOP_INFEASIBLE_CODE) {
     throw new StopInfeasibleError(response.status, parseStopInfeasibleDetails(payload));
   }
+  if (code === TRIP_PLACE_USED_ON_ANOTHER_DAY_CODE) {
+    throw new TripPlaceUsedOnAnotherDayError(response.status, parsePlaceUsedOnAnotherDay(payload));
+  }
+  if (code === ITINERARY_INVALID_STATE_CODE) {
+    throw new ItineraryHttpError(response.status, ITINERARY_INVALID_STATE_MESSAGE, code);
+  }
   if (code === NO_ALTERNATIVE_CODE) {
     throw new ItineraryHttpError(response.status, NO_ALTERNATIVE_MESSAGE, code);
   }
@@ -722,6 +736,42 @@ export function adjustItineraryItems(
 
 /** Review 2 (§3.4): the edit would break the schedule; nothing was saved. */
 export const STOP_INFEASIBLE_CODE = 'itinerary.stop_infeasible';
+
+/** UC-10 multi-day: adding a POI that another day of the same trip already holds. */
+export const TRIP_PLACE_USED_ON_ANOTHER_DAY_CODE = 'trip.place_used_on_another_day';
+
+/** UC-10: editing, regenerating or accepting a completed/cancelled itinerary. */
+export const ITINERARY_INVALID_STATE_CODE = 'itinerary.invalid_state';
+export const ITINERARY_INVALID_STATE_MESSAGE =
+  'Lịch trình này đã hoàn tất hoặc đã hủy nên không thể thay đổi.';
+
+export class TripPlaceUsedOnAnotherDayError extends ItineraryHttpError {
+  readonly poiId: number | null;
+  readonly dayNo: number | null;
+
+  constructor(status: number, details: { poiId: number | null; dayNo: number | null }) {
+    super(
+      status,
+      describePlaceUsedOnAnotherDay(details),
+      TRIP_PLACE_USED_ON_ANOTHER_DAY_CODE,
+    );
+    this.name = 'TripPlaceUsedOnAnotherDayError';
+    this.poiId = details.poiId;
+    this.dayNo = details.dayNo;
+  }
+}
+
+function parsePlaceUsedOnAnotherDay(payload: Record<string, unknown>): {
+  poiId: number | null;
+  dayNo: number | null;
+} {
+  const positiveInt = (value: unknown) =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
+  return {
+    poiId: positiveInt(payload.poiId),
+    dayNo: positiveInt(payload.dayNo),
+  };
+}
 
 export class StopInfeasibleError extends ItineraryHttpError {
   readonly details: StopInfeasibleDetails;
@@ -875,6 +925,9 @@ export interface ItinerarySummaryDto {
   createdAt?: string | null;
   transportMode?: TransportMode | null;
   previewStopNames?: string[] | null;
+  tripId?: number | null;
+  dayNo?: number | null;
+  dayCount?: number | null;
 }
 
 export interface ItinerarySummaryPageDto {
@@ -887,23 +940,28 @@ export interface ItinerarySummaryPageDto {
 /**
  * The Traveler's trips (GET /api/v1/itineraries): itineraries they own or share through a
  * travel group, the trip in progress first by default or newest-created first when sort='newest'.
+ * Pass `groupTrips: true` to receive one grouped row per multi-day trip.
  */
 export async function listMyItineraries(
   page = 1,
   pageSize = 20,
-  options?: { accessToken?: string; sort?: ItineraryListSort },
+  options?: { accessToken?: string; sort?: ItineraryListSort; groupTrips?: boolean },
 ): Promise<ItinerarySummaryPageDto> {
   const token = options?.accessToken ?? AuthStorage.getContext()?.accessToken;
   const sortSuffix = options?.sort === 'newest' ? '&sort=newest' : '';
+  const groupSuffix = options?.groupTrips === true ? '&groupTrips=true' : '';
   let response: Response;
   try {
-    response = await fetch(`${getApiBase()}/itineraries?page=${page}&pageSize=${pageSize}${sortSuffix}`, {
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    response = await fetch(
+      `${getApiBase()}/itineraries?page=${page}&pageSize=${pageSize}${sortSuffix}${groupSuffix}`,
+      {
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       },
-    });
+    );
   } catch {
     throw new ItineraryHttpError(
       503,
@@ -939,4 +997,312 @@ export async function listMyItineraries(
     pageSize: body.pageSize ?? pageSize,
     totalCount: body.totalCount,
   };
+}
+
+function parseRetryAfterSeconds(
+  headers: Headers | undefined,
+  body: Record<string, unknown>,
+): number | undefined {
+  const rawHeader = headers?.get?.('Retry-After')?.trim();
+  if (rawHeader && /^\d+$/.test(rawHeader)) {
+    const parsed = Number(rawHeader);
+    if (Number.isSafeInteger(parsed) && parsed > 0) return parsed;
+  }
+  if (
+    typeof body.retryAfterSeconds === 'number' &&
+    Number.isSafeInteger(body.retryAfterSeconds) &&
+    body.retryAfterSeconds > 0
+  ) {
+    return body.retryAfterSeconds;
+  }
+  return undefined;
+}
+
+/**
+ * UC-10 multi-day trips: creates a 2–4 day trip (`POST /api/v1/trips`) with `Idempotency-Key`.
+ * Error messages are authored in Vietnamese by `errorCode` because BE ProblemDetails titles are English.
+ */
+export async function createTrip(
+  payload: CreateTripPayload,
+  options?: { accessToken?: string; idempotencyKey?: string },
+): Promise<TripResponseDto> {
+  const context = AuthStorage.getContext();
+  const token = options?.accessToken ?? context?.accessToken;
+  const idempotencyKey = options?.idempotencyKey ?? generateIdempotencyKey();
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Idempotency-Key': idempotencyKey,
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${getApiBase()}/trips`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw {
+      code: 'network.unavailable',
+      message: 'Hệ thống tạm thời quá tải hoặc không thể kết nối. Vui lòng bấm thử lại sau giây lát.',
+      status: 503,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 201) {
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw {
+        code: 'server.malformed_response',
+        message: 'Dữ liệu phản hồi từ máy chủ không hợp lệ.',
+        status: 502,
+      } satisfies SchedulingApiError;
+    }
+
+    if (!isValidTripResponseDto(body)) {
+      throw {
+        code: 'server.invalid_contract',
+        message: 'Cấu trúc dữ liệu chuyến đi không khớp hợp đồng TripMate.',
+        status: 502,
+      } satisfies SchedulingApiError;
+    }
+
+    return body;
+  }
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = bodyRecord(await res.json());
+  } catch {
+    // non-JSON error body
+  }
+
+  const errorCode =
+    typeof body.errorCode === 'string'
+      ? body.errorCode
+      : typeof body.code === 'string'
+        ? body.code
+        : undefined;
+  const vietnameseDetail =
+    vietnameseText(body.detail) ?? vietnameseText(body.message) ?? vietnameseText(body.title);
+
+  const rawErrors = body.errors as Record<string, string | string[]> | undefined;
+  let fieldErrors: Record<string, string> | undefined;
+  if (rawErrors && typeof rawErrors === 'object') {
+    fieldErrors = Object.fromEntries(
+      Object.entries(rawErrors).map(([k, v]) => [
+        k,
+        vietnameseText(Array.isArray(v) ? v[0] : v) ?? 'Giá trị không hợp lệ.',
+      ]),
+    );
+  }
+
+  if (res.status === 401) {
+    throw {
+      code: errorCode || 'auth.unauthorized',
+      message:
+        'Phiên đăng nhập đã hết hạn hoặc bạn chưa đăng nhập. Vui lòng đăng nhập tài khoản Du khách để tạo chuyến đi.',
+      status: 401,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 403) {
+    throw {
+      code: errorCode || 'auth.forbidden',
+      message: 'Tài khoản hiện tại không có quyền tạo chuyến đi.',
+      status: 403,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 404) {
+    throw {
+      code: errorCode || 'trip.disabled',
+      message: 'Tính năng lập chuyến nhiều ngày hiện chưa được mở.',
+      status: 404,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 409) {
+    if (errorCode === 'planning.idempotency_key_payload_mismatch') {
+      throw {
+        code: errorCode,
+        message: 'Nội dung yêu cầu không khớp với lần gửi trước. Vui lòng bấm gửi lại.',
+        status: 409,
+        errors: fieldErrors,
+      } satisfies SchedulingApiError;
+    }
+    if (errorCode === 'planning.generation_contended') {
+      throw {
+        code: errorCode,
+        message: 'Hệ thống đang bận xử lý yêu cầu trước đó. Vui lòng thử lại sau giây lát.',
+        status: 409,
+        errors: fieldErrors,
+      } satisfies SchedulingApiError;
+    }
+    throw {
+      code: errorCode || 'planning.conflict',
+      message: 'Yêu cầu tạo chuyến đi bị xung đột. Vui lòng thử lại sau giây lát.',
+      status: 409,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 422) {
+    if (errorCode === 'trip.lodging_unavailable') {
+      throw {
+        code: errorCode,
+        message:
+          'Cơ sở lưu trú đã chọn hiện không khả dụng hoặc trùng với địa điểm tham quan. Vui lòng chọn nơi ở khác.',
+        status: 422,
+        errors: fieldErrors,
+      } satisfies SchedulingApiError;
+    }
+    const dayNo =
+      typeof body.dayNo === 'number' && Number.isSafeInteger(body.dayNo) && body.dayNo > 0
+        ? body.dayNo
+        : undefined;
+    const baseInfeasible = dayNo
+      ? `Ngày ${dayNo} không thể xếp lịch với các ràng buộc hiện tại. Hãy thử giảm số ngày, mở rộng bán kính, tăng ngân sách hoặc điều chỉnh điểm muốn ghé.`
+      : 'Không thể xếp lịch cho chuyến đi với các ràng buộc hiện tại. Hãy thử giảm số ngày, mở rộng bán kính, tăng ngân sách hoặc điều chỉnh điểm muốn ghé.';
+    const message = vietnameseDetail ? `${vietnameseDetail} ${baseInfeasible}` : baseInfeasible;
+    throw {
+      code: errorCode || 'planning.constraints_infeasible',
+      message,
+      status: 422,
+      dayNo,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 429) {
+    const retryAfterSeconds = parseRetryAfterSeconds(res.headers, body);
+    throw {
+      code: errorCode || 'planning.generation_rate_limited',
+      message: retryAfterSeconds
+        ? `Bạn vừa tạo lịch trình liên tiếp. Vui lòng chờ ${retryAfterSeconds} giây rồi thử lại.`
+        : 'Bạn thao tác quá nhanh. Vui lòng chờ giây lát rồi thử lại.',
+      status: 429,
+      retryAfterSeconds,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 503) {
+    if (errorCode === 'planning.routing_provider_unavailable') {
+      throw {
+        code: errorCode,
+        message: 'Dịch vụ tính quãng đường tạm thời gián đoạn. Vui lòng bấm thử lại sau giây lát.',
+        status: 503,
+        errors: fieldErrors,
+      } satisfies SchedulingApiError;
+    }
+    if (errorCode === GENERATION_TIMEOUT_CODE) {
+      throw {
+        code: errorCode,
+        message:
+          'Hệ thống chưa kịp xếp xong chuyến đi trong thời gian cho phép. Yêu cầu của bạn vẫn hợp lệ, vui lòng thử lại sau ít phút.',
+        status: 503,
+        errors: fieldErrors,
+      } satisfies SchedulingApiError;
+    }
+    throw {
+      code: errorCode || 'planning.generation_temporarily_unavailable',
+      message: 'Hệ thống tạm thời quá tải hoặc không thể kết nối. Vui lòng bấm thử lại sau giây lát.',
+      status: 503,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  if (res.status === 400) {
+    throw {
+      code: errorCode || 'validation.failed',
+      message:
+        vietnameseDetail ??
+        'Thông tin chuyến đi chưa hợp lệ. Vui lòng kiểm tra lại ngày, giờ từng ngày và các trường đã nhập.',
+      status: 400,
+      errors: fieldErrors,
+    } satisfies SchedulingApiError;
+  }
+
+  throw {
+    code: errorCode || 'trip.create_failed',
+    message: 'Không thể tạo chuyến đi lúc này. Vui lòng thử lại sau.',
+    status: res.status,
+    errors: fieldErrors,
+  } satisfies SchedulingApiError;
+}
+
+/**
+ * UC-10 multi-day trips: reads trip overview and all day entries (`GET /api/v1/trips/{tripId}`).
+ */
+export async function getTripById(
+  tripId: number | string,
+  options?: { accessToken?: string; signal?: AbortSignal },
+): Promise<TripResponseDto> {
+  if (!isValidItineraryId(tripId)) {
+    throw new ItineraryHttpError(404, 'Không tìm thấy chuyến đi.', 'trip.invalid_id');
+  }
+
+  const numericId = typeof tripId === 'number' ? tripId : parseInt(tripId, 10);
+  const response = await requestJson(`${getApiBase()}/trips/${numericId}`, {
+    accessToken: options?.accessToken ?? AuthStorage.getContext()?.accessToken,
+    signal: options?.signal,
+    networkError: networkUnavailable,
+  });
+
+  if (response.status === 200) {
+    if (!isValidTripResponseDto(response.body)) {
+      throw new ItineraryHttpError(
+        502,
+        'Cấu trúc dữ liệu chuyến đi không khớp hợp đồng TripMate.',
+        'server.invalid_contract',
+      );
+    }
+    return response.body;
+  }
+
+  const payload = bodyRecord(response.body);
+  const code =
+    typeof payload.errorCode === 'string'
+      ? payload.errorCode
+      : typeof payload.code === 'string'
+        ? payload.code
+        : undefined;
+
+  if (response.status === 401) {
+    throw new ItineraryHttpError(
+      401,
+      'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      code || 'auth.unauthorized',
+    );
+  }
+  if (response.status === 403) {
+    throw new ItineraryHttpError(
+      403,
+      'Bạn không có quyền xem chuyến đi này.',
+      code || 'trip.access_denied',
+    );
+  }
+  if (response.status === 404) {
+    throw new ItineraryHttpError(
+      404,
+      'Không tìm thấy chuyến đi.',
+      code || 'trip.not_found',
+    );
+  }
+  throw new ItineraryHttpError(
+    response.status,
+    'Không thể tải thông tin chuyến đi lúc này. Vui lòng thử lại sau.',
+    code || 'server.error',
+  );
 }
