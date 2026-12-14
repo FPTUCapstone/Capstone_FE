@@ -30,17 +30,17 @@ afterEach(() => {
 });
 
 describe('UC-68 audit log service contract', () => {
-  it('accepts Staff actors from the real API in list and detail responses', async () => {
-    const staffPage = { ...validPage, totalCount: 2, items: [
-      { ...validPage.items[0], actorRole: 'Staff' },
+  it.each(['Staff', 'ServiceProvider'])('accepts %s actors in list and detail responses', async (actorRole) => {
+    const actorPage = { ...validPage, totalCount: 2, items: [
+      { ...validPage.items[0], actorRole },
       { ...validPage.items[0], id: 2 },
     ] };
-    const staffDetail = { ...staffPage.items[0], reason: null, beforeData: null, afterData: null };
+    const actorDetail = { ...actorPage.items[0], reason: null, beforeData: null, afterData: null };
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(Response.json(staffPage))
-      .mockResolvedValueOnce(Response.json(staffDetail)));
-    await expect(getAuditLogs({})).resolves.toEqual(staffPage);
-    await expect(getAuditLogDetail(1)).resolves.toEqual(staffDetail);
+      .mockResolvedValueOnce(Response.json(actorPage))
+      .mockResolvedValueOnce(Response.json(actorDetail)));
+    await expect(getAuditLogs({})).resolves.toEqual(actorPage);
+    await expect(getAuditLogDetail(1)).resolves.toEqual(actorDetail);
   });
   it('accepts the BE result field and nullable actor name', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(validPage)));

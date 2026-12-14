@@ -56,12 +56,12 @@ describe('Batch E1 — Administration Shell Components', () => {
   });
 
   describe('AdminBreadcrumbs for service refunds (TM-231 S6)', () => {
-    it('labels the service refunds trail in Vietnamese and keeps the links', () => {
+    it('shows the refunds trail without linking to the missing parent page', () => {
       mockPathname = '/admin/service-bookings/refunds';
       render(<AdminBreadcrumbs role="Staff" />);
       expect(screen.getByText('Đặt dịch vụ')).toBeTruthy();
       expect(screen.getByText('Hoàn tiền')).toBeTruthy();
-      expect(screen.getByRole('link', { name: 'Đặt dịch vụ' }).getAttribute('href')).toBe('/admin/service-bookings');
+      expect(screen.queryByRole('link', { name: 'Đặt dịch vụ' })).toBeNull();
     });
   });
 

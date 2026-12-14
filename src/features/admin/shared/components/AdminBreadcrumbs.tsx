@@ -124,6 +124,8 @@ export function AdminBreadcrumbs({ role = 'Administrator', className = '' }: Adm
               >
                 {crumb.label}
               </span>
+            ) : crumb.href === '/admin/service-bookings' ? (
+              <span>{crumb.label}</span>
             ) : (
               <Link
                 href={crumb.href}

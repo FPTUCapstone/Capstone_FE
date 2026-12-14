@@ -52,14 +52,14 @@ function page(actorFullName: string | null, result: AuditLogSummaryDto['result']
 }
 
 describe('UC-68 audit log management', () => {
-  it('offers the Staff actor role and sends it as a filter', async () => {
+  it.each([['Staff', 'Nhân viên'], ['ServiceProvider', 'Đối tác dịch vụ']])('offers %s as an actor filter', async (actorRole, name) => {
     vi.mocked(auditLogService.getAuditLogs).mockResolvedValue(page(null));
     render(<AuditLogManagementView />);
     await screen.findByText('N/A');
-    expect(screen.getByRole('option', { name: 'Nhân viên' })).toBeDefined();
-    fireEvent.change(screen.getByLabelText('Vai trò người thực hiện'), { target: { value: 'Staff' } });
+    expect(screen.getByRole('option', { name })).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Vai trò người thực hiện'), { target: { value: actorRole } });
     await waitFor(() => expect(auditLogService.getAuditLogs).toHaveBeenLastCalledWith(
-      expect.objectContaining({ actorRole: 'Staff' }), expect.anything(),
+      expect.objectContaining({ actorRole }), expect.anything(),
     ));
   });
   beforeEach(() => {
