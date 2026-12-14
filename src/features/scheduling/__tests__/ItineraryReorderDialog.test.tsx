@@ -76,7 +76,8 @@ describe('ItineraryReorderDialog', () => {
     const rows = within(dialog).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText('Bãi biển Mỹ Khê')).toBeDefined();
-    expect(within(rows[0]).getByText('Bắt buộc')).toBeDefined();
+    expect(within(rows[0]).getByText('Bạn chọn')).toBeDefined();
+    expect(within(rows[0]).queryByText('Bắt buộc')).toBeNull();
     expect(within(rows[2]).getByText('Ăn uống')).toBeDefined();
     expect(within(dialog).getByText('3 điểm dừng · Chưa có thay đổi')).toBeDefined();
 
