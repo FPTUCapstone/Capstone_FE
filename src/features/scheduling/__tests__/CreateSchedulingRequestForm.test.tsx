@@ -616,6 +616,41 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(screen.queryByRole('button', { name: /Tăng thời lượng lên \d+ giờ và thử lại/i })).toBeNull();
     });
 
+    it('opens infeasible dialog on 422 and supports Drop POI or Move to Tomorrow actions', async () => {
+      const createSpy = vi
+        .spyOn(schedulingApi, 'createSchedulingRequest')
+        .mockRejectedValueOnce({
+          status: 422,
+          code: 'planning.constraints_infeasible',
+          message: 'Một số địa điểm đã đóng cửa.',
+        })
+        .mockResolvedValueOnce(mockSuccessResponse);
+      vi.spyOn(schedulingApi, 'previewSchedulingRequest').mockResolvedValueOnce({
+        feasible: false,
+        requiredMinutes: null,
+        blockedPlaces: [
+          {
+            poiId: 101,
+            poiName: 'Bảo tàng Chăm',
+            reason: 'ClosedAtArrival',
+            closesAt: '17:00',
+          },
+        ],
+        options: [],
+      });
+
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+      expect(await screen.findByTestId('infeasible-schedule-dialog')).toBeDefined();
+      expect(screen.getByText(/Đóng cửa lúc 17:00/)).toBeDefined();
+
+      fireEvent.click(screen.getByTestId('infeasible-tomorrow-button'));
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
+      expect(createSpy.mock.calls[1][0].startAt).toContain('T08:00:00+07:00');
+    });
+
     it('opens generated draft normally when backend returns 201 for an over-time plan', async () => {
       const onSuccess = vi.fn();
       const draftResponse = {

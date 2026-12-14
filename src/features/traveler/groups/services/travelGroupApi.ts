@@ -401,12 +401,14 @@ export async function votePollOption(
 export interface GroupConversation {
   groupId: number; groupName: string; itineraryId: number; itineraryTitle: string | null;
   itinerarySourceType: string; hostUserId: number; memberCount: number; status: 'Active' | 'Closed';
-  lastMessage: string | null; lastMessageAtUtc: string | null; unreadCount?: number;
+  lastMessage: string | null; lastMessageAtUtc: string | null; createdAtUtc?: string | null; avatarUrl?: string | null; unreadCount?: number;
 }
 export interface GroupConversationsPage { items: GroupConversation[]; nextBeforeGroupId: number | null }
 const positiveId = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) > 0;
 function requireId(v: number) { if (!positiveId(v)) throw new TravelGroupHttpError(400, 'ID cuộc trò chuyện không hợp lệ.', 'validation.id'); }
 const nullableString = (v: unknown) => v === null || typeof v === 'string';
+const optionalNullableString = (v: unknown) => v === undefined || nullableString(v);
+const optionalNullableTimestamp = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && Number.isFinite(Date.parse(v)));
 function invalidContract() { return new TravelGroupHttpError(502, 'Dữ liệu trò chuyện từ máy chủ không hợp lệ. Vui lòng tải lại.', 'server.invalid_contract'); }
 export function isGroupMessage(v: unknown): v is GroupMessageApiDto {
   if (!v || typeof v !== 'object') return false;
@@ -432,7 +434,8 @@ export async function fetchGroupConversations(beforeGroupId?: number, signal?: A
   if (!data || !Array.isArray(data.items) || !data.items.every(d => d && typeof d === 'object' && positiveId(d.groupId) && positiveId(d.itineraryId)
     && positiveId(d.hostUserId) && typeof d.groupName === 'string' && nullableString(d.itineraryTitle)
     && typeof d.itinerarySourceType === 'string' && Number.isSafeInteger(d.memberCount) && d.memberCount >= 0
-    && ['Active', 'Closed'].includes(d.status) && nullableString(d.lastMessage) && nullableString(d.lastMessageAtUtc))
+    && ['Active', 'Closed'].includes(d.status) && nullableString(d.lastMessage) && nullableString(d.lastMessageAtUtc)
+    && optionalNullableTimestamp(d.createdAtUtc) && optionalNullableString(d.avatarUrl))
     || !(data.nextBeforeGroupId === null || positiveId(data.nextBeforeGroupId))) throw invalidContract();
   return data;
 }

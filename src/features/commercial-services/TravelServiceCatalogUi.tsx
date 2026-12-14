@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { FormEvent, ReactNode } from 'react';
 
+import { TravelServiceCoverImage } from './TravelServiceCoverImage';
 import { TravelServicesTabs, type TravelServiceTab } from './TravelServicesTabs';
 
 /**
@@ -224,17 +225,12 @@ export function TravelServiceCard({
     <li className={`${TRAVEL_SERVICE_SURFACE_CARD} flex flex-col overflow-hidden transition hover:border-[#174B4A]/40`}>
       <div className="relative h-44 overflow-hidden bg-gradient-to-br from-[#E8F0EA] via-[#F2EFE6] to-[#F7F5EF]">
         <Link href={href} tabIndex={-1} aria-hidden="true" className="block h-full">
-          {imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={imageUrl} alt={imageAlt} className="h-full w-full object-cover" />
-          ) : (
-            <span className="flex h-full flex-col items-center justify-center px-4 text-center text-[#174B4A]">
-              <span className="material-symbols-outlined text-[34px]" aria-hidden="true">
-                {fallbackIcon}
-              </span>
-              <span className="mt-1 text-xs font-semibold text-[#5B6E69]">{fallbackLabel}</span>
-            </span>
-          )}
+          <TravelServiceCoverImage
+            imageUrl={imageUrl}
+            alt={imageAlt}
+            fallbackIcon={fallbackIcon}
+            fallbackLabel={fallbackLabel}
+          />
         </Link>
         <div className="absolute left-3 top-3">{badge}</div>
       </div>
@@ -264,7 +260,7 @@ export function TravelServiceCardHeading({
 }) {
   return (
     <>
-      {kicker ? <p className="text-xs font-bold uppercase tracking-wide text-[#5B6E69]">{kicker}</p> : null}
+      {kicker ? <p className="truncate text-xs font-bold uppercase tracking-wide text-[#5B6E69]">{kicker}</p> : null}
       <h2 className={`${kicker ? 'mt-1 ' : ''}line-clamp-2 text-base font-extrabold text-[#1C2928]`}>
         <Link href={href} className="transition hover:text-[#174B4A] focus-visible:underline focus-visible:outline-none">
           {title}

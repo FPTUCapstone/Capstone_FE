@@ -128,3 +128,22 @@ export function removeMandatoryPoi(
     searchOriginIds,
   };
 }
+
+export function dropMandatoryIds(
+  state: PlanningPoiSelectionState,
+  idsToDrop: ReadonlySet<number>,
+): PlanningPoiSelectionState {
+  if (idsToDrop.size === 0) return state;
+  const mandatoryPois = state.mandatoryPois.filter((item) => !idsToDrop.has(item.id));
+  const searchOriginIds = state.searchOriginIds.filter((id) => !idsToDrop.has(id));
+  const removedPrimary = state.explorationPoi?.poi ? idsToDrop.has(state.explorationPoi.poi.id) : false;
+  return {
+    explorationPoi: removedPrimary
+      ? mandatoryPois.length > 0
+        ? toPickedPlace(mandatoryPois[0])
+        : state.explorationPoi
+      : state.explorationPoi,
+    mandatoryPois,
+    searchOriginIds,
+  };
+}
