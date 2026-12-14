@@ -720,6 +720,33 @@ export function regenerateItinerary(
   });
 }
 
+/**
+ * UC-10 fill prompt: the traveler answered the spare-time prompt ("Thêm" or "Không"). The server keeps the answer,
+ * so no tab or device asks again for this draft until an edit frees time or the draft is regenerated.
+ */
+export async function closeFillPrompt(
+  itineraryId: number,
+  options?: { accessToken?: string },
+): Promise<void> {
+  if (!isValidItineraryId(itineraryId)) {
+    throw new ItineraryHttpError(404, 'Không tìm thấy lịch trình.', 'itinerary.invalid_id');
+  }
+
+  const response = await requestJson(`${getApiBase()}/itineraries/${itineraryId}/fill-prompt/close`, {
+    method: 'POST',
+    accessToken: options?.accessToken ?? AuthStorage.getContext()?.accessToken,
+    networkError: networkUnavailable,
+  });
+  if (response.status >= 200 && response.status < 300) return;
+
+  const errorCode = bodyRecord(response.body).errorCode;
+  throw new ItineraryHttpError(
+    response.status,
+    'Không thể lưu lựa chọn gợi ý điểm. Vui lòng thử lại sau.',
+    typeof errorCode === 'string' ? errorCode : 'itinerary.fill_prompt_close_failed',
+  );
+}
+
 export function adjustItineraryItems(
   itineraryId: number,
   orderedVisitPoiIds: number[],

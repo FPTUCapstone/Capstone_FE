@@ -11,9 +11,11 @@ import { getMapboxPublicToken } from '@/lib/mapboxToken';
 import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
 import { formatVnd } from '@/lib/priceLabel';
 import { ROUTES } from '@/lib/routes';
+import { paceLabels } from '@/features/account/preferences/resources/labels';
 
 import {
   acceptItinerary,
+  closeFillPrompt,
   getItineraryById,
   getItinerarySuggestions,
   ITINERARY_INVALID_STATE_CODE,
@@ -31,6 +33,7 @@ import {
   ItineraryDetailItemDto,
   ItineraryStopInput,
   ItinerarySuggestionDto,
+  ItinerarySuggestionsDto,
   StopRemovalReason,
   SuggestionQuery,
   vietnamDayKey,
@@ -110,16 +113,52 @@ type PendingConfirmation =
       overtimeDays: Array<{ dayNo: number; lateMinutes: number }>;
     };
 
-function fillDismissKey(itineraryId: number, version: number): string {
-  return `tripmate_fill_dismissed:${itineraryId}:v${version}`;
+/**
+ * The spare-time question is asked once per draft: every saved edit is a new itinerary row of the same scheduling
+ * request, so the "already asked" mark follows the request, not the row or its version.
+ */
+function fillClosedKey(itinerary: ItineraryDetailDto): string {
+  return itinerary.schedulingRequestId > 0
+    ? `tripmate_fill_closed:request:${itinerary.schedulingRequestId}`
+    : `tripmate_fill_closed:itinerary:${itinerary.itineraryId}`;
 }
 
-function isFillDismissedInSession(key: string): boolean {
+function isFillClosedInSession(key: string): boolean {
   if (typeof window === 'undefined') return false;
   try {
     return window.sessionStorage.getItem(key) === '1';
   } catch {
     return false;
+  }
+}
+
+/** Says the day already has as many sightseeing places as the traveler's pace allows (the planner stops there too). */
+function paceFullNote(fill: ItinerarySuggestionsDto): string | null {
+  const { travelPace, paceStopCount, paceStopLimit } = fill;
+  if (!travelPace || paceStopCount == null || paceStopLimit == null || paceStopCount < paceStopLimit) {
+    return null;
+  }
+  return `Bạn đã có ${paceStopCount} điểm tham quan, đủ cho nhịp ${paceLabels[travelPace]}. Bạn muốn thêm điểm hay về sớm?`;
+}
+
+/**
+ * Keeps the answer on the server too, so another tab or the app does not ask again. Best effort: this tab already
+ * hides the prompt, and a failure only means another device may ask once more.
+ */
+function rememberFillAnswered(itineraryId: number) {
+  void closeFillPrompt(itineraryId).catch(() => undefined);
+}
+
+function storeFillClosed(key: string, closed: boolean) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (closed) {
+      window.sessionStorage.setItem(key, '1');
+    } else {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors (private browsing / disabled storage).
   }
 }
 
@@ -184,9 +223,10 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     key: string;
     items: ItinerarySuggestionDto[];
     spareMinutes: number | null;
+    paceNote: string | null;
   } | null>(null);
   const [selectedFillPoiIds, setSelectedFillPoiIds] = useState<Set<number>>(() => new Set());
-  const [dismissedFillKeys, setDismissedFillKeys] = useState<Set<string>>(() => new Set());
+  const [fillClosedOverrides, setFillClosedOverrides] = useState<Map<string, boolean>>(() => new Map());
   const [failedFillThumbnails, setFailedFillThumbnails] = useState<Set<string>>(() => new Set());
   const [poiPhotoUrls, setPoiPhotoUrls] = useState<Record<number, string | null>>({});
   // Map ↔ timeline synchronization and active marker selection
@@ -512,6 +552,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       undoTo?: ItineraryStopInput[];
       /** Names of places not yet in the itinerary, for infeasibility messages. */
       extraNames?: ReadonlyMap<number, string>;
+      /** Runs once the edit is saved. */
+      onSaved?: () => void;
     },
   ) => {
     if (!itinerary || mutationPending) return;
@@ -536,6 +578,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       if (successor.tripId != null || before.tripId != null) {
         tripOverview.reload();
       }
+      edit?.onSaved?.();
       if (successor.itineraryId !== before.itineraryId) {
         // The [id] page remounts for the new id: hand it the result so badges and Undo survive.
         handOffEdit({ itinerary: successor, lastEdit: nextEdit });
@@ -590,13 +633,29 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   };
 
   /** Review 2 (§3.4): every stop edit sends the full stops list and can be undone. */
-  const applyStops = (stops: ItineraryStopInput[], extraNames?: ReadonlyMap<number, string>) => {
+  const applyStops = (
+    stops: ItineraryStopInput[],
+    extraNames?: ReadonlyMap<number, string>,
+    onSaved?: () => void,
+  ) => {
     if (!itinerary) return;
     const itineraryId = itinerary.itineraryId;
     void applyMutation(() => updateItineraryStops(itineraryId, stops), {
       undoTo: currentStops(itinerary.items),
       extraNames,
+      onSaved,
     });
+  };
+
+  const setFillClosed = (key: string, closed: boolean) => {
+    storeFillClosed(key, closed);
+    setFillClosedOverrides((prev) => new Map(prev).set(key, closed));
+  };
+
+  /** An edit that freed time (a shorter stay, a removed place of the traveler's own, a new plan) may ask again. */
+  const reopenFillFor = (target: ItineraryDetailDto) => {
+    const key = fillClosedKey(target);
+    return () => setFillClosed(key, false);
   };
 
   const undoLastEdit = () => {
@@ -691,10 +750,11 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     const itineraryId = itinerary.itineraryId;
     const previousStops = currentStops(itinerary.items);
     const stops = removeStop(previousStops, poiId);
+    const ownPlace = Boolean(removalFor?.isMandatory);
     // Only a removal sends removedStops: Undo and every other edit keep sending the plain stops list.
     void applyMutation(
       () => updateItineraryStops(itineraryId, stops, { removedStops: [{ poiId, reason }] }),
-      { undoTo: previousStops },
+      { undoTo: previousStops, onSaved: ownPlace ? reopenFillFor(itinerary) : undefined },
     );
   };
 
@@ -789,9 +849,11 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     );
     return Number.isFinite(diff) && diff > 0 ? diff : 0;
   }, [itinerary, isDraft, overflow]);
-  const fillKey = itinerary ? fillDismissKey(itinerary.itineraryId, itinerary.version) : null;
+  const fillKey = itinerary ? `${itinerary.itineraryId}:v${itinerary.version}` : null;
+  const fillClosedStorageKey = itinerary ? fillClosedKey(itinerary) : null;
   const fillDismissed =
-    fillKey !== null && (dismissedFillKeys.has(fillKey) || isFillDismissedInSession(fillKey));
+    fillClosedStorageKey !== null &&
+    (fillClosedOverrides.get(fillClosedStorageKey) ?? isFillClosedInSession(fillClosedStorageKey));
   const canShowFill =
     Boolean(itinerary) &&
     isDraft &&
@@ -802,6 +864,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     !fillDismissed;
   const fillSuggestions =
     canShowFill && fillFetchState && fillFetchState.key === fillKey ? fillFetchState.items : [];
+  const fillPaceNote =
+    canShowFill && fillFetchState && fillFetchState.key === fillKey ? fillFetchState.paceNote : null;
   const fillSpareMinutesFromApi =
     canShowFill && fillFetchState && fillFetchState.key === fillKey
       ? fillFetchState.spareMinutes
@@ -819,12 +883,13 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
           key: fillKey,
           items: res.items,
           spareMinutes: res.spareMinutes ?? null,
+          paceNote: paceFullNote(res),
         });
         setSelectedFillPoiIds(new Set(res.items.map((item) => item.poiId)));
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setFillFetchState({ key: fillKey, items: [], spareMinutes: null });
+        setFillFetchState({ key: fillKey, items: [], spareMinutes: null, paceNote: null });
         setSelectedFillPoiIds(new Set());
       });
     return () => controller.abort();
@@ -846,23 +911,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     if (!itinerary || selectedFillPoiIds.size === 0) return;
     const chosen = fillSuggestions.filter((item) => selectedFillPoiIds.has(item.poiId));
     if (chosen.length === 0) return;
+    setFillClosed(fillClosedKey(itinerary), true);
+    rememberFillAnswered(itinerary.itineraryId);
     applyStops(insertFillSuggestions(currentStops(itinerary.items), chosen));
   };
 
   const handleDismissFillBanner = () => {
-    if (!fillKey) return;
-    if (typeof window !== 'undefined') {
-      try {
-        window.sessionStorage.setItem(fillKey, '1');
-      } catch {
-        // Ignore storage errors (private browsing / disabled storage).
-      }
-    }
-    setDismissedFillKeys((prev) => {
-      const next = new Set(prev);
-      next.add(fillKey);
-      return next;
-    });
+    if (!itinerary || !fillClosedStorageKey) return;
+    setFillClosed(fillClosedStorageKey, true);
+    rememberFillAnswered(itinerary.itineraryId);
   };
 
   const hasStayChanges = useMemo(() => {
@@ -889,6 +946,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const handleRescheduleStays = () => {
     if (!itinerary) return;
     const overrides = new Map<number, number>();
+    let shortened = false;
     for (const item of itinerary.items) {
       if (item.kind !== 'Visit' || item.poiId === null) continue;
       const raw = stayDrafts.get(item.poiId);
@@ -905,10 +963,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       }
       if (minutes !== item.stayDurationMinutes) {
         overrides.set(item.poiId, minutes);
+        shortened ||= minutes < item.stayDurationMinutes;
       }
     }
     setStayValidationError(null);
-    applyStops(withStayMinutes(currentStops(itinerary.items), overrides));
+    applyStops(
+      withStayMinutes(currentStops(itinerary.items), overrides),
+      undefined,
+      shortened ? reopenFillFor(itinerary) : undefined,
+    );
   };
 
   const handleDismissFillStop = (item: ItineraryDetailItemDto) => {
@@ -1261,6 +1324,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                         {formatVietnamTime(overflow.windowEndUtc)}
                       </span>
                       <span className="text-[#5B6E69]">— Gợi ý thêm điểm tiện đường:</span>
+                      {fillPaceNote && <span className="basis-full text-[#5B6E69]">{fillPaceNote}</span>}
                     </div>
                     <button
                       type="button"
@@ -1895,7 +1959,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
           const { item } = pendingConfirm;
           return (
             <ConfirmationDialog
-              title="Bỏ điểm đã chọn bắt buộc?"
+              title="Bỏ điểm bạn đã chọn?"
               cancelLabel="Giữ lại"
               confirmLabel="Tiếp tục bỏ điểm"
               variant="danger"
@@ -1907,7 +1971,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               }}
             >
               <p>
-                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã đánh dấu bắt buộc khi lập lịch. Bỏ điểm này sẽ gỡ khỏi danh sách bắt buộc của chuyến đi.
+                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã chọn khi lập lịch. Bỏ điểm này thì TripMate sẽ không giữ nó trong lịch nữa.
               </p>
             </ConfirmationDialog>
           );
@@ -1917,7 +1981,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
           const { item, indoorOnly } = pendingConfirm;
           return (
             <ConfirmationDialog
-              title="Thay điểm đã chọn bắt buộc?"
+              title="Thay điểm bạn đã chọn?"
               cancelLabel="Giữ lại"
               confirmLabel="Tiếp tục thay điểm"
               variant="danger"
@@ -1929,7 +1993,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               }}
             >
               <p>
-                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã đánh dấu bắt buộc khi lập lịch. Thay bằng địa điểm khác sẽ bỏ điểm này khỏi danh sách bắt buộc.
+                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã chọn khi lập lịch. Thay bằng địa điểm khác thì TripMate sẽ không giữ điểm này nữa.
               </p>
             </ConfirmationDialog>
           );
@@ -1976,13 +2040,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
             onCancel={() => setPendingConfirm(null)}
             onConfirm={() => {
               setPendingConfirm(null);
-              void applyMutation(() => regenerateItinerary(itinerary.itineraryId));
+              void applyMutation(() => regenerateItinerary(itinerary.itineraryId), {
+                onSaved: reopenFillFor(itinerary),
+              });
             }}
           >
             <p>
               {hasAddedRestaurant
                 ? 'Các quán ăn bạn đã thêm sẽ không được giữ lại vì lịch trình được tạo lại từ yêu cầu ban đầu.'
-                : 'TripMate sẽ ưu tiên những địa điểm chưa có trong lịch trình hiện tại; các điểm bạn đã chọn bắt buộc vẫn được giữ nguyên.'}
+                : 'TripMate sẽ ưu tiên những địa điểm chưa có trong lịch trình hiện tại; các điểm bạn đã chọn vẫn được giữ nguyên.'}
             </p>
           </ConfirmationDialog>
         );

@@ -1950,6 +1950,8 @@ export function CreateSchedulingRequestForm({
               ? 100
               : null
           }
+          plannedStartTime={TIME_24H_PATTERN.test(startTime) ? startTime : null}
+          plannedEndTime={TIME_24H_PATTERN.test(endTime) ? endTime : null}
           onSelect={handlePicked}
           onConfirmFavorites={handleConfirmFavorites}
           onClose={() => {

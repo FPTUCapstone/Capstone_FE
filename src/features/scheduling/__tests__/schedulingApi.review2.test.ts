@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  closeFillPrompt,
   getItinerarySuggestions,
   ItineraryHttpError,
   STOP_INFEASIBLE_CODE,
@@ -205,6 +206,39 @@ describe('Review 2 itinerary API', () => {
         status: 403,
         message: 'Chỉ chủ lịch trình mới có thể thay đổi các điểm dừng.',
       });
+    });
+  });
+});
+
+describe('closeFillPrompt (UC-10 fill prompt)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('tells the server the traveler answered the spare-time prompt', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({ status: 204, ok: true, json: async () => null });
+
+    await closeFillPrompt(789, { accessToken: 'traveler-token' });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/itineraries\/789\/fill-prompt\/close$/),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer traveler-token' }),
+      }),
+    );
+  });
+
+  it('rejects when the server refuses', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      status: 403,
+      ok: false,
+      json: async () => ({ errorCode: 'itinerary.owner_permission_required' }),
+    });
+
+    await expect(closeFillPrompt(789)).rejects.toMatchObject({
+      status: 403,
+      code: 'itinerary.owner_permission_required',
     });
   });
 });

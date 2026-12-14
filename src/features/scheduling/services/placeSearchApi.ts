@@ -21,6 +21,12 @@ export interface SelectablePoi extends GeoPoint {
   name: string;
   categoryName: string;
   address: string | null;
+  /** Opening time for today (Vietnam time), e.g. "08:00:00". Null when unknown. */
+  todayOpenTime?: string | null;
+  /** Closing time for today (Vietnam time), e.g. "22:00:00". Null when unknown. */
+  todayCloseTime?: string | null;
+  /** True when the POI is explicitly closed today. */
+  isClosedToday?: boolean | null;
 }
 
 export interface AddressCandidate {
@@ -121,6 +127,9 @@ export async function searchSelectablePoisPage(
       address: typeof item.address === 'string' ? item.address : null,
       latitude: item.latitude,
       longitude: item.longitude,
+      todayOpenTime: typeof item.todayOpenTime === 'string' ? item.todayOpenTime : null,
+      todayCloseTime: typeof item.todayCloseTime === 'string' ? item.todayCloseTime : null,
+      isClosedToday: typeof item.isClosedToday === 'boolean' ? item.isClosedToday : null,
     }];
   });
   const totalCount =

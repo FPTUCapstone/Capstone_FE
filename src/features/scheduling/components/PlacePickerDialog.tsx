@@ -35,6 +35,147 @@ export interface PickedPlace extends GeoPoint {
   stayPoiId?: number;
 }
 
+export type PoiHoursTone = 'open' | 'amber' | 'closed';
+
+export interface PoiHoursBadgeInfo {
+  label: string;
+  tone: PoiHoursTone;
+}
+
+function fmt5(hms: string): string {
+  return hms.length >= 5 ? hms.substring(0, 5) : hms;
+}
+
+function parseHmMinutes(hm: string | null | undefined): number | null {
+  if (!hm) return null;
+  const match = /^(\d{1,2}):(\d{2})/.exec(hm.trim());
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function getVietnamNowMinutes(now: Date): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const h = Number(parts.find((p) => p.type === 'hour')?.value ?? '0');
+    const m = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+    return (h % 24) * 60 + m;
+  } catch {
+    return now.getHours() * 60 + now.getMinutes();
+  }
+}
+
+export function buildPoiHoursBadge(
+  poi: SelectablePoi,
+  plannedStartTime?: string | null,
+  plannedEndTime?: string | null,
+  now: Date = new Date(),
+): PoiHoursBadgeInfo | null {
+  if (poi.isClosedToday) {
+    return { label: 'Đóng cửa', tone: 'closed' };
+  }
+  const closeMin = parseHmMinutes(poi.todayCloseTime);
+  if (closeMin === null) return null;
+
+  const openMin = parseHmMinutes(poi.todayOpenTime);
+  const closeLabel = fmt5(poi.todayCloseTime!);
+  const rangeLabel =
+    openMin !== null && poi.todayOpenTime
+      ? `${fmt5(poi.todayOpenTime)}–${closeLabel}`
+      : `Đóng ${closeLabel}`;
+
+  const wStart = parseHmMinutes(plannedStartTime);
+  const wEnd = parseHmMinutes(plannedEndTime);
+  if (wStart !== null && wEnd !== null) {
+    const effWEnd = wEnd <= wStart ? wEnd + 1440 : wEnd;
+    if (openMin !== null) {
+      const effClose = closeMin <= openMin ? closeMin + 1440 : closeMin;
+      if (effClose <= wStart) {
+        return { label: `${rangeLabel} · Đóng`, tone: 'closed' };
+      }
+      if (openMin >= effWEnd) {
+        return { label: rangeLabel, tone: 'amber' };
+      }
+      return { label: rangeLabel, tone: 'open' };
+    }
+    return closeMin <= wStart
+      ? { label: `${rangeLabel} · Đóng`, tone: 'closed' }
+      : { label: rangeLabel, tone: 'open' };
+  }
+
+  const nowMin = getVietnamNowMinutes(now);
+  if (openMin !== null) {
+    const isOpenNow =
+      closeMin <= openMin
+        ? nowMin >= openMin || nowMin < closeMin
+        : nowMin >= openMin && nowMin < closeMin;
+    if (isOpenNow) {
+      return { label: rangeLabel, tone: 'open' };
+    }
+    if (closeMin > openMin && nowMin < openMin) {
+      return { label: rangeLabel, tone: 'amber' };
+    }
+    return { label: `${rangeLabel} · Đóng`, tone: 'closed' };
+  }
+  return nowMin >= closeMin
+    ? { label: `${rangeLabel} · Đóng`, tone: 'closed' }
+    : { label: rangeLabel, tone: 'open' };
+}
+
+const HOURS_DOT_CLASSES: Record<PoiHoursTone, { text: string; dot: string }> = {
+  open: { text: 'text-[#174B4A]', dot: 'bg-[#0E7A56]' },
+  amber: { text: 'text-amber-700', dot: 'bg-amber-500' },
+  closed: { text: 'text-rose-700', dot: 'bg-rose-600' },
+};
+
+function PoiHoursBadge({ badge }: { badge: PoiHoursBadgeInfo | null }) {
+  if (!badge) return null;
+  const cls = HOURS_DOT_CLASSES[badge.tone];
+  return (
+    <span
+      data-tone={badge.tone}
+      className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold tabular-nums whitespace-nowrap ${cls.text}`}
+    >
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${cls.dot}`} aria-hidden="true" />
+      {badge.label}
+    </span>
+  );
+}
+
+function PoiCategoryTile({
+  categoryName,
+  dimmed = false,
+}: {
+  categoryName?: string | null;
+  dimmed?: boolean;
+}) {
+  const cat = (categoryName ?? '').toLowerCase();
+  const icon = cat.includes('bảo tàng') || cat.includes('museum')
+    ? 'museum'
+    : cat.includes('biển') || cat.includes('beach')
+      ? 'beach_access'
+      : cat.includes('chợ') || cat.includes('market') || cat.includes('shopping')
+        ? 'shopping_bag'
+        : 'place';
+  return (
+    <span
+      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
+        dimmed ? 'bg-[#EFF1EE] text-[#5B6E69]' : 'bg-[#E8F0EA] text-[#174B4A]'
+      }`}
+      aria-hidden="true"
+    >
+      <span className="material-symbols-outlined text-[18px]">{icon}</span>
+    </span>
+  );
+}
+
 export type PlacePickerTab = 'places' | 'stays' | 'favorites';
 type StayQuickFilter = 'all' | 'accepting' | 'inquired';
 
@@ -75,6 +216,9 @@ interface PlacePickerDialogProps {
   /** Leave restaurants out (must-see places, Review 2 D2). */
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
+  /** Optional trip departure/end times ("HH:mm") to evaluate hours badges against the trip schedule. */
+  plannedStartTime?: string | null;
+  plannedEndTime?: string | null;
   onSelect: (place: PickedPlace) => void;
   onConfirmFavorites?: (pois: SelectablePoi[]) => void;
   onClose: () => void;
@@ -102,6 +246,8 @@ export function PlacePickerDialog({
   radiusKm,
   excludeFoodAndDrink = false,
   excludeAccommodation = false,
+  plannedStartTime = null,
+  plannedEndTime = null,
   onSelect,
   onConfirmFavorites,
   onClose,
@@ -127,6 +273,7 @@ export function PlacePickerDialog({
   );
   const [query, setQuery] = useState(initialQuery ?? '');
   const [hasSearched, setHasSearched] = useState(false);
+  const [onlyOpenFilter, setOnlyOpenFilter] = useState(false);
   const [places, setPlaces] = useState<SelectablePoi[]>([]);
   const [addresses, setAddresses] = useState<AddressCandidate[]>([]);
   const [placesError, setPlacesError] = useState<string | null>(null);
@@ -362,17 +509,17 @@ export function PlacePickerDialog({
     return () => controller.abort();
   }, [effectiveAllowStays, activeTab]);
 
-  // Initial load for Places tab
+  // Initial load for Places tab (immediately show POIs without forcing a search tap)
   useEffect(() => {
     if (activeTab !== 'places') return;
-    if (!hasSearched && (!showAddresses || Boolean(initialQuery?.trim()))) {
+    if (!hasSearched) {
       const timer = setTimeout(() => {
         void search(initialQuery ?? '');
       }, 0);
       return () => clearTimeout(timer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, showAddresses, initialQuery]);
+  }, [activeTab, initialQuery]);
 
   // Debounced search for Places tab
   useEffect(() => {
@@ -628,57 +775,119 @@ export function PlacePickerDialog({
                   Chưa có địa điểm yêu thích. Bấm ♥ ở trang địa điểm để lưu lại đây.
                 </p>
               ) : (
-                <ul className="space-y-1.5">
-                  {favorites.map((poi) => {
-                    const isLocked = alreadySelectedIds.includes(poi.id);
-                    const isChecked = selectedFavorites.some((item) => item.id === poi.id);
-                    const atLimit = selectedFavorites.length >= maxSelectableCount;
-                    const isDisabled = isLocked || (!isChecked && atLimit);
-                    const isPrimary = poi.id === candidatePrimaryId;
-                    const distKm = near
-                      ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
-                      : null;
-                    return (
-                      <li key={poi.id}>
-                        <label
-                          className={`flex cursor-pointer items-center gap-3 rounded-xl border border-[#DCE2DD] px-3 py-2.5 transition hover:border-[#174B4A]/40 ${
-                            isDisabled && !isLocked ? 'cursor-not-allowed opacity-45' : ''
-                          } ${isLocked ? 'bg-[#F7F5EF] cursor-not-allowed' : 'bg-white'}`}
+                <>
+                  {favorites.some((p) => buildPoiHoursBadge(p, plannedStartTime, plannedEndTime) !== null) && (
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF1EE] pb-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setOnlyOpenFilter(false)}
+                          className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                            !onlyOpenFilter
+                              ? 'border-[#C5D9CE] bg-[#E8F0EA] text-[#174B4A]'
+                              : 'border-[#DCE2DD] bg-white text-[#5B6E69]'
+                          }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={isChecked || isLocked}
-                            disabled={isDisabled}
-                            onChange={() => toggleFavorite(poi)}
-                            className="h-4 w-4 accent-[#174B4A]"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-[#1C2928]">
-                              {poi.name}
-                            </span>
-                            <span className="block text-xs text-[#5B6E69]">
-                              {poi.categoryName || 'Điểm tham quan'}
-                              {distKm !== null && (
-                                <span className="ml-1.5 font-medium text-[#174B4A]">
-                                  • {distKm.toFixed(1).replace('.', ',')} km
+                          Tất cả ({favorites.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOnlyOpenFilter(true)}
+                          className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                            onlyOpenFilter
+                              ? 'border-[#C5D9CE] bg-[#E8F0EA] text-[#174B4A]'
+                              : 'border-[#DCE2DD] bg-white text-[#5B6E69]'
+                          }`}
+                        >
+                          Mở hợp giờ đi (
+                          {
+                            favorites.filter((p) => {
+                              const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                              return b === null || b.tone === 'open';
+                            }).length
+                          }
+                          )
+                        </button>
+                      </div>
+                      {plannedStartTime && plannedEndTime && (
+                        <span className="text-[11px] text-[#5B6E69]">
+                          Lịch: <strong className="text-[#174B4A]">{plannedStartTime}–{plannedEndTime}</strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <ul className="divide-y divide-[#EEF1EE]">
+                    {favorites
+                      .filter((p) => {
+                        if (!onlyOpenFilter) return true;
+                        const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                        return b === null || b.tone === 'open';
+                      })
+                      .map((poi) => {
+                        const isLocked = alreadySelectedIds.includes(poi.id);
+                        const isChecked = selectedFavorites.some((item) => item.id === poi.id);
+                        const atLimit = selectedFavorites.length >= maxSelectableCount;
+                        const isDisabled = isLocked || (!isChecked && atLimit);
+                        const isPrimary = poi.id === candidatePrimaryId;
+                        const distKm = near
+                          ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
+                          : null;
+                        const hoursBadge = buildPoiHoursBadge(poi, plannedStartTime, plannedEndTime);
+                        const isClosed = hoursBadge?.tone === 'closed';
+                        return (
+                          <li key={poi.id}>
+                            <label
+                              className={`flex cursor-pointer items-start gap-3 rounded-[10px] px-2 py-3 transition hover:bg-[#F6F8F6] ${
+                                isDisabled && !isLocked
+                                  ? 'cursor-not-allowed opacity-45'
+                                  : isClosed
+                                    ? 'opacity-65 hover:opacity-90'
+                                    : ''
+                              } ${isLocked ? 'bg-[#F7F5EF] cursor-not-allowed' : ''}`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked || isLocked}
+                                disabled={isDisabled}
+                                onChange={() => toggleFavorite(poi)}
+                                className="mt-[3px] h-4 w-4 shrink-0 accent-[#174B4A]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-baseline justify-between gap-2.5">
+                                  <span className="min-w-0 truncate text-sm font-semibold text-[#1C2928]">
+                                    {poi.name}
+                                    {isLocked ? (
+                                      <span className="ml-1.5 inline-flex items-center rounded-md bg-[#DCE2DD]/60 px-1.5 py-0.5 align-middle text-[10.5px] font-bold text-[#5B6E69]">
+                                        Đã chọn
+                                      </span>
+                                    ) : isPrimary ? (
+                                      <span className="ml-1.5 inline-flex items-center rounded-md bg-[#E8F0EA] px-1.5 py-0.5 align-middle text-[10.5px] font-bold text-[#174B4A]">
+                                        ★ Điểm chính
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                  <PoiHoursBadge badge={hoursBadge} />
                                 </span>
-                              )}
-                            </span>
-                          </span>
-                          {isLocked ? (
-                            <span className="shrink-0 rounded-full bg-[#DCE2DD]/60 px-2 py-0.5 text-[10px] font-bold text-[#5B6E69]">
-                              Đã chọn
-                            </span>
-                          ) : isPrimary ? (
-                            <span className="shrink-0 rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[10px] font-bold text-[#174B4A]">
-                              ★ Điểm chính
-                            </span>
-                          ) : null}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
+                                <span className="mt-1 flex items-center justify-between gap-2 text-xs text-[#5B6E69]">
+                                  <span className="min-w-0 truncate">
+                                    <span className="font-semibold text-[#465A56]">
+                                      {poi.categoryName || 'Điểm tham quan'}
+                                    </span>
+                                    {poi.address ? ` · ${poi.address}` : ''}
+                                  </span>
+                                  {distKm !== null && (
+                                    <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-[#5B6E69]">
+                                      {distKm.toFixed(1).replace('.', ',')} km
+                                    </span>
+                                  )}
+                                </span>
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </>
               )}
               {favorites.length < favoritesTotalCount && !favoritesLoading && (
                 <div className="mt-2 text-center">
@@ -955,30 +1164,31 @@ export function PlacePickerDialog({
                 event.preventDefault();
                 void search();
               }}
-              className="flex gap-2"
+              className="relative"
             >
               <input
                 ref={inputRef}
                 type="search"
                 aria-label={showAddresses ? 'Địa chỉ hoặc tên địa điểm' : 'Tên địa điểm'}
-                placeholder={showAddresses ? 'Địa chỉ, khách sạn, trường học hoặc địa điểm…' : 'Tên địa điểm…'}
+                placeholder={showAddresses ? 'Tìm địa chỉ, khách sạn hoặc địa điểm…' : 'Tìm tên địa điểm…'}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                className="w-full rounded-xl border border-[#DCE2DD] px-3.5 py-2.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
+                className="w-full rounded-xl border border-[#DCE2DD] py-2.5 pl-3.5 pr-10 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-[#174B4A] px-4 text-sm font-bold text-white transition hover:bg-[#103B39]"
+                aria-label="Tìm"
+                title="Tìm"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#174B4A]"
               >
-                Tìm
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  search
+                </span>
               </button>
             </form>
 
             {!showAddresses && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6E69]">
-                  Gợi ý:
-                </span>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {['Bà Nà Hills', 'Sơn Trà', 'Ngũ Hành Sơn', 'Cầu Rồng', 'Mỹ Khê', 'Hội An'].map((suggestion) => (
                   <button
                     key={suggestion}
@@ -994,32 +1204,66 @@ export function PlacePickerDialog({
                 ))}
               </div>
             )}
-            {radiusKm && near ? (
-              <p className="mt-1.5 text-[11px] text-slate-500">
-                Chỉ hiển thị địa điểm trong bán kính {Math.round(radiusKm)} km quanh khu vực khám phá.
-              </p>
-            ) : null}
+            {(places.some((p) => buildPoiHoursBadge(p, plannedStartTime, plannedEndTime) !== null) ||
+              (radiusKm && near) ||
+              (plannedStartTime && plannedEndTime)) && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-[#EEF1EE] py-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setOnlyOpenFilter(false)}
+                    className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                      !onlyOpenFilter
+                        ? 'border-[#C5D9CE] bg-[#E8F0EA] text-[#174B4A]'
+                        : 'border-[#DCE2DD] bg-white text-[#5B6E69]'
+                    }`}
+                  >
+                    Tất cả ({places.length})
+                  </button>
+                  {places.some((p) => buildPoiHoursBadge(p, plannedStartTime, plannedEndTime) !== null) && (
+                    <button
+                      type="button"
+                      onClick={() => setOnlyOpenFilter(true)}
+                      className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                        onlyOpenFilter
+                          ? 'border-[#C5D9CE] bg-[#E8F0EA] text-[#174B4A]'
+                          : 'border-[#DCE2DD] bg-white text-[#5B6E69]'
+                      }`}
+                    >
+                      Mở hợp giờ đi (
+                      {
+                        places.filter((p) => {
+                          const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                          return b === null || b.tone === 'open';
+                        }).length
+                      }
+                      )
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 text-[11px] text-[#5B6E69]">
+                  {radiusKm && near ? <span>Bán kính {Math.round(radiusKm)} km</span> : null}
+                  {plannedStartTime && plannedEndTime ? (
+                    <span>
+                      Lịch: <strong className="text-[#174B4A]">{plannedStartTime}–{plannedEndTime}</strong>
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            )}
 
-            <div className="mt-3 min-h-[160px] flex-1 overflow-y-auto" aria-live="polite">
-              {!hasSearched ? (
-                <p className="py-8 text-center text-xs text-slate-500">
-                  {showAddresses
-                    ? 'Nhập địa chỉ, khách sạn hoặc tên địa điểm rồi bấm Tìm.'
-                    : 'Nhập tên địa điểm rồi bấm Tìm.'}
-                </p>
-              ) : isSearching ? (
-                <p className="py-8 text-center text-xs text-slate-500">Đang tìm…</p>
+            <div className="mt-2 min-h-[160px] flex-1 overflow-y-auto" aria-live="polite">
+              {!hasSearched || isSearching ? (
+                <p className="py-8 text-center text-xs text-slate-500">Đang tải địa điểm…</p>
               ) : (
                 <>
-                  {showAddresses && (
+                  {showAddresses && (addressesError || addresses.length > 0) && (
                     <section aria-label="Địa chỉ">
                       <h3 className="mb-1 mt-1 text-xs font-bold uppercase tracking-wide text-slate-500">
                         Địa chỉ
                       </h3>
                       {addressesError ? (
                         <p className="py-2 text-xs text-rose-600">{addressesError}</p>
-                      ) : addresses.length === 0 ? (
-                        <p className="py-2 text-xs text-slate-500">Không có địa chỉ phù hợp.</p>
                       ) : (
                         <ul>
                           {addresses.map((candidate) => (
@@ -1048,51 +1292,76 @@ export function PlacePickerDialog({
                   )}
 
                   <section aria-label="Địa điểm tham quan">
-                    <h3 className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-slate-500">
-                      Địa điểm tham quan
-                    </h3>
+                    {showAddresses && (
+                      <h3 className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-slate-500">
+                        Địa điểm tham quan
+                      </h3>
+                    )}
                     {placesError ? (
                       <p className="py-2 text-xs text-rose-600">{placesError}</p>
-                    ) : places.length === 0 ? (
-                      <p className="py-2 text-xs text-slate-500">Không có địa điểm phù hợp.</p>
-                    ) : (
-                      <ul>
-                        {places.map((poi) => {
-                          const distKm = near
-                            ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
-                            : null;
-                          return (
-                            <li key={poi.id}>
-                              <button
-                                type="button"
-                                onClick={() => onSelect({
-                                  label: poi.name,
-                                  latitude: poi.latitude,
-                                  longitude: poi.longitude,
-                                  poi,
-                                })}
-                                className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-[#E8F0EA]/45"
-                              >
-                                <span className="material-symbols-outlined mt-0.5 text-lg text-[#174B4A]">
-                                  place
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="block text-sm font-semibold text-[#1C2928]">{poi.name}</span>
-                                  <span className="block text-xs text-[#5B6E69]">
-                                    {poi.address ?? poi.categoryName}
-                                    {distKm !== null && (
-                                      <span className="ml-1.5 font-medium text-[#174B4A]">
-                                        • Cách bạn {distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1).replace('.', ',')} km`}
+                    ) : (() => {
+                      const filteredPlaces = onlyOpenFilter
+                        ? places.filter((p) => {
+                            const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                            return b === null || b.tone === 'open';
+                          })
+                        : places;
+                      if (filteredPlaces.length === 0) {
+                        return <p className="py-4 text-center text-xs text-slate-500">Không có địa điểm phù hợp.</p>;
+                      }
+                      return (
+                        <ul className="divide-y divide-[#EEF1EE]">
+                          {filteredPlaces.map((poi) => {
+                            const distKm = near
+                              ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
+                              : null;
+                            const hoursBadge = buildPoiHoursBadge(poi, plannedStartTime, plannedEndTime);
+                            const isClosed = hoursBadge?.tone === 'closed';
+                            return (
+                              <li key={poi.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => onSelect({
+                                    label: poi.name,
+                                    latitude: poi.latitude,
+                                    longitude: poi.longitude,
+                                    poi,
+                                  })}
+                                  className={`flex w-full items-start gap-3 rounded-[10px] px-2 py-3 text-left transition hover:bg-[#F6F8F6] ${
+                                    isClosed ? 'opacity-65 hover:opacity-90' : ''
+                                  }`}
+                                >
+                                  <PoiCategoryTile categoryName={poi.categoryName} dimmed={isClosed} />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="flex items-baseline justify-between gap-2.5">
+                                      <span className="truncate text-sm font-semibold text-[#1C2928]">{poi.name}</span>
+                                      <PoiHoursBadge badge={hoursBadge} />
+                                    </span>
+                                    <span className="mt-1 flex items-center justify-between gap-2 text-xs text-[#5B6E69]">
+                                      <span className="min-w-0 truncate">
+                                        {poi.categoryName ? (
+                                          <>
+                                            <span className="font-semibold text-[#465A56]">{poi.categoryName}</span>
+                                            {poi.address ? ` · ${poi.address}` : ''}
+                                          </>
+                                        ) : (
+                                          poi.address ?? 'Điểm tham quan'
+                                        )}
                                       </span>
-                                    )}
+                                      {distKm !== null && (
+                                        <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-[#5B6E69]">
+                                          {distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1).replace('.', ',')} km`}
+                                        </span>
+                                      )}
+                                    </span>
                                   </span>
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    })()}
                   </section>
                 </>
               )}
