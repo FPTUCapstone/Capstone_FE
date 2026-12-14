@@ -108,6 +108,7 @@ describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
     });
     vi.spyOn(schedulingApi, 'getItineraryWeatherTips').mockResolvedValue(null);
     vi.spyOn(schedulingApi, 'getItineraryPreTripCheck').mockResolvedValue(null);
+    vi.spyOn(schedulingApi, 'closeFillPrompt').mockResolvedValue(undefined);
     vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValue({
       itineraryId: 700,
       kind: 'Fill',
@@ -391,6 +392,8 @@ describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
 
     expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull();
     expect(updateSpy).not.toHaveBeenCalled();
+    // Kept on the server, so another tab or the app does not ask again.
+    expect(schedulingApi.closeFillPrompt).toHaveBeenCalledWith(700);
   });
 
   describe('asks once per draft', () => {
@@ -462,6 +465,7 @@ describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
       await waitFor(() => expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull());
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(suggestSpy).toHaveBeenCalledTimes(1);
+      expect(schedulingApi.closeFillPrompt).toHaveBeenCalledWith(700);
       expect(screen.queryByTestId('spare-time-fill-banner')).toBeNull();
     });
 

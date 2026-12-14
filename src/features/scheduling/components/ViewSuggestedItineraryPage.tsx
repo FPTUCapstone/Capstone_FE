@@ -15,6 +15,7 @@ import { paceLabels } from '@/features/account/preferences/resources/labels';
 
 import {
   acceptItinerary,
+  closeFillPrompt,
   getItineraryById,
   getItinerarySuggestions,
   ItineraryHttpError,
@@ -129,6 +130,14 @@ function paceFullNote(fill: ItinerarySuggestionsDto): string | null {
     return null;
   }
   return `Bạn đã có ${paceStopCount} điểm tham quan, đủ cho nhịp ${paceLabels[travelPace]}. Bạn muốn thêm điểm hay về sớm?`;
+}
+
+/**
+ * Keeps the answer on the server too, so another tab or the app does not ask again. Best effort: this tab already
+ * hides the prompt, and a failure only means another device may ask once more.
+ */
+function rememberFillAnswered(itineraryId: number) {
+  void closeFillPrompt(itineraryId).catch(() => undefined);
 }
 
 function storeFillClosed(key: string, closed: boolean) {
@@ -787,12 +796,14 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     const chosen = fillSuggestions.filter((item) => selectedFillPoiIds.has(item.poiId));
     if (chosen.length === 0) return;
     setFillClosed(fillClosedKey(itinerary), true);
+    rememberFillAnswered(itinerary.itineraryId);
     applyStops(insertFillSuggestions(currentStops(itinerary.items), chosen));
   };
 
   const handleDismissFillBanner = () => {
-    if (!fillClosedStorageKey) return;
+    if (!itinerary || !fillClosedStorageKey) return;
     setFillClosed(fillClosedStorageKey, true);
+    rememberFillAnswered(itinerary.itineraryId);
   };
 
   const hasStayChanges = useMemo(() => {
