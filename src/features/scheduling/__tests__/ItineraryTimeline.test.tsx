@@ -87,8 +87,8 @@ describe('ItineraryTimeline (UC-11)', () => {
     expect(screen.getAllByText('Điểm tham quan').length).toBe(2);
     expect(screen.getByText('Ăn uống / Nghỉ ngơi')).toBeDefined();
 
-    // Mandatory badge
-    expect(screen.getByText('Bắt buộc')).toBeDefined();
+    // A place the traveler chose carries no pushy "Bắt buộc" badge; its reason line says it was chosen.
+    expect(screen.queryByText('Bắt buộc')).toBeNull();
 
     // Category chips
     expect(screen.getByText('Văn hóa & Di sản')).toBeDefined();

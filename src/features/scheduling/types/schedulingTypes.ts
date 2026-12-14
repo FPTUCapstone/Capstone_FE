@@ -724,6 +724,10 @@ export interface ItinerarySuggestionsDto {
   searchRadiusKm: number;
   items: ItinerarySuggestionDto[];
   spareMinutes?: number | null;
+  /** Fill only: the traveler's pace and how many sightseeing places it allows per day (food stops excluded). */
+  travelPace?: 'Relaxed' | 'Moderate' | 'Fast' | null;
+  paceStopCount?: number | null;
+  paceStopLimit?: number | null;
 }
 
 export function isValidTripadvisorRating(v: unknown): v is TripadvisorRatingDto {
@@ -776,7 +780,10 @@ export function isValidItinerarySuggestionsDto(v: unknown): v is ItinerarySugges
     isNumber(d.searchRadiusKm) &&
     Array.isArray(d.items) &&
     d.items.every(isValidSuggestion) &&
-    isOptional(d.spareMinutes, isNumber)
+    isOptional(d.spareMinutes, isNumber) &&
+    isOptional(d.travelPace, (pace) => pace === 'Relaxed' || pace === 'Moderate' || pace === 'Fast') &&
+    isOptional(d.paceStopCount, isNumber) &&
+    isOptional(d.paceStopLimit, isNumber)
   );
 }
 

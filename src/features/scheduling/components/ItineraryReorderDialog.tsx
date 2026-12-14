@@ -224,8 +224,8 @@ export function ItineraryReorderDialog({
                         </span>
                       )}
                       {item.isMandatory && (
-                        <span className="shrink-0 rounded-full border border-rose-200/80 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800">
-                          Bắt buộc
+                        <span className="shrink-0 rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-1.5 py-0.5 text-[10px] font-semibold text-[#5B6E69]">
+                          Bạn chọn
                         </span>
                       )}
                     </div>
