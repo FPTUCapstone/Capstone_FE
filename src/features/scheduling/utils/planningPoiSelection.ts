@@ -23,14 +23,20 @@ export function favoriteOriginPoisOf(state: PlanningPoiSelectionState): Selectab
   return state.mandatoryPois.filter((poi) => !searchSet.has(poi.id));
 }
 
-export function maxFavoritesForExplorationOf(state: PlanningPoiSelectionState): number {
+export function maxFavoritesForExplorationOf(
+  state: PlanningPoiSelectionState,
+  maxMandatory = MAX_MANDATORY_POIS,
+): number {
   const searchSet = new Set(state.searchOriginIds);
   const searchCount = state.mandatoryPois.filter((poi) => searchSet.has(poi.id)).length;
-  return Math.max(0, MAX_MANDATORY_POIS - searchCount);
+  return Math.max(0, maxMandatory - searchCount);
 }
 
-export function remainingSlotsOf(state: PlanningPoiSelectionState): number {
-  return Math.max(0, MAX_MANDATORY_POIS - state.mandatoryPois.length);
+export function remainingSlotsOf(
+  state: PlanningPoiSelectionState,
+  maxMandatory = MAX_MANDATORY_POIS,
+): number {
+  return Math.max(0, maxMandatory - state.mandatoryPois.length);
 }
 
 /** Adds one catalog POI from Search without overwriting an existing primary POI. */
@@ -38,10 +44,11 @@ export function addSinglePoi(
   state: PlanningPoiSelectionState,
   poi: SelectablePoi,
   fromSearch: boolean,
+  maxMandatory = MAX_MANDATORY_POIS,
 ): PlanningPoiSelectionState {
   if (
     state.mandatoryPois.some((item) => item.id === poi.id) ||
-    state.mandatoryPois.length >= MAX_MANDATORY_POIS
+    state.mandatoryPois.length >= maxMandatory
   ) {
     return state;
   }
@@ -59,13 +66,14 @@ export function addSinglePoi(
 export function applyExplorationFavorites(
   state: PlanningPoiSelectionState,
   pickedFavorites: SelectablePoi[],
+  maxMandatory = MAX_MANDATORY_POIS,
 ): PlanningPoiSelectionState {
   const pickedIds = new Set(pickedFavorites.map((poi) => poi.id));
   const searchSet = new Set(state.searchOriginIds);
   const keptSearch = state.mandatoryPois.filter(
     (poi) => searchSet.has(poi.id) && !pickedIds.has(poi.id),
   );
-  const combined = [...pickedFavorites, ...keptSearch].slice(0, MAX_MANDATORY_POIS);
+  const combined = [...pickedFavorites, ...keptSearch].slice(0, maxMandatory);
   const currentPrimaryId = state.explorationPoi?.poi?.id;
   const keptPrimary =
     state.explorationPoi &&
@@ -82,14 +90,15 @@ export function applyExplorationFavorites(
   };
 }
 
-/** Appends multi-selected favorites from "Địa điểm muốn ghé", capping at 6 total. */
+/** Appends multi-selected favorites from "Địa điểm muốn ghé", capping at maxMandatory total. */
 export function appendMandatoryFavorites(
   state: PlanningPoiSelectionState,
   pickedFavorites: SelectablePoi[],
+  maxMandatory = MAX_MANDATORY_POIS,
 ): PlanningPoiSelectionState {
   const next = [...state.mandatoryPois];
   for (const poi of pickedFavorites) {
-    if (next.length >= MAX_MANDATORY_POIS) break;
+    if (next.length >= maxMandatory) break;
     if (next.some((item) => item.id === poi.id)) continue;
     next.push(poi);
   }
@@ -145,5 +154,44 @@ export function dropMandatoryIds(
       : state.explorationPoi,
     mandatoryPois,
     searchOriginIds,
+  };
+}
+
+/**
+ * Reduces mandatoryPois to at most `limit` items (e.g. when lowering trip day count),
+ * always keeping the current primary exploration POI if it is in the list.
+ */
+export function trimMandatoryPoisToLimit(
+  state: PlanningPoiSelectionState,
+  limit: number,
+): { state: PlanningPoiSelectionState; removedCount: number } {
+  const safeLimit = Math.max(0, Math.floor(limit));
+  if (state.mandatoryPois.length <= safeLimit) {
+    return { state, removedCount: 0 };
+  }
+  const primaryId = state.explorationPoi?.poi?.id;
+  const primaryPoi =
+    primaryId !== undefined ? state.mandatoryPois.find((poi) => poi.id === primaryId) : undefined;
+
+  let kept: SelectablePoi[];
+  if (primaryPoi && safeLimit > 0) {
+    const others = state.mandatoryPois
+      .filter((poi) => poi.id !== primaryPoi.id)
+      .slice(0, safeLimit - 1);
+    const keptSet = new Set([primaryPoi.id, ...others.map((poi) => poi.id)]);
+    kept = state.mandatoryPois.filter((poi) => keptSet.has(poi.id));
+  } else {
+    kept = state.mandatoryPois.slice(0, safeLimit);
+  }
+
+  const keptIds = new Set(kept.map((poi) => poi.id));
+  const removedCount = state.mandatoryPois.length - kept.length;
+  return {
+    removedCount,
+    state: {
+      explorationPoi: state.explorationPoi,
+      mandatoryPois: kept,
+      searchOriginIds: state.searchOriginIds.filter((id) => keptIds.has(id)),
+    },
   };
 }
