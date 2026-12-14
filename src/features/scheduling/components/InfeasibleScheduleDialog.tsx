@@ -74,14 +74,10 @@ export function InfeasibleScheduleDialog({
   const dropNames = [...dropIds]
     .map((id) => poiNameById.get(id))
     .filter((name): name is string => Boolean(name));
-  const droppingAll = dropIds.size >= selectedMandatoryPois.length;
   const dropTitle =
     dropNames.length === 1
       ? `Bỏ ${dropNames[0]} & tạo lại`
       : `Bỏ ${dropIds.size} điểm bị vướng & tạo lại`;
-  const dropSubtitle = droppingAll
-    ? 'Tìm các điểm đang mở cửa gần khu vực đã chọn'
-    : `Giữ lại ${selectedMandatoryPois.length - dropIds.size} điểm còn lại và xếp lịch mới`;
 
   const blockedPlaces = feasibility?.blockedPlaces ?? [];
 
