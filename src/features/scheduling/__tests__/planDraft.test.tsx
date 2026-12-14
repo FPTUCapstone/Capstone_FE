@@ -8,6 +8,7 @@ import * as stayApi from '@/features/stays/stayApi';
 
 import { CreateSchedulingRequestForm } from '../components/CreateSchedulingRequestForm';
 import { getVietnamTomorrowDateString } from '../types/schedulingTypes';
+import { loadPlanDraft, savePlanDraft, type PlanDraft } from '../utils/planDraft';
 
 vi.mock('../services/placeSearchApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/placeSearchApi')>()),
@@ -120,5 +121,53 @@ describe('planning form draft', () => {
     await leaveAndReturn();
 
     expect(screen.getByText(/TripMate đã tự động điền phương tiện/)).toBeDefined();
+  });
+
+  it('saves and restores optional multi-day fields while staying backward-compatible with legacy drafts', () => {
+    const legacyDraft: PlanDraft = {
+      startPoint: null,
+      hotelStartLabel: null,
+      selectedStayPoiId: null,
+      explorationPoi: null,
+      endPoi: null,
+      mandatoryPois: [],
+      startDate: '2099-05-20',
+      startTime: '08:00',
+      endTime: '16:00',
+      searchRadiusKm: 10,
+      returnToStart: true,
+      restPreference: 'Auto',
+      budgetVnd: '',
+      lunchBreak: false,
+    };
+    savePlanDraft(7, legacyDraft);
+    const loadedLegacy = loadPlanDraft(7);
+    expect(loadedLegacy?.startDate).toBe('2099-05-20');
+    expect(loadedLegacy?.dayCount).toBeUndefined();
+    expect(loadedLegacy?.lodging).toBeUndefined();
+
+    const multiDayDraft: PlanDraft = {
+      ...legacyDraft,
+      dayCount: 3,
+      tripTitle: 'Đà Nẵng 3 ngày',
+      lodging: {
+        label: 'Khách sạn Biển Xanh',
+        latitude: 16.062,
+        longitude: 108.246,
+        stayPoiId: 3801,
+      },
+      tripDayHours: [
+        { startTime: '08:00', endTime: '20:00' },
+        { startTime: '08:30', endTime: '19:30' },
+        { startTime: '09:00', endTime: '17:00' },
+      ],
+    };
+    savePlanDraft(7, multiDayDraft);
+    const loadedMulti = loadPlanDraft(7);
+    expect(loadedMulti?.dayCount).toBe(3);
+    expect(loadedMulti?.tripTitle).toBe('Đà Nẵng 3 ngày');
+    expect(loadedMulti?.lodging?.stayPoiId).toBe(3801);
+    expect(loadedMulti?.tripDayHours).toHaveLength(3);
+    expect(loadedMulti?.tripDayHours?.[1]).toEqual({ startTime: '08:30', endTime: '19:30' });
   });
 });
