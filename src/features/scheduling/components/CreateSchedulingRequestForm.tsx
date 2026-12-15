@@ -1653,6 +1653,7 @@ export function CreateSchedulingRequestForm({
               : remainingSlotsOf(poiSelection)
           }
           initialTab={pickerTarget === 'start' ? pickerInitialTab : 'places'}
+          excludeFoodAndDrink={pickerTarget === 'start'}
           excludeAccommodation={pickerTarget === 'mandatory' || pickerTarget === 'exploration'}
           near={
             pickerTarget === 'start'
