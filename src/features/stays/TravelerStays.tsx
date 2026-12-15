@@ -53,6 +53,23 @@ import { buildStayOfferComparison } from './stayOfferCompare';
 import { useStayPages } from './useStayPages';
 import { errorText } from '@/lib/vietnameseText';
 import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
+import { DistanceBadge, NearbyRadiusChips } from '@/features/commercial-services/NearbyLocationUi';
+import {
+  requestBrowserPosition,
+  type GeoFailure,
+  type GeoPoint,
+  type NearbyStatus,
+} from '@/features/commercial-services/nearbyLocation';
+import { NearbyStaysPanel } from './NearbyStaysPanel';
+import {
+  fetchStaysForNearby,
+  pickNearbySuggestions,
+  rankStaysByDistance,
+  STAY_RADIUS_OPTIONS,
+  withinRadius,
+  type RankedStay,
+  type StayRadius,
+} from './stayNearby';
 
 const SURFACE_CARD =
   'rounded-2xl border border-[#DCE2DD] bg-white shadow-[0_4px_20px_-2px_rgba(0,21,42,0.045)]';
@@ -178,16 +195,31 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
   const [nextId, setNextId] = useState<number>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [origin, setOrigin] = useState<GeoPoint>();
+  const [nearbyStatus, setNearbyStatus] = useState<NearbyStatus>('idle');
+  const [radius, setRadius] = useState<StayRadius>('all');
+  const [truncated, setTruncated] = useState(false);
   const searchVersion = useRef(0);
+  const locateVersion = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
     const version = ++searchVersion.current;
-    stayRequest<StayFacility[]>(`/stays?query=${encodeURIComponent(term)}`, { signal: controller.signal })
+    // With a location the whole catalog is needed to find the nearest stays; otherwise page by 30.
+    const load = origin
+      ? fetchStaysForNearby(term, controller.signal).then((result) => ({ ...result, nextId: undefined }))
+      : stayRequest<StayFacility[]>(`/stays?query=${encodeURIComponent(term)}`, { signal: controller.signal })
+        .then((result) => ({
+          items: result,
+          truncated: false,
+          nextId: result.length === 30 ? result.at(-1)?.poiId : undefined,
+        }));
+    load
       .then((result) => {
         if (version !== searchVersion.current) return;
-        setItems(result);
-        setNextId(result.length === 30 ? result.at(-1)?.poiId : undefined);
+        setItems(result.items);
+        setNextId(result.nextId);
+        setTruncated(result.truncated);
         setLoading(false);
       })
       .catch((reason: Error) => {
@@ -197,13 +229,47 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
         }
       });
     return () => controller.abort();
-  }, [term]);
+  }, [term, origin]);
+
+  const ranked = useMemo<RankedStay[]>(
+    () => (origin ? rankStaysByDistance(items, origin) : items.map((facility) => ({ facility, distanceKm: null }))),
+    [items, origin],
+  );
+  const suggestions = useMemo(() => (origin ? pickNearbySuggestions(ranked) : []), [ranked, origin]);
 
   const visibleItems = useMemo(() => {
-    if (statusFilter === 'open') return items.filter((item) => item.acceptingRequests);
-    if (statusFilter === 'closed') return items.filter((item) => !item.acceptingRequests);
-    return items;
-  }, [items, statusFilter]);
+    const byRadius = origin ? withinRadius(ranked, radius) : ranked;
+    if (statusFilter === 'open') return byRadius.filter((item) => item.facility.acceptingRequests);
+    if (statusFilter === 'closed') return byRadius.filter((item) => !item.facility.acceptingRequests);
+    return byRadius;
+  }, [ranked, origin, radius, statusFilter]);
+
+  async function locate() {
+    const attempt = ++locateVersion.current;
+    setNearbyStatus('locating');
+    try {
+      const point = await requestBrowserPosition();
+      if (attempt !== locateVersion.current) return;
+      setNextId(undefined);
+      setLoading(true);
+      setError('');
+      setOrigin(point);
+      setNearbyStatus('active');
+    } catch (reason) {
+      if (attempt !== locateVersion.current) return;
+      setNearbyStatus(reason as GeoFailure);
+    }
+  }
+
+  function clearLocation() {
+    locateVersion.current += 1;
+    setNearbyStatus('idle');
+    setRadius('all');
+    if (!origin) return;
+    setLoading(true);
+    setError('');
+    setOrigin(undefined);
+  }
 
   async function loadMore() {
     if (!nextId || loading) return;
@@ -234,7 +300,11 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
   }
 
   const initialLoading = loading && items.length === 0;
-  const hasFilter = term !== '' || statusFilter !== 'all';
+  const hasFilter = term !== '' || statusFilter !== 'all' || radius !== 'all';
+  const summary = initialLoading
+    ? 'Đang tải danh sách nơi ở...'
+    : `Đang hiển thị ${visibleItems.length} cơ sở lưu trú${term ? ` cho “${term}”` : ''}${
+      origin ? ', sắp xếp từ gần đến xa' : ''}`;
 
   return (
     <TravelServicePage active="stays" itineraryId={itineraryId}>
@@ -254,13 +324,17 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
         }}
       />
 
-      <TravelServiceResultsBar
-        summary={
-          initialLoading
-            ? 'Đang tải danh sách nơi ở...'
-            : `Đang hiển thị ${visibleItems.length} cơ sở lưu trú${term ? ` cho “${term}”` : ''}`
-        }
-      >
+      <NearbyStaysPanel
+        status={nearbyStatus}
+        suggestions={suggestions}
+        loading={loading}
+        itineraryId={itineraryId}
+        onLocate={() => void locate()}
+        onClear={clearLocation}
+      />
+
+      <TravelServiceResultsBar summary={summary}>
+        {origin ? <NearbyRadiusChips options={STAY_RADIUS_OPTIONS} value={radius} onChange={setRadius} /> : null}
         <div role="group" aria-label="Lọc theo trạng thái nhận yêu cầu" className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -280,6 +354,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
             onClick={() => {
               setQuery('');
               setStatusFilter('all');
+              setRadius('all');
               search('');
             }}
             className="font-bold text-[#174B4A] hover:underline"
@@ -301,11 +376,15 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
         <TravelServiceEmptyState
           icon="hotel"
           title="Chưa tìm thấy cơ sở lưu trú phù hợp"
-          hint="Hãy thử từ khóa khu vực khác hoặc đổi bộ lọc trạng thái nhận yêu cầu."
+          hint={
+            origin && radius !== 'all'
+              ? 'Hãy nới rộng khoảng cách, thử từ khóa khu vực khác hoặc đổi bộ lọc trạng thái nhận yêu cầu.'
+              : 'Hãy thử từ khóa khu vực khác hoặc đổi bộ lọc trạng thái nhận yêu cầu.'
+          }
         />
       ) : (
-        <ul className={TRAVEL_SERVICE_CATALOG_GRID}>
-          {visibleItems.map((facility) => {
+        <ul aria-label="Danh sách cơ sở lưu trú" className={TRAVEL_SERVICE_CATALOG_GRID}>
+          {visibleItems.map(({ facility, distanceKm }) => {
             const detailHref = `/stays/${facility.poiId}${itineraryId ? `?itineraryId=${itineraryId}` : ''}`;
             const accepting = facility.acceptingRequests;
             const resolvedImage = resolvePoiCoverImage(
@@ -322,10 +401,13 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                 fallbackIcon="hotel"
                 fallbackLabel="Cơ sở lưu trú TripMate"
                 badge={
-                  <TravelServiceStatusBadge
-                    open={accepting}
-                    label={accepting ? 'Đang nhận yêu cầu' : 'Chưa mở nhận yêu cầu'}
-                  />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <TravelServiceStatusBadge
+                      open={accepting}
+                      label={accepting ? 'Đang nhận yêu cầu' : 'Chưa mở nhận yêu cầu'}
+                    />
+                    <DistanceBadge distanceKm={distanceKm} />
+                  </div>
                 }
                 footer={
                   <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -364,6 +446,12 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
           })}
         </ul>
       )}
+
+      {origin && truncated && !loading ? (
+        <p className="mt-6 text-center text-xs text-[#5B6E69]">
+          Khoảng cách đang được tính trên {items.length} cơ sở đầu tiên. Hãy nhập khu vực để thu hẹp kết quả.
+        </p>
+      ) : null}
 
       {nextId && !initialLoading ? (
         <div className="mt-8 flex justify-center">

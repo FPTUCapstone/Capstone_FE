@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   calculateVehicleBillingDays,
   clearBookingIdempotencyKey,
   CommercialServiceApiError,
+  getNearbyCommercialServices,
   getOrCreateBookingIdempotencyKey,
   isAvailabilityUnavailableError,
   isValidContactEmail,
@@ -62,5 +63,35 @@ describe('commercialServiceApi helpers', () => {
       isAvailabilityUnavailableError(new CommercialServiceApiError('Server error', 500, null))
     ).toBe(false);
     expect(isAvailabilityUnavailableError(new Error('network'))).toBe(false);
+  });
+});
+
+describe('getNearbyCommercialServices', () => {
+  it('sends rounded coordinates, radius and category to the nearby endpoint', async () => {
+    const page = { page: 1, pageSize: 12, totalCount: 0, totalPages: 0, radiusKm: 5, items: [] };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(page), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+
+    const result = await getNearbyCommercialServices({
+      latitude: 16.054412,
+      longitude: 108.202219,
+      radiusKm: 5,
+      category: 'Vehicle',
+      page: 2,
+    });
+
+    expect(result).toEqual(page);
+    const url = new URL(String(fetchMock.mock.calls[0][0]), 'http://localhost');
+    expect(url.pathname.endsWith('/commercial-services/nearby')).toBe(true);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      lat: '16.054',
+      lng: '108.202',
+      radiusKm: '5',
+      category: 'Vehicle',
+      page: '2',
+      pageSize: '12',
+    });
+    fetchMock.mockRestore();
   });
 });

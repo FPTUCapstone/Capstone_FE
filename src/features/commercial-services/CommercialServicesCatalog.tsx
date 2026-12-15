@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   exploreCommercialServices,
   formatVnd,
+  getNearbyCommercialServices,
   PRICE_UNIT_LABELS,
   RESTAURANT_DIRECT_PAYMENT_NOTICE,
   VEHICLE_DIRECT_PAYMENT_NOTICE,
   type CommercialCategory,
   type CommercialServiceListItem,
+  type NearbyCommercialService,
 } from './commercialServiceApi';
 import {
   TRAVEL_SERVICE_BTN_PRIMARY,
@@ -26,7 +28,64 @@ import {
   TravelServiceSkeletonGrid,
   TravelServiceStatusBadge,
 } from './TravelServiceCatalogUi';
+import { DistanceBadge, NearbyActiveHeader, NearbyLocationPrompt, NearbyRadiusChips } from './NearbyLocationUi';
+import {
+  NEARBY_DEFAULT_RADIUS_KM,
+  NEARBY_RADIUS_STEPS_KM,
+  requestBrowserPosition,
+  type GeoFailure,
+  type GeoPoint,
+  type NearbyRadiusKm,
+  type NearbyStatus,
+} from './nearbyLocation';
 import { errorText } from '@/lib/vietnameseText';
+
+/** One card, from either the catalog (`/commercial-services`) or the nearby list (`/nearby`). */
+interface ServiceCardItem {
+  id: number;
+  name: string;
+  providerName: string;
+  priceAmount: number;
+  priceUnit: string;
+  coverImageUrl: string | null;
+  location: string | null;
+  description: string | null;
+  refundableDepositAmount: number | null;
+  distanceKm: number | null;
+  catalogItem: CommercialServiceListItem | null;
+}
+
+function fromCatalog(item: CommercialServiceListItem): ServiceCardItem {
+  return {
+    id: item.id,
+    name: item.name,
+    providerName: item.providerName,
+    priceAmount: item.priceAmount,
+    priceUnit: item.priceUnit,
+    coverImageUrl: item.coverImageUrl,
+    location: item.fulfilmentLocationLabel,
+    description: item.description,
+    refundableDepositAmount: item.refundableDepositAmount,
+    distanceKm: null,
+    catalogItem: item,
+  };
+}
+
+function fromNearby(item: NearbyCommercialService): ServiceCardItem {
+  return {
+    id: item.id,
+    name: item.name,
+    providerName: item.providerName,
+    priceAmount: item.priceAmount,
+    priceUnit: item.priceUnit,
+    coverImageUrl: item.coverImageUrl,
+    location: [item.poiName, item.poiAddress].filter(Boolean).join(' · ') || null,
+    description: null,
+    refundableDepositAmount: null,
+    distanceKm: item.distanceKm,
+    catalogItem: null,
+  };
+}
 
 function AttributeChips({ item }: { item: CommercialServiceListItem }) {
   const attrs = item.attributes ?? {};
@@ -77,24 +136,41 @@ function CommercialServicesCatalogContent({
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
-  const [items, setItems] = useState<CommercialServiceListItem[]>([]);
+  const [items, setItems] = useState<ServiceCardItem[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [origin, setOrigin] = useState<GeoPoint>();
+  const [nearbyStatus, setNearbyStatus] = useState<NearbyStatus>('idle');
+  const [radiusKm, setRadiusKm] = useState<NearbyRadiusKm>(NEARBY_DEFAULT_RADIUS_KM);
   const requestSeq = useRef(0);
+  const locateSeq = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
     const seq = ++requestSeq.current;
 
-    exploreCommercialServices({
-      category,
-      search: searchTerm,
-      page,
-      pageSize: 12,
-      signal: controller.signal,
-    })
+    // With a location the list comes from /nearby (nearest first, no keyword); otherwise the catalog.
+    const load = origin
+      ? getNearbyCommercialServices({
+        latitude: origin.latitude,
+        longitude: origin.longitude,
+        radiusKm,
+        category,
+        page,
+        pageSize: 12,
+        signal: controller.signal,
+      }).then((res) => ({ ...res, items: res.items.map(fromNearby) }))
+      : exploreCommercialServices({
+        category,
+        search: searchTerm,
+        page,
+        pageSize: 12,
+        signal: controller.signal,
+      }).then((res) => ({ ...res, items: res.items.map(fromCatalog) }));
+
+    load
       .then((res) => {
         if (controller.signal.aborted || seq !== requestSeq.current) return;
         setItems(res.items);
@@ -110,7 +186,7 @@ function CommercialServicesCatalogContent({
       });
 
     return () => controller.abort();
-  }, [category, searchTerm, page]);
+  }, [category, searchTerm, page, origin, radiusKm]);
 
   function changeQuery(search: string, targetPage: number) {
     if (search === searchTerm && targetPage === page) return;
@@ -118,6 +194,60 @@ function CommercialServicesCatalogContent({
     setLoading(true);
     setSearchTerm(search);
     setPage(targetPage);
+  }
+
+  function changePage(target: number) {
+    if (target === page) return;
+    setError('');
+    setLoading(true);
+    setPage(target);
+  }
+
+  function reload(apply: () => void) {
+    setError('');
+    setLoading(true);
+    setPage(1);
+    apply();
+  }
+
+  async function locate() {
+    const attempt = ++locateSeq.current;
+    setNearbyStatus('locating');
+    try {
+      const point = await requestBrowserPosition();
+      if (attempt !== locateSeq.current) return;
+      setNearbyStatus('active');
+      reload(() => setOrigin(point));
+    } catch (reason) {
+      if (attempt !== locateSeq.current) return;
+      setNearbyStatus(reason as GeoFailure);
+    }
+  }
+
+  function clearLocation() {
+    locateSeq.current += 1;
+    setNearbyStatus('idle');
+    if (!origin) return;
+    reload(() => {
+      setOrigin(undefined);
+      setRadiusKm(NEARBY_DEFAULT_RADIUS_KM);
+    });
+  }
+
+  function submitSearch() {
+    const next = searchInput.trim();
+    // /nearby has no keyword filter, so a search goes back to the whole catalog.
+    if (origin) {
+      locateSeq.current += 1;
+      setNearbyStatus('idle');
+      setRadiusKm(NEARBY_DEFAULT_RADIUS_KM);
+      reload(() => {
+        setOrigin(undefined);
+        setSearchTerm(next);
+      });
+      return;
+    }
+    changeQuery(next, 1);
   }
 
   const kindLabel = isVehicle ? 'phương tiện' : 'nhà hàng';
@@ -135,14 +265,45 @@ function CommercialServicesCatalogContent({
           placeholder: isVehicle ? 'Tìm xe máy, ô tô, cửa hàng cho thuê...' : 'Tìm tên nhà hàng, món ăn, đối tác...',
           value: searchInput,
           onChange: setSearchInput,
-          onSubmit: () => changeQuery(searchInput.trim(), 1),
+          onSubmit: submitSearch,
         }}
       />
 
+      {nearbyStatus === 'active' ? (
+        <NearbyActiveHeader title={`${isVehicle ? 'Thuê xe' : 'Nhà hàng'} gần bạn`} onClear={clearLocation}>
+          <p className="mt-2 text-sm text-[#5B6E69]">
+            Danh sách đang sắp từ gần đến xa trong bán kính {radiusKm} km. Chỉ gồm {kindLabel} có địa điểm cụ thể
+            trên bản đồ; tìm theo từ khóa sẽ tắt chế độ này.
+          </p>
+        </NearbyActiveHeader>
+      ) : (
+        <NearbyLocationPrompt
+          status={nearbyStatus}
+          title={isVehicle ? 'Tìm xe cho thuê gần bạn' : 'Tìm nhà hàng gần bạn'}
+          description={`Bật vị trí để xem ${kindLabel} quanh bạn, sắp từ gần đến xa.`}
+          onLocate={() => void locate()}
+        />
+      )}
+
       <TravelServiceResultsBar
-        summary={loading ? 'Đang tải danh sách dịch vụ...' : `Tìm thấy ${totalCount} ${kindLabel} đang mở nhận yêu cầu`}
+        summary={
+          loading
+            ? 'Đang tải danh sách dịch vụ...'
+            : origin
+              ? `Tìm thấy ${totalCount} ${kindLabel} trong bán kính ${radiusKm} km`
+              : `Tìm thấy ${totalCount} ${kindLabel} đang mở nhận yêu cầu`
+        }
       >
-        {searchTerm ? (
+        {origin ? (
+          <NearbyRadiusChips
+            options={NEARBY_RADIUS_STEPS_KM}
+            value={radiusKm}
+            onChange={(next) => {
+              if (next !== radiusKm) reload(() => setRadiusKm(next));
+            }}
+          />
+        ) : null}
+        {searchTerm && !origin ? (
           <button
             type="button"
             onClick={() => {
@@ -163,11 +324,19 @@ function CommercialServicesCatalogContent({
       ) : items.length === 0 ? (
         <TravelServiceEmptyState
           icon={isVehicle ? 'directions_bike' : 'restaurant_menu'}
-          title={`Chưa có ${isVehicle ? 'phương tiện thuê' : 'nhà hàng'} phù hợp`}
-          hint="Thử từ khóa khác hoặc quay lại sau khi nhà cung cấp mở thêm lịch trống."
+          title={
+            origin
+              ? `Chưa có ${isVehicle ? 'phương tiện thuê' : 'nhà hàng'} trong bán kính ${radiusKm} km`
+              : `Chưa có ${isVehicle ? 'phương tiện thuê' : 'nhà hàng'} phù hợp`
+          }
+          hint={
+            origin
+              ? 'Hãy nới rộng bán kính hoặc tắt vị trí để xem toàn bộ danh sách.'
+              : 'Thử từ khóa khác hoặc quay lại sau khi nhà cung cấp mở thêm lịch trống.'
+          }
         />
       ) : (
-        <ul className={TRAVEL_SERVICE_CATALOG_GRID}>
+        <ul aria-label="Danh sách dịch vụ" className={TRAVEL_SERVICE_CATALOG_GRID}>
           {items.map((item) => {
             const detailHref = itineraryId ? `/services/${item.id}?itineraryId=${itineraryId}` : `/services/${item.id}`;
             const unitLabel = PRICE_UNIT_LABELS[item.priceUnit] ?? '';
@@ -180,7 +349,12 @@ function CommercialServicesCatalogContent({
                 imageAlt={item.name}
                 fallbackIcon={isVehicle ? 'two_wheeler' : 'restaurant'}
                 fallbackLabel={item.providerName}
-                badge={<TravelServiceStatusBadge open label="Đang mở đặt" />}
+                badge={
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <TravelServiceStatusBadge open label="Đang mở đặt" />
+                    <DistanceBadge distanceKm={item.distanceKm} />
+                  </div>
+                }
                 footer={
                   <>
                     <div className="min-w-0 flex-1">
@@ -204,10 +378,10 @@ function CommercialServicesCatalogContent({
                   href={detailHref}
                   kicker={item.providerName}
                   title={item.name}
-                  location={item.fulfilmentLocationLabel}
+                  location={item.location}
                   description={item.description}
                 />
-                <AttributeChips item={item} />
+                {item.catalogItem ? <AttributeChips item={item.catalogItem} /> : null}
               </TravelServiceCard>
             );
           })}
@@ -219,7 +393,7 @@ function CommercialServicesCatalogContent({
           <button
             type="button"
             disabled={page <= 1 || loading}
-            onClick={() => changeQuery(searchTerm, Math.max(1, page - 1))}
+            onClick={() => changePage(Math.max(1, page - 1))}
             className={`${TRAVEL_SERVICE_BTN_SECONDARY} disabled:opacity-40`}
           >
             Trang trước
@@ -230,7 +404,7 @@ function CommercialServicesCatalogContent({
           <button
             type="button"
             disabled={page >= totalPages || loading}
-            onClick={() => changeQuery(searchTerm, Math.min(totalPages, page + 1))}
+            onClick={() => changePage(Math.min(totalPages, page + 1))}
             className={`${TRAVEL_SERVICE_BTN_SECONDARY} disabled:opacity-40`}
           >
             Trang sau
