@@ -6,10 +6,16 @@ import { useRouter } from 'next/navigation';
 
 import { fetchPoiDetail } from '../services/poiApi';
 import { PoiApiError, type PoiDetail } from '../types/poi';
-import { formatDuration, formatReviewCount, isPlaceholderDescription } from '../utils/poiPresentation';
+import { formatDuration, isPlaceholderDescription } from '../utils/poiPresentation';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { describeNextOpeningChange } from '../utils/openingStatus';
-import { PoiImage } from './PoiImage';
+import { PoiGallery } from './PoiGallery';
+import { PoiGuide } from './PoiGuide';
+import { PoiNearby } from './PoiNearby';
+import { PoiRelated } from './PoiRelated';
+import { PoiActions } from './PoiActions';
+import { googleMapsDestination } from '@/lib/poiGoogleMaps';
+import { PoiSummary } from './PoiSummary';
 import { PoiDetailMapboxView } from './PoiDetailMapboxView';
 import { PoiFavoriteButton } from './PoiFavoriteButton';
 import { formatPriceLabel } from '@/lib/priceLabel';
@@ -18,10 +24,12 @@ import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation
 import { interestLabel } from '@/features/account/preferences/resources/labels';
 import { safeHttpsUrl } from '@/lib/safeUrl';
 import { TripadvisorReviews } from './TripadvisorReviews';
+import { PoiFeedback } from './PoiFeedback';
 import { AddPoiToItinerary } from './AddPoiToItinerary';
 
 interface PoiDetailPageProps {
   id: string;
+  initialDetail?: PoiDetail | null;
 }
 
 type DetailFailure = 'invalid' | 'not-found' | 'network';
@@ -49,16 +57,20 @@ function DetailLoading() {
   );
 }
 
-export function PoiDetailPage({ id }: PoiDetailPageProps) {
+export function PoiDetailPage({ id, initialDetail }: PoiDetailPageProps) {
+  return <Detail key={id} id={id} initialDetail={initialDetail?.id === Number(id) ? initialDetail : null} />;
+}
+
+function Detail({ id, initialDetail }: PoiDetailPageProps) {
   const router = useRouter();
-  // Tripadvisor reviews (Review 2, §3.6) and the favorite heart (UC-10 feedback, D12) are for signed-in Travelers only.
+  // Tripadvisor is public. Only Travelers can translate and save favorites.
   const { status: sessionStatus, context: sessionContext } = useWebSession();
   const isTraveler = sessionStatus === 'authenticated' && sessionContext?.role === 'Traveler';
   const showPlanCard = canAccessTravelerActions(sessionStatus, sessionContext);
   const validId = /^\d+$/.test(id) && Number(id) > 0;
-  const [detail, setDetail] = useState<PoiDetail | null>(null);
+  const [detail, setDetail] = useState<PoiDetail | null>(initialDetail ?? null);
   const [failure, setFailure] = useState<DetailFailure | null>(validId ? null : 'invalid');
-  const [loading, setLoading] = useState(validId);
+  const [loading, setLoading] = useState(validId && !initialDetail);
   const [requestVersion, setRequestVersion] = useState(0);
   const [copyMessage, setCopyMessage] = useState('Sao chép tọa độ');
   const copyTimerRef = useRef<number | null>(null);
@@ -72,11 +84,11 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
   const todayVietnam = new Date(openedAtMs + 7 * 60 * 60 * 1000).getUTCDay();
 
   useEffect(() => {
-    if (!validId) return;
+    if (!validId || (initialDetail && requestVersion === 0)) return;
     const controller = new AbortController();
     fetchPoiDetail(id, controller.signal)
       .then((nextDetail) => {
-        setDetail(nextDetail);
+        if (!controller.signal.aborted) setDetail(nextDetail);
         setFailure(null);
       })
       .catch((caught: unknown) => {
@@ -89,7 +101,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [id, requestVersion, validId]);
+  }, [id, requestVersion, validId, initialDetail]);
 
   async function copyCoordinates() {
     if (!detail || !navigator.clipboard) return;
@@ -135,11 +147,37 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
 
   const hours = new Map(detail.openingHours.map((item) => [item.dayOfWeek, item]));
   const hasOpeningHours = detail.openingHours.length > 0;
+  const today = hours.get(todayVietnam);
+  const allDay = today?.openTime?.startsWith('00:00') && today.closeTime?.startsWith('23:59');
+  const uncertainHours = today && !today.isClosed && (allDay || !today.openTime || !today.closeTime);
+  const stay = detail.categoryId === 59;
+  const estimate = detail.estimatedVisitCost;
+  const neutralCost = estimate === 0 || [68, 75, 78, 79, 82].includes(detail.categoryId);
+  const hasGuide = Boolean(detail.guide?.sections.length);
+  const locationCard = (
+    <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="location-heading">
+      <h2 id="location-heading" className="text-xl font-black">Vị trí và tọa độ</h2>
+      <p className="mt-3 text-sm leading-relaxed text-[#46575f]">{detail.address ?? 'Địa chỉ đang được cập nhật'}</p>
+      <div className="mt-4">
+        <PoiDetailMapboxView
+          latitude={detail.latitude}
+          longitude={detail.longitude}
+          name={detail.name}
+          address={detail.address}
+        />
+      </div>
+      <p className="mt-3 break-all rounded-xl bg-white px-3 py-2 font-mono text-xs text-[#526169]">{detail.latitude.toFixed(6)}, {detail.longitude.toFixed(6)}</p>
+      <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
+        <a href={googleMapsDestination(detail)} target="_blank" rel="noopener noreferrer"
+          className="inline-flex min-h-11 flex-[1_1_12rem] items-center justify-center gap-2 rounded-xl bg-primary px-3 text-white">
+          Mở Google Maps <span aria-hidden="true">↗</span>
+        </a>
+        <button type="button" onClick={copyCoordinates}
+          className="min-h-11 flex-[1_1_12rem] rounded-xl border border-[#a9c9c3] bg-white px-3 text-primary">{copyMessage}</button>
+      </div>
+    </section>
+  );
   const nextOpeningChange = hasOpeningHours ? describeNextOpeningChange(detail.openingHours, detail.isOpenNow, openedAtMs) : null;
-  const heroPhotos = detail.photos.slice(0, 5);
-  const thumbnails = heroPhotos.slice(1);
-  const photoCredits = heroPhotos.filter((photo) => photo.caption?.trim());
-
   return (
     <div className="min-h-screen bg-white text-[#1C2928]" lang="vi">
       
@@ -153,30 +191,13 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
           </nav>
         </div>
 
-        <section className={`grid min-h-[300px] gap-3 overflow-hidden rounded-[28px] sm:min-h-[420px] ${heroPhotos.length > 1 ? 'lg:grid-cols-[1.08fr_.92fr]' : ''}`} aria-label="Hình ảnh địa điểm">
-          <PoiImage src={heroPhotos[0]?.url ?? null} alt={heroPhotos[0]?.caption ?? detail.name} categoryName={getPoiCategoryLabel(detail.categoryName)} className="h-full min-h-[300px] w-full rounded-[24px]" />
-          {/* Only real photos: no "Đang cập nhật ảnh" tiles next to a POI that has 2–4 photos. */}
-          {thumbnails.length > 0 ? <div data-testid="poi-thumbnails" className={`hidden gap-3 lg:grid ${thumbnailGridClass(thumbnails.length)}`}>
-            {thumbnails.map((photo, offset) => (
-              <PoiImage key={photo.id} src={photo.url} alt={photo.caption ?? `${detail.name} - ảnh ${offset + 2}`} className={`h-full min-h-0 w-full rounded-[18px] ${thumbnails.length === 3 && offset === 0 ? 'col-span-2' : ''}`} />
-            ))}
-          </div> : null}
-        </section>
-        {photoCredits.length > 0 ? (
-          // Open-licence photos (CC BY / BY-SA) must credit their author where they are shown.
-          <div className="mt-2 px-1 text-[11px] leading-relaxed text-[#68767c]">
-            <p id="poi-photo-credits-heading" className="font-bold">Nguồn ảnh</p>
-            <ul aria-labelledby="poi-photo-credits-heading" className="space-y-0.5">
-              {photoCredits.map((photo) => <li key={photo.id}>{photo.caption}</li>)}
-            </ul>
-          </div>
-        ) : null}
-
         <section className="py-7 sm:py-9">
           <div className="flex flex-wrap gap-2 text-xs font-extrabold">
             <span className="rounded-full bg-[#103B39] px-3 py-2 text-white">{getPoiCategoryLabel(detail.categoryName)}</span>
             {/* No hours recorded is unknown, not closed: the backend reports isOpenNow=false in that case. */}
-            {hasOpeningHours ? (
+            {uncertainHours ? (
+              <span className="rounded-full bg-brand-surface px-3 py-2 text-brand-textSecondary">Chưa xác minh giờ phục vụ</span>
+            ) : today ? (
               <span className={`rounded-full px-3 py-2 ${detail.isOpenNow ? 'bg-[#d9f3ed] text-[#174B4A]' : 'bg-[#e8edef] text-[#4f5e65]'}`}>
                 {detail.isOpenNow ? '● Đang mở cửa' : '○ Đang đóng cửa'}
                 {nextOpeningChange ? <span className="font-semibold"> · {nextOpeningChange}</span> : null}
@@ -193,25 +214,23 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               </div>
               <p className="mt-4 text-base leading-relaxed text-[#536169] sm:text-lg">{detail.address ?? 'Địa chỉ đang được cập nhật'}</p>
             </div>
-            <div className="flex w-fit items-center gap-3 rounded-2xl bg-[#f0f4f5] px-4 py-3">
-              <span className="rounded-xl bg-[#103B39] px-3 py-2 text-xl font-black text-white">{detail.averageRating?.toFixed(1) ?? '—'}</span>
-              <div>
-                {detail.averageRating !== null ? (
-                  <p className="font-black text-[#e65100]" aria-label={`${detail.averageRating.toFixed(1)} trên 5 sao`}>
-                    {'★'.repeat(Math.round(detail.averageRating))}{'☆'.repeat(5 - Math.round(detail.averageRating))}
-                  </p>
-                ) : null}
-                <p className="text-xs font-semibold text-[#59686f]">{detail.reviewCount > 0 ? `${formatReviewCount(detail.reviewCount)} lượt đánh giá` : 'Chưa có đánh giá'}</p>
-              </div>
-            </div>
+            <PoiSummary detail={detail} />
           </div>
+          <PoiActions detail={detail} />
         </section>
+        <PoiGallery detail={detail} />
 
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Thông tin nhanh">
-          <InfoCard eyebrow={detail.costKind === 'AverageSpend' ? 'Chi tiêu' : 'Giá vé'} value={formatPriceLabel(detail.estimatedVisitCost, detail.costKind)} detail="Ước tính theo dữ liệu danh mục" />
+        <section className={detail.scenicScore !== null || detail.photoRating !== null
+          ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4' : 'grid gap-3 sm:grid-cols-3'} aria-label="Thông tin nhanh">
+          <InfoCard
+            eyebrow={stay ? 'Lưu trú' : neutralCost ? 'Chi phí' : detail.costKind === 'AverageSpend' ? 'Chi tiêu' : 'Giá vé'}
+            value={stay ? 'Giá theo ngày và loại phòng' : neutralCost
+              ? estimate == null ? 'Chưa rõ chi phí' : 'Ước tính ' + estimate.toLocaleString('vi-VN') + ' đ'
+              : formatPriceLabel(estimate, detail.costKind)}
+            detail={stay ? 'Kiểm tra với cơ sở lưu trú' : estimate === 0 ? 'Dịch vụ tại chỗ có thể tính phí riêng' : 'Ước tính theo dữ liệu danh mục'}
+          />
           <InfoCard eyebrow="Thời lượng gợi ý" value={formatDuration(detail.averageVisitDurationMinutes)} detail="Thời lượng trung bình" />
-          <InfoCard eyebrow="Không gian" value={detail.indoorOutdoor === 'Outdoor' ? 'Ngoài trời' : detail.indoorOutdoor === 'Indoor' ? 'Trong nhà' : 'Hỗn hợp'} detail="Theo thông tin danh mục" />
-          <InfoCard eyebrow="Mái che" value={detail.hasShelter ? 'Có mái che' : 'Không có mái che'} detail="Cân nhắc thời tiết khi tham quan" />
+          <InfoCard eyebrow="Không gian" value={detail.indoorOutdoor === 'Outdoor' ? 'Ngoài trời' : detail.indoorOutdoor === 'Indoor' ? 'Trong nhà' : 'Hỗn hợp'} detail={detail.hasShelter ? 'Có mái che' : 'Không có mái che'} />
           {detail.scenicScore !== null || detail.photoRating !== null ? (
             <InfoCard eyebrow="Điểm cảnh quan" value={[detail.scenicScore !== null ? `Cảnh quan ${detail.scenicScore}` : '', detail.photoRating !== null ? `Chụp ảnh ${detail.photoRating}` : ''].filter(Boolean).join(' / ')} detail="Điểm đánh giá trong danh mục" />
           ) : null}
@@ -225,6 +244,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
             ) : (
               <p className="mt-4 whitespace-pre-line text-base leading-8 text-[#4d5c63]">{detail.description}</p>
             )}
+            {detail.guide && <PoiGuide guide={detail.guide} tips={detail.visitTips} />}
             {detail.tags.length > 0 ? (
               <section className="mt-8" aria-labelledby="poi-tags-heading">
                 <h3 id="poi-tags-heading" className="text-xs font-black uppercase tracking-[.14em] text-[#526068]">Thẻ danh mục và đặc trưng</h3>
@@ -233,17 +253,23 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                 </div>
               </section>
             ) : null}
-            {/* Public like the rest of the page; translation spends a paid quota and stays with Travelers. */}
             {detail.visitTips ? (
               <section className="mt-8 rounded-2xl border border-[#f3d9a4] bg-[#fff8e8] p-5" aria-labelledby="visit-tips-heading">
                 <h3 id="visit-tips-heading" className="text-xl font-black">Mẹo tham quan</h3>
                 <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#4f5e65]">{detail.visitTips}</p>
               </section>
             ) : null}
+            {!hasGuide && <div className="mt-8">{locationCard}</div>}
+            {detail.averageRating !== null && detail.reviewCount > 0 && (
+              <PoiFeedback key={detail.id} id={detail.id} count={detail.reviewCount} average={detail.averageRating} />
+            )}
             <TripadvisorReviews poiId={detail.id} canTranslate={isTraveler} heading="Đánh giá từ du khách" />
+          </article>
+
+          <aside className="min-w-0 space-y-5">
             {showPlanCard ? (
-              <div className="mt-8 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-5">
+                <div className="flex flex-col gap-4">
                   <div>
                     <h3 className="font-black text-[#174B4A] text-base">Lập lịch trình cùng địa điểm này</h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#2d6259]">
@@ -252,7 +278,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                   </div>
                   <Link
                     href="/plan"
-                    className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#103B39] px-4 text-xs font-bold text-white hover:bg-[#174B4A] transition"
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#103B39] px-4 text-xs font-bold text-white hover:bg-[#174B4A] transition"
                   >
                     Lập lịch trình →
                   </Link>
@@ -260,16 +286,11 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                 {isTraveler && <AddPoiToItinerary key={detail.id} poiId={detail.id} accessToken={sessionContext?.accessToken} />}
               </div>
             ) : null}
-
-            <div className="mt-8 rounded-2xl border border-[#cfe1de] bg-[#eef9f6] p-5">
-              <h3 className="font-black text-[#075b52]">Thông tin tham quan phi thương mại</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#37665f]">TripMate hiển thị thông tin danh mục để hỗ trợ khám phá. Màn hình này không bán vé, nhận đặt chỗ hoặc thu phí giao dịch.</p>
-            </div>
-          </article>
-
-          <aside className="space-y-5">
             <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="opening-hours-heading">
               <h2 id="opening-hours-heading" className="text-xl font-black">Lịch mở cửa tuần</h2>
+              <p className="mt-1 text-xs text-brand-textSecondary">Giờ Việt Nam</p>
+              {detail.openingHours.some(h => h.openTime?.startsWith('00:00') && h.closeTime?.startsWith('23:59')) &&
+                <p className="mt-2 text-sm">Khung giờ cả ngày chưa xác nhận giờ phục vụ của từng dịch vụ.</p>}
               {detail.isVerified === false ? (
                 <p className="mt-2 text-xs font-semibold text-[#7A3E34]">Giờ mở cửa chưa được xác minh</p>
               ) : null}
@@ -285,7 +306,7 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                   return (
                     <div key={day} className={`flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm ${dayOfWeek === todayVietnam ? 'bg-[#dce4e5] font-extrabold' : ''}`}>
                       <span>{day}{dayOfWeek === todayVietnam ? ' (Hôm nay)' : ''}</span>
-                      <span className={closed ? 'text-[#68767c]' : 'font-bold text-[#174B4A]'}>{hoursLabel ?? 'Đóng cửa'}</span>
+                      <span className={closed ? 'text-[#68767c]' : 'font-bold text-[#174B4A]'}>{hoursLabel ?? (item?.isClosed ? 'Đóng cửa' : 'Chưa rõ')}</span>
                     </div>
                   );
                 })}
@@ -320,34 +341,20 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
               </section>
             ) : null}
 
-            <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="location-heading">
-              <h2 id="location-heading" className="text-xl font-black">Vị trí và tọa độ</h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#46575f]">{detail.address ?? 'Địa chỉ đang được cập nhật'}</p>
-              <div className="mt-4">
-                <PoiDetailMapboxView
-                  latitude={detail.latitude}
-                  longitude={detail.longitude}
-                  name={detail.name}
-                  address={detail.address}
-                />
-              </div>
-              <p className="mt-3 break-all rounded-xl bg-white px-3 py-2 font-mono text-xs text-[#526169]">{detail.latitude.toFixed(6)}, {detail.longitude.toFixed(6)}</p>
-              <button type="button" onClick={copyCoordinates} className="mt-3 min-h-11 w-full rounded-xl border border-[#a9c9c3] bg-white px-4 text-sm font-extrabold text-[#174B4A]">{copyMessage}</button>
-            </section>
+            {hasGuide && locationCard}
           </aside>
         </div>
+        <PoiNearby id={detail.id} latitude={detail.latitude} longitude={detail.longitude} />
+        <PoiRelated id={detail.id} />
+        <p className="mt-8 border-t border-brand-border pt-4 text-sm text-brand-textSecondary">
+          Thông tin tham quan phi thương mại. TripMate không bán vé, nhận đặt chỗ hoặc thu phí trên trang này.
+        </p>
       </main>
     </div>
   );
 }
 
 /** Host and path without the scheme or a trailing slash, e.g. "madamelan.vn". */
-function thumbnailGridClass(count: number): string {
-  if (count === 1) return 'grid-cols-1 grid-rows-1';
-  if (count === 2) return 'grid-cols-1 grid-rows-2';
-  return 'grid-cols-2 grid-rows-2';
-}
-
 function websiteLabel(url: string): string {
   return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 }

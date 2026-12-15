@@ -150,6 +150,19 @@ describe('ExplorePoisPage', () => {
     expect(screen.getAllByText('○ Đã đóng').length).toBeGreaterThanOrEqual(1);
   });
 
+  it('retries failed categories without reloading the POI results', async () => {
+    vi.mocked(fetchPoiCategories).mockRejectedValueOnce(new Error('503'));
+    render(<ExplorePoisPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Bộ lọc thêm' }));
+    expect(await screen.findByText('Chưa tải được danh mục.')).toBeTruthy();
+    expect(screen.getByText('Chùa Linh Ứng')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại danh mục' }));
+    expect(await screen.findByRole('button', { name: 'Biển & Đảo' })).toBeTruthy();
+    expect(screen.queryByText('Chưa tải được danh mục.')).toBeNull();
+    expect(fetchPoiCategories).toHaveBeenCalledTimes(2);
+    expect(fetchPois).toHaveBeenCalledTimes(1);
+  });
+
   it('shows Vietnamese category labels for canonical API names in chips and cards', async () => {
     vi.mocked(fetchPoiCategories).mockResolvedValue([{ id: 2, name: 'Beach', poiCount: 42 }]);
     vi.mocked(fetchPois).mockResolvedValue({

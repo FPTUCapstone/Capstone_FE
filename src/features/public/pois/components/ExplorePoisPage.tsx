@@ -67,7 +67,10 @@ export function ExplorePoisPage() {
   const [categories, setCategories] = useState<PoiCategoryOption[]>(() =>
     POI_CATEGORY_PREVIEW_ENABLED ? [...POI_CATEGORY_PREVIEW_FIXTURES] : [],
   );
-  const [categoriesLoaded, setCategoriesLoaded] = useState(POI_CATEGORY_PREVIEW_ENABLED);
+  const [categoryStatus, setCategoryStatus] = useState<'loading' | 'ready' | 'error'>(
+    POI_CATEGORY_PREVIEW_ENABLED ? 'ready' : 'loading',
+  );
+  const [categoryRequest, setCategoryRequest] = useState(0);
   const [loading, setLoading] = useState(filters.search.length <= 200);
   const [error, setError] = useState<'network' | null>(null);
   const [validationMessage, setValidationMessage] = useState<string | null>(null);
@@ -80,19 +83,16 @@ export function ExplorePoisPage() {
     const controller = new AbortController();
     fetchPoiCategories(controller.signal)
       .then((loaded) => {
-        if (loaded.length > 0) {
-          setCategories(loaded);
-        }
+        if (controller.signal.aborted) return;
+        if (loaded.length > 0) setCategories(loaded);
+        setCategoryStatus('ready');
       })
       .catch(() => {
-        // Categories are an enhancement; keep browsing fully functional if unavailable.
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setCategoriesLoaded(true);
+        if (!controller.signal.aborted) setCategoryStatus('error');
       });
 
     return () => controller.abort();
-  }, []);
+  }, [categoryRequest]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -347,6 +347,21 @@ export function ExplorePoisPage() {
               className="mt-3 flex items-center gap-2 border-t border-[#ECEEEB] pt-3"
             >
               <div className="relative min-w-0 flex-1">
+                {categoryStatus === 'error' ? (
+                  <div className="flex flex-wrap items-center gap-x-3 text-sm text-brand-textPrimary">
+                    <span role="status">Chưa tải được danh mục.</span>
+                    <button
+                      type="button"
+                      className="min-h-11 cursor-pointer rounded-lg px-2 font-bold text-brand-teal underline focus-visible:ring-2"
+                      onClick={() => {
+                        setCategoryStatus('loading');
+                        setCategoryRequest((value) => value + 1);
+                      }}
+                    >
+                      Tải lại danh mục
+                    </button>
+                  </div>
+                ) : null}
                 <div
                   ref={categoryStripRef}
                   className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -365,7 +380,7 @@ export function ExplorePoisPage() {
                   Tất cả
                 </button>
 
-                {!categoriesLoaded && categories.length === 0 ? (
+                {categoryStatus === 'loading' && categories.length === 0 ? (
                   <div className="flex items-center gap-1.5" aria-hidden="true">
                     {[88, 76, 82, 92, 74, 86].map((width, index) => (
                       <span

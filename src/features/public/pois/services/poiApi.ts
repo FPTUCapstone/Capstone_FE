@@ -110,6 +110,8 @@ function parseTag(value: unknown): PoiTag {
   return value as unknown as PoiTag;
 }
 
+import { parseGuide } from './guide';
+
 export function parsePoiDetail(value: unknown): PoiDetail {
   if (
     !isRecord(value) ||
@@ -145,6 +147,8 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     id: value.id,
     name: value.name,
     description: value.description,
+    city: typeof value.city === 'string' ? value.city : null,
+    guide: parseGuide(value.guide),
     status: value.status,
     categoryId: value.categoryId,
     categoryName: value.categoryName,
@@ -167,6 +171,8 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     ...(typeof value.isVerified === 'boolean' ? { isVerified: value.isVerified } : {}),
     phoneNumber: typeof value.phoneNumber === 'string' && value.phoneNumber.trim() ? value.phoneNumber.trim() : null,
     websiteUrl: typeof value.websiteUrl === 'string' && value.websiteUrl.trim() ? value.websiteUrl.trim() : null,
+    googleMapsUrl: typeof value.googleMapsUrl === 'string' ? value.googleMapsUrl : null,
+    googlePlaceId: typeof value.googlePlaceId === 'string' ? value.googlePlaceId : null,
     visitTips: typeof value.visitTips === 'string' && value.visitTips.trim() ? value.visitTips.trim() : null,
     estimatedVisitCost: typeof value.estimatedVisitCost === 'number' ? value.estimatedVisitCost : null,
     costKind: COST_KINDS.includes(value.costKind as CostKind) ? (value.costKind as CostKind) : null,
