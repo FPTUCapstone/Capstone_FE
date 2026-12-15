@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { formatDistanceKm } from '@/features/commercial-services/nearbyLocation';
+
 import * as stayApi from './stayApi';
 import type { StayFacility } from './stayApi';
 import {
   fetchStaysForNearby,
-  formatStayDistance,
   pickNearbySuggestions,
   rankStaysByDistance,
   withinRadius,
@@ -49,7 +50,7 @@ describe('withinRadius', () => {
 });
 
 describe('pickNearbySuggestions', () => {
-  it('prefers stays accepting requests, then the nearest, inside 25 km', () => {
+  it('prefers stays accepting requests, then the nearest, inside 20 km', () => {
     const ranked = rankStaysByDistance(
       [
         stay(1, 16.055, 108.203, false),
@@ -73,10 +74,10 @@ describe('pickNearbySuggestions', () => {
   });
 });
 
-describe('formatStayDistance', () => {
+describe('formatDistanceKm', () => {
   it('uses metres under one kilometre and Vietnamese decimals above', () => {
-    expect(formatStayDistance(0.42)).toBe('420 m');
-    expect(formatStayDistance(12.34)).toBe('12,3 km');
+    expect(formatDistanceKm(0.42)).toBe('420 m');
+    expect(formatDistanceKm(12.34)).toBe('12,3 km');
   });
 });
 

@@ -53,16 +53,20 @@ import { buildStayOfferComparison } from './stayOfferCompare';
 import { useStayPages } from './useStayPages';
 import { errorText } from '@/lib/vietnameseText';
 import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
-import { NearbyStaysPanel, StayDistanceBadge, type NearbyStatus } from './NearbyStaysPanel';
+import { DistanceBadge, NearbyRadiusChips } from '@/features/commercial-services/NearbyLocationUi';
+import {
+  requestBrowserPosition,
+  type GeoFailure,
+  type GeoPoint,
+  type NearbyStatus,
+} from '@/features/commercial-services/nearbyLocation';
+import { NearbyStaysPanel } from './NearbyStaysPanel';
 import {
   fetchStaysForNearby,
   pickNearbySuggestions,
   rankStaysByDistance,
-  requestBrowserPosition,
   STAY_RADIUS_OPTIONS,
   withinRadius,
-  type GeoFailure,
-  type GeoPoint,
   type RankedStay,
   type StayRadius,
 } from './stayNearby';
@@ -330,23 +334,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
       />
 
       <TravelServiceResultsBar summary={summary}>
-        {origin ? (
-          <div
-            role="group"
-            aria-label="Lọc theo khoảng cách"
-            className="flex flex-wrap items-center gap-1.5 sm:border-r sm:border-[#DCE2DD] sm:pr-3"
-          >
-            <span className="inline-flex items-center gap-1 text-[#5B6E69]" aria-hidden="true">
-              <span className="material-symbols-outlined text-[15px]">near_me</span>
-              Bán kính
-            </span>
-            {STAY_RADIUS_OPTIONS.map((option) => (
-              <TravelServiceFilterChip key={option} pressed={radius === option} onClick={() => setRadius(option)}>
-                {option === 'all' ? 'Mọi khoảng cách' : `Trong ${option} km`}
-              </TravelServiceFilterChip>
-            ))}
-          </div>
-        ) : null}
+        {origin ? <NearbyRadiusChips options={STAY_RADIUS_OPTIONS} value={radius} onChange={setRadius} /> : null}
         <div role="group" aria-label="Lọc theo trạng thái nhận yêu cầu" className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -418,7 +406,7 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
                       open={accepting}
                       label={accepting ? 'Đang nhận yêu cầu' : 'Chưa mở nhận yêu cầu'}
                     />
-                    <StayDistanceBadge distanceKm={distanceKm} />
+                    <DistanceBadge distanceKm={distanceKm} />
                   </div>
                 }
                 footer={

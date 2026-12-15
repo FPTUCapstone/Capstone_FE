@@ -45,10 +45,9 @@ describe('Stays near the traveler', () => {
 
     const suggestions = await screen.findByRole('list', { name: 'Nơi ở gần bạn' });
     const picks = within(suggestions).getAllByRole('listitem');
-    // Accepting stays first, nearest first; Huế is ~80 km away and is not suggested.
+    // Accepting stays first, nearest first, within 20 km: Hội An (~24 km) and Huế (~80 km) are left out.
     expect(picks.map((item) => within(item).getAllByRole('link')[0].textContent)).toEqual([
       'Khách sạn Sông Hàn',
-      'Homestay Hội An',
       'Căn hộ Mỹ Khê',
     ]);
 
