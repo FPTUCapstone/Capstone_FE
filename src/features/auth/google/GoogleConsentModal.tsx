@@ -36,7 +36,12 @@ export function GoogleConsentModal({ onCancel, onAgree }: GoogleConsentModalProp
           </p>
           <div className="mt-5 space-y-3">
             <ActionButton type="button" variant="teal" className="w-full" onClick={onAgree}>Đồng ý và tiếp tục với Google</ActionButton>
-            <Link href={ROUTES.partner.register} onClick={onCancel} className="block py-2 text-center font-semibold text-[#103B39]">Đăng ký làm Đơn vị tổ chức tour</Link>
+            <p className="text-center text-xs text-[#5B6E69]">
+              Muốn đăng ký làm Đơn vị tổ chức tour?{' '}
+              <Link href={ROUTES.register} onClick={onCancel} className="font-semibold text-[#103B39] underline">
+                Chọn loại tài khoản
+              </Link>
+            </p>
           </div>
         </>
       )}
