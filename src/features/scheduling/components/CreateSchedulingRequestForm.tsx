@@ -14,6 +14,7 @@ import { formatDisplayDate } from '@/lib/displayDate';
 
 import { getBrowserLocation, PlaceSearchError, SelectablePoi } from '../services/placeSearchApi';
 import { createSchedulingRequest, generateIdempotencyKey, previewSchedulingRequest } from '../services/schedulingApi';
+import { isMultiDayTripsEnabled } from '../featureFlags';
 import { registerExplanationPending } from '../utils/explanationRefresh';
 import { loadPlanDraft, savePlanDraft } from '../utils/planDraft';
 import {
@@ -21,10 +22,14 @@ import {
   buildVietnamStartAtIso,
   calculateDurationFromRange,
   CreateSchedulingRequestPayload,
+  type CreateTripPayload,
+  formatTripDateSpanFromStart,
   formatTripDurationVi,
   getVietnamCalendarDate,
   getVietnamTomorrowDateString,
   isFutureVietnamStartAt,
+  MAX_MANDATORY_POIS_PER_DAY,
+  MAX_TRIP_TITLE_LENGTH,
   parseAvailableDuration,
   type PlanFeasibilityDto,
   RestPreference,
@@ -32,12 +37,17 @@ import {
   shiftTimeByMinutes,
   TransportMode,
   TRIPMATE_TIME_ZONE,
+  type TripResponseDto,
+  validateTripDayWindow,
 } from '../types/schedulingTypes';
 import { radiusWarning } from '../utils/itineraryPresentation';
 import { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
 import { InfeasibleScheduleDialog } from './InfeasibleScheduleDialog';
 import { LazyRadiusMap } from './maps/LazyMaps';
 import { PickedPlace, PlacePickerDialog, type PlacePickerTab } from './PlacePickerDialog';
+import { TripDayHoursEditor, type TripDayHoursEntry } from './TripDayHoursEditor';
+import { TripLodgingField } from './TripLodgingField';
+import { useMultiDayTripSubmit } from './useMultiDayTripSubmit';
 import {
   addSinglePoi,
   appendMandatoryFavorites,
@@ -50,6 +60,7 @@ import {
   promotePrimaryPoi,
   remainingSlotsOf,
   removeMandatoryPoi,
+  trimMandatoryPoisToLimit,
 } from '../utils/planningPoiSelection';
 import { TravelServicesQuickDrawer } from '@/features/commercial-services/TravelServicesQuickDrawer';
 import type { TravelServiceTab } from '@/features/commercial-services/TravelServicesTabs';
@@ -113,20 +124,44 @@ const ERROR_FIELD_IDS: Record<string, string> = {
   startPoint: 'start-point-picker',
   exploration: 'exploration-picker',
   endPoi: 'end-poi-picker',
+  tripTitle: 'trip-title',
+  lodging: 'trip-lodging-picker',
   startDate: 'start-date',
   startTime: 'start-time',
   endTime: 'end-time',
+  tripDay_0: 'trip-day-1-start',
+  tripDay_1: 'trip-day-2-start',
+  tripDay_2: 'trip-day-3-start',
+  tripDay_3: 'trip-day-4-start',
   searchRadiusKm: 'radius-slider',
   budgetVnd: 'budget-input',
 };
 
-type PickerTarget = 'start' | 'exploration' | 'end' | 'mandatory';
+type PickerTarget = 'start' | 'exploration' | 'end' | 'mandatory' | 'lodging';
+
+const DAY_COUNT_OPTIONS = [1, 2, 3, 4] as const;
+type TripDayCount = (typeof DAY_COUNT_OPTIONS)[number];
+const DEFAULT_TRIP_DAY_WINDOW: TripDayHoursEntry = { startTime: '08:00', endTime: '20:00' };
+
+function normalizeTripDayHours(
+  existing: TripDayHoursEntry[] | undefined,
+  count: number,
+): TripDayHoursEntry[] {
+  return Array.from({ length: count }, (_, idx) => {
+    const entry = existing?.[idx];
+    if (entry && typeof entry.startTime === 'string' && typeof entry.endTime === 'string') {
+      return { startTime: entry.startTime, endTime: entry.endTime };
+    }
+    return { ...DEFAULT_TRIP_DAY_WINDOW };
+  });
+}
 
 interface CreateSchedulingRequestFormProps {
   /** Owner of the in-tab form draft; without it nothing is kept. */
   userId?: string | number | null;
   stayPoiId?: number;
   onSuccess?: (itinerary: SchedulingResponseDto) => void;
+  onSuccessTrip?: (trip: TripResponseDto) => void;
 }
 
 type PendingSchedulingAttempt = {
@@ -137,13 +172,36 @@ type PendingSchedulingAttempt = {
 export function CreateSchedulingRequestForm({
   userId,
   onSuccess,
+  onSuccessTrip,
   stayPoiId,
 }: CreateSchedulingRequestFormProps) {
   // Restores what was typed before leaving the page. The page renders this form only in the
   // browser, after the session is known.
+  const multiDayEnabled = isMultiDayTripsEnabled();
   const [draft] = useState(() => (userId == null ? null : loadPlanDraft(userId)));
   // A hotel passed in the link wins over the drafted start point.
   const draftStart = stayPoiId ? null : draft;
+
+  // UC-10 multi-day state (strictly gated by NEXT_PUBLIC_MULTI_DAY_TRIPS_ENABLED).
+  const [dayCount, setDayCount] = useState<TripDayCount>(() => {
+    if (!multiDayEnabled) return 1;
+    const raw = draft?.dayCount;
+    return raw === 2 || raw === 3 || raw === 4 ? raw : 1;
+  });
+  const isMultiDay = multiDayEnabled && dayCount >= 2;
+  const maxMandatoryPois = isMultiDay
+    ? MAX_MANDATORY_POIS_PER_DAY * dayCount
+    : MAX_MANDATORY_POIS;
+  const [tripTitle, setTripTitle] = useState<string>(() =>
+    multiDayEnabled ? draft?.tripTitle ?? '' : '',
+  );
+  const [lodging, setLodging] = useState<PickedPlace | null>(() =>
+    multiDayEnabled ? draft?.lodging ?? null : null,
+  );
+  const [tripDayHours, setTripDayHours] = useState<TripDayHoursEntry[]>(() =>
+    normalizeTripDayHours(draft?.tripDayHours, Math.max(2, draft?.dayCount ?? 2)),
+  );
+  const [loadedStayFromLink, setLoadedStayFromLink] = useState<PickedPlace | null>(null);
 
   // Where: the same choices as the mobile app.
   const [startPoint, setStartPoint] = useState<PickedPlace | null>(draftStart?.startPoint ?? null);
@@ -164,16 +222,16 @@ export function CreateSchedulingRequestForm({
           setUnavailableStayId(stayPoiId);
           return;
         }
+        const pickedStay: PickedPlace = {
+          label: stay.name,
+          latitude: stay.latitude,
+          longitude: stay.longitude,
+          stayPoiId: stay.poiId,
+        };
+        setLoadedStayFromLink(pickedStay);
         setHotelStartLabel(stay.name);
         setSelectedStayPoiId(stay.poiId);
-        setStartPoint((current) =>
-          current ?? {
-            label: stay.name,
-            latitude: stay.latitude,
-            longitude: stay.longitude,
-            stayPoiId: stay.poiId,
-          },
-        );
+        setStartPoint((current) => current ?? pickedStay);
       })
       .catch(() => {
         if (!controller.signal.aborted) setUnavailableStayId(stayPoiId);
@@ -271,6 +329,14 @@ export function CreateSchedulingRequestForm({
       restPreference,
       budgetVnd,
       lunchBreak,
+      ...(multiDayEnabled
+        ? {
+            dayCount,
+            tripTitle,
+            lodging,
+            tripDayHours,
+          }
+        : {}),
     });
   }, [
     userId,
@@ -289,6 +355,11 @@ export function CreateSchedulingRequestForm({
     restPreference,
     budgetVnd,
     lunchBreak,
+    multiDayEnabled,
+    dayCount,
+    tripTitle,
+    lodging,
+    tripDayHours,
   ]);
 
   useEffect(() => {
@@ -371,11 +442,76 @@ export function CreateSchedulingRequestForm({
     setBudgetVnd(value);
   };
 
+  const handleSelectDayCount = (nextDayCount: TripDayCount) => {
+    if (!multiDayEnabled || nextDayCount === dayCount) return;
+    const prevDayCount = dayCount;
+    setDayCount(nextDayCount);
+    setValidationErrors((prev) => {
+      const next = { ...prev };
+      delete next.startTime;
+      delete next.endTime;
+      delete next.tripTitle;
+      delete next.lodging;
+      for (let i = 0; i < 4; i++) delete next[`tripDay_${i}`];
+      return next;
+    });
+
+    if (nextDayCount >= 2) {
+      setTripDayHours((prev) => normalizeTripDayHours(prev, nextDayCount));
+      if (prevDayCount === 1 && lodging === null && loadedStayFromLink !== null) {
+        setLodging(loadedStayFromLink);
+      }
+    }
+
+    const nextLimit = MAX_MANDATORY_POIS_PER_DAY * nextDayCount;
+    if (poiSelection.mandatoryPois.length > nextLimit) {
+      const trimmed = trimMandatoryPoisToLimit(poiSelection, nextLimit);
+      setPoiSelection(trimmed.state);
+      setFeedback({
+        tone: 'info',
+        title: 'Đã điều chỉnh danh sách điểm muốn ghé',
+        message: `Đã bỏ bớt ${trimmed.removedCount} điểm để phù hợp giới hạn tối đa ${nextLimit} điểm cho chuyến ${nextDayCount} ngày.`,
+      });
+    }
+  };
+
+  const handleChangeTripDayHours = (dayIndex: number, nextEntry: TripDayHoursEntry) => {
+    setTripDayHours((prev) => {
+      const copy = normalizeTripDayHours(prev, Math.max(dayCount, dayIndex + 1));
+      copy[dayIndex] = nextEntry;
+      return copy;
+    });
+    setValidationErrors((prev) => ({
+      ...prev,
+      [`tripDay_${dayIndex}`]: '',
+      ...(dayIndex === 0 ? { startDate: '' } : {}),
+    }));
+  };
+
+  const handleApplyDay1HoursToAll = () => {
+    setTripDayHours((prev) => {
+      const day1 = prev[0] ?? DEFAULT_TRIP_DAY_WINDOW;
+      return Array.from({ length: dayCount }, () => ({
+        startTime: day1.startTime,
+        endTime: day1.endTime,
+      }));
+    });
+    setValidationErrors((prev) => {
+      const next = { ...prev };
+      for (let i = 0; i < 4; i++) delete next[`tripDay_${i}`];
+      return next;
+    });
+  };
+
   // Idempotency attempt tracking across retries
   const attemptRef = useRef<PendingSchedulingAttempt | null>(null);
 
   // Submission & Optimization state
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isSubmittingTrip, rateLimitRemainingSeconds, submitTrip } = useMultiDayTripSubmit({
+    onSuccessTrip,
+  });
+  const isFormSubmitting = isSubmitting || isSubmittingTrip;
   const [optimizationPhase, setOptimizationPhase] = useState<string | null>(null);
   const [generatedItinerary, setGeneratedItinerary] = useState<SchedulingResponseDto | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -457,18 +593,22 @@ export function CreateSchedulingRequestForm({
           break;
         }
         if (
-          poiSelection.mandatoryPois.length >= MAX_MANDATORY_POIS &&
+          poiSelection.mandatoryPois.length >= maxMandatoryPois &&
           !poiSelection.mandatoryPois.some((item) => item.id === poi.id)
         ) {
-          setFeedback({ tone: 'warning', message: 'Tối đa 6 điểm' });
+          setFeedback({ tone: 'warning', message: `Tối đa ${maxMandatoryPois} điểm` });
           break;
         }
-        setPoiSelection((prev) => addSinglePoi(prev, poi, true));
+        setPoiSelection((prev) => addSinglePoi(prev, poi, true, maxMandatoryPois));
         if (target === 'exploration') {
           setValidationErrors((prev) => ({ ...prev, exploration: '' }));
         }
         break;
       }
+      case 'lodging':
+        setLodging(place);
+        setValidationErrors((prev) => ({ ...prev, lodging: '' }));
+        break;
       case 'end':
         setEndPoi(place);
         setValidationErrors((prev) => ({ ...prev, endPoi: '' }));
@@ -486,8 +626,8 @@ export function CreateSchedulingRequestForm({
     setFeedback(null);
     setPoiSelection((prev) =>
       target === 'exploration'
-        ? applyExplorationFavorites(prev, pickedFavorites)
-        : appendMandatoryFavorites(prev, pickedFavorites),
+        ? applyExplorationFavorites(prev, pickedFavorites, maxMandatoryPois)
+        : appendMandatoryFavorites(prev, pickedFavorites, maxMandatoryPois),
     );
     if (target === 'exploration') {
       setValidationErrors((prev) => ({ ...prev, exploration: '' }));
@@ -495,6 +635,7 @@ export function CreateSchedulingRequestForm({
   };
 
   const travelFeasibility = (() => {
+    if (isMultiDay) return null;
     if (!startPoint || !explorationPoi || !timeRange.minutes || timeRange.minutes <= 0) {
       return null;
     }
@@ -571,21 +712,53 @@ export function CreateSchedulingRequestForm({
       errors.startDate = 'Ngày bắt đầu chuyến đi không thể ở trong quá khứ.';
     }
 
-    if (!startTime) {
-      errors.startTime = 'Vui lòng chọn giờ bắt đầu.';
-    } else if (!isStartTimeValid) {
-      errors.startTime = 'Vui lòng nhập giờ hợp lệ theo định dạng HH:mm (VD: 08:00).';
-    } else if (startDate && !errors.startDate && !isFutureVietnamStartAt(startDate, startTime)) {
-      errors.startDate =
-        'Thời gian bắt đầu phải sau thời điểm hiện tại theo giờ Việt Nam (Asia/Ho_Chi_Minh).';
-    }
+    if (isMultiDay) {
+      if (tripTitle.trim().length > MAX_TRIP_TITLE_LENGTH) {
+        errors.tripTitle = `Tên chuyến đi tối đa ${MAX_TRIP_TITLE_LENGTH} ký tự.`;
+      }
+      const activeDays = normalizeTripDayHours(tripDayHours, dayCount);
+      activeDays.forEach((day, index) => {
+        const result = validateTripDayWindow(day.startTime, day.endTime);
+        if (result.error) {
+          errors[`tripDay_${index}`] = result.error;
+        }
+      });
+      const day1Start = activeDays[0]?.startTime ?? '08:00';
+      if (
+        startDate &&
+        !errors.startDate &&
+        !errors.tripDay_0 &&
+        !isFutureVietnamStartAt(startDate, day1Start)
+      ) {
+        errors.startDate =
+          'Thời gian bắt đầu Ngày 1 phải sau thời điểm hiện tại theo giờ Việt Nam (Asia/Ho_Chi_Minh).';
+      }
+      if (mandatoryPois.length > maxMandatoryPois) {
+        errors.mandatoryPois = `Tối đa ${maxMandatoryPois} điểm muốn ghé cho chuyến ${dayCount} ngày.`;
+      }
+      if (
+        lodging?.stayPoiId != null &&
+        mandatoryPois.some((poi) => poi.id === lodging.stayPoiId)
+      ) {
+        errors.lodging = 'Nơi ở không được trùng với địa điểm muốn ghé.';
+      }
+    } else {
+      if (!startTime) {
+        errors.startTime = 'Vui lòng chọn giờ bắt đầu.';
+      } else if (!isStartTimeValid) {
+        errors.startTime = 'Vui lòng nhập giờ hợp lệ theo định dạng HH:mm (VD: 08:00).';
+      } else if (startDate && !errors.startDate && !isFutureVietnamStartAt(startDate, startTime)) {
+        errors.startDate =
+          'Thời gian bắt đầu phải sau thời điểm hiện tại theo giờ Việt Nam (Asia/Ho_Chi_Minh).';
+      }
 
-    if (!endTime) {
-      errors.endTime = 'Vui lòng chọn giờ kết thúc.';
-    } else if (!isEndTimeValid) {
-      errors.endTime = 'Nhập giờ kết thúc hợp lệ (HH:mm, VD: 16:00).';
-    } else if (isStartTimeValid && timeRange.error) {
-      errors.endTime = timeRange.error;
+      if (!endTime) {
+        errors.endTime = 'Vui lòng chọn giờ kết thúc.';
+      } else if (!isEndTimeValid) {
+        errors.endTime = 'Nhập giờ kết thúc hợp lệ (HH:mm, VD: 16:00).';
+      } else if (isStartTimeValid && timeRange.error) {
+        errors.endTime = timeRange.error;
+      }
     }
 
     if (searchRadiusKm < MIN_SEARCH_RADIUS_KM || searchRadiusKm > MAX_SEARCH_RADIUS_KM) {
@@ -646,6 +819,55 @@ export function CreateSchedulingRequestForm({
     const effectivePoiSelection = overrides?.poiSelection ?? poiSelection;
     const effectiveExplorationPoi = effectivePoiSelection.explorationPoi;
     const effectiveMandatoryPois = effectivePoiSelection.mandatoryPois;
+
+    if (isMultiDay) {
+      if (!startPoint || !effectiveExplorationPoi) return;
+      const activeDays = normalizeTripDayHours(tripDayHours, dayCount);
+      const tripPayload: CreateTripPayload = {
+        title: tripTitle.trim() ? tripTitle.trim().slice(0, MAX_TRIP_TITLE_LENGTH) : null,
+        startDate: effectiveStartDate,
+        days: activeDays.map((day) => ({
+          startTime: day.startTime,
+          endTime: day.endTime,
+        })),
+        timeZoneId: TRIPMATE_TIME_ZONE,
+        startLatitude: startPoint.latitude,
+        startLongitude: startPoint.longitude,
+        startLocationName:
+          startPoint.label.trim().slice(0, MAX_START_LOCATION_NAME_LENGTH) || null,
+        explorationLatitude: effectiveExplorationPoi.latitude,
+        explorationLongitude: effectiveExplorationPoi.longitude,
+        searchRadiusKm,
+        endPoiId: returnToStart ? null : endPoi?.poi?.id ?? null,
+        lodgingPoiId: lodging?.stayPoiId ?? null,
+        transportMode,
+        budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
+        mandatoryPoiIds: effectiveMandatoryPois.map((poi) => poi.id),
+        restPreference,
+        allowShorterVisits: false,
+        lunchBreak,
+      };
+
+      setOptimizationPhase('Đang gửi yêu cầu tạo chuyến nhiều ngày tới TripMate...');
+      const tripResult = await submitTrip(tripPayload);
+      setOptimizationPhase(null);
+      if (tripResult.ok) {
+        setFeedback({
+          tone: 'success',
+          title: 'Tạo chuyến đi thành công!',
+          message: `Đã tạo chuyến đi ${tripResult.trip.dayCount} ngày.`,
+        });
+      } else {
+        setFeedback({
+          tone: 'error',
+          title: tripResult.title,
+          message: tripResult.message,
+        });
+        focusField('scheduling-feedback');
+      }
+      return;
+    }
+
     const effectiveRange = calculateDurationFromRange(
       effectiveStartDate,
       effectiveStartTime,
@@ -853,6 +1075,37 @@ export function CreateSchedulingRequestForm({
               </div>
 
               <div className="space-y-4">
+                {isMultiDay && (
+                  <div>
+                    <label
+                      htmlFor="trip-title"
+                      className="mb-1.5 block text-xs font-bold text-[#1C2928] sm:text-sm"
+                    >
+                      Tên chuyến đi (không bắt buộc)
+                    </label>
+                    <input
+                      id="trip-title"
+                      type="text"
+                      maxLength={MAX_TRIP_TITLE_LENGTH}
+                      disabled={isFormSubmitting}
+                      value={tripTitle}
+                      onChange={(e) => {
+                        setTripTitle(e.target.value);
+                        setValidationErrors((prev) => ({ ...prev, tripTitle: '' }));
+                      }}
+                      placeholder={`VD: Đà Nẵng ${dayCount} ngày`}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-[#1C2928] transition focus:outline-hidden focus:ring-2 ${
+                        validationErrors.tripTitle
+                          ? 'border-[#E02D4D] bg-[#FDECEF]/40 focus:border-[#E02D4D] focus:ring-[#E02D4D]/20'
+                          : 'border-[#DCE2DD] bg-white focus:border-[#174B4A] focus:ring-[#174B4A]/20'
+                      }`}
+                    />
+                    {validationErrors.tripTitle && (
+                      <p className="mt-1 text-xs text-[#E02D4D]">{validationErrors.tripTitle}</p>
+                    )}
+                  </div>
+                )}
+
                 {/* Starting point (A) */}
                 <div className="flex items-start gap-3">
                   <div className="flex flex-col items-center pt-0.5" aria-hidden="true">
@@ -888,7 +1141,7 @@ export function CreateSchedulingRequestForm({
                         <button
                           type="button"
                           onClick={() => openPicker('start', undefined, 'stays')}
-                          disabled={isSubmitting}
+                          disabled={isFormSubmitting}
                           className="inline-flex items-center gap-1 rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A] hover:bg-[#FBF9F4] hover:text-[#174B4A] disabled:opacity-60"
                           title="Mở nhanh danh sách cơ sở lưu trú để chọn làm điểm xuất phát"
                         >
@@ -900,7 +1153,7 @@ export function CreateSchedulingRequestForm({
                         <button
                           type="button"
                           onClick={() => void locateStartPoint()}
-                          disabled={isLocating || isSubmitting}
+                          disabled={isLocating || isFormSubmitting}
                           className="inline-flex items-center rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:bg-[#174B4A] hover:text-white disabled:opacity-60"
                         >
                           {isLocating ? 'Đang lấy vị trí…' : 'Dùng vị trí hiện tại'}
@@ -919,7 +1172,7 @@ export function CreateSchedulingRequestForm({
                       id="start-point-picker"
                       type="button"
                       onClick={() => openPicker('start')}
-                      disabled={isSubmitting}
+                      disabled={isFormSubmitting}
                       className={`mt-1.5 flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition hover:border-[#174B4A] disabled:opacity-60 ${
                         hotelStartLabel && startPoint?.label === hotelStartLabel
                           ? 'border-[#B96D4C] bg-[#FDF2EC]'
@@ -958,7 +1211,7 @@ export function CreateSchedulingRequestForm({
                       label="Khu vực khám phá"
                       value={explorationPoi?.label ?? null}
                       helper="Chọn khu vực hoặc điểm tham quan bạn muốn khám phá xung quanh."
-                      disabled={isSubmitting}
+                      disabled={isFormSubmitting}
                       onOpen={() => openPicker('exploration')}
                       error={validationErrors.exploration}
                     />
@@ -968,7 +1221,7 @@ export function CreateSchedulingRequestForm({
                         <button
                           key={suggestion}
                           type="button"
-                          disabled={isSubmitting}
+                          disabled={isFormSubmitting}
                           onClick={() => openPicker('exploration', suggestion)}
                           className="rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#5B6E69] transition hover:border-[#B96D4C] hover:bg-[#FEF3E2]/40 hover:text-[#995436] disabled:opacity-50"
                         >
@@ -993,12 +1246,26 @@ export function CreateSchedulingRequestForm({
                         label="Điểm kết thúc"
                         value={endPoi?.label ?? null}
                         helper="Chọn nơi kết thúc chuyến đi."
-                        disabled={isSubmitting}
+                        disabled={isFormSubmitting}
                         onOpen={() => openPicker('end')}
                         error={validationErrors.endPoi}
                       />
                     </div>
                   </div>
+                )}
+
+                {isMultiDay && (
+                  <TripLodgingField
+                    lodging={lodging}
+                    returnToStart={returnToStart}
+                    disabled={isFormSubmitting}
+                    error={validationErrors.lodging}
+                    onOpenPicker={() => openPicker('lodging')}
+                    onClear={() => {
+                      setLodging(null);
+                      setValidationErrors((prev) => ({ ...prev, lodging: '' }));
+                    }}
+                  />
                 )}
               </div>
 
@@ -1037,9 +1304,42 @@ export function CreateSchedulingRequestForm({
                   2. Thời gian &amp; Phương tiện
                 </h2>
                 <p className="mt-0.5 text-xs text-[#5B6E69]">
-                  Chuyến đi trong một ngày, từ 1 giờ đến 16 giờ
+                  {isMultiDay
+                    ? 'Mỗi ngày từ 1 giờ đến 16 giờ, kết thúc trong cùng ngày'
+                    : 'Chuyến đi trong một ngày, từ 1 giờ đến 16 giờ'}
                 </p>
               </div>
+
+              {multiDayEnabled && (
+                <div className="mb-4">
+                  <p className="mb-2 text-xs font-bold text-[#1C2928]">Số ngày chuyến đi</p>
+                  <div
+                    role="group"
+                    aria-label="Số ngày chuyến đi"
+                    className="grid grid-cols-4 gap-2"
+                  >
+                    {DAY_COUNT_OPTIONS.map((count) => {
+                      const active = dayCount === count;
+                      return (
+                        <button
+                          key={count}
+                          type="button"
+                          disabled={isFormSubmitting}
+                          aria-pressed={active}
+                          onClick={() => handleSelectDayCount(count)}
+                          className={`rounded-xl border px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                            active
+                              ? 'border-[#174B4A] bg-[#174B4A] text-white shadow-2xs'
+                              : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]'
+                          }`}
+                        >
+                          {count} ngày
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label
@@ -1077,98 +1377,119 @@ export function CreateSchedulingRequestForm({
                 )}
               </div>
 
-              {/* Quick Session Presets */}
-              <div className="mt-4">
-                <p className="mb-2 text-xs font-bold text-[#1C2928]">Khung giờ nhanh</p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {TIME_SESSION_PRESETS.map((preset) => {
-                    const active =
-                      startTime === preset.startTime && endTime === preset.endTime;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => applySessionPreset(preset.startTime, preset.endTime)}
-                        className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
-                          active
-                            ? 'border-[#174B4A] bg-[#174B4A] text-white'
-                            : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]'
-                        }`}
-                      >
-                        <span className="text-xs font-bold">{preset.label}</span>
-                        <span
-                          className={`mt-0.5 text-[11px] font-medium ${
-                            active ? 'text-white/85' : 'text-[#5B6E69]'
-                          }`}
-                        >
-                          {preset.startTime}–{preset.endTime}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {isMultiDay ? (
+                <TripDayHoursEditor
+                  startDate={startDate}
+                  dayCount={dayCount}
+                  dayHours={tripDayHours}
+                  dayErrors={{
+                    0: validationErrors.tripDay_0 ?? '',
+                    1: validationErrors.tripDay_1 ?? '',
+                    2: validationErrors.tripDay_2 ?? '',
+                    3: validationErrors.tripDay_3 ?? '',
+                  }}
+                  disabled={isFormSubmitting}
+                  onChangeDay={handleChangeTripDayHours}
+                  onApplyDay1ToAll={handleApplyDay1HoursToAll}
+                />
+              ) : (
+                <>
+                  {/* Quick Session Presets */}
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-bold text-[#1C2928]">Khung giờ nhanh</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {TIME_SESSION_PRESETS.map((preset) => {
+                        const active =
+                          startTime === preset.startTime && endTime === preset.endTime;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => applySessionPreset(preset.startTime, preset.endTime)}
+                            className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${
+                              active
+                                ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]'
+                            }`}
+                          >
+                            <span className="text-xs font-bold">{preset.label}</span>
+                            <span
+                              className={`mt-0.5 text-[11px] font-medium ${
+                                active ? 'text-white/85' : 'text-[#5B6E69]'
+                              }`}
+                            >
+                              {preset.startTime}–{preset.endTime}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-              {/* Start & End Time Pickers */}
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <TimeInputField
-                  containerRef={startTimePickerRef}
-                  id="start-time"
-                  label="Giờ xuất phát"
-                  placeholder="08:00"
-                  popoverLabel="Bảng chọn giờ"
-                  value={startTime}
-                  isValid={isStartTimeValid}
-                  isOpen={openTimePicker === 'start'}
-                  quickTimes={QUICK_DEPARTURE_TIMES}
-                  error={validationErrors.startTime}
-                  onOpen={() => setOpenTimePicker('start')}
-                  onClose={() => setOpenTimePicker(null)}
-                  onChange={applyStartTime}
-                />
-                <TimeInputField
-                  containerRef={endTimePickerRef}
-                  id="end-time"
-                  label="Giờ kết thúc"
-                  placeholder="16:00"
-                  popoverLabel="Bảng chọn giờ kết thúc"
-                  value={endTime}
-                  isValid={isEndTimeValid}
-                  isOpen={openTimePicker === 'end'}
-                  quickTimes={QUICK_END_TIMES}
-                  error={validationErrors.endTime}
-                  onOpen={() => setOpenTimePicker('end')}
-                  onClose={() => setOpenTimePicker(null)}
-                  onChange={applyEndTime}
-                />
-              </div>
+                  {/* Start & End Time Pickers */}
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <TimeInputField
+                      containerRef={startTimePickerRef}
+                      id="start-time"
+                      label="Giờ xuất phát"
+                      placeholder="08:00"
+                      popoverLabel="Bảng chọn giờ"
+                      value={startTime}
+                      isValid={isStartTimeValid}
+                      isOpen={openTimePicker === 'start'}
+                      quickTimes={QUICK_DEPARTURE_TIMES}
+                      error={validationErrors.startTime}
+                      onOpen={() => setOpenTimePicker('start')}
+                      onClose={() => setOpenTimePicker(null)}
+                      onChange={applyStartTime}
+                    />
+                    <TimeInputField
+                      containerRef={endTimePickerRef}
+                      id="end-time"
+                      label="Giờ kết thúc"
+                      placeholder="16:00"
+                      popoverLabel="Bảng chọn giờ kết thúc"
+                      value={endTime}
+                      isValid={isEndTimeValid}
+                      isOpen={openTimePicker === 'end'}
+                      quickTimes={QUICK_END_TIMES}
+                      error={validationErrors.endTime}
+                      onOpen={() => setOpenTimePicker('end')}
+                      onClose={() => setOpenTimePicker(null)}
+                      onChange={applyEndTime}
+                    />
+                  </div>
+                </>
+              )}
 
               {/* Computed Duration & Lunch Break */}
               <div className="mt-4 border-t border-[#DCE2DD]/60 pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-[#1C2928]">Thời lượng dự kiến</p>
-                  {timeRange.error || timeRange.minutes === null ? (
-                    <span
-                      role="status"
-                      className="inline-flex items-center rounded-full bg-[#FDECEF] px-3 py-1 text-xs font-semibold text-[#E02D4D]"
-                    >
-                      {timeRange.error}
-                    </span>
-                  ) : (
-                    <span className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-medium text-[#174B4A]">
-                      <span>Thời lượng:</span>
-                      <strong className="font-bold">{formatTripDurationVi(timeRange.minutes)}</strong>
-                      <span>
-                        ({startTime} → {endTime}{' '}
-                        {timeRange.dayOffset === 0
-                          ? '· cùng ngày'
-                          : `· sang ngày ${timeRange.endDate}`})
+                {!isMultiDay && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE2DD]/60 pb-3">
+                    <p className="text-xs font-bold text-[#1C2928]">Thời lượng dự kiến</p>
+                    {timeRange.error || timeRange.minutes === null ? (
+                      <span
+                        role="status"
+                        className="inline-flex items-center rounded-full bg-[#FDECEF] px-3 py-1 text-xs font-semibold text-[#E02D4D]"
+                      >
+                        {timeRange.error}
                       </span>
-                    </span>
-                  )}
-                </div>
+                    ) : (
+                      <span className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-medium text-[#174B4A]">
+                        <span>Thời lượng:</span>
+                        <strong className="font-bold">{formatTripDurationVi(timeRange.minutes)}</strong>
+                        <span>
+                          ({startTime} → {endTime}{' '}
+                          {timeRange.dayOffset === 0
+                            ? '· cùng ngày'
+                            : `· sang ngày ${timeRange.endDate}`})
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )}
 
-                <div className="mt-3 border-t border-[#DCE2DD]/60 pt-3">
+                <div>
                   <label className="flex cursor-pointer items-center justify-between gap-3">
                     <div>
                       <span className="block text-xs font-bold text-[#1C2928]">
@@ -1182,7 +1503,7 @@ export function CreateSchedulingRequestForm({
                       <input
                         type="checkbox"
                         checked={lunchBreak}
-                        disabled={isSubmitting}
+                        disabled={isFormSubmitting}
                         onChange={(e) => setLunchBreak(e.target.checked)}
                         className="peer sr-only"
                       />
@@ -1246,7 +1567,7 @@ export function CreateSchedulingRequestForm({
                     <button
                       type="button"
                       onClick={() => setServiceDrawerTab('Vehicle')}
-                      disabled={isSubmitting}
+                      disabled={isFormSubmitting}
                       className="inline-flex items-center gap-1 rounded-full border border-[#C2D6CC] bg-white px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] disabled:opacity-50"
                     >
                       Xem nhanh dịch vụ thuê xe
@@ -1272,7 +1593,7 @@ export function CreateSchedulingRequestForm({
                     </span>
                   </div>
                   <p className="mt-1 truncate text-xs text-[#5B6E69]">
-                    {mandatoryPois.length}/{MAX_MANDATORY_POIS} điểm muốn ghé • Nghỉ {restSummaryLabel} • {budgetSummaryText}
+                    {mandatoryPois.length}/{maxMandatoryPois} điểm muốn ghé • Nghỉ {restSummaryLabel} • {budgetSummaryText}
                   </p>
                 </div>
                 <span className="shrink-0 text-xs font-bold text-[#174B4A]">
@@ -1286,7 +1607,7 @@ export function CreateSchedulingRequestForm({
                   <MandatoryPoiChips
                     pois={mandatoryPois}
                     primaryPoiId={explorationPoi?.poi?.id}
-                    disabled={isSubmitting}
+                    disabled={isFormSubmitting}
                     onMakePrimary={(poi) =>
                       setPoiSelection((prev) => promotePrimaryPoi(prev, poi))
                     }
@@ -1304,20 +1625,20 @@ export function CreateSchedulingRequestForm({
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-bold text-[#1C2928] sm:text-sm">Địa điểm muốn ghé</p>
                       <span className="rounded-full bg-[#F7F5EF] px-2 py-0.5 text-[11px] font-bold text-[#5B6E69]">
-                        {mandatoryPois.length} / {MAX_MANDATORY_POIS}
+                        {mandatoryPois.length} / {maxMandatoryPois}
                       </span>
                     </div>
                     <p className="mt-0.5 text-[11px] text-[#5B6E69]">
-                      {mandatoryPois.length >= MAX_MANDATORY_POIS
-                        ? 'Đã chọn tối đa 6 điểm.'
-                        : `Thêm tối đa ${MAX_MANDATORY_POIS} nơi bạn không muốn bỏ lỡ trong khu vực khám phá.`}
+                      {mandatoryPois.length >= maxMandatoryPois
+                        ? `Đã chọn tối đa ${maxMandatoryPois} điểm.`
+                        : `Thêm tối đa ${maxMandatoryPois} nơi bạn không muốn bỏ lỡ trong khu vực khám phá.`}
                     </p>
                     {mandatoryPois.length > 0 && (
                       <div className="mt-2.5">
                         <MandatoryPoiChips
                           pois={mandatoryPois}
                           primaryPoiId={explorationPoi?.poi?.id}
-                          disabled={isSubmitting}
+                          disabled={isFormSubmitting}
                           onMakePrimary={(poi) =>
                             setPoiSelection((prev) => promotePrimaryPoi(prev, poi))
                           }
@@ -1332,8 +1653,8 @@ export function CreateSchedulingRequestForm({
                       onClick={() => openPicker('mandatory')}
                       disabled={
                         !(explorationPoi || startPoint) ||
-                        isSubmitting ||
-                        mandatoryPois.length >= MAX_MANDATORY_POIS
+                        isFormSubmitting ||
+                        mandatoryPois.length >= maxMandatoryPois
                       }
                       className="mt-2.5 inline-flex items-center rounded-xl border border-dashed border-[#DCE2DD] px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A] disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -1376,7 +1697,9 @@ export function CreateSchedulingRequestForm({
                         htmlFor="budget-input"
                         className="mb-1.5 block text-xs font-bold text-[#1C2928] sm:text-sm"
                       >
-                        Ngân sách dự kiến (VNĐ/người)
+                        {isMultiDay
+                          ? 'Ngân sách dự kiến cho cả chuyến (VNĐ/người)'
+                          : 'Ngân sách dự kiến (VNĐ/người)'}
                       </label>
                       <span className="text-xs text-[#5B6E69]">Để trống nếu không giới hạn</span>
                     </div>
@@ -1556,10 +1879,17 @@ export function CreateSchedulingRequestForm({
                         : 'Chưa chọn hành trình'}
                 </span>
                 <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 font-semibold text-[#1C2928]">
-                  {timeRange.minutes !== null
-                    ? `${formatTripDurationVi(timeRange.minutes)} (${formatDisplayDate(startDate)} • ${startTime}–${endTime})`
-                    : `${formatDisplayDate(startDate)} • Chưa hợp lệ`}
+                  {isMultiDay
+                    ? `${dayCount} ngày (${formatTripDateSpanFromStart(startDate, dayCount) ?? formatDisplayDate(startDate)})`
+                    : timeRange.minutes !== null
+                      ? `${formatTripDurationVi(timeRange.minutes)} (${formatDisplayDate(startDate)} • ${startTime}–${endTime})`
+                      : `${formatDisplayDate(startDate)} • Chưa hợp lệ`}
                 </span>
+                {isMultiDay && lodging && (
+                  <span className="rounded-full bg-[#FDF2EC] px-2.5 py-1 font-semibold text-[#995436]">
+                    Nơi ở: {lodging.label}
+                  </span>
+                )}
                 <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 font-semibold text-[#1C2928]">
                   {transportLabel}
                 </span>
@@ -1568,7 +1898,7 @@ export function CreateSchedulingRequestForm({
                 </span>
                 {mandatoryPois.length > 0 && (
                   <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 font-semibold text-[#1C2928]">
-                    {mandatoryPois.length}/{MAX_MANDATORY_POIS} điểm ghé
+                    {mandatoryPois.length}/{maxMandatoryPois} điểm ghé
                   </span>
                 )}
                 {budgetVnd !== '' && (
@@ -1592,7 +1922,7 @@ export function CreateSchedulingRequestForm({
               )}
 
               <div className="mt-4">
-                {isSubmitting ? (
+                {isFormSubmitting ? (
                   <div className="space-y-2.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/70 py-4 text-center">
                     <div
                       className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-[#174B4A] border-t-transparent"
@@ -1610,9 +1940,14 @@ export function CreateSchedulingRequestForm({
                     <ActionButton
                       type="submit"
                       variant="teal"
+                      disabled={isMultiDay && rateLimitRemainingSeconds > 0}
                       className="w-full py-3.5 text-sm font-bold shadow-[0_4px_12px_0_rgba(23,75,74,0.24)]"
                     >
-                      Tạo lịch trình tối ưu
+                      {isMultiDay && rateLimitRemainingSeconds > 0
+                        ? `Thử lại sau ${rateLimitRemainingSeconds} giây`
+                        : isMultiDay
+                          ? `Tạo lịch trình ${dayCount} ngày`
+                          : 'Tạo lịch trình tối ưu'}
                     </ActionButton>
                     <p className="text-[11px] text-[#5B6E69]">
                       Tự động sắp xếp thứ tự tham quan, giờ mở cửa và thời gian di chuyển.
@@ -1631,6 +1966,13 @@ export function CreateSchedulingRequestForm({
           initialQuery={pickerInitialQuery}
           allowAddresses={pickerTarget === 'start'}
           allowStays={pickerTarget === 'start'}
+          staysOnly={pickerTarget === 'lodging'}
+          stayActionLabel={pickerTarget === 'lodging' ? 'Chọn làm nơi ở' : undefined}
+          staySubtitle={
+            pickerTarget === 'lodging'
+              ? 'Chọn khách sạn hoặc homestay làm nơi ở cho chuyến nhiều ngày.'
+              : undefined
+          }
           allowFavorites={pickerTarget === 'exploration' || pickerTarget === 'mandatory'}
           isExploration={pickerTarget === 'exploration'}
           primaryPoiId={explorationPoi?.poi?.id}
@@ -1649,15 +1991,16 @@ export function CreateSchedulingRequestForm({
           }
           maxSelectableCount={
             pickerTarget === 'exploration'
-              ? maxFavoritesForExplorationOf(poiSelection)
-              : remainingSlotsOf(poiSelection)
+              ? maxFavoritesForExplorationOf(poiSelection, maxMandatoryPois)
+              : remainingSlotsOf(poiSelection, maxMandatoryPois)
           }
+          maxTotalCount={maxMandatoryPois}
           initialTab={pickerTarget === 'start' ? pickerInitialTab : 'places'}
           excludeAccommodation={pickerTarget === 'mandatory' || pickerTarget === 'exploration'}
           near={
             pickerTarget === 'start'
               ? explorationPoi
-              : pickerTarget === 'mandatory'
+              : pickerTarget === 'mandatory' || pickerTarget === 'lodging'
                 ? explorationPoi ?? startPoint
                 : startPoint
           }
@@ -1722,6 +2065,7 @@ const PICKER_TITLES: Record<PickerTarget, string> = {
   exploration: 'Chọn khu vực khám phá',
   end: 'Chọn điểm kết thúc',
   mandatory: 'Thêm địa điểm muốn ghé',
+  lodging: 'Chọn nơi ở',
 };
 
 function MandatoryPoiChips({

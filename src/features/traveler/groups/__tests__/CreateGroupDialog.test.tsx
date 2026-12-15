@@ -30,3 +30,18 @@ it('requires at least one friend and creates an itinerary-linked travel group wi
  expect(api.request.mock.calls.at(-1)?.[2]).toEqual({itineraryId:9,groupName:'Trip group',memberUserIds:[2]});
  expect(api.request.mock.calls.at(-1)?.[4]).toEqual({'Idempotency-Key':expect.any(String)});
 });
+
+it('excludes multi-day trip days (tripId != null) from travel group itinerary picker while keeping single-day itineraries',async()=>{
+ api.request.mockResolvedValueOnce({
+  items:[
+   {itineraryId:9,title:'Lịch một ngày',canManage:true,tripId:null},
+   {itineraryId:101,title:'Đà Nẵng 3 ngày',canManage:true,tripId:7,dayNo:1,dayCount:3},
+   {itineraryId:102,title:'Đà Nẵng 3 ngày',canManage:true,tripId:7,dayNo:2,dayCount:3},
+  ],
+  totalCount:3,
+ });
+ render(<CreateGroupDialog userId={1} canCreateTravel onClose={vi.fn()} onChatCreated={vi.fn()} onTravelCreated={vi.fn()}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Nhóm du lịch'}));
+ expect(await screen.findByRole('option',{name:'Lịch một ngày'})).toBeTruthy();
+ expect(screen.queryByRole('option',{name:/Đà Nẵng 3 ngày/})).toBeNull();
+});

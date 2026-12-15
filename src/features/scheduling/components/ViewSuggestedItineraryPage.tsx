@@ -18,10 +18,12 @@ import {
   closeFillPrompt,
   getItineraryById,
   getItinerarySuggestions,
+  ITINERARY_INVALID_STATE_CODE,
   ItineraryHttpError,
   NAVIGATION_IN_PROGRESS_CODE,
   regenerateItinerary,
   StopInfeasibleError,
+  TripPlaceUsedOnAnotherDayError,
   updateItineraryStops,
 } from '../services/schedulingApi';
 import {
@@ -41,8 +43,11 @@ import { handOffEdit, LastItineraryEdit, takeEditHandoff } from '../utils/itiner
 import { useExplanationRefresh } from './useExplanationRefresh';
 import { useItineraryWeatherTips } from './useItineraryWeatherTips';
 import { usePreTripCheck } from './usePreTripCheck';
+import { useTripOverview } from './useTripOverview';
 import { PreTripCheckBanner } from './PreTripCheckBanner';
+import { TripNavigationHeader } from './TripNavigationHeader';
 import {
+  describePlaceUsedOnAnotherDay,
   describeProvenance,
   describeStopInfeasible,
   diffArrivalMinutes,
@@ -102,7 +107,11 @@ type PendingConfirmation =
     }
   | { kind: 'remove-mandatory'; item: ItineraryDetailItemDto }
   | { kind: 'replace-mandatory'; item: ItineraryDetailItemDto; indoorOnly?: boolean }
-  | { kind: 'regenerate' };
+  | { kind: 'regenerate' }
+  | {
+      kind: 'accept-trip-overtime';
+      overtimeDays: Array<{ dayNo: number; lateMinutes: number }>;
+    };
 
 /**
  * The spare-time question is asked once per draft: every saved edit is a new itinerary row of the same scheduling
@@ -422,6 +431,34 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const weatherTips = useItineraryWeatherTips({ itineraryId: Number(itineraryId), itinerary });
   // TM-234: weather and closure risks for a trip today or tomorrow; null shows no banner.
   const preTripCheck = usePreTripCheck(itinerary);
+  // UC-10 multi-day: load parent trip overview when this itinerary belongs to a trip.
+  const tripOverview = useTripOverview(itinerary?.tripId ?? null);
+  const trip = tripOverview.trip;
+  const currentTripDay = useMemo(() => {
+    if (!trip || !itinerary) return null;
+    return (
+      trip.days.find(
+        (day) =>
+          day.itineraryId === itinerary.itineraryId ||
+          (itinerary.dayNo != null && day.dayNo === itinerary.dayNo),
+      ) ?? null
+    );
+  }, [trip, itinerary]);
+  const isTripDay = Boolean(itinerary?.tripId != null);
+  const isClosedTripDay = Boolean(
+    isTripDay &&
+      (itinerary?.status === 'Completed' ||
+        itinerary?.status === 'Cancelled' ||
+        currentTripDay?.status === 'Completed' ||
+        currentTripDay?.status === 'Cancelled'),
+  );
+  const closedTripDayStatus =
+    currentTripDay?.status === 'Completed' || currentTripDay?.status === 'Cancelled'
+      ? currentTripDay.status
+      : itinerary?.status;
+  const isWaitingForFreshTrip = Boolean(
+    isTripDay && tripOverview.state !== 'hidden' && !tripOverview.isFresh,
+  );
 
   // UC-10 draft overflow: resolve display names for unplaced mandatory POIs.
   const unplacedPoiIds = useMemo(
@@ -538,6 +575,9 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       setLastEdit(nextEdit);
       setStayDrafts(new Map());
       setStayValidationError(null);
+      if (successor.tripId != null || before.tripId != null) {
+        tripOverview.reload();
+      }
       edit?.onSaved?.();
       if (successor.itineraryId !== before.itineraryId) {
         // The [id] page remounts for the new id: hand it the result so badges and Undo survive.
@@ -545,6 +585,12 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         router.replace(ROUTES.itinerary(successor.itineraryId));
       }
     } catch (mutationFailure) {
+      const nameOf = (poiId: number | null) =>
+        poiId === null
+          ? null
+          : before.items.find((entry) => entry.poiId === poiId)?.poiName ??
+            edit?.extraNames?.get(poiId) ??
+            null;
       if (
         mutationFailure instanceof ItineraryHttpError &&
         mutationFailure.code === NAVIGATION_IN_PROGRESS_CODE
@@ -553,14 +599,29 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         setEditingOrder(false);
         setItinerary({ ...before, isNavigationInProgress: true });
       }
+      if (
+        mutationFailure instanceof ItineraryHttpError &&
+        mutationFailure.code === ITINERARY_INVALID_STATE_CODE
+      ) {
+        setEditingOrder(false);
+        if (before.tripId != null) {
+          tripOverview.reload();
+        }
+        void getItineraryById(before.itineraryId)
+          .then((fresh) => setItinerary(fresh))
+          .catch(() => {
+            // Best-effort refresh after invalid_state.
+          });
+      }
       if (mutationFailure instanceof StopInfeasibleError) {
-        const nameOf = (poiId: number | null) =>
-          poiId === null
-            ? null
-            : before.items.find((entry) => entry.poiId === poiId)?.poiName ??
-              edit?.extraNames?.get(poiId) ??
-              null;
         setMutationError(describeStopInfeasible(mutationFailure.details, nameOf));
+      } else if (mutationFailure instanceof TripPlaceUsedOnAnotherDayError) {
+        setMutationError(
+          describePlaceUsedOnAnotherDay(
+            { poiId: mutationFailure.poiId, dayNo: mutationFailure.dayNo },
+            nameOf,
+          ),
+        );
       } else {
         setMutationError(
           errorText(mutationFailure, 'Không thể cập nhật lịch trình. Vui lòng thử lại sau.'),
@@ -604,7 +665,9 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     void applyMutation(() => updateItineraryStops(itineraryId, stops), {});
   };
 
-  const canEditStops = Boolean(itinerary?.canManage && !itinerary.isNavigationInProgress);
+  const canEditStops = Boolean(
+    itinerary?.canManage && !itinerary.isNavigationInProgress && !isClosedTripDay,
+  );
 
   const openFoodSuggestions = (afterItem: ItineraryDetailItemDto) =>
     setSuggestionTarget({
@@ -710,13 +773,65 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     [itinerary],
   );
 
-  const showAcceptPrimary = Boolean(itinerary?.canManage && itinerary.status === 'Draft');
   const isDraft = itinerary?.status === 'Draft';
-  const overflow = isDraft ? itinerary?.overflow ?? null : null;
-  const lateMinutes = overflow?.lateMinutes ?? 0;
-  const showOverflowBanner = Boolean(
-    overflow && (lateMinutes > 0 || overflow.unplacedPoiIds.length > 0),
+  const hasOtherDraftDays = Boolean(
+    trip &&
+      itinerary &&
+      trip.days.some((day) => day.dayNo !== itinerary.dayNo && day.status === 'Draft'),
   );
+  const showAcceptPrimary = Boolean(
+    itinerary?.canManage &&
+      !isClosedTripDay &&
+      (itinerary.status === 'Draft' || (trip !== null && hasOtherDraftDays)),
+  );
+  const overflow = isDraft ? itinerary?.overflow ?? null : null;
+  const lateMinutes = Math.max(
+    overflow?.lateMinutes ?? 0,
+    isDraft ? currentTripDay?.lateMinutes ?? 0 : 0,
+  );
+  const showOverflowBanner = Boolean(
+    (overflow && (overflow.lateMinutes > 0 || overflow.unplacedPoiIds.length > 0)) ||
+      (isDraft && lateMinutes > 0),
+  );
+
+  const handleAcceptClick = () => {
+    if (!itinerary || mutationPending || isWaitingForFreshTrip) return;
+    if (trip !== null) {
+      const otherOvertimeDraftDays = trip.days.filter(
+        (day) =>
+          day.dayNo !== itinerary.dayNo && day.status === 'Draft' && day.lateMinutes > 0,
+      );
+      if (otherOvertimeDraftDays.length > 0) {
+        const overtimeDays = trip.days
+          .filter((day) => {
+            if (day.dayNo === itinerary.dayNo) {
+              return itinerary.status === 'Draft' && lateMinutes > 0;
+            }
+            return day.status === 'Draft' && day.lateMinutes > 0;
+          })
+          .map((day) => ({
+            dayNo: day.dayNo,
+            lateMinutes: day.dayNo === itinerary.dayNo ? lateMinutes : day.lateMinutes,
+          }))
+          .sort((a, b) => a.dayNo - b.dayNo);
+        setPendingConfirm({ kind: 'accept-trip-overtime', overtimeDays });
+        return;
+      }
+    }
+    void applyMutation(() => acceptItinerary(itinerary.itineraryId));
+  };
+
+  const acceptButtonLabel = isWaitingForFreshTrip
+    ? tripOverview.hasError
+      ? 'Chờ tải thông tin chuyến'
+      : 'Đang tải thông tin chuyến…'
+    : trip !== null
+      ? lateMinutes > 0
+        ? `Chấp nhận cả chuyến (trễ ${lateMinutes} phút)`
+        : 'Chấp nhận cả chuyến'
+      : lateMinutes > 0
+        ? `Chấp nhận (về trễ ${lateMinutes} phút)`
+        : 'Chấp nhận lịch trình';
   const spareMinutes = useMemo(() => {
     if (
       !itinerary ||
@@ -744,6 +859,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     isDraft &&
     Boolean(itinerary?.canManage) &&
     !itinerary?.isNavigationInProgress &&
+    !isClosedTripDay &&
     spareMinutes >= 60 &&
     !fillDismissed;
   const fillSuggestions =
@@ -976,6 +1092,33 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                 </div>
               )}
 
+              {/* UC-10 Multi-Day Trip Header & Tabs */}
+              {trip !== null && (
+                <TripNavigationHeader
+                  trip={trip}
+                  currentItineraryId={itinerary.itineraryId}
+                  currentDayNo={itinerary.dayNo}
+                />
+              )}
+
+              {tripOverview.hasError && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-[#FEF3E2] px-4 py-3 text-xs text-amber-950"
+                >
+                  <span>
+                    Không tải được thông tin chuyến nhiều ngày mới nhất. Nút chấp nhận tạm khóa cho tới khi tải lại thành công.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={tripOverview.reload}
+                    className="shrink-0 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-50"
+                  >
+                    Thử tải lại thông tin chuyến
+                  </button>
+                </div>
+              )}
+
               {/* Journey Header Card (Coastal Teal Editorial Gradient) */}
               <div className="rounded-2xl bg-gradient-to-br from-[#174B4A] to-[#103B39] p-5 text-white shadow-[0_10px_28px_rgba(16,59,57,0.16)] sm:p-6">
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -1046,17 +1189,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     {showAcceptPrimary && (
                       <button
                         type="button"
-                        onClick={() => void applyMutation(() => acceptItinerary(itinerary.itineraryId))}
-                        disabled={mutationPending}
+                        onClick={handleAcceptClick}
+                        disabled={mutationPending || isWaitingForFreshTrip}
                         className="inline-flex items-center rounded-xl bg-[#C86D4B] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#B25C3C] disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {lateMinutes > 0
-                          ? `Chấp nhận (về trễ ${lateMinutes} phút)`
-                          : 'Chấp nhận lịch trình'}
+                        {acceptButtonLabel}
                       </button>
                     )}
 
-                    {itinerary.canManage && !itinerary.isNavigationInProgress && (
+                    {itinerary.canManage && !itinerary.isNavigationInProgress && !isClosedTripDay && (
                       <>
                         <button
                           type="button"
@@ -1109,13 +1250,24 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                 </div>
               )}
 
+              {isClosedTripDay && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-3 text-sm text-[#5B6E69]"
+                >
+                  {closedTripDayStatus === 'Cancelled'
+                    ? 'Ngày này trong chuyến đi đã bị hủy nên không thể tạo lại hoặc chỉnh sửa.'
+                    : 'Ngày này trong chuyến đi đã hoàn tất nên không thể tạo lại hoặc chỉnh sửa.'}
+                </div>
+              )}
+
               {mutationError && !editingOrder && (
                 <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                   {mutationError}
                 </div>
               )}
 
-              {showOverflowBanner && overflow && (
+              {showOverflowBanner && (
                 <div
                   data-testid="draft-overflow-banner"
                   role="status"
@@ -1123,10 +1275,12 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                 >
                   <p className="font-bold text-amber-900">
                     {lateMinutes > 0
-                      ? `Bản nháp vượt giờ: về lúc ${formatVietnamTime(overflow.plannedReturnUtc ?? undefined)} (trễ ${lateMinutes} phút so với khung giờ kết thúc ${formatVietnamTime(overflow.windowEndUtc)})`
+                      ? overflow
+                        ? `Bản nháp vượt giờ: về lúc ${formatVietnamTime(overflow.plannedReturnUtc ?? undefined)} (trễ ${lateMinutes} phút so với khung giờ kết thúc ${formatVietnamTime(overflow.windowEndUtc)})`
+                        : `Bản nháp vượt giờ: trễ ${lateMinutes} phút so với khung giờ dự kiến của ngày này`
                       : 'Một số điểm bạn chọn chưa kịp xếp trước 24:00'}
                   </p>
-                  {overflow.unplacedPoiIds.length > 0 && (
+                  {overflow && overflow.unplacedPoiIds.length > 0 && (
                     <div className="mt-2">
                       <p className="font-semibold text-amber-900">Không xếp được:</p>
                       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-amber-950">
@@ -1840,6 +1994,37 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
             >
               <p>
                 <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã chọn khi lập lịch. Thay bằng địa điểm khác thì TripMate sẽ không giữ điểm này nữa.
+              </p>
+            </ConfirmationDialog>
+          );
+        }
+
+        if (pendingConfirm.kind === 'accept-trip-overtime') {
+          return (
+            <ConfirmationDialog
+              title="Xác nhận chấp nhận cả chuyến?"
+              cancelLabel="Quay lại"
+              confirmLabel="Vẫn chấp nhận cả chuyến"
+              pendingLabel="Đang chấp nhận..."
+              pending={mutationPending}
+              onCancel={() => setPendingConfirm(null)}
+              onConfirm={() => {
+                setPendingConfirm(null);
+                void applyMutation(() => acceptItinerary(itinerary.itineraryId));
+              }}
+            >
+              <p>
+                Thao tác này sẽ chấp nhận tất cả các ngày đang ở bản nháp trong chuyến, bao gồm các ngày đang vượt khung giờ:
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-xs font-semibold text-amber-900">
+                {pendingConfirm.overtimeDays.map((day) => (
+                  <li key={day.dayNo}>
+                    Ngày {day.dayNo}: trễ {day.lateMinutes} phút
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-[#5B6E69]">
+                Bạn có thể quay lại để chuyển sang từng ngày chỉnh sửa trước, hoặc tiếp tục chấp nhận cả chuyến.
               </p>
             </ConfirmationDialog>
           );

@@ -85,7 +85,7 @@ describe('MyItinerariesPage (/itineraries)', () => {
     const { container } = render(<MyItinerariesPage />);
 
     await waitFor(() => expect(screen.getByText('Đà Nẵng một ngày')).toBeDefined());
-    expect(list).toHaveBeenCalledWith(1, 20, { accessToken: 'traveler-token' });
+    expect(list).toHaveBeenCalledWith(1, 20, { accessToken: 'traveler-token', groupTrips: true });
     expect(screen.getByText('Đang diễn ra trên app')).toBeDefined();
     expect(screen.getByText('Được chia sẻ')).toBeDefined();
     expect(screen.getByText(/5 điểm dừng/)).toBeDefined();
@@ -198,6 +198,7 @@ describe('MyItinerariesPage (/itineraries)', () => {
     expect(list).toHaveBeenLastCalledWith(1, 20, {
       accessToken: 'traveler-token',
       sort: 'newest',
+      groupTrips: true,
     });
     expect(screen.getByText('Mới tạo')).toBeDefined();
   });
@@ -217,7 +218,7 @@ describe('MyItinerariesPage (/itineraries)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Xem thêm chuyến đi/ }));
 
     await waitFor(() => expect(screen.getByText('Sơn Trà buổi chiều')).toBeDefined());
-    expect(list).toHaveBeenLastCalledWith(2, 20, { accessToken: 'traveler-token' });
+    expect(list).toHaveBeenLastCalledWith(2, 20, { accessToken: 'traveler-token', groupTrips: true });
     expect(screen.getByText('Đà Nẵng một ngày')).toBeDefined();
     expect(screen.queryByRole('button', { name: /Xem thêm/ })).toBeNull();
   });
@@ -346,6 +347,49 @@ describe('MyItinerariesPage (/itineraries)', () => {
         screen.getByText(/Mã lời mời không hợp lệ, đã hết hạn hoặc không còn khả dụng/),
       ).toBeDefined();
     });
+  });
+
+  it('renders grouped multi-day trips with day count & date span (no 60g) and single-day group slices with Ngày k/N', async () => {
+    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValueOnce({
+      items: [
+        trip({
+          itineraryId: 501,
+          tripId: 12,
+          dayNo: 1,
+          dayCount: 4,
+          title: 'Đà Nẵng 4 ngày 3 đêm',
+          status: 'Active',
+          validFrom: '2099-12-15T01:00:00+00:00',
+          validTo: '2099-12-18T13:00:00+00:00',
+          stopCount: 16,
+        }),
+        trip({
+          itineraryId: 502,
+          tripId: 13,
+          dayNo: 2,
+          dayCount: 4,
+          canManage: false,
+          title: 'Chuyến nhóm bạn',
+          status: 'Draft',
+          validFrom: '2099-12-16T01:00:00+00:00',
+          validTo: '2099-12-16T05:00:00+00:00',
+          stopCount: 5,
+        }),
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+    });
+
+    const { container } = render(<MyItinerariesPage />);
+
+    await waitFor(() => expect(screen.getByText('Đà Nẵng 4 ngày 3 đêm')).toBeDefined());
+    expect(screen.getByText('4 ngày')).toBeDefined();
+    expect(screen.getByText(/15\/12 – 18\/12/)).toBeDefined();
+    expect(screen.queryByText(/84g/)).toBeNull();
+    expect(screen.getByText('Ngày 2/4')).toBeDefined();
+    expect(screen.getByText(/4g/)).toBeDefined();
+    expect(container.querySelectorAll('main .material-symbols-outlined')).toHaveLength(0);
   });
 });
 

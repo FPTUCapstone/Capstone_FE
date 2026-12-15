@@ -29,13 +29,23 @@ vi.mock('../components/CreateSchedulingRequestForm', () => ({
   CreateSchedulingRequestForm: ({
     userId,
     onSuccess,
+    onSuccessTrip,
   }: {
     userId?: string | number | null;
     onSuccess?: (itinerary: { itineraryId: number }) => void;
+    onSuccessTrip?: (trip: { days: Array<{ itineraryId: number }> }) => void;
   }) => (
-    <button data-testid="scheduling-form" onClick={() => onSuccess?.({ itineraryId: 88 })}>
-      Form for user {userId}
-    </button>
+    <div>
+      <button data-testid="scheduling-form" onClick={() => onSuccess?.({ itineraryId: 88 })}>
+        Form for user {userId}
+      </button>
+      <button
+        data-testid="scheduling-trip-form"
+        onClick={() => onSuccessTrip?.({ days: [{ itineraryId: 901 }, { itineraryId: 902 }] })}
+      >
+        Trip form
+      </button>
+    </div>
   ),
 }));
 
@@ -73,6 +83,13 @@ describe('CreateSchedulingRequestPage (/plan - UC-10)', () => {
     screen.getByTestId('scheduling-form').click();
 
     expect(mocks.push).toHaveBeenCalledWith('/itinerary/88');
+  });
+
+  it('opens Day 1 itinerary immediately after successful multi-day trip creation', () => {
+    render(<CreateSchedulingRequestPage />);
+    screen.getByTestId('scheduling-trip-form').click();
+
+    expect(mocks.push).toHaveBeenCalledWith('/itinerary/901');
   });
 
   it('renders restoring indicator while session is restoring', () => {

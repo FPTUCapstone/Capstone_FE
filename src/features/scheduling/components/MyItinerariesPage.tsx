@@ -18,6 +18,7 @@ import {
 } from '../services/schedulingApi';
 import { formatVietnamDayLabel, formatVietnamTime, vietnamDayKey } from '../types/schedulingTypes';
 import {
+  classifyTripRowKind,
   classifyTrips,
   countTripsByFilter,
   filterTrips,
@@ -25,8 +26,10 @@ import {
   formatRoutePreview,
   formatTimeRange,
   formatTransportLabel,
+  formatTripDateSpan,
   formatTripDisplayTitle,
   formatTripDuration,
+  tripRowIdentityKey,
   type TripFilter,
 } from '../utils/myItinerariesPresentation';
 
@@ -86,13 +89,18 @@ export function MyItinerariesPage() {
     async function loadPage() {
       try {
         const listOptions =
-          sort === 'newest' ? { accessToken, sort: 'newest' as const } : { accessToken };
+          sort === 'newest'
+            ? { accessToken, sort: 'newest' as const, groupTrips: true }
+            : { accessToken, groupTrips: true };
         const result = await listMyItineraries(page, PAGE_SIZE, listOptions);
         if (!active) return;
         setTrips((previous) => {
           if (page === 1) return result.items;
-          const known = new Set(previous.map((trip) => trip.itineraryId));
-          return [...previous, ...result.items.filter((trip) => !known.has(trip.itineraryId))];
+          const known = new Set(previous.map((trip) => tripRowIdentityKey(trip)));
+          return [
+            ...previous,
+            ...result.items.filter((trip) => !known.has(tripRowIdentityKey(trip))),
+          ];
         });
         setTotalCount(result.totalCount);
         setLoadedPages(page);
@@ -475,7 +483,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {live.map((trip) => (
-                      <FeaturedTripCard key={trip.itineraryId} trip={trip} />
+                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} />
                     ))}
                   </div>
                 </section>
@@ -489,7 +497,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {upcoming.map((trip) => (
-                      <FeaturedTripCard key={trip.itineraryId} trip={trip} />
+                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} />
                     ))}
                   </div>
                 </section>
@@ -504,7 +512,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 space-y-2.5">
                     {drafts.map((trip, index) => (
-                      <TicketTripRow key={trip.itineraryId} trip={trip} isNewest={index === 0} />
+                      <TicketTripRow key={tripRowIdentityKey(trip)} trip={trip} isNewest={index === 0} />
                     ))}
                   </div>
                 </section>
@@ -518,7 +526,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 space-y-2.5">
                     {archive.map((trip) => (
-                      <TicketTripRow key={trip.itineraryId} trip={trip} />
+                      <TicketTripRow key={tripRowIdentityKey(trip)} trip={trip} />
                     ))}
                   </div>
                 </section>
@@ -565,7 +573,7 @@ export function MyItinerariesPage() {
                 <div className="space-y-2.5">
                   {filteredTrips.map((trip, index) => (
                     <TicketTripRow
-                      key={trip.itineraryId}
+                      key={tripRowIdentityKey(trip)}
                       trip={trip}
                       isNewest={
                         request.sort === 'newest' &&
@@ -633,15 +641,19 @@ function SectionHeading({
 }
 
 function FeaturedTripCard({ trip }: { trip: ItinerarySummaryDto }) {
+  const rowKind = classifyTripRowKind(trip);
   const displayTitle = formatTripDisplayTitle(trip);
   const routePreview = formatRoutePreview(trip.previewStopNames, trip.stopCount);
   const dateStub = formatDateStub(trip.validFrom);
-  const timeRange = formatTimeRange(trip.validFrom, trip.validTo);
-  const duration = formatTripDuration(trip.validFrom, trip.validTo);
+  const dateSpan = rowKind === 'full-multi-day' ? formatTripDateSpan(trip.validFrom, trip.validTo) : null;
+  const timeRange = rowKind === 'full-multi-day' ? null : formatTimeRange(trip.validFrom, trip.validTo);
+  const duration = rowKind === 'full-multi-day' ? null : formatTripDuration(trip.validFrom, trip.validTo);
   const transportLabel = formatTransportLabel(trip.transportMode);
 
   const metaParts: string[] = [];
-  if (timeRange) {
+  if (rowKind === 'full-multi-day') {
+    if (trip.dayCount != null) metaParts.push(`${trip.dayCount} ngày`);
+  } else if (timeRange) {
     metaParts.push(duration ? `${timeRange} (${duration})` : timeRange);
   }
   metaParts.push(`${trip.stopCount} điểm dừng`);
@@ -660,6 +672,16 @@ function FeaturedTripCard({ trip }: { trip: ItinerarySummaryDto }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={trip.status} />
+            {rowKind === 'full-multi-day' && trip.dayCount != null && (
+              <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                {trip.dayCount} ngày
+              </span>
+            )}
+            {rowKind === 'single-day-of-trip' && trip.dayNo != null && trip.dayCount != null && (
+              <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                Ngày {trip.dayNo}/{trip.dayCount}
+              </span>
+            )}
             {trip.openNavigationSessionId !== null && (
               <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                 Đang diễn ra trên app
@@ -677,10 +699,16 @@ function FeaturedTripCard({ trip }: { trip: ItinerarySummaryDto }) {
             <span className="text-xs font-medium text-[#5B6E69]">v{trip.version ?? 1}</span>
           </div>
 
-          {dateStub && (
+          {dateSpan ? (
             <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 text-[11px] font-semibold text-[#5B6E69]">
-              {dateStub.shortLabel}
+              {dateSpan}
             </span>
+          ) : (
+            dateStub && (
+              <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 text-[11px] font-semibold text-[#5B6E69]">
+                {dateStub.shortLabel}
+              </span>
+            )
           )}
         </div>
 
@@ -712,22 +740,28 @@ function TicketTripRow({
   trip: ItinerarySummaryDto;
   isNewest?: boolean;
 }) {
+  const rowKind = classifyTripRowKind(trip);
   const displayTitle = formatTripDisplayTitle(trip);
   const routePreview = formatRoutePreview(trip.previewStopNames, trip.stopCount);
   const dateStub = formatDateStub(trip.validFrom);
-  const timeRange = formatTimeRange(trip.validFrom, trip.validTo);
-  const duration = formatTripDuration(trip.validFrom, trip.validTo);
+  const dateSpan = rowKind === 'full-multi-day' ? formatTripDateSpan(trip.validFrom, trip.validTo) : null;
+  const timeRange = rowKind === 'full-multi-day' ? null : formatTimeRange(trip.validFrom, trip.validTo);
+  const duration = rowKind === 'full-multi-day' ? null : formatTripDuration(trip.validFrom, trip.validTo);
   const transportLabel = formatTransportLabel(trip.transportMode);
-  const fallbackSchedule = formatSchedule(trip.validFrom, trip.validTo);
+  const fallbackSchedule =
+    rowKind === 'full-multi-day' ? dateSpan : formatSchedule(trip.validFrom, trip.validTo);
 
-  const timeSummary = timeRange
-    ? duration
-      ? `${timeRange} · ${duration}`
+  const timeSummary =
+    rowKind === 'full-multi-day'
+      ? dateSpan ?? (trip.dayCount != null ? `${trip.dayCount} ngày` : 'Chuyến nhiều ngày')
       : timeRange
-    : 'Chưa đặt khung giờ';
-  const detailSummary = `${trip.stopCount} điểm dừng${
-    transportLabel ? ` · ${transportLabel}` : ''
-  }`;
+        ? duration
+          ? `${timeRange} · ${duration}`
+          : timeRange
+        : 'Chưa đặt khung giờ';
+  const detailSummary = `${
+    rowKind === 'full-multi-day' && trip.dayCount != null ? `${trip.dayCount} ngày · ` : ''
+  }${trip.stopCount} điểm dừng${transportLabel ? ` · ${transportLabel}` : ''}`;
 
   return (
     <Link
@@ -756,6 +790,16 @@ function TicketTripRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <StatusBadge status={trip.status} />
+            {rowKind === 'full-multi-day' && trip.dayCount != null && (
+              <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                {trip.dayCount} ngày
+              </span>
+            )}
+            {rowKind === 'single-day-of-trip' && trip.dayNo != null && trip.dayCount != null && (
+              <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                Ngày {trip.dayNo}/{trip.dayCount}
+              </span>
+            )}
             {isNewest && (
               <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
                 Mới tạo

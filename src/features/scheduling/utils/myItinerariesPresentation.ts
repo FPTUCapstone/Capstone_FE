@@ -8,6 +8,59 @@ import {
 } from '../types/schedulingTypes';
 
 export type TripFilter = 'all' | 'confirmed' | 'draft' | 'shared';
+export type TripRowKind = 'full-multi-day' | 'single-day-of-trip' | 'single-day';
+
+/**
+ * Distinguishes a grouped multi-day trip row from a single-day slice of a trip
+ * (e.g. a travel-group member who only has access to one day) and a single-day itinerary.
+ */
+export function classifyTripRowKind(
+  trip: Pick<ItinerarySummaryDto, 'tripId' | 'dayNo' | 'dayCount' | 'validFrom' | 'validTo' | 'canManage'>,
+): TripRowKind {
+  if (trip.tripId == null || (trip.dayCount ?? 0) <= 1) {
+    return 'single-day';
+  }
+  const startDay = vietnamDayKey(trip.validFrom ?? undefined);
+  const endDay = vietnamDayKey(trip.validTo ?? undefined);
+  if (startDay && endDay) {
+    if (startDay === endDay && trip.dayNo != null) {
+      return 'single-day-of-trip';
+    }
+    return 'full-multi-day';
+  }
+  if (!trip.canManage && trip.dayNo != null) {
+    return 'single-day-of-trip';
+  }
+  return 'full-multi-day';
+}
+
+/** Formats Vietnam calendar date span (`15/12 – 18/12`, or `15/12` when same day). */
+export function formatTripDateSpan(
+  validFrom: string | null,
+  validTo: string | null,
+): string | null {
+  const startDay = vietnamDayKey(validFrom ?? undefined);
+  if (!startDay) return null;
+  const [, sm, sd] = startDay.split('-');
+  const endDay = vietnamDayKey(validTo ?? undefined);
+  if (!endDay || endDay === startDay) {
+    return `${sd}/${sm}`;
+  }
+  const [, em, ed] = endDay.split('-');
+  return `${sd}/${sm} – ${ed}/${em}`;
+}
+
+export function tripRowIdentityKey(
+  trip: Pick<
+    ItinerarySummaryDto,
+    'itineraryId' | 'tripId' | 'dayNo' | 'dayCount' | 'validFrom' | 'validTo' | 'canManage'
+  >,
+): string {
+  if (classifyTripRowKind(trip) === 'full-multi-day' && trip.tripId != null) {
+    return `trip:${trip.tripId}`;
+  }
+  return `itinerary:${trip.itineraryId}`;
+}
 
 export interface DateStub {
   weekday: string;
@@ -250,6 +303,11 @@ export function filterTrips(
     const idText = String(trip.itineraryId);
     if (`#${idText}`.includes(normalizedQuery)) return true;
     if (numericQuery.length > 0 && idText.includes(numericQuery)) return true;
+    if (trip.tripId != null) {
+      const tripIdText = String(trip.tripId);
+      if (`#${tripIdText}`.includes(normalizedQuery)) return true;
+      if (numericQuery.length > 0 && tripIdText.includes(numericQuery)) return true;
+    }
     if ((trip.title ?? '').toLowerCase().includes(normalizedQuery)) return true;
     if (formatTripDisplayTitle(trip).toLowerCase().includes(normalizedQuery)) return true;
     return (trip.previewStopNames ?? []).some((name) =>

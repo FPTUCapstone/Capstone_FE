@@ -306,6 +306,24 @@ export function describeStopInfeasible(
   return `${prefix}"${name}" ${REASON_TEXT[details.reason](details)}.`;
 }
 
+/** UC-10 multi-day: Vietnamese message for 422 `trip.place_used_on_another_day`. */
+export function describePlaceUsedOnAnotherDay(
+  details: { poiId: number | null; dayNo: number | null },
+  nameOf?: PoiNameLookup,
+): string {
+  const resolvedName = details.poiId !== null ? nameOf?.(details.poiId) ?? null : null;
+  if (details.dayNo !== null && details.dayNo > 0) {
+    if (resolvedName) {
+      return `Không thể thêm "${resolvedName}" vì địa điểm này đã nằm trong Ngày ${details.dayNo} của chuyến đi.`;
+    }
+    return `Địa điểm này đã nằm trong Ngày ${details.dayNo} của chuyến đi. Mỗi địa điểm chỉ có thể xuất hiện ở một ngày.`;
+  }
+  if (resolvedName) {
+    return `Không thể thêm "${resolvedName}" vì địa điểm này đã có ở một ngày khác trong chuyến đi.`;
+  }
+  return 'Địa điểm này đã có ở một ngày khác trong chuyến đi. Mỗi địa điểm chỉ có thể xuất hiện ở một ngày.';
+}
+
 /** D11-2: short reason shown on a suggestion. */
 export function unfitReasonLabel(
   suggestion: Pick<

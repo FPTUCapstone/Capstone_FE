@@ -72,6 +72,12 @@ export function CreateSchedulingRequestPage({ stayPoiId }: { stayPoiId?: number 
             userId={context.userId}
             stayPoiId={stayPoiId}
             onSuccess={(itinerary) => router.push(ROUTES.itinerary(itinerary.itineraryId))}
+            onSuccessTrip={(trip) => {
+              const firstDay = trip.days[0];
+              if (firstDay) {
+                router.push(ROUTES.itinerary(firstDay.itineraryId));
+              }
+            }}
           />
         </div>
       </main>
