@@ -165,4 +165,50 @@ describe('useMultiDayTripSubmit', () => {
     });
     expect(result.current.rateLimitRemainingSeconds).toBe(0);
   });
+
+  it('reuses the exact same Idempotency-Key on 500, 502 (malformed 201 body), and 504 errors', async () => {
+    const keySpy = vi
+      .spyOn(schedulingApi, 'generateIdempotencyKey')
+      .mockReturnValueOnce('server-err-key-1')
+      .mockReturnValueOnce('server-err-key-2');
+    const createTripSpy = vi
+      .spyOn(schedulingApi, 'createTrip')
+      .mockRejectedValueOnce({
+        code: 'trip.create_failed',
+        message: 'Lỗi máy chủ',
+        status: 500,
+      })
+      .mockRejectedValueOnce({
+        code: 'server.malformed_response',
+        message: 'Dữ liệu phản hồi từ máy chủ không hợp lệ.',
+        status: 502,
+      })
+      .mockRejectedValueOnce({
+        code: 'trip.create_failed',
+        message: 'Gateway timeout',
+        status: 504,
+      })
+      .mockResolvedValueOnce(sampleTrip());
+
+    const { result } = renderHook(() => useMultiDayTripSubmit());
+    const p1 = samplePayload();
+
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        const res = await result.current.submitTrip(p1);
+        expect(res.ok).toBe(false);
+      });
+    }
+    await act(async () => {
+      const res = await result.current.submitTrip(p1);
+      expect(res.ok).toBe(true);
+    });
+
+    expect(createTripSpy).toHaveBeenCalledTimes(4);
+    expect(createTripSpy.mock.calls[0][1]?.idempotencyKey).toBe('server-err-key-1');
+    expect(createTripSpy.mock.calls[1][1]?.idempotencyKey).toBe('server-err-key-1');
+    expect(createTripSpy.mock.calls[2][1]?.idempotencyKey).toBe('server-err-key-1');
+    expect(createTripSpy.mock.calls[3][1]?.idempotencyKey).toBe('server-err-key-1');
+    expect(keySpy).toHaveBeenCalledTimes(1);
+  });
 });

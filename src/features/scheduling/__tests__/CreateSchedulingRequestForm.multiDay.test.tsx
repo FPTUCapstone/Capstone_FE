@@ -442,4 +442,62 @@ describe('CreateSchedulingRequestForm — UC-10 Multi-Day UI & Validation', { ti
     expect(enabledBtn.disabled).toBe(false);
     vi.useRealTimers();
   });
+
+  it('disables form inputs while multi-day trip creation is in flight', async () => {
+    vi.spyOn(featureFlags, 'isMultiDayTripsEnabled').mockReturnValue(true);
+    let resolveTrip!: (trip: never) => void;
+    vi.spyOn(schedulingApi, 'createTrip').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveTrip = resolve;
+        }),
+    );
+
+    savePlanDraft(7, {
+      startPoint: { label: 'Sân bay Đà Nẵng', latitude: 16.054, longitude: 108.202 },
+      hotelStartLabel: null,
+      selectedStayPoiId: null,
+      explorationPoi: {
+        label: MOCK_POIS[0].name,
+        latitude: MOCK_POIS[0].latitude,
+        longitude: MOCK_POIS[0].longitude,
+        poi: MOCK_POIS[0],
+      },
+      endPoi: null,
+      mandatoryPois: [MOCK_POIS[0]],
+      startDate: '2099-05-20',
+      startTime: '08:00',
+      endTime: '16:00',
+      searchRadiusKm: 10,
+      returnToStart: true,
+      restPreference: 'Auto',
+      budgetVnd: '',
+      dayCount: 2,
+    });
+
+    render(<CreateSchedulingRequestForm userId={7} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 2 ngày' }));
+    await flush();
+
+    expect((screen.getByLabelText(/Tên chuyến đi/i) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Giờ bắt đầu Ngày 1') as HTMLInputElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: '3 ngày' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    await act(async () => {
+      resolveTrip({
+        tripId: 1,
+        title: null,
+        startDate: '2099-05-20',
+        dayCount: 2,
+        timeZoneId: 'Asia/Ho_Chi_Minh',
+        budgetVnd: null,
+        lodging: null,
+        days: [],
+        unplacedPlaces: [],
+      } as never);
+    });
+  });
 });

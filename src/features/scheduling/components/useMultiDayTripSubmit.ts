@@ -78,7 +78,7 @@ export function useMultiDayTripSubmit({ onSuccessTrip }: UseMultiDayTripSubmitOp
         const code = apiErr.code;
 
         const shouldKeepKey =
-          status === 503 ||
+          (typeof status === 'number' && status >= 500) ||
           code === 'planning.generation_contended' ||
           code === 'network.unavailable';
         if (!shouldKeepKey) {

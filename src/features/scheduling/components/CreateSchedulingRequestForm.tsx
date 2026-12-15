@@ -1087,7 +1087,7 @@ export function CreateSchedulingRequestForm({
                       id="trip-title"
                       type="text"
                       maxLength={MAX_TRIP_TITLE_LENGTH}
-                      disabled={isSubmitting}
+                      disabled={isFormSubmitting}
                       value={tripTitle}
                       onChange={(e) => {
                         setTripTitle(e.target.value);
@@ -1141,7 +1141,7 @@ export function CreateSchedulingRequestForm({
                         <button
                           type="button"
                           onClick={() => openPicker('start', undefined, 'stays')}
-                          disabled={isSubmitting}
+                          disabled={isFormSubmitting}
                           className="inline-flex items-center gap-1 rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A] hover:bg-[#FBF9F4] hover:text-[#174B4A] disabled:opacity-60"
                           title="Mở nhanh danh sách cơ sở lưu trú để chọn làm điểm xuất phát"
                         >
@@ -1153,7 +1153,7 @@ export function CreateSchedulingRequestForm({
                         <button
                           type="button"
                           onClick={() => void locateStartPoint()}
-                          disabled={isLocating || isSubmitting}
+                          disabled={isLocating || isFormSubmitting}
                           className="inline-flex items-center rounded-full bg-[#E8F0EA] px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:bg-[#174B4A] hover:text-white disabled:opacity-60"
                         >
                           {isLocating ? 'Đang lấy vị trí…' : 'Dùng vị trí hiện tại'}
@@ -1172,7 +1172,7 @@ export function CreateSchedulingRequestForm({
                       id="start-point-picker"
                       type="button"
                       onClick={() => openPicker('start')}
-                      disabled={isSubmitting}
+                      disabled={isFormSubmitting}
                       className={`mt-1.5 flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition hover:border-[#174B4A] disabled:opacity-60 ${
                         hotelStartLabel && startPoint?.label === hotelStartLabel
                           ? 'border-[#B96D4C] bg-[#FDF2EC]'
@@ -1211,7 +1211,7 @@ export function CreateSchedulingRequestForm({
                       label="Khu vực khám phá"
                       value={explorationPoi?.label ?? null}
                       helper="Chọn khu vực hoặc điểm tham quan bạn muốn khám phá xung quanh."
-                      disabled={isSubmitting}
+                      disabled={isFormSubmitting}
                       onOpen={() => openPicker('exploration')}
                       error={validationErrors.exploration}
                     />
@@ -1221,7 +1221,7 @@ export function CreateSchedulingRequestForm({
                         <button
                           key={suggestion}
                           type="button"
-                          disabled={isSubmitting}
+                          disabled={isFormSubmitting}
                           onClick={() => openPicker('exploration', suggestion)}
                           className="rounded-full border border-[#DCE2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#5B6E69] transition hover:border-[#B96D4C] hover:bg-[#FEF3E2]/40 hover:text-[#995436] disabled:opacity-50"
                         >
@@ -1246,7 +1246,7 @@ export function CreateSchedulingRequestForm({
                         label="Điểm kết thúc"
                         value={endPoi?.label ?? null}
                         helper="Chọn nơi kết thúc chuyến đi."
-                        disabled={isSubmitting}
+                        disabled={isFormSubmitting}
                         onOpen={() => openPicker('end')}
                         error={validationErrors.endPoi}
                       />
@@ -1258,7 +1258,7 @@ export function CreateSchedulingRequestForm({
                   <TripLodgingField
                     lodging={lodging}
                     returnToStart={returnToStart}
-                    disabled={isSubmitting}
+                    disabled={isFormSubmitting}
                     error={validationErrors.lodging}
                     onOpenPicker={() => openPicker('lodging')}
                     onClear={() => {
@@ -1324,7 +1324,7 @@ export function CreateSchedulingRequestForm({
                         <button
                           key={count}
                           type="button"
-                          disabled={isSubmitting}
+                          disabled={isFormSubmitting}
                           aria-pressed={active}
                           onClick={() => handleSelectDayCount(count)}
                           className={`rounded-xl border px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
@@ -1388,7 +1388,7 @@ export function CreateSchedulingRequestForm({
                     2: validationErrors.tripDay_2 ?? '',
                     3: validationErrors.tripDay_3 ?? '',
                   }}
-                  disabled={isSubmitting}
+                  disabled={isFormSubmitting}
                   onChangeDay={handleChangeTripDayHours}
                   onApplyDay1ToAll={handleApplyDay1HoursToAll}
                 />
@@ -1503,7 +1503,7 @@ export function CreateSchedulingRequestForm({
                       <input
                         type="checkbox"
                         checked={lunchBreak}
-                        disabled={isSubmitting}
+                        disabled={isFormSubmitting}
                         onChange={(e) => setLunchBreak(e.target.checked)}
                         className="peer sr-only"
                       />
@@ -1567,7 +1567,7 @@ export function CreateSchedulingRequestForm({
                     <button
                       type="button"
                       onClick={() => setServiceDrawerTab('Vehicle')}
-                      disabled={isSubmitting}
+                      disabled={isFormSubmitting}
                       className="inline-flex items-center gap-1 rounded-full border border-[#C2D6CC] bg-white px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] disabled:opacity-50"
                     >
                       Xem nhanh dịch vụ thuê xe
@@ -1607,7 +1607,7 @@ export function CreateSchedulingRequestForm({
                   <MandatoryPoiChips
                     pois={mandatoryPois}
                     primaryPoiId={explorationPoi?.poi?.id}
-                    disabled={isSubmitting}
+                    disabled={isFormSubmitting}
                     onMakePrimary={(poi) =>
                       setPoiSelection((prev) => promotePrimaryPoi(prev, poi))
                     }
@@ -1638,7 +1638,7 @@ export function CreateSchedulingRequestForm({
                         <MandatoryPoiChips
                           pois={mandatoryPois}
                           primaryPoiId={explorationPoi?.poi?.id}
-                          disabled={isSubmitting}
+                          disabled={isFormSubmitting}
                           onMakePrimary={(poi) =>
                             setPoiSelection((prev) => promotePrimaryPoi(prev, poi))
                           }
@@ -1653,7 +1653,7 @@ export function CreateSchedulingRequestForm({
                       onClick={() => openPicker('mandatory')}
                       disabled={
                         !(explorationPoi || startPoint) ||
-                        isSubmitting ||
+                        isFormSubmitting ||
                         mandatoryPois.length >= maxMandatoryPois
                       }
                       className="mt-2.5 inline-flex items-center rounded-xl border border-dashed border-[#DCE2DD] px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A] disabled:cursor-not-allowed disabled:opacity-50"
