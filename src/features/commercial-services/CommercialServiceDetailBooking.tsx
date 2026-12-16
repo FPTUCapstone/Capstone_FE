@@ -32,6 +32,7 @@ import {
 } from './commercialServiceApi';
 import { TRAVEL_SERVICE_CONTAINER } from './TravelServiceCatalogUi';
 import { TravelServiceCoverImage } from './TravelServiceCoverImage';
+import { myRequestsHref } from './myRequestsHref';
 import { TravelServicesTabs, type TravelServiceTab } from './TravelServicesTabs';
 import { errorText } from '@/lib/vietnameseText';
 
@@ -49,6 +50,59 @@ const RESTAURANT_QUICK_NOTES = [
   'Ưu tiên phòng riêng (nếu còn)',
   'Bàn gần cửa sổ / yên tĩnh',
 ];
+
+const VEHICLE_QUICK_NOTES = [
+  'Thêm mũ bảo hiểm',
+  'Cần áo mưa',
+  'Giao xe tận nơi (nếu có)',
+  'Cần giá đỡ điện thoại',
+];
+
+const VEHICLE_DURATION_PRESETS: { label: string; hours: number }[] = [
+  { label: '4 giờ', hours: 4 },
+  { label: '12 giờ', hours: 12 },
+  { label: '1 ngày', hours: 24 },
+  { label: '2 ngày', hours: 48 },
+  { label: '3 ngày', hours: 72 },
+  { label: '1 tuần', hours: 168 },
+];
+
+const MAX_RENTAL_HOURS = 30 * 24;
+
+function formatRentalDuration(ms: number): string {
+  const totalHours = Math.round(ms / 3_600_000);
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return [days ? `${days} ngày` : '', hours ? `${hours} giờ` : ''].filter(Boolean).join(' ') || 'Dưới 1 giờ';
+}
+
+/** Weekday / day / month parts for a Vietnam-local `YYYY-MM-DD` key. */
+function dateChipParts(dateKey: string, todayKey: string, tomorrowKey: string) {
+  const [, month, day] = dateKey.split('-');
+  const weekday =
+    dateKey === todayKey
+      ? 'Hôm nay'
+      : dateKey === tomorrowKey
+        ? 'Ngày mai'
+        : new Intl.DateTimeFormat('vi-VN', { weekday: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(
+            new Date(`${dateKey}T12:00:00+07:00`)
+          );
+  return { weekday, day, month: `Th ${Number(month)}` };
+}
+
+function StepHeading({ step, title, hint }: { step: number; title: string; hint?: string }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#174B4A] text-[11px] font-extrabold text-white">
+        {step}
+      </span>
+      <div>
+        <p className="text-sm font-extrabold text-[#1C2928]">{title}</p>
+        {hint ? <p className="text-[11px] text-[#5B6E69]">{hint}</p> : null}
+      </div>
+    </div>
+  );
+}
 
 function addHoursToLocalInput(iso: string, hoursToAdd: number): string {
   const base = new Date(iso);
@@ -183,6 +237,20 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
     if (!detail) return 0;
     return detail.priceAmount * quantity * billingDays;
   }, [detail, quantity, billingDays]);
+
+  const [[todayKey, tomorrowKey]] = useState(() => {
+    const now = Date.now();
+    return [
+      formatVietnamDateKey(new Date(now).toISOString()),
+      formatVietnamDateKey(new Date(now + 86_400_000).toISOString()),
+    ] as const;
+  });
+  const rentalDurationMs =
+    isVehicle && selectedSlot && returnIso ? Date.parse(returnIso) - Date.parse(selectedSlot.startsAt) : null;
+  const rentalDurationInvalid =
+    rentalDurationMs != null && (rentalDurationMs < 3_600_000 || rentalDurationMs > MAX_RENTAL_HOURS * 3_600_000);
+  const quantityStep = isVehicle ? 3 : 2;
+  const contactStep = quantityStep + 1;
 
   function selectSlot(slot: CommercialServiceSlot) {
     setSelectedSlot(slot);
@@ -429,7 +497,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                     <p className="text-xs leading-relaxed text-[#5B6E69]">{servicePaymentNotice(detail)}</p>
                     <div className="flex flex-col gap-2 pt-2">
                       <Link
-                        href={itineraryId ? `${ROUTES.serviceRequests}?itineraryId=${itineraryId}` : ROUTES.serviceRequests}
+                        href={myRequestsHref(activeTab, itineraryId)}
                         className={BTN_PRIMARY}
                       >
                         Theo dõi yêu cầu của tôi
@@ -516,130 +584,222 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                       })()
                     ) : (
                       <>
-                        {/* Step 1: Date & Slot picker */}
-                        <div>
-                          <label className="block text-xs font-bold uppercase tracking-wide text-[#5B6E69]">
-                            {isVehicle ? '1. Chọn ngày & giờ nhận xe' : '1. Chọn ngày & khung giờ đến ăn'}
-                          </label>
+                        {/* Step 1: Pickup date & time */}
+                        <div className="space-y-3">
+                          <StepHeading
+                            step={1}
+                            title={isVehicle ? 'Chọn ngày & giờ nhận xe' : 'Chọn ngày & khung giờ đến'}
+                            hint="Chỉ hiển thị khung giờ nhà cung cấp còn trống (giờ Việt Nam)."
+                          />
                           {slotsLoading ? (
-                            <p className="mt-2 text-xs text-[#5B6E69]">Đang tải lịch trống...</p>
+                            <div className="flex gap-2">
+                              {[0, 1, 2, 3].map((i) => (
+                                <div key={i} className="h-[72px] w-[68px] animate-pulse rounded-xl bg-[#EFF2F0]" />
+                              ))}
+                            </div>
                           ) : groupedDates.length === 0 ? (
-                            <div className="mt-2 rounded-xl border border-[#DCE2DD] bg-[#F7F8F6] p-3 text-xs font-semibold text-[#5B6E69]">
+                            <div className="rounded-xl border border-dashed border-[#DCE2DD] bg-[#F7F8F6] p-4 text-center text-xs font-semibold text-[#5B6E69]">
                               Nhà cung cấp chưa mở khung giờ trống trong 30 ngày tới.
                             </div>
                           ) : (
-                            <div className="mt-2 space-y-2.5">
-                              <div className="flex flex-wrap gap-1.5">
-                                {groupedDates.slice(0, 14).map(([dateKey]) => (
-                                  <button
-                                    key={dateKey}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedDateKey(dateKey);
-                                      setSelectedSlot(null);
-                                    }}
-                                    className={
-                                      selectedDateKey === dateKey
-                                        ? 'rounded-lg bg-[#174B4A] px-2.5 py-1.5 text-xs font-bold text-white'
-                                        : 'rounded-lg border border-[#DCE2DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C2928] hover:border-[#174B4A]'
-                                    }
-                                  >
-                                    {dateKey.split('-').reverse().join('/')}
-                                  </button>
-                                ))}
+                            <>
+                              <div
+                                role="radiogroup"
+                                aria-label={isVehicle ? 'Ngày nhận xe' : 'Ngày đến'}
+                                className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1"
+                              >
+                                {groupedDates.slice(0, 14).map(([dateKey, dateSlots]) => {
+                                  const parts = dateChipParts(dateKey, todayKey, tomorrowKey);
+                                  const isActive = selectedDateKey === dateKey;
+                                  return (
+                                    <button
+                                      key={dateKey}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={isActive}
+                                      aria-label={`${parts.weekday} ${dateKey.split('-').reverse().join('/')}`}
+                                      onClick={() => {
+                                        setSelectedDateKey(dateKey);
+                                        setSelectedSlot(null);
+                                      }}
+                                      className={`flex w-[68px] shrink-0 snap-start flex-col items-center rounded-xl border px-1 py-2 transition ${
+                                        isActive
+                                          ? 'border-[#174B4A] bg-[#174B4A] text-white shadow-2xs'
+                                          : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]'
+                                      }`}
+                                    >
+                                      <span className={`text-[10px] font-bold ${isActive ? 'text-white/80' : 'text-[#5B6E69]'}`}>
+                                        {parts.weekday}
+                                      </span>
+                                      <span className="text-lg font-extrabold leading-tight">{parts.day}</span>
+                                      <span className={`text-[10px] font-semibold ${isActive ? 'text-white/80' : 'text-[#5B6E69]'}`}>
+                                        {parts.month} · {dateSlots.length} giờ
+                                      </span>
+                                    </button>
+                                  );
+                                })}
                               </div>
 
-                              <div className="flex flex-wrap gap-2">
+                              <div role="radiogroup" aria-label={isVehicle ? 'Giờ nhận xe' : 'Khung giờ đến'} className="grid grid-cols-3 gap-2">
                                 {slotsForSelectedDate.map((slot) => {
                                   const isPicked = selectedSlot?.startsAt === slot.startsAt;
                                   return (
                                     <button
                                       key={slot.startsAt}
                                       type="button"
+                                      role="radio"
+                                      aria-checked={isPicked}
                                       onClick={() => selectSlot(slot)}
-                                      className={
+                                      className={`relative flex flex-col items-center rounded-xl border px-2 py-2 transition ${
                                         isPicked
-                                          ? 'rounded-xl border border-[#174B4A] bg-[#E8F0EA] px-3 py-2 text-xs font-extrabold text-[#174B4A]'
-                                          : 'rounded-xl border border-[#DCE2DD] bg-white px-3 py-2 text-xs font-semibold text-[#1C2928] hover:border-[#174B4A]'
-                                      }
+                                          ? 'border-[#174B4A] bg-[#E8F0EA] text-[#174B4A] ring-2 ring-[#174B4A]/15'
+                                          : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]'
+                                      }`}
                                     >
-                                      <span>{formatVietnamTimeOnly(slot.startsAt)}</span>
-                                      <span className="ml-1.5 text-[11px] font-medium text-[#5B6E69]">
-                                        (còn {slot.remainingQuantity})
+                                      {isPicked ? (
+                                        <span className="material-symbols-outlined absolute right-1.5 top-1.5 text-[14px]" aria-hidden="true">
+                                          check_circle
+                                        </span>
+                                      ) : null}
+                                      <span className="text-sm font-extrabold">{formatVietnamTimeOnly(slot.startsAt)}</span>
+                                      <span className={`text-[10px] font-semibold ${slot.remainingQuantity <= 2 ? 'text-[#995436]' : 'text-[#5B6E69]'}`}>
+                                        Còn {slot.remainingQuantity} {isVehicle ? 'xe' : 'chỗ'}
                                       </span>
                                     </button>
                                   );
                                 })}
                               </div>
-                            </div>
+                            </>
                           )}
                         </div>
 
-                        {/* Vehicle-only return date/time */}
-                        {isVehicle && selectedSlot ? (
-                          <div>
-                            <label htmlFor="return-time" className="block text-xs font-bold uppercase tracking-wide text-[#5B6E69]">
-                              2. Ngày & giờ trả xe (giờ Việt Nam)
-                            </label>
-                            <input
-                              id="return-time"
-                              type="datetime-local"
-                              required
-                              value={returnLocal}
-                              onChange={(e) => setReturnLocal(e.target.value)}
-                              className={INPUT_CLASS}
-                            />
-                            <p className="mt-1 text-[11px] text-[#5B6E69]">
-                              Nhận xe: {formatVietnamDateTime(selectedSlot.startsAt)} · Tính phí dự kiến:{' '}
-                              <strong>{billingDays} ngày</strong>
-                            </p>
+                        {/* Step 2 (vehicle only): Return date & time */}
+                        {isVehicle ? (
+                          <div className="space-y-3 border-t border-[#EFF2F0] pt-4">
+                            <StepHeading step={2} title="Chọn thời gian trả xe" hint="Thuê tối thiểu 1 giờ, tối đa 30 ngày." />
+                            {!selectedSlot ? (
+                              <p className="rounded-xl border border-dashed border-[#DCE2DD] bg-[#F7F8F6] px-3.5 py-3 text-xs text-[#5B6E69]">
+                                Chọn giờ nhận xe ở bước 1 để đặt thời gian trả xe.
+                              </p>
+                            ) : (
+                              <>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {VEHICLE_DURATION_PRESETS.map((preset) => {
+                                    const isActive = rentalDurationMs === preset.hours * 3_600_000;
+                                    return (
+                                      <button
+                                        key={preset.hours}
+                                        type="button"
+                                        aria-pressed={isActive}
+                                        onClick={() => setReturnLocal(addHoursToLocalInput(selectedSlot.startsAt, preset.hours))}
+                                        className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                                          isActive
+                                            ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                            : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A] hover:text-[#174B4A]'
+                                        }`}
+                                      >
+                                        {preset.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                <div>
+                                  <label htmlFor="return-time" className="text-xs font-semibold text-[#1C2928]">
+                                    Hoặc chọn giờ trả cụ thể
+                                  </label>
+                                  <input
+                                    id="return-time"
+                                    type="datetime-local"
+                                    required
+                                    value={returnLocal}
+                                    min={addHoursToLocalInput(selectedSlot.startsAt, 1)}
+                                    max={addHoursToLocalInput(selectedSlot.startsAt, MAX_RENTAL_HOURS)}
+                                    onChange={(e) => setReturnLocal(e.target.value)}
+                                    aria-invalid={rentalDurationInvalid || undefined}
+                                    className={INPUT_CLASS}
+                                  />
+                                </div>
+
+                                <div className="rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-3.5">
+                                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
+                                    <div>
+                                      <p className="font-semibold text-[#5B6E69]">Nhận xe</p>
+                                      <p className="font-extrabold text-[#1C2928]">{formatVietnamDateTime(selectedSlot.startsAt)}</p>
+                                    </div>
+                                    <span className="material-symbols-outlined text-[18px] text-[#174B4A]" aria-hidden="true">
+                                      arrow_forward
+                                    </span>
+                                    <div className="text-right">
+                                      <p className="font-semibold text-[#5B6E69]">Trả xe</p>
+                                      <p className="font-extrabold text-[#1C2928]">
+                                        {returnIso ? formatVietnamDateTime(returnIso) : '—'}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <p
+                                    className={`mt-2 border-t border-[#EFF2F0] pt-2 text-[11px] font-semibold ${
+                                      rentalDurationInvalid ? 'text-[#991B1B]' : 'text-[#5B6E69]'
+                                    }`}
+                                  >
+                                    {rentalDurationMs == null
+                                      ? 'Chọn thời gian trả xe để xem thời lượng thuê.'
+                                      : rentalDurationInvalid
+                                        ? 'Thời lượng thuê phải từ 1 giờ đến tối đa 30 ngày.'
+                                        : `Thời lượng: ${formatRentalDuration(rentalDurationMs)}${
+                                            detail.priceUnit === 'PerDay' ? ` · Tính phí ${billingDays} ngày` : ''
+                                          }`}
+                                  </p>
+                                </div>
+                              </>
+                            )}
                           </div>
                         ) : null}
 
                         {/* Quantity stepper */}
                         {selectedSlot ? (
-                          <div className="flex items-center justify-between rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-4 py-3">
-                            <div>
-                              <p className="text-xs font-bold text-[#1C2928]">
-                                {isVehicle ? 'Số lượng xe' : 'Số lượng khách'}
-                              </p>
-                              <p className="text-[11px] text-[#5B6E69]">
-                                Tối đa {selectedSlot.remainingQuantity} {isVehicle ? 'xe' : 'khách/chỗ'} còn trống
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                aria-label="Giảm số lượng"
-                                disabled={quantity <= 1}
-                                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
-                              >
-                                −
-                              </button>
-                              <span className="w-6 text-center text-sm font-extrabold text-[#1C2928]">
-                                {quantity}
+                          <div className="space-y-3 border-t border-[#EFF2F0] pt-4">
+                            <StepHeading
+                              step={quantityStep}
+                              title={isVehicle ? 'Số lượng xe' : 'Số lượng khách'}
+                              hint={`Còn trống tối đa ${selectedSlot.remainingQuantity} ${isVehicle ? 'xe' : 'khách/chỗ'} cho khung giờ này.`}
+                            />
+                            <div className="flex items-center justify-between rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-4 py-2.5">
+                              <span className="text-xs font-semibold text-[#5B6E69]">
+                                {isVehicle ? 'Xe cần thuê' : 'Khách'}
                               </span>
-                              <button
-                                type="button"
-                                aria-label="Tăng số lượng"
-                                disabled={quantity >= selectedSlot.remainingQuantity}
-                                onClick={() =>
-                                  setQuantity((q) => Math.min(selectedSlot.remainingQuantity, q + 1))
-                                }
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
-                              >
-                                +
-                              </button>
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  aria-label="Giảm số lượng"
+                                  disabled={quantity <= 1}
+                                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
+                                >
+                                  −
+                                </button>
+                                <span aria-live="polite" className="w-6 text-center text-sm font-extrabold text-[#1C2928]">
+                                  {quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Tăng số lượng"
+                                  disabled={quantity >= selectedSlot.remainingQuantity}
+                                  onClick={() =>
+                                    setQuantity((q) => Math.min(selectedSlot.remainingQuantity, q + 1))
+                                  }
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
+                                >
+                                  +
+                                </button>
+                              </div>
                             </div>
                           </div>
                         ) : null}
 
                         {/* Contact fields */}
-                        <div className="space-y-3 border-t border-[#EFF2F0] pt-3">
-                          <p className="text-xs font-bold uppercase tracking-wide text-[#5B6E69]">
-                            Thông tin liên hệ
-                          </p>
+                        <div className="space-y-3 border-t border-[#EFF2F0] pt-4">
+                          <StepHeading step={contactStep} title="Thông tin liên hệ" hint="Nhà cung cấp dùng thông tin này để xác nhận yêu cầu." />
                           <div>
                             <label htmlFor="contact-name" className="text-xs font-semibold text-[#1C2928]">
                               Họ và tên *
@@ -692,9 +852,9 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                                 ? 'Yêu cầu bổ sung (mũ bảo hiểm, giao xe tận nơi...)'
                                 : 'Ghi chú ăn uống (dị ứng, ăn chay, phòng riêng...)'}
                             </label>
-                            {isRestaurant ? (
+                            {isRestaurant || isVehicle ? (
                               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                {RESTAURANT_QUICK_NOTES.map((tag) => (
+                                {(isVehicle ? VEHICLE_QUICK_NOTES : RESTAURANT_QUICK_NOTES).map((tag) => (
                                   <button
                                     key={tag}
                                     type="button"
@@ -720,6 +880,27 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                         {/* Estimated price summary */}
                         {selectedSlot ? (
                           <div className="rounded-xl border border-[#C2D6CC] bg-[#E8F0EA]/70 p-4 text-sm">
+                            {isVehicle ? (
+                              <dl className="mb-2 space-y-1 border-b border-[#C2D6CC]/70 pb-2 text-xs text-[#3B4E4A]">
+                                <div className="flex justify-between">
+                                  <dt>Đơn giá</dt>
+                                  <dd className="font-semibold">
+                                    {formatVnd(detail.priceAmount)}
+                                    {PRICE_UNIT_LABELS[detail.priceUnit] ?? ''}
+                                  </dd>
+                                </div>
+                                <div className="flex justify-between">
+                                  <dt>Số xe</dt>
+                                  <dd className="font-semibold">× {quantity}</dd>
+                                </div>
+                                {detail.priceUnit === 'PerDay' ? (
+                                  <div className="flex justify-between">
+                                    <dt>Số ngày tính phí</dt>
+                                    <dd className="font-semibold">× {billingDays}</dd>
+                                  </div>
+                                ) : null}
+                              </dl>
+                            ) : null}
                             <div className="flex items-center justify-between">
                               <span className="font-semibold text-[#3B4E4A]">
                                 {isPrepaid
@@ -751,7 +932,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
 
                         <button
                           type="submit"
-                          disabled={!selectedSlot || submitting}
+                          disabled={!selectedSlot || submitting || rentalDurationInvalid}
                           className={`${BTN_PRIMARY} w-full`}
                         >
                           {submitting

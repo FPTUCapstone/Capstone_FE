@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation';
 import { useAuthContext } from '@/features/auth/session/useAuthContext';
 
-export type TravelServiceTab = 'stays' | 'Vehicle' | 'Restaurant';
+import { myRequestsHref, type MyRequestsTab } from './myRequestsHref';
+
+export type TravelServiceTab = MyRequestsTab;
 
 interface TravelServicesTabsProps {
   active: TravelServiceTab;
@@ -25,8 +27,7 @@ export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsPr
   const restaurantHref = itineraryId
     ? `/services?category=Restaurant&${itineraryQuery}`
     : '/services?category=Restaurant';
-  const requestsPath = active === 'stays' ? '/stays/requests' : '/services/requests';
-  const requestsHref = itineraryId ? `${requestsPath}?${itineraryQuery}` : requestsPath;
+  const requestsHref = myRequestsHref(active, itineraryId);
 
   const tabs: { key: TravelServiceTab; label: string; icon: string; href: string; desc: string }[] = [
     {

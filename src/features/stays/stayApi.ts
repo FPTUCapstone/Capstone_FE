@@ -1,6 +1,7 @@
 import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
+import { myRequestsHref } from '@/features/commercial-services/myRequestsHref';
 
 export interface StayFacility {
   poiId: number;
@@ -150,10 +151,12 @@ export function positiveId(value: unknown): number | null {
 }
 
 export function stayRequestsHref(itineraryId?: number, requestId?: number): string {
+  // The list lives on the shared "Yêu cầu của tôi" page; /stays/requests only serves one request's detail.
+  if (!requestId) return myRequestsHref('stays', itineraryId);
   const query = new URLSearchParams();
-  if (requestId) query.set('requestId', String(requestId));
+  query.set('requestId', String(requestId));
   if (itineraryId) query.set('itineraryId', String(itineraryId));
-  return query.size ? `/stays/requests?${query}` : '/stays/requests';
+  return `/stays/requests?${query}`;
 }
 
 export const OFFER_NOTE_MAX_LENGTH = 1000;

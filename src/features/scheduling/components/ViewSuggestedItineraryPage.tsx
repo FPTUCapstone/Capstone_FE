@@ -1499,7 +1499,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     Đặt bàn nhà hàng
                   </button>
                   <Link
-                    href={`/services/requests?itineraryId=${itinerary.itineraryId}`}
+                    href={`/services/requests?tab=stays&itineraryId=${itinerary.itineraryId}`}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 font-semibold text-[#3B4E4A] transition hover:border-[#174B4A] hover:text-[#174B4A]"
                   >
                     Yêu cầu của tôi
