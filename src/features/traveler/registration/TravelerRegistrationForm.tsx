@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -104,6 +104,12 @@ function validateForm(fields: {
 /** `returnUrl` follows the new account through email verification back to sign-in (TM-245). */
 export function TravelerRegistrationForm({ returnUrl }: { returnUrl?: string } = {}) {
   const router = useRouter();
+  const [accountType, setAccountType] = useState<'traveler' | 'operator'>('traveler');
+
+  function handleSelectOperator(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    router.push(ROUTES.partner.register);
+  }
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -320,6 +326,42 @@ export function TravelerRegistrationForm({ returnUrl }: { returnUrl?: string } =
           <PrivacyContent />
         </LegalModal>
       )}
+
+      {/* Role picker */}
+      <div
+        role="tablist"
+        aria-label="Loại tài khoản"
+        className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl border border-[#DCE2DD] bg-[#F7F5EF] p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={accountType === 'traveler'}
+          onClick={() => setAccountType('traveler')}
+          className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
+            accountType === 'traveler'
+              ? 'bg-white text-[#174B4A] shadow-sm'
+              : 'text-[#5B6E69] hover:text-[#1C2928]'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">luggage</span>
+          Du khách
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={accountType === 'operator'}
+          onClick={handleSelectOperator}
+          className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
+            accountType === 'operator'
+              ? 'bg-white text-[#174B4A] shadow-sm'
+              : 'text-[#5B6E69] hover:text-[#1C2928]'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">corporate_fare</span>
+          Đơn vị tổ chức tour
+        </button>
+      </div>
 
       {/* Form card */}
       <div className="bg-brand-card rounded-3xl shadow-card-lg p-6 sm:p-8 md:p-10 border border-slate-100">
