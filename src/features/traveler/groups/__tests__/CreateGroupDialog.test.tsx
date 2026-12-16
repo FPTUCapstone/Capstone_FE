@@ -31,17 +31,30 @@ it('requires at least one friend and creates an itinerary-linked travel group wi
  expect(api.request.mock.calls.at(-1)?.[4]).toEqual({'Idempotency-Key':expect.any(String)});
 });
 
-it('excludes multi-day trip days (tripId != null) from travel group itinerary picker while keeping single-day itineraries',async()=>{
+it('offers a multi-day trip once, as a whole trip, next to single-day itineraries',async()=>{
  api.request.mockResolvedValueOnce({
   items:[
    {itineraryId:9,title:'Lịch một ngày',canManage:true,tripId:null},
-   {itineraryId:101,title:'Đà Nẵng 3 ngày',canManage:true,tripId:7,dayNo:1,dayCount:3},
-   {itineraryId:102,title:'Đà Nẵng 3 ngày',canManage:true,tripId:7,dayNo:2,dayCount:3},
+   {itineraryId:101,title:'Đà Nẵng cuối tuần',canManage:true,tripId:7,dayNo:1,dayCount:3},
+   {itineraryId:201,title:'Chuyến của bạn bè',canManage:false,tripId:8,dayNo:1,dayCount:2},
   ],
   totalCount:3,
  });
  render(<CreateGroupDialog userId={1} canCreateTravel onClose={vi.fn()} onChatCreated={vi.fn()} onTravelCreated={vi.fn()}/>);
  fireEvent.click(screen.getByRole('button',{name:'Nhóm du lịch'}));
- expect(await screen.findByRole('option',{name:'Lịch một ngày'})).toBeTruthy();
- expect(screen.queryByRole('option',{name:/Đà Nẵng 3 ngày/})).toBeNull();
+ expect(await screen.findByRole('option',{name:'Đà Nẵng cuối tuần · cả chuyến 3 ngày'})).toBeTruthy();
+ expect(screen.getByRole('option',{name:'Lịch một ngày'})).toBeTruthy();
+ expect(screen.queryByRole('option',{name:/Chuyến của bạn bè/})).toBeNull();
+ expect(String(api.request.mock.calls.at(-1)?.[0])).toContain('groupTrips=true');
+});
+
+it('says that the trip already has a travel group',async()=>{
+ const {TravelGroupHttpError}=await import('../services/travelGroupApi');
+ render(<CreateGroupDialog userId={1} canCreateTravel onClose={vi.fn()} onChatCreated={vi.fn()} onTravelCreated={vi.fn()}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Nhóm du lịch'}));await screen.findByRole('option',{name:'My trip'});
+ fireEvent.click(await screen.findByRole('checkbox',{name:'Bob'}));
+ fireEvent.change(screen.getByRole('textbox',{name:'Tên nhóm'}),{target:{value:'Trip group'}});fireEvent.change(screen.getByRole('combobox',{name:'Lịch trình'}),{target:{value:'9'}});
+ api.request.mockRejectedValueOnce(new TravelGroupHttpError(409,'conflict','travel_group.trip_already_grouped'));
+ fireEvent.click(screen.getByRole('button',{name:'Tạo nhóm'}));
+ await waitFor(()=>expect(screen.getByRole('alert').textContent).toContain('Chuyến đi này đã có nhóm du lịch.'));
 });

@@ -12,7 +12,7 @@ import { useChatDialog } from './useChatDialog';
 import { chatError } from './useMessenger';
 
 const control = 'rounded-xl border border-brand-border px-3 py-2 text-sm font-semibold text-brand-teal disabled:opacity-40';
-interface Trip { itineraryId: number; title: string | null; canManage: boolean; tripId?: number | null }
+interface Trip { itineraryId: number; title: string | null; canManage: boolean; tripId?: number | null; dayCount?: number | null }
 export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCreated, onTravelCreated }: { userId: number; canCreateTravel: boolean; onClose: () => void; onChatCreated: (group: ChatGroupConversation) => void; onTravelCreated: (group: GroupConversation) => void }) {
   const ref = useChatDialog(onClose);
   const [kind, setKind] = useState<'chat' | 'travel'>('chat');
@@ -45,13 +45,14 @@ export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCrea
           if (!abort.signal.aborted) setPeople(rows.filter(row => row.userId !== userId));
         } else {
           const [data, friends] = await Promise.all([
-            chatRequest<{ items: Trip[]; totalCount: number }>(`${getApiBase()}/itineraries?page=${page}&pageSize=20`, 'GET', undefined, abort.signal),
+            chatRequest<{ items: Trip[]; totalCount: number }>(`${getApiBase()}/itineraries?groupTrips=true&page=${page}&pageSize=20`, 'GET', undefined, abort.signal),
             page === 1 ? fetchFriendships(abort.signal) : Promise.resolve(null),
           ]);
           if (!Array.isArray(data.items) || !Number.isSafeInteger(data.totalCount)) throw Error('Dữ liệu lịch trình trả về không hợp lệ.');
           if (!abort.signal.aborted) {
             setTrips(old => {
-              const eligible = data.items.filter(row => row.canManage && row.tripId == null);
+              // One row per trip: a group created on any day covers the whole trip.
+              const eligible = data.items.filter(row => row.canManage);
               return page === 1 ? eligible : [...old, ...eligible];
             });
             setHasMore(page * 20 < data.totalCount);
@@ -113,6 +114,8 @@ export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCrea
           : 'Một hoặc nhiều người được chọn hiện không thể tham gia. Hãy tìm và chọn lại.')
         : e instanceof TravelGroupHttpError && e.status === 404 && kind === 'travel'
         ? 'Lịch trình này không còn khả dụng hoặc bạn không có quyền quản lý. Hãy tải lại danh sách.'
+        : e instanceof TravelGroupHttpError && e.code === 'travel_group.trip_already_grouped'
+        ? 'Chuyến đi này đã có nhóm du lịch.'
         : e instanceof TravelGroupHttpError && e.status === 409
         ? 'Yêu cầu tạo nhóm đang xung đột. Hãy tải lại danh sách nhóm trước khi thử lại.' : chatError(e);
       setError(message);
@@ -140,7 +143,7 @@ export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCrea
       </div>
       {avatarError && <p role="alert" className="text-xs text-red-700">{avatarError}</p>}
       <label className="block text-sm font-semibold">Tên nhóm<input required maxLength={maxNameLength} disabled={busy} value={name} onChange={e => setName(e.target.value)} className="mt-2 w-full rounded-xl border border-brand-border p-2.5 font-normal" /></label>
-      {kind === 'travel' && <><p className="text-xs text-brand-textSecondary">Nhóm này liên kết với một lịch trình bạn sở hữu và cần mời ít nhất 1 bạn bè.</p><label className="block text-sm font-semibold">Lịch trình<select required value={tripId} disabled={busy} onChange={e => setTripId(e.target.value)} className="mt-2 w-full rounded-xl border border-brand-border p-3 font-normal"><option value="">Chọn lịch trình</option>{trips.map(trip => <option key={trip.itineraryId} value={trip.itineraryId}>{trip.title || `Lịch trình #${trip.itineraryId}`}</option>)}</select></label>{hasMore && <button type="button" className={control} disabled={loading || busy} onClick={() => { setLoading(true); setPage(old => old + 1); }}>Tải thêm lịch trình</button>}{!loading && !trips.length && !error && <p className="text-sm">Chưa có lịch trình phù hợp. <Link href="/plan" className="text-brand-teal underline">Lập lịch trình mới</Link></p>}</>}
+      {kind === 'travel' && <><p className="text-xs text-brand-textSecondary">Nhóm này liên kết với một lịch trình bạn sở hữu và cần mời ít nhất 1 bạn bè.</p><label className="block text-sm font-semibold">Lịch trình<select required value={tripId} disabled={busy} onChange={e => setTripId(e.target.value)} className="mt-2 w-full rounded-xl border border-brand-border p-3 font-normal"><option value="">Chọn lịch trình</option>{trips.map(trip => <option key={trip.itineraryId} value={trip.itineraryId}>{trip.title || `Lịch trình #${trip.itineraryId}`}{trip.tripId != null && trip.dayCount ? ` · cả chuyến ${trip.dayCount} ngày` : ''}</option>)}</select></label>{hasMore && <button type="button" className={control} disabled={loading || busy} onClick={() => { setLoading(true); setPage(old => old + 1); }}>Tải thêm lịch trình</button>}{!loading && !trips.length && !error && <p className="text-sm">Chưa có lịch trình phù hợp. <Link href="/plan" className="text-brand-teal underline">Lập lịch trình mới</Link></p>}</>}
       {kind === 'chat' ? <><p className="text-xs text-brand-textSecondary">Bạn là trưởng nhóm. Chọn ít nhất 2 người khác; tối đa 50 người tính cả bạn.</p><label className="block text-sm">Tìm người tham gia<input disabled={busy} value={query} maxLength={100} onChange={e => { setQuery(e.target.value); setPeople([]); setLoading(true); setError(''); }} placeholder="Số điện thoại (10–11 chữ số)" className="mt-2 w-full rounded-xl border border-brand-border p-3" /></label></> : <p className="text-xs font-semibold text-brand-textPrimary">Mời bạn bè (ít nhất 1, tối đa 50)</p>}
       <p className="text-xs text-brand-textSecondary">Đã chọn {selected.length}/{maxMembers}</p>
       <div className="flex flex-wrap gap-2">{selected.map(person => <button type="button" key={person.userId} className={`${control} max-w-full truncate`} disabled={busy} aria-label={`Bỏ chọn ${person.displayName}`} onClick={() => setSelected(old => old.filter(p => p.userId !== person.userId))}>{person.displayName} ×</button>)}</div>
