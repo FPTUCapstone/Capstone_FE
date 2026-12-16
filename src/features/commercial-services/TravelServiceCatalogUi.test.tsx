@@ -93,6 +93,9 @@ describe('Travel service catalogs share one layout', () => {
       totalPages: 1,
       items: [VEHICLE],
     });
+    vi.spyOn(commercialServiceApi, 'getCommercialServiceAvailability').mockResolvedValue([
+      { startsAt: '2026-12-20T01:00:00Z', quantity: 2, remainingQuantity: 2 },
+    ]);
     render(<CommercialServicesCatalog category="Vehicle" itineraryId={4} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Thuê xe linh hoạt theo lịch trình của bạn' })).toBeDefined();
@@ -101,7 +104,23 @@ describe('Travel service catalogs share one layout', () => {
 
     const cards = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(cards).toHaveLength(1);
-    expect(within(cards[0]).getByText('Đang mở đặt')).toBeDefined();
+    expect(await within(cards[0]).findByText('Đang mở đặt')).toBeDefined();
+    expect(commercialServiceApi.getCommercialServiceAvailability).toHaveBeenCalledWith(55, expect.anything());
     expect(within(cards[0]).getByRole('link', { name: 'Xem & thuê' }).getAttribute('href')).toBe('/services/55?itineraryId=4');
+  });
+
+  it.each([
+    ['the booking API does not know the service (production case: no linked place)', () => Promise.reject(new commercialServiceApi.CommercialServiceApiError('not found', 404, 'ServiceProviderRequest.NotFound')), 'Chưa nhận đặt trực tuyến'],
+    ['the provider closed new requests', () => Promise.reject(new commercialServiceApi.CommercialServiceApiError('closed', 409, 'MSG75')), 'Tạm ngừng nhận đặt'],
+    ['no slot has a vehicle left', () => Promise.resolve([{ startsAt: '2026-12-20T01:00:00Z', quantity: 2, remainingQuantity: 0 }]), 'Chưa có lịch trống'],
+  ] as const)('never labels a card "Đang mở đặt" when %s', async (_case, availability, label) => {
+    vi.spyOn(commercialServiceApi, 'exploreCommercialServices').mockResolvedValueOnce({
+      page: 1, pageSize: 12, totalCount: 1, totalPages: 1, items: [VEHICLE],
+    });
+    vi.spyOn(commercialServiceApi, 'getCommercialServiceAvailability').mockImplementation(availability as never);
+    render(<CommercialServicesCatalog category="Vehicle" />);
+    const [card] = within(await screen.findByRole('list')).getAllByRole('listitem');
+    expect(await within(card).findByText(label)).toBeDefined();
+    expect(within(card).queryByText('Đang mở đặt')).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ vi.mock('./commercialServiceApi', async (importOriginal) => ({
   getCommercialServiceDetail: vi.fn(),
   getCommercialServiceAvailability: vi.fn(),
 }));
-import { getCommercialServiceAvailability, getCommercialServiceDetail, type CommercialServiceDetail } from './commercialServiceApi';
+import { CommercialServiceApiError, getCommercialServiceAvailability, getCommercialServiceDetail, type CommercialServiceDetail } from './commercialServiceApi';
 import { CommercialServiceDetailBooking } from './CommercialServiceDetailBooking';
 
 const detail = (over: Partial<CommercialServiceDetail>): CommercialServiceDetail => ({
@@ -44,5 +44,33 @@ describe('Service detail tells the traveler how the service is paid (TM-231)', (
     expect(await screen.findByText('Liên hệ trực tiếp để đặt')).toBeDefined();
     expect(screen.getAllByText('0905123456').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Gửi yêu cầu thuê xe' })).toBeNull();
+  });
+});
+
+describe('Service detail explains why a listed service cannot be booked', () => {
+  it('does not blame the provider when the booking API does not know the service (404)', async () => {
+    vi.mocked(getCommercialServiceDetail).mockResolvedValue(detail({ poiId: null }));
+    vi.mocked(getCommercialServiceAvailability).mockRejectedValue(new CommercialServiceApiError('not found', 404, 'ServiceProviderRequest.NotFound'));
+    render(<CommercialServiceDetailBooking serviceId={5} />);
+    expect(await screen.findByText('Chưa thể đặt dịch vụ này trực tuyến')).toBeDefined();
+    expect(screen.queryByText(/Nhà cung cấp vừa đóng lịch/)).toBeNull();
+    expect(screen.getByRole('link', { name: /0905123456/ }).getAttribute('href')).toBe('tel:0905123456');
+  });
+
+  it('keeps the "temporarily closed" wording for MSG75', async () => {
+    vi.mocked(getCommercialServiceDetail).mockResolvedValue(detail({}));
+    vi.mocked(getCommercialServiceAvailability).mockRejectedValue(new CommercialServiceApiError('closed', 409, 'MSG75'));
+    render(<CommercialServiceDetailBooking serviceId={5} />);
+    expect(await screen.findByText('Dịch vụ tạm ngừng nhận yêu cầu')).toBeDefined();
+  });
+
+  it('shows vehicle specifications with Vietnamese labels instead of raw keys', async () => {
+    vi.mocked(getCommercialServiceDetail).mockResolvedValue(detail({ attributes: { transmission: 'Automatic', seats: 2, licenseRequired: true } }));
+    render(<CommercialServiceDetailBooking serviceId={5} />);
+    expect(await screen.findByText('Hộp số')).toBeDefined();
+    expect(screen.getByText('Tự động')).toBeDefined();
+    expect(screen.getByText('Cần GPLX hợp lệ')).toBeDefined();
+    expect(screen.queryByText('transmission')).toBeNull();
+    expect(screen.queryByText('licenseRequired')).toBeNull();
   });
 });

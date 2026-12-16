@@ -11,6 +11,7 @@ import {
 import { ROUTES } from '@/lib/routes';
 
 import {
+  availabilityClosedReason,
   calculateVehicleBillingDays,
   CommercialServiceApiError,
   formatVietnamDateKey,
@@ -19,13 +20,13 @@ import {
   formatVnd,
   getCommercialServiceAvailability,
   getCommercialServiceDetail,
-  isAvailabilityUnavailableError,
   isValidContactEmail,
   isValidContactPhone,
   PRICE_UNIT_LABELS,
   SERVICE_REFUND_POLICY_NOTICE,
   servicePaymentNotice,
   submitCommercialBookingRequest,
+  type AvailabilityClosedReason,
   type CommercialServiceDetail,
   type CommercialServiceSlot,
   type CommercialServiceSubmission,
@@ -33,6 +34,7 @@ import {
 import { TRAVEL_SERVICE_CONTAINER } from './TravelServiceCatalogUi';
 import { TravelServiceCoverImage } from './TravelServiceCoverImage';
 import { myRequestsHref } from './myRequestsHref';
+import { serviceAttributeRows } from './serviceAttributes';
 import { TravelServicesTabs, type TravelServiceTab } from './TravelServicesTabs';
 import { errorText } from '@/lib/vietnameseText';
 
@@ -149,7 +151,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
   const [loading, setLoading] = useState(true);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [serviceUnavailable, setServiceUnavailable] = useState(false);
+  const [closedReason, setClosedReason] = useState<AvailabilityClosedReason | null>(null);
 
   const [selectedDateKey, setSelectedDateKey] = useState('');
   const [selectedSlot, setSelectedSlot] = useState<CommercialServiceSlot | null>(null);
@@ -175,9 +177,8 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
       );
       setSelectedSlot(null);
     } catch (err) {
-      if (isAvailabilityUnavailableError(err)) {
-        setServiceUnavailable(true);
-      }
+      const reason = availabilityClosedReason(err);
+      if (reason) setClosedReason(reason);
       setSlots([]);
     } finally {
       setSlotsLoading(false);
@@ -319,7 +320,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
       const apiErr = err instanceof CommercialServiceApiError ? err : null;
       setSubmitError(errorText(err, 'Không thể gửi yêu cầu.'));
       if (apiErr && (apiErr.status === 409 || apiErr.errorCode === 'MSG70' || apiErr.errorCode === 'MSG71' || apiErr.errorCode === 'MSG75')) {
-        if (apiErr.errorCode === 'MSG75') setServiceUnavailable(true);
+        if (apiErr.errorCode === 'MSG75') setClosedReason('closed');
         await loadAvailability(detail.id);
       }
     } finally {
@@ -414,12 +415,10 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                         {isVehicle ? 'Thông số phương tiện & điều kiện' : 'Thông tin không gian & ẩm thực'}
                       </h2>
                       <dl className="mt-2 grid grid-cols-1 gap-3 rounded-xl border border-[#EFF2F0] bg-[#FBF9F4] p-4 text-sm sm:grid-cols-2">
-                        {Object.entries(detail.attributes).map(([key, value]) => (
-                          <div key={key} className="min-w-0">
-                            <dt className="text-xs font-semibold text-[#5B6E69]">{key}</dt>
-                            <dd className="break-words font-bold text-[#1C2928]">
-                              {typeof value === 'boolean' ? (value ? 'Bắt buộc' : 'Không') : String(value ?? '—')}
-                            </dd>
+                        {serviceAttributeRows(detail.attributes).map((row) => (
+                          <div key={row.key} className="min-w-0">
+                            <dt className="text-xs font-semibold text-[#5B6E69]">{row.label}</dt>
+                            <dd className="break-words font-bold text-[#1C2928]">{row.value}</dd>
                           </div>
                         ))}
                       </dl>
@@ -512,17 +511,28 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                       ) : null}
                     </div>
                   </div>
-                ) : serviceUnavailable ? (
+                ) : closedReason ? (
                   <div className="space-y-3 text-center">
                     <span className="material-symbols-outlined text-[36px] text-[#995436]" aria-hidden="true">
                       event_busy
                     </span>
                     <h2 className="text-base font-extrabold text-[#1C2928]">
-                      Dịch vụ tạm ngừng nhận yêu cầu
+                      {closedReason === 'closed' ? 'Dịch vụ tạm ngừng nhận yêu cầu' : 'Chưa thể đặt dịch vụ này trực tuyến'}
                     </h2>
                     <p className="text-sm text-[#5B6E69]">
-                      Nhà cung cấp vừa đóng lịch nhận đặt mới. Bạn vẫn có thể xem thông tin hoặc chọn dịch vụ khác.
+                      {closedReason === 'closed'
+                        ? 'Nhà cung cấp vừa đóng lịch nhận đặt mới. Bạn vẫn có thể xem thông tin hoặc chọn dịch vụ khác.'
+                        : 'Hiện TripMate chưa nhận yêu cầu đặt cho dịch vụ này. Bạn vẫn có thể xem thông tin, liên hệ nhà cung cấp hoặc chọn dịch vụ khác.'}
                     </p>
+                    {closedReason === 'notBookable' && detail.providerContactPhone ? (
+                      <a
+                        href={`tel:${detail.providerContactPhone}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#BFC9C3] bg-white px-4 py-2 text-sm font-bold text-[#174B4A] hover:border-[#174B4A]"
+                      >
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">call</span>
+                        {detail.providerContactPhone}
+                      </a>
+                    ) : null}
                   </div>
                 ) : detail.bookingMode === 'ContactOnly' ? (
                   <div className="space-y-3 text-center">

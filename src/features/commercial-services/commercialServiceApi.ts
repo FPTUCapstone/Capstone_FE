@@ -446,6 +446,20 @@ export function isAvailabilityUnavailableError(error: unknown): boolean {
   );
 }
 
+/**
+ * Why the availability of a service cannot be shown:
+ * - `closed`: the provider stopped taking new requests (MSG75);
+ * - `notBookable`: the booking API does not know the service (404), although the catalog lists it.
+ */
+export type AvailabilityClosedReason = 'closed' | 'notBookable';
+
+export function availabilityClosedReason(error: unknown): AvailabilityClosedReason | null {
+  if (!(error instanceof CommercialServiceApiError)) return null;
+  if (error.errorCode === 'MSG75') return 'closed';
+  if (error.errorCode === 'ServiceProviderRequest.NotFound' || error.status === 404) return 'notBookable';
+  return null;
+}
+
 export function getCommercialServiceAvailability(
   serviceId: number,
   signal?: AbortSignal
