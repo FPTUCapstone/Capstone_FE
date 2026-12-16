@@ -1,6 +1,7 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -29,10 +30,35 @@ import {
 import { PoiCard } from './PoiCard';
 import { PoiCategoryIcon } from './PoiCategoryIcon';
 import { PoiCityTabs } from './PoiCityTabs';
-import { PoiMapboxView } from './PoiMapboxView';
 import { PoiPagination } from './PoiPagination';
 import { PoiRecommendationsSection } from './PoiRecommendationsSection';
 import { PoiEmptyState, PoiErrorState, PoiListSkeleton } from './PoiStates';
+
+function MapPlaceholder() {
+  return (
+    <div className="grid h-[520px] place-items-center rounded-2xl bg-[#EDEAE1] text-sm text-[#174B4A] lg:h-[min(640px,calc(100dvh-16rem))] xl:h-[min(680px,calc(100dvh-14.5rem))]">
+      Đang tải bản đồ…
+    </div>
+  );
+}
+
+const PoiMapboxView = dynamic(
+  () => import('./PoiMapboxView').then((module) => module.PoiMapboxView),
+  { ssr: false, loading: MapPlaceholder },
+);
+
+// Match the lg:block breakpoint of the map panel.
+const desktopQuery = '(min-width: 64rem)';
+
+function subscribeDesktop(onChange: () => void) {
+  const media = window.matchMedia?.(desktopQuery);
+  media?.addEventListener('change', onChange);
+  return () => media?.removeEventListener('change', onChange);
+}
+
+function isDesktop() {
+  return window.matchMedia?.(desktopQuery).matches ?? false;
+}
 
 type ViewMode = 'list' | 'map';
 
@@ -61,6 +87,7 @@ export function ExplorePoisPage() {
   const [cities, setCities] = useState<PoiCityOption[]>([]);
   const [extraFiltersOpen, setExtraFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
   const [origin, setOrigin] = useState<PoiOrigin>({});
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const [data, setData] = useState<PagedPois | null>(null);
@@ -535,11 +562,15 @@ export function ExplorePoisPage() {
 
             <aside className={`${viewMode === 'map' ? 'block' : 'hidden'} min-w-0 lg:block`} aria-label="Bản đồ địa lý khám phá địa điểm">
               <div className="lg:sticky lg:top-24">
-                <PoiMapboxView
-                  items={data?.items ?? []}
-                  selectedId={effectiveSelectedId}
-                  onSelectPoi={setSelectedPoiId}
-                />
+                {desktop || viewMode === 'map' ? (
+                  loading && !data ? <MapPlaceholder /> : (
+                    <PoiMapboxView
+                      items={data?.items ?? []}
+                      selectedId={effectiveSelectedId}
+                      onSelectPoi={setSelectedPoiId}
+                    />
+                  )
+                ) : null}
                 <p className="mt-2.5 text-center text-xs leading-relaxed text-[#66767d]">
                   Bản đồ hiển thị tọa độ địa lý thực tế của các địa điểm trên trang hiện tại qua Mapbox.
                 </p>

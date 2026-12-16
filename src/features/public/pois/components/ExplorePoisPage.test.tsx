@@ -309,6 +309,31 @@ describe('ExplorePoisPage', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/pois?page=2'));
   });
 
+  it('defers the map on a narrow screen until the map tab is opened', async () => {
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+    expect(screen.queryByTestId('mapbox-gl-container')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '⌖ Bản đồ' }));
+    expect(await screen.findByTestId('mapbox-gl-container')).toBeTruthy();
+  });
+
+  it('waits for the first POI response before loading the desktop map', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      const { unmount } = render(<ExplorePoisPage />);
+      expect(screen.queryByTestId('mapbox-gl-container')).toBeNull();
+      expect(await screen.findByTestId('mapbox-gl-container')).toBeTruthy();
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('switches between list and map view modes', async () => {
     render(<ExplorePoisPage />);
     await screen.findAllByText('Bãi biển Mỹ Khê');
