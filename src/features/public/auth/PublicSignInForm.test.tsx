@@ -99,13 +99,19 @@ describe('PublicSignInForm production sign-in route', () => {
 describe('TM-245 register link', () => {
   it('keeps the return target when a Guest chooses to create an account', () => {
     render(<PublicSignInForm returnUrl="/tours/5/book?scheduleId=9" />);
-    expect(screen.getByRole('link', { name: 'Tạo tài khoản' }).getAttribute('href')).toBe(
-      '/register?returnUrl=%2Ftours%2F5%2Fbook%3FscheduleId%3D9',
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+    const link = screen.getAllByRole('link').find(
+      (el) => el.getAttribute('href')?.startsWith('/register'),
     );
+    expect(link?.getAttribute('href')).toBe('/register?returnUrl=%2Ftours%2F5%2Fbook%3FscheduleId%3D9');
   });
 
   it('links to plain registration without a return target', () => {
     render(<PublicSignInForm />);
-    expect(screen.getByRole('link', { name: 'Tạo tài khoản' }).getAttribute('href')).toBe('/register');
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+    const link = screen.getAllByRole('link').find(
+      (el) => el.getAttribute('href')?.startsWith('/register'),
+    );
+    expect(link?.getAttribute('href')).toBe('/register');
   });
 });
