@@ -249,6 +249,11 @@ export function PoiDetailPage({ id }: PoiDetailPageProps) {
                     <p className="mt-1 text-xs leading-relaxed text-[#2d6259]">
                       Chọn một lịch trình hiện có hoặc mở công cụ lập lịch trình TripMate.
                     </p>
+                    {isTraveler && (
+                      <p className="mt-1 text-xs leading-relaxed text-[#2d6259]">
+                        Muốn đưa địa điểm này vào chuyến mới: thả tim, rồi chọn nó ở tab &quot;Yêu thích&quot; khi lập lịch.
+                      </p>
+                    )}
                   </div>
                   <Link
                     href="/plan"

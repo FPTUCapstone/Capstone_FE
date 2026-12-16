@@ -75,6 +75,7 @@ const mockDetail = {
 
 describe('PoiDetailPage', () => {
   beforeEach(() => {
+    session.role = null;
     back.mockClear();
     push.mockClear();
     vi.mocked(fetchPoiDetail).mockReset();
@@ -328,6 +329,20 @@ describe('PoiDetailPage', () => {
     fireEvent.click(backBtn);
     expect(back).toHaveBeenCalled();
   });
+  it('tells a Traveler how to take this place into planning', async () => {
+    session.role = 'Traveler';
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText(/chọn nó ở tab "Yêu thích"/)).toBeTruthy();
+  });
+
+  it('does not mention the heart to a visitor who has no heart button', async () => {
+    render(<PoiDetailPage id="42" />);
+
+    await screen.findByText('Lập lịch trình cùng địa điểm này');
+    expect(screen.queryByText(/chọn nó ở tab "Yêu thích"/)).toBeNull();
+  });
+
   it('renders Mapbox geographic map and itinerary reservation card', async () => {
     render(<PoiDetailPage id="42" />);
     await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
