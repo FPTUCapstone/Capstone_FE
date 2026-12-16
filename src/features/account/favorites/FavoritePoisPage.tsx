@@ -320,6 +320,17 @@ export function FavoritePoisPage() {
         </section>
       ) : (
         <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#b4dbd3] bg-[#edf8f5] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-[#2d6259]">
+              Trong form lập lịch, mở tab &quot;Yêu thích&quot; để chọn các địa điểm đã lưu.
+            </p>
+            <Link
+              href={ROUTES.plan}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#103B39] px-5 text-sm font-bold text-white transition hover:bg-[#174B4A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+            >
+              Lập lịch chuyến mới
+            </Link>
+          </div>
           <div className="space-y-4">
             {items.map((poi) => (
               <FavoritePoiCard
