@@ -1538,7 +1538,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                           : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]/40 hover:bg-[#E8F0EA]/40'
                       }`}
                     >
-                      <span>Ngày {idx + 1}</span>
+                      <span>Ngày {(itinerary.dayNo ?? 1) + idx}</span>
                       <span className={`text-[11px] font-normal ${activeDayKey === d.key ? 'text-white/80' : 'text-[#5B6E69]'}`}>
                         ({d.count} điểm)
                       </span>

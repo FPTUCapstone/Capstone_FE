@@ -432,4 +432,14 @@ describe('ViewSuggestedItineraryPage — UC-10 Multi-Day Trip Integration', { ti
     expect(getTripSpy).not.toHaveBeenCalled();
     expect(screen.queryByText('Chuyến 3 ngày')).toBeNull();
   });
+
+  it('labels the route filter of a later day with its day number in the trip', async () => {
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(dayDetail({ itineraryId: 102, dayNo: 2 }));
+    vi.spyOn(schedulingApi, 'getTripById').mockResolvedValueOnce(tripData());
+
+    render(<ViewSuggestedItineraryPage itineraryId="102" />);
+
+    expect(await screen.findByRole('button', { name: /^Ngày 2\s*\(2 điểm\)/ }, WAIT)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /^Ngày 1\s*\(/ })).toBeNull();
+  });
 });
