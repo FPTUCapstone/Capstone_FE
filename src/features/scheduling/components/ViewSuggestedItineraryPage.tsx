@@ -81,6 +81,7 @@ import { ItineraryStays } from '@/features/stays/TravelerStays';
 import { itineraryStatusLabel } from '@/lib/displayLabels';
 import { errorText } from '@/lib/vietnameseText';
 import { TravelServicesQuickDrawer } from '@/features/commercial-services/TravelServicesQuickDrawer';
+import { myRequestsHref } from '@/features/commercial-services/myRequestsHref';
 import type { TravelServiceTab } from '@/features/commercial-services/TravelServicesTabs';
 
 /** How long the Undo toast stays after an edit (Review 2, D11-4). */
@@ -1499,7 +1500,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     Đặt bàn nhà hàng
                   </button>
                   <Link
-                    href={`/services/requests?tab=stays&itineraryId=${itinerary.itineraryId}`}
+                    href={myRequestsHref('stays', itinerary.itineraryId)}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 font-semibold text-[#3B4E4A] transition hover:border-[#174B4A] hover:text-[#174B4A]"
                   >
                     Yêu cầu của tôi
