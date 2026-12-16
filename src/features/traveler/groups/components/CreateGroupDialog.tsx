@@ -12,7 +12,7 @@ import { useChatDialog } from './useChatDialog';
 import { chatError } from './useMessenger';
 
 const control = 'rounded-xl border border-brand-border px-3 py-2 text-sm font-semibold text-brand-teal disabled:opacity-40';
-interface Trip { itineraryId: number; title: string | null; canManage: boolean }
+interface Trip { itineraryId: number; title: string | null; canManage: boolean; tripId?: number | null }
 export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCreated, onTravelCreated }: { userId: number; canCreateTravel: boolean; onClose: () => void; onChatCreated: (group: ChatGroupConversation) => void; onTravelCreated: (group: GroupConversation) => void }) {
   const ref = useChatDialog(onClose);
   const [kind, setKind] = useState<'chat' | 'travel'>('chat');
@@ -50,7 +50,10 @@ export function CreateGroupDialog({ userId, canCreateTravel, onClose, onChatCrea
           ]);
           if (!Array.isArray(data.items) || !Number.isSafeInteger(data.totalCount)) throw Error('Dữ liệu lịch trình trả về không hợp lệ.');
           if (!abort.signal.aborted) {
-            setTrips(old => page === 1 ? data.items.filter(row => row.canManage) : [...old, ...data.items.filter(row => row.canManage)]);
+            setTrips(old => {
+              const eligible = data.items.filter(row => row.canManage && row.tripId == null);
+              return page === 1 ? eligible : [...old, ...eligible];
+            });
             setHasMore(page * 20 < data.totalCount);
             if (friends) setPeople(friends.filter(row => row.status === 'Accepted' && row.userId !== userId));
           }

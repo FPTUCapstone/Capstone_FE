@@ -383,6 +383,86 @@ describe('PlacePickerDialog', () => {
     expect((screen.getByRole('button', { name: 'Chọn (0)' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('supports staysOnly mode without tab switcher and uses custom lodging action label and subtitle', async () => {
+    vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce([
+      {
+        poiId: 888,
+        name: 'Khách sạn Biển Xanh',
+        address: '12 Võ Nguyên Giáp, Sơn Trà, Đà Nẵng',
+        latitude: 16.062,
+        longitude: 108.246,
+        description: 'View biển đẹp',
+        published: true,
+        acceptingRequests: true,
+        imageUrl: null,
+      },
+    ]);
+
+    const onSelect = vi.fn();
+    render(
+      <PlacePickerDialog
+        title="Chọn nơi ở"
+        allowAddresses={false}
+        staysOnly
+        stayActionLabel="Chọn làm nơi ở"
+        staySubtitle="Chọn khách sạn hoặc homestay làm nơi ở cho chuyến nhiều ngày."
+        near={defaultNear}
+        onSelect={onSelect}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(
+      screen.getByText('Chọn khách sạn hoặc homestay làm nơi ở cho chuyến nhiều ngày.'),
+    ).toBeDefined();
+    expect(await screen.findByText('Khách sạn Biển Xanh')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn làm nơi ở/i }));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: 'Khách sạn Biển Xanh',
+        latitude: 16.062,
+        longitude: 108.246,
+        stayPoiId: 888,
+      }),
+    );
+  });
+
+  it('favorites tab displays dynamic max cap instead of hardcoded 6 when maxTotalCount is provided', async () => {
+    const favorites: placeSearchApi.SelectablePoi[] = [
+      { id: 201, name: 'Bà Nà', categoryName: 'Theme park', address: null, latitude: 15.9977, longitude: 107.9881 },
+      { id: 202, name: 'Cầu Rồng', categoryName: 'Culture', address: null, latitude: 16.0611, longitude: 108.23 },
+    ];
+    vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValueOnce({
+      items: favorites,
+      totalCount: 2,
+      hiddenFavoriteCount: 0,
+    });
+
+    render(
+      <PlacePickerDialog
+        title="Thêm địa điểm muốn ghé"
+        allowAddresses={false}
+        allowFavorites
+        near={defaultNear}
+        alreadySelectedIds={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}
+        maxSelectableCount={1}
+        maxTotalCount={12}
+        onSelect={vi.fn()}
+        onConfirmFavorites={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Yêu thích/i }));
+    await screen.findByText('Bà Nà');
+
+    fireEvent.click(screen.getByLabelText(/Bà Nà/));
+    expect(screen.getByText(/Tối đa 12 điểm/)).toBeDefined();
+    expect(screen.queryByText(/Tối đa 6 điểm/)).toBeNull();
+  });
+
   it('renders Option A opening-hours badges (open, amber mismatch without Ngoài giờ text, and closed) in search and favorites', async () => {
     const poisWithHours: placeSearchApi.SelectablePoi[] = [
       {

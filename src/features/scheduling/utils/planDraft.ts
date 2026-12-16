@@ -25,6 +25,11 @@ export interface PlanDraft {
   restPreference: RestPreference;
   budgetVnd: number | '';
   lunchBreak?: boolean;
+  /** UC-10 multi-day optional draft fields (backward-compatible with legacy drafts). */
+  dayCount?: number;
+  tripTitle?: string;
+  lodging?: PickedPlace | null;
+  tripDayHours?: Array<{ startTime: string; endTime: string }>;
 }
 
 export function loadPlanDraft(userId: string | number): PlanDraft | null {

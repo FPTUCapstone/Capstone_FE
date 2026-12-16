@@ -2,6 +2,8 @@ import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 
+import { roundCoordinate } from './nearbyLocation';
+
 export type CommercialCategory = 'Vehicle' | 'Restaurant';
 
 export interface CommercialServiceListItem {
@@ -360,6 +362,59 @@ export function exploreCommercialServices(params: {
   return commercialServiceRequest<PagedCommercialServiceResponse>(
     `/commercial-services?${query.toString()}`,
     { signal: params.signal }
+  );
+}
+
+/** TM-231 `GET /commercial-services/nearby`: services whose POI lies within `radiusKm`, nearest first. */
+export interface NearbyCommercialService {
+  id: number;
+  category: string;
+  name: string;
+  providerName: string;
+  priceAmount: number;
+  currencyCode: string;
+  priceUnit: string;
+  coverImageUrl: string | null;
+  poiId: number;
+  poiName: string;
+  poiAddress: string | null;
+  poiLatitude: number;
+  poiLongitude: number;
+  distanceKm: number;
+  bookingMode: ServiceBookingMode;
+  paymentPolicy: ServicePaymentPolicy;
+  depositPercent: number | null;
+}
+
+export interface NearbyCommercialServicePage {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  radiusKm: number;
+  items: NearbyCommercialService[];
+}
+
+export function getNearbyCommercialServices(params: {
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  category: CommercialCategory;
+  page?: number;
+  pageSize?: number;
+  signal?: AbortSignal;
+}): Promise<NearbyCommercialServicePage> {
+  const query = new URLSearchParams({
+    lat: String(roundCoordinate(params.latitude)),
+    lng: String(roundCoordinate(params.longitude)),
+    radiusKm: String(params.radiusKm),
+    category: params.category,
+    page: String(params.page ?? 1),
+    pageSize: String(params.pageSize ?? 12),
+  });
+  return commercialServiceRequest<NearbyCommercialServicePage>(
+    `/commercial-services/nearby?${query.toString()}`,
+    { signal: params.signal },
   );
 }
 

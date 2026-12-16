@@ -189,6 +189,12 @@ interface PlacePickerDialogProps {
   allowAddresses: boolean;
   /** Enables the integrated "Cơ sở lưu trú" quick-pick tab (used for Starting Point). */
   allowStays?: boolean;
+  /** Restricts the dialog to partner stays only (no tab switcher; used for multi-day lodging). */
+  staysOnly?: boolean;
+  /** Custom action button label for usable stays (defaults to "Chọn làm nơi ở" in staysOnly mode). */
+  stayActionLabel?: string;
+  /** Custom subtitle shown on the stays tab. */
+  staySubtitle?: string;
   /** Enables the integrated "Yêu thích ♥" multi-select tab. */
   allowFavorites?: boolean;
   /** True when opened from "Khu vực khám phá" (updates existing favorite selection & marks ★ Điểm chính). */
@@ -198,6 +204,8 @@ interface PlacePickerDialogProps {
   initialFavoriteSelections?: SelectablePoi[];
   alreadySelectedIds?: number[];
   maxSelectableCount?: number;
+  /** Overall cap shown in favorites copy (e.g. 6 * dayCount); defaults to max(6, maxSelectableCount). */
+  maxTotalCount?: number;
   /** Which tab opens first when allowStays is true. */
   initialTab?: PlacePickerTab;
   /** Optional custom loader for stays (defaults to live stayRequest API). */
@@ -221,6 +229,9 @@ export function PlacePickerDialog({
   initialQuery,
   allowAddresses,
   allowStays = false,
+  staysOnly = false,
+  stayActionLabel,
+  staySubtitle,
   allowFavorites = false,
   isExploration = false,
   primaryPoiId,
@@ -228,6 +239,7 @@ export function PlacePickerDialog({
   initialFavoriteSelections = [],
   alreadySelectedIds = [],
   maxSelectableCount = 6,
+  maxTotalCount,
   initialTab = 'places',
   loadStays,
   near,
@@ -240,11 +252,22 @@ export function PlacePickerDialog({
   onConfirmFavorites,
   onClose,
 }: PlacePickerDialogProps) {
-  const showAddresses = allowAddresses && isAddressSearchAvailable();
+  const effectiveAllowStays = allowStays || staysOnly;
+  const effectiveAllowFavorites = !staysOnly && allowFavorites;
+  const effectiveStayActionLabel =
+    stayActionLabel ?? (staysOnly ? 'Chọn làm nơi ở' : 'Chọn làm điểm đi');
+  const effectiveStaySubtitle =
+    staySubtitle ??
+    (staysOnly
+      ? 'Chọn khách sạn hoặc homestay làm nơi ở của chuyến đi.'
+      : 'Chọn nhanh khách sạn hoặc homestay làm điểm xuất phát mà không mất dữ liệu đang nhập.');
+  const displayMaxTotalCount = maxTotalCount ?? Math.max(6, maxSelectableCount);
+
+  const showAddresses = !staysOnly && allowAddresses && isAddressSearchAvailable();
   const [activeTab, setActiveTab] = useState<PlacePickerTab>(
-    allowStays && initialTab === 'stays'
+    staysOnly || (effectiveAllowStays && initialTab === 'stays')
       ? 'stays'
-      : allowFavorites && initialTab === 'favorites'
+      : effectiveAllowFavorites && initialTab === 'favorites'
         ? 'favorites'
         : 'places',
   );
@@ -468,7 +491,7 @@ export function PlacePickerDialog({
 
   // Load traveler's recent stay inquiries silently when Stays tab is active & user is signed in
   useEffect(() => {
-    if (!allowStays || activeTab !== 'stays') return;
+    if (!effectiveAllowStays || activeTab !== 'stays') return;
     if (!AuthStorage.getContext()?.accessToken) return;
     const controller = new AbortController();
     stayRequest<StayInquiry[]>('/traveler/stay-inquiries', { signal: controller.signal })
@@ -484,7 +507,7 @@ export function PlacePickerDialog({
         // Inquiry badges are optional; guests or non-traveler roles simply skip them.
       });
     return () => controller.abort();
-  }, [allowStays, activeTab]);
+  }, [effectiveAllowStays, activeTab]);
 
   // Initial load for Places tab (immediately show POIs without forcing a search tap)
   useEffect(() => {
@@ -514,7 +537,7 @@ export function PlacePickerDialog({
 
   // Initial load + debounced search for Stays tab
   useEffect(() => {
-    if (!allowStays || activeTab !== 'stays') return;
+    if (!effectiveAllowStays || activeTab !== 'stays') return;
     if (!staysLoaded && isFirstStayMount.current) {
       isFirstStayMount.current = false;
       const timer = setTimeout(() => {
@@ -527,7 +550,7 @@ export function PlacePickerDialog({
     }, 280);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowStays, activeTab, stayQuery]);
+  }, [effectiveAllowStays, activeTab, stayQuery]);
 
   const displayedStays = useMemo(() => {
     const filtered = stays.filter((stay) => {
@@ -582,7 +605,7 @@ export function PlacePickerDialog({
         aria-labelledby="place-picker-title"
         data-lenis-prevent
         className={`flex max-h-[88vh] w-full flex-col rounded-t-2xl border border-[#DCE2DD] bg-white p-5 shadow-xl sm:m-auto sm:max-h-[85vh] sm:rounded-2xl ${
-          allowStays ? 'max-w-xl' : 'max-w-lg'
+          effectiveAllowStays ? 'max-w-xl' : 'max-w-lg'
         }`}
       >
         <div className="mb-3 flex items-start justify-between gap-2">
@@ -595,10 +618,8 @@ export function PlacePickerDialog({
                 Địa điểm bạn chọn sẽ là tâm chính để tìm kiếm và lập lịch trình.
               </p>
             )}
-            {allowStays && activeTab === 'stays' && (
-              <p className="mt-0.5 text-xs text-[#5B6E69]">
-                Chọn nhanh khách sạn hoặc homestay làm điểm xuất phát mà không mất dữ liệu đang nhập.
-              </p>
+            {effectiveAllowStays && activeTab === 'stays' && (
+              <p className="mt-0.5 text-xs text-[#5B6E69]">{effectiveStaySubtitle}</p>
             )}
           </div>
           <button
@@ -611,7 +632,7 @@ export function PlacePickerDialog({
           </button>
         </div>
 
-        {allowStays && (
+        {!staysOnly && effectiveAllowStays && (
           <div
             role="tablist"
             aria-label="Nguồn chọn điểm xuất phát"
@@ -652,7 +673,7 @@ export function PlacePickerDialog({
           </div>
         )}
 
-        {!allowStays && allowFavorites && (
+        {!effectiveAllowStays && effectiveAllowFavorites && (
           <div
             role="tablist"
             aria-label="Nguồn chọn địa điểm"
@@ -696,7 +717,7 @@ export function PlacePickerDialog({
           </div>
         )}
 
-        {activeTab === 'favorites' && allowFavorites ? (
+        {activeTab === 'favorites' && effectiveAllowFavorites ? (
           <div className="flex min-h-0 flex-1 flex-col">
             {!favoritesLoading && !favoritesError && favorites.length > 0 && (
               <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2">
@@ -710,7 +731,7 @@ export function PlacePickerDialog({
                 >
                   Đã tích {selectedFavorites.length}/{maxSelectableCount} điểm
                   {selectedFavorites.length >= maxSelectableCount
-                    ? ' • Tối đa 6 điểm'
+                    ? ` • Tối đa ${displayMaxTotalCount} điểm`
                     : ''}
                 </span>
                 {selectedFavorites.length > 0 && (
@@ -897,7 +918,7 @@ export function PlacePickerDialog({
               </button>
             </div>
           </div>
-        ) : activeTab === 'stays' && allowStays ? (
+        ) : activeTab === 'stays' && effectiveAllowStays ? (
           <>
             <form
               role="search"
@@ -1083,7 +1104,7 @@ export function PlacePickerDialog({
                                 }
                                 title={
                                   usable
-                                    ? `Chọn ${stay.name} làm điểm xuất phát`
+                                    ? `${effectiveStayActionLabel}: ${stay.name}`
                                     : 'Cơ sở lưu trú chưa có tọa độ bản đồ hợp lệ'
                                 }
                                 className="inline-flex items-center gap-1 rounded-lg bg-[#174B4A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-50"
@@ -1094,7 +1115,7 @@ export function PlacePickerDialog({
                                 >
                                   check_circle
                                 </span>
-                                {usable ? 'Chọn làm điểm đi' : 'Chưa có tọa độ'}
+                                {usable ? effectiveStayActionLabel : 'Chưa có tọa độ'}
                               </button>
                               <Link
                                 href={`/stays/${stay.poiId}`}
