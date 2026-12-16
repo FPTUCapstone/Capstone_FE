@@ -39,6 +39,9 @@ export interface AdminPoiDetail {
   /** Public contact details; absent on older backends. */
   phoneNumber?: string | null;
   websiteUrl?: string | null;
+  googleMapsUrl?: string | null;
+  googlePlaceId?: string | null;
+  suggestedGoogleMapsUrl?: string | null;
   /** Practical visiting tips (line breaks as \n); absent on older backends. */
   visitTips?: string | null;
 }
@@ -49,6 +52,7 @@ export interface UpdatePoiVisitTipsRequest {
 }
 
 export interface UpdatePoiContactRequest {
+  googleMaps?: { url: string | null; placeId: string | null };
   phoneNumber: string | null;
   websiteUrl: string | null;
   expectedUpdatedAtUtc: string;

@@ -20,12 +20,17 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../services/poiApi', () => ({
   fetchPoiDetail: vi.fn(),
+  fetchPois: vi.fn(async () => ({ items: [] })),
 }));
 
 vi.mock('../services/poiFavoriteApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/poiFavoriteApi')>()),
   getPoiFavorite: vi.fn(),
   setPoiFavorite: vi.fn(),
+}));
+
+vi.mock('@/features/public/weather/services/weatherForecastApi', () => ({
+  getWeatherForecast: vi.fn(async () => ({ current: { temperatureC: 25 } })),
 }));
 
 const session = vi.hoisted(() => ({ role: null as string | null }));
@@ -74,6 +79,50 @@ const mockDetail = {
 };
 
 describe('PoiDetailPage', () => {
+  it.each([
+    ['https://www.google.com/maps?cid=987', null, 'https://www.google.com/maps?cid=987'],
+    ['https://maps.app.goo.gl/Abcd', 'ChIJ123', 'https://maps.app.goo.gl/Abcd'],
+    [null, 'ChIJ_test', 'https://www.google.com/maps/search/?api=1&query=16.00389%2C108.26417&query_place_id=ChIJ_test'],
+    ['https://www.google.com.evil.test/maps', null, 'https://www.google.com/maps/search/?api=1&query=16.00389%2C108.26417'],
+  ])('opens a safe Google Maps destination for %s and %s', (googleMapsUrl, googlePlaceId, target) => {
+    render(<PoiDetailPage id="42" initialDetail={{ ...mockDetail, googleMapsUrl, googlePlaceId }} />);
+    expect(screen.getByRole('link', { name: 'Mở Google Maps' }).getAttribute('href')).toBe(target);
+    expect(screen.getByRole('link', { name: 'Chỉ đường' }).getAttribute('href')).toContain('/maps/dir/');
+  });
+
+  it('keeps location and TripMate feedback in the main column when a guide is absent', async () => {
+    render(<PoiDetailPage id="42" initialDetail={mockDetail} />);
+    const article = screen.getByRole('heading', { name: 'Giới thiệu địa điểm' }).closest('article')!;
+    expect(article.contains(screen.getByRole('heading', { name: 'Vị trí và tọa độ' }))).toBe(true);
+    expect(article.contains(screen.getByRole('heading', { name: 'Đánh giá TripMate' }))).toBe(true);
+    expect(screen.getByRole('complementary').textContent).toContain('Lập lịch trình cùng địa điểm này');
+  });
+
+  it('aborts the old ID and ignores a late response on rapid navigation', async () => {
+    let finish!: (data: typeof mockDetail) => void;
+    vi.mocked(fetchPoiDetail).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce({ ...mockDetail, id: 345, name: 'Bãi biển Non Nước' });
+    const { rerender } = render(<PoiDetailPage id="42" />);
+    const signal = vi.mocked(fetchPoiDetail).mock.calls[0][1];
+    rerender(<PoiDetailPage id="345" />);
+    expect(signal?.aborted).toBe(true);
+    await screen.findByRole('heading', { name: 'Bãi biển Non Nước' });
+    await act(async () => finish(mockDetail));
+    expect(screen.queryByRole('heading', { name: mockDetail.name })).toBeNull();
+  });
+
+  it('does not promise service availability for an all-day catalogue schedule', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail, estimatedVisitCost: 0, categoryId: 68, categoryName: 'Bãi biển', costKind: 'AdmissionTicket',
+      openingHours: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+        dayOfWeek, openTime: '00:00:00', closeTime: '23:59:00', isClosed: false,
+      })),
+    });
+    render(<PoiDetailPage id="42" />);
+    expect(await screen.findByText('Chưa xác minh giờ phục vụ')).toBeTruthy();
+    expect(screen.queryByText(/Đang mở cửa/)).toBeNull();
+    expect(screen.queryByText('Giá vé')).toBeNull();
+  });
   beforeEach(() => {
     session.role = null;
     back.mockClear();
@@ -82,6 +131,29 @@ describe('PoiDetailPage', () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue(mockDetail);
     vi.mocked(getPoiFavorite).mockReset();
     vi.mocked(getPoiFavorite).mockResolvedValue({ poiId: 42, isFavorite: false });
+  });
+
+  it('keeps all six photos, groups duplicate captions and shows fractional TripMate stars', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail, averageRating: 4.5, reviewCount: 2,
+      photos: Array.from({ length: 6 }, (_, id) => ({ id, url: 'https://example.org/' + id, caption: mockDetail.name, sortOrder: id })),
+    });
+    render(<PoiDetailPage id="42" />);
+    const open = await screen.findByRole('button', { name: 'Xem tất cả 6 ảnh' });
+    expect(screen.queryByRole('list', { name: 'Nguồn ảnh' })).toBeNull();
+    expect(screen.getByLabelText('TripMate 4,5 trên 5 sao')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Chỉ đường' }).getAttribute('href')).toContain('16.00389');
+    fireEvent.click(open);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(open);
+  });
+
+  it('uses the public metadata fetch without fetching the same POI again', async () => {
+    render(<PoiDetailPage id="42" initialDetail={mockDetail} />);
+    expect(await screen.findByRole('heading', { name: mockDetail.name })).toBeTruthy();
+    expect(fetchPoiDetail).not.toHaveBeenCalled();
   });
 
   it('renders verified detail fields and nullable fallbacks', async () => {

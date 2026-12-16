@@ -94,6 +94,7 @@ export interface PoiTag {
 }
 
 export interface PoiDetail extends Omit<PoiSummary, 'thumbnailUrl' | 'distanceKm'> {
+  guide?: import('../services/guide').Guide | null;
   /** Expected price per person (Review 2, §3.3); null = unknown. */
   estimatedVisitCost: number | null;
   costKind: CostKind | null;
@@ -111,6 +112,8 @@ export interface PoiDetail extends Omit<PoiSummary, 'thumbnailUrl' | 'distanceKm
   /** Public contact details; null when unknown (and absent on older backends). */
   phoneNumber?: string | null;
   websiteUrl?: string | null;
+  googleMapsUrl?: string | null;
+  googlePlaceId?: string | null;
   /** Practical visiting tips (line breaks as \n); null when none (and absent on older backends). */
   visitTips?: string | null;
 }
