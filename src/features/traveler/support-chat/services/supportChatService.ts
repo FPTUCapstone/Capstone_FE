@@ -39,6 +39,8 @@ export function safeSourcePath(url: string): string | null {
 /** Only existing resource destinations and booking handoff arguments are actionable. */
 export function safeActionPath(url: string): string | null {
   if (['/tours', '/itineraries', '/partner/bookings', '/pois', '/destinations'].includes(url)) return url;
+  const poiMatch = /^\/pois\/([0-9]+)$/.exec(url);
+  if (poiMatch) return isChatContext({ kind: 'tour', id: poiMatch[1] }) ? url : null;
   const match = /^(\/tours\/([0-9]+)(\/book)?|\/itinerary\/([0-9]+)|\/bookings\/([0-9]+)\/(?:refund|ticket|pay)|\/account\/trips)(?:\?([A-Za-z0-9=&]+))?$/.exec(url);
   if (!match) return null;
   const resourceId = match[2] ?? match[4] ?? match[5];
