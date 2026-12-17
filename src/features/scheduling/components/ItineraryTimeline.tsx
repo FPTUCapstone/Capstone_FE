@@ -558,8 +558,9 @@ export function ItineraryTimeline({
                         <span>Chi tiết địa điểm</span>
                         <span aria-hidden="true">→</span>
                       </Link>
-                    ) : isLunch && canAddFood && previous ? (
-                      // The restaurant takes the break's place: it goes right after the stop before the break.
+                    ) : isRest && canAddFood && previous ? (
+                      // A lunch break or free rest without a place: the chosen food or drink place goes right after
+                      // the stop before it, and the backend then drops the break (the meal or drink is the rest).
                       <button
                         type="button"
                         onClick={() => onAddFood?.(previous)}
