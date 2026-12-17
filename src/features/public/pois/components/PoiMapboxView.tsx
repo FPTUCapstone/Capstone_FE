@@ -149,7 +149,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
 
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
   const isMapboxConfigured = Boolean(token && token.trim().length > 0);
-  const isSupported = checkWebGLSupported();
+  const [isSupported] = useState(checkWebGLSupported);
 
   let staticError: string | null = null;
   if (!isMapboxConfigured) {
@@ -172,22 +172,24 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
 
   const selectedPoi = items.find(({ id }) => id === effectiveSelectedId) ?? null;
 
-  // Initialize Mapbox map instance
+  // Seed the camera once. The marker effect handles subsequent result pages.
+  const [initialPoi] = useState(() => validItems[0]);
+
   useEffect(() => {
     if (staticError || !mapContainerRef.current) return;
 
     try {
       mapboxgl.accessToken = token ?? '';
 
-      const initialCenter: [number, number] = validItems.length > 0
-        ? [validItems[0].longitude, validItems[0].latitude]
+      const initialCenter: [number, number] = initialPoi
+        ? [initialPoi.longitude, initialPoi.latitude]
         : [108.2022, 16.0544];
 
       const map = new mapboxgl.Map({
         container: mapContainerRef.current,
         style: 'mapbox://styles/mapbox/streets-v12',
         center: initialCenter,
-        zoom: validItems.length > 0 ? 11 : 9,
+        zoom: initialPoi ? 11 : 9,
         attributionControl: true,
       });
 
@@ -261,7 +263,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         setRuntimeError(`Không thể khởi tạo bản đồ Mapbox: ${message}`);
       });
     }
-  }, [staticError, token, validItems]);
+  }, [staticError, token, initialPoi]);
 
   // Synchronize Markers whenever validItems, effectiveSelectedId or mapLoaded changes
   useEffect(() => {
@@ -283,6 +285,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
       const existing = markersRef.current.get(poi.id);
 
       if (existing) {
+        existing.setLngLat([poi.longitude, poi.latitude]);
         const rootEl = existing.getElement();
         if (rootEl) {
           rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
@@ -311,28 +314,33 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         markersRef.current.set(poi.id, marker);
       }
     });
-
-    if (validItems.length === 1) {
-      map.flyTo({
-        center: [validItems[0].longitude, validItems[0].latitude],
-        zoom: 14,
-        essential: true,
-      });
-    } else if (validItems.length > 1) {
-      try {
-        const bounds = new mapboxgl.LngLatBounds();
-        validItems.forEach((poi) => bounds.extend([poi.longitude, poi.latitude]));
-        map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 1000 });
-      } catch {
-        // Fallback gracefully
-      }
-    }
   }, [validItems, effectiveSelectedId, mapLoaded, onSelectPoi]);
 
-  // Center on selected POI when selection changes
+  // A new result page takes precedence over its automatically selected first POI.
+  const framedItems = useRef<PoiSummary[] | null>(null);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !effectiveSelectedId) return;
+    if (!map || !mapLoaded) return;
+
+    if (framedItems.current !== validItems) {
+      framedItems.current = validItems;
+      if (validItems.length === 1) {
+        map.flyTo({
+          center: [validItems[0].longitude, validItems[0].latitude],
+          zoom: 14,
+          essential: true,
+        });
+      } else if (validItems.length > 1) {
+        try {
+          const bounds = new mapboxgl.LngLatBounds();
+          validItems.forEach((poi) => bounds.extend([poi.longitude, poi.latitude]));
+          map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 1000 });
+        } catch {
+          // Fallback gracefully
+        }
+      }
+      return;
+    }
 
     const target = validItems.find((p) => p.id === effectiveSelectedId);
     if (target) {
@@ -343,7 +351,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         duration: 800,
       });
     }
-  }, [effectiveSelectedId, validItems]);
+  }, [effectiveSelectedId, validItems, mapLoaded]);
 
   return (
     <section
