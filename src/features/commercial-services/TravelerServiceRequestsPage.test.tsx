@@ -10,6 +10,7 @@ vi.mock('./TravelServicesTabs', () => ({ TravelServicesTabs: () => null }));
 vi.mock('@/features/stays/TravelerStays', () => ({ StayRequestList: () => <p>Danh sách hỏi phòng</p> }));
 vi.mock('./commercialServiceApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./commercialServiceApi')>()),
+  commercialServiceRequest: vi.fn(),
   listTravelerServiceBookings: vi.fn(),
   getTravelerServiceBooking: vi.fn(),
   cancelTravelerServiceBooking: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock('./commercialServiceApi', async (importOriginal) => ({
   createTravelerServicePayment: vi.fn(),
   completeMockServicePayment: vi.fn(),
 }));
-import { cancelTravelerServiceBooking, completeMockServicePayment, createTravelerServicePayment, getTravelerServiceBooking, listTravelerServiceBookings, resolveServiceCheckout, SERVICE_BOOKING_STATUS_LABELS, syncTravelerServicePayment, type TravelerServiceBookingItem } from './commercialServiceApi';
+import { commercialServiceRequest, cancelTravelerServiceBooking, completeMockServicePayment, createTravelerServicePayment, getTravelerServiceBooking, listTravelerServiceBookings, resolveServiceCheckout, SERVICE_BOOKING_STATUS_LABELS, syncTravelerServicePayment, type TravelerServiceBookingItem } from './commercialServiceApi';
 import { TravelerServiceRequestsPage } from './TravelerServiceRequestsPage';
 
 const item = (over: Partial<TravelerServiceBookingItem> = {}): TravelerServiceBookingItem => ({
@@ -230,6 +231,7 @@ describe('Traveler Web: cancelling with the refund the server quotes (TM-231 D1/
     expect(cancelTravelerServiceBooking).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole('button', { name: 'Xác nhận hủy' }));
     expect(await screen.findByText(/Đã hủy SR-31\. Nhà cung cấp sẽ hoàn .*150\.000/)).toBeDefined();
+    expect(cancelTravelerServiceBooking).toHaveBeenCalledWith(31, 150000);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -258,6 +260,18 @@ describe('Traveler Web: cancelling with the refund the server quotes (TM-231 D1/
     expect(await screen.findByText(/Đã hủy bởi nhà cung cấp\. Lý do: Xe hỏng/)).toBeDefined();
     expect(screen.queryByRole('button', { name: /^Hủy/ })).toBeNull();
   });
+  it.each([['received', /Đã nhận/], ['dispute', /Báo chưa nhận/]] as const)('reviews only the displayed transfer using its version: %s', async (decision, name) => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status: 'Cancelled', refundAmount: 300000, refundSettled: 200000, refundReported: 100000, refundVersion: 'v1', refundReference: 'FT-123', refundStatus: 'Pending' })]);
+      render(<TravelerServiceRequestsPage tab="Vehicle" />);
+      fireEvent.click(await screen.findByRole('button', { name }));
+      await waitFor(() => expect(commercialServiceRequest).toHaveBeenCalledWith('/traveler/service-booking-requests/31/refund-review', {
+        method: 'POST', body: JSON.stringify({ decision, version: 'v1' }),
+      }));
+      expect(confirm).toHaveBeenCalledOnce();
+    } finally { confirm.mockRestore(); }
+  });
 });
 
 describe('Traveler Web: confirmation slip after the provider accepts (TM-253)', () => {
@@ -282,8 +296,18 @@ describe('Traveler Web: confirmation slip after the provider accepts (TM-253)', 
     expect(s.getByText('Thêm mũ bảo hiểm')).toBeDefined();
     expect(s.getByText('Còn trả tại chỗ').nextElementSibling?.textContent).toMatch(/400\.000/);
     expect(s.getByText(/Tiền cọc hoàn lại \(trả khi nhận xe, 2 xe\)/).nextElementSibling?.textContent).toMatch(/1\.000\.000/);
+    expect(s.getByText('Cần chuẩn bị khi nhận xe').nextElementSibling?.textContent).toMatch(/1\.400\.000/);
     expect(s.getByText(/không phải hóa đơn/)).toBeDefined();
     expect(s.getByRole('button', { name: 'In / Lưu PDF' })).toBeDefined();
+  });
+
+  it('excludes a duplicate transfer from the amount credited to the rental', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({
+      status: 'Confirmed', amountPaid: 200000, refundAmount: 100000, refundStatus: 'Pending', ...slipFields,
+    })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' });
+    expect(within(slip).getByText('Còn trả tại chỗ').nextElementSibling?.textContent).toMatch(/200\.000/);
   });
 
   it('searches the map by the location label when the service has no POI', async () => {
@@ -294,11 +318,11 @@ describe('Traveler Web: confirmation slip after the provider accepts (TM-253)', 
       .toBe(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Hải Châu, Đà Nẵng')}`);
   });
 
-  it('warns that an accepted but unpaid booking is not held yet', async () => {
+  it('distinguishes temporary holds from paid bookings', async () => {
     vi.mocked(listTravelerServiceBookings).mockResolvedValue([awaiting(slipFields)]);
     render(<TravelerServiceRequestsPage tab="Vehicle" />);
     const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' });
-    expect(within(slip).getByText(/chỉ được giữ sau khi thanh toán xong/)).toBeDefined();
+    expect(within(slip).getByText(/trước hạn để xác nhận đặt chỗ/)).toBeDefined();
   });
 
   it.each(['PendingConfirmation', 'Rejected', 'Expired', 'Cancelled'])('shows no slip for a %s booking', async (status) => {

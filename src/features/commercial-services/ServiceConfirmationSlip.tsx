@@ -32,7 +32,8 @@ export function serviceMapsHref(item: TravelerServiceBookingItem): string | null
  */
 export function slipAmounts(item: TravelerServiceBookingItem) {
   const total = item.actualAmount ?? item.estimatedAmount;
-  const paid = item.amountPaid ?? 0;
+  // A duplicate payment awaiting refund is not a second payment towards this service.
+  const paid = Math.max(0, (item.amountPaid ?? 0) - (item.refundAmount ?? 0));
   const dueOnline = item.amountDueOnline ?? 0;
   // The online part is what must go through payOS, whether it is paid yet or not; it is never also due on site.
   const onlinePart = Math.max(dueOnline, paid);
@@ -64,14 +65,14 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-export function ServiceConfirmationSlip({ item }: { item: TravelerServiceBookingItem }) {
+export function ServiceConfirmationSlip({ item, useStateData: use }: { item: TravelerServiceBookingItem; useStateData?: import("./ServiceOps").UseState }) {
   const slipRef = useRef<HTMLElement>(null);
   const isVehicle = item.serviceCategory === 'Vehicle';
-  const mapsHref = serviceMapsHref(item);
-  const place = item.locationAddress || item.fulfilmentLocationLabel;
+  const delivery = use?.stage !== 'Delivery' && use?.delivery;
+  const mapsHref = delivery ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(delivery) : serviceMapsHref(item);
+  const place = delivery || item.locationAddress || item.fulfilmentLocationLabel;
   const { total, paid, stillDueOnline, dueOnSite, deposit } = slipAmounts(item);
-  const unpaidOnline = item.status === 'AwaitingPayment' && stillDueOnline > 0;
-  const completed = item.status === 'Completed';
+  const unpaidOnline = item.status === 'AwaitingPayment' && (item.amountDueOnline ?? 0) > paid;
 
   function print() {
     const root = document.documentElement;
@@ -114,7 +115,7 @@ export function ServiceConfirmationSlip({ item }: { item: TravelerServiceBooking
 
       {unpaidOnline ? (
         <p className="mt-2 rounded-lg bg-[#FEF3E2] px-3 py-2 font-medium text-[#92400E]">
-          Chỗ của bạn chỉ được giữ sau khi thanh toán xong. Phiếu này dùng để tham khảo trước khi thanh toán.
+          Thanh toán {formatVnd((item.amountDueOnline ?? 0) - paid)} trước hạn để xác nhận đặt chỗ.
         </p>
       ) : null}
 
@@ -146,7 +147,7 @@ export function ServiceConfirmationSlip({ item }: { item: TravelerServiceBooking
             ) : null}
           </Row>
         ) : null}
-        {item.pickupOrArrivalInstructions ? (
+        {!delivery && item.pickupOrArrivalInstructions ? (
           <Row label={isVehicle ? 'Hướng dẫn nhận xe' : 'Hướng dẫn khi đến'}>
             <span className="whitespace-pre-line">{item.pickupOrArrivalInstructions}</span>
           </Row>
@@ -183,28 +184,39 @@ export function ServiceConfirmationSlip({ item }: { item: TravelerServiceBooking
           <dt className="font-semibold text-[#1C2928]">{item.actualAmount != null ? 'Chi phí thực tế' : 'Tổng tiền dự kiến'}</dt>
           <dd className="font-bold text-[#1C2928]">{formatVnd(total)}</dd>
         </div>
-        {paid > 0 ? (
+        {(item.refundAmount ?? 0) > 0 && (
           <div className="flex justify-between gap-3">
-            <dt>Đã thanh toán qua payOS</dt>
-            <dd className="font-bold text-[#065F46]">{formatVnd(paid)}</dd>
+            <dt>Khoản trùng tách riêng · {item.refundStatus === 'Completed' ? 'Đã hoàn' : 'Đang đối soát'}</dt>
+            <dd>{formatVnd(item.refundAmount ?? 0)}</dd>
           </div>
-        ) : null}
+        )}
         {stillDueOnline > 0 ? (
           <div className="flex justify-between gap-3">
             <dt>Cần thanh toán online{item.paymentDeadline ? ` trước ${formatVietnamDateTime(item.paymentDeadline)}` : ''}</dt>
             <dd className="font-bold text-[#92400E]">{formatVnd(stillDueOnline)}</dd>
           </div>
         ) : null}
-        {/* A completed booking does not prove the on-site part was collected; only say how it was meant to be paid. */}
+        {paid > 0 ? (
+          <div className="flex justify-between gap-3">
+            <dt>Đã thanh toán qua payOS cho dịch vụ</dt>
+            <dd className="font-bold text-[#065F46]">{formatVnd(paid)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between gap-3">
-          <dt>{completed ? 'Phần thanh toán tại chỗ (ngoài TripMate)' : 'Còn trả tại chỗ'}</dt>
+          <dt>{item.status === 'Completed' || (use && !['Ready','Delivery','Receipt'].includes(use.stage)) ? 'Phần thanh toán tại chỗ (ngoài TripMate)' : 'Còn trả tại chỗ'}</dt>
           <dd className="font-bold text-[#174B4A]">{formatVnd(dueOnSite)}</dd>
         </div>
-        {deposit > 0 ? (
+        {deposit > 0 && item.status !== 'Completed' && (!use || ['Ready','Delivery'].includes(use.stage)) ? (
+          <>
           <div className="flex justify-between gap-3 text-[#995436]">
             <dt>Tiền cọc hoàn lại (trả khi nhận xe, {item.quantity} xe)</dt>
             <dd className="font-bold">{formatVnd(deposit)}</dd>
           </div>
+          <div className="flex justify-between gap-3 border-t border-[#DCE2DD] pt-2 font-bold">
+            <dt>Cần chuẩn bị khi nhận xe</dt>
+            <dd>{formatVnd(dueOnSite + deposit)}</dd>
+          </div>
+          </>
         ) : null}
       </dl>
 

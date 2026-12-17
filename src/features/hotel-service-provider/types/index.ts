@@ -55,6 +55,9 @@ export interface BookingRequestItem {
   refundStatus?: BookingRefundStatus;
   refundAmount?: number;
   refundReference?: string;
+  useStage?: string;
+  refundReported?: number;
+  refundDisputedAt?: string;
 }
 
 export interface BookingFilterParams {

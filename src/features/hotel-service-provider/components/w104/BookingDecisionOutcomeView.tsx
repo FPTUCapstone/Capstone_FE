@@ -1,4 +1,5 @@
 'use client';
+import { ServiceOps } from '@/features/commercial-services/ServiceOps';
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -406,7 +407,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         refundConfirm: 'Xác nhận đã hoàn tiền',
         refundCompleted: 'Đã hoàn tiền',
         refundReferenceShown: 'Mã giao dịch',
-        refundDone: 'Đã xác nhận hoàn tiền.',
+        refundDone: 'Đã ghi nhận chuyển khoản. Chờ khách xác nhận.',
         outcomePrepaidPrompt:
           'Yêu cầu này đã thanh toán trực tuyến nên số tiền ghi nhận là giá đã đặt. Vui lòng ghi nhận kết quả thực tế.',
         completedPrepaidMessage: (amount: string, comm: string) =>
@@ -451,12 +452,13 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
   const isPending =
     booking.status === 'PendingConfirmation' &&
     (!booking.responseDeadlineUtc || Date.parse(booking.responseDeadlineUtc) > now);
-  const isConfirmed = booking.status === 'Confirmed';
+  const beforeUse = !booking.useStage || ['Ready','Delivery'].includes(booking.useStage);
+  const isConfirmed = beforeUse && booking.status === 'Confirmed';
   const isTerminal = ['Completed', 'NoShow', 'Rejected', 'Cancelled', 'Expired', 'PaymentExpired'].includes(
     booking.status
   );
   const prepaid = isPrepaid(booking);
-  const canCancel = booking.status === 'AwaitingPayment' || booking.status === 'Confirmed';
+  const canCancel = booking.status === 'AwaitingPayment' || (beforeUse && booking.status === 'Confirmed');
   const amountPaid = booking.amountPaid ?? 0;
   const refundStatus = booking.refundStatus ?? 'None';
   const policyLabel = booking.paymentPolicy === 'Deposit' ? pay.policyDeposit : pay.policyFull;
@@ -465,7 +467,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       ? pay.statusPaid
       : booking.paymentStatus === 'DepositPaid'
       ? pay.statusDepositPaid
-      : amountPaid > 0 && refundStatus !== 'None'
+      : amountPaid > 0 && refundStatus === 'Pending'
       ? pay.statusReceivedPendingRefund
       : pay.statusUnpaid;
   const outcomeWindowEnded =
@@ -699,6 +701,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
             </section>
           )}
 
+          {['Confirmed','Completed'].includes(booking.status) && booking.useStage && <ServiceOps role="provider" id={Number(booking.id)} onChange={next => setBooking({ ...booking, rowVersion: next.version, useStage: next.state.stage })}/>}
           {/* TM-231 S4: refund owed to the traveler, paid by the provider and confirmed with a transfer reference */}
           {refundStatus !== 'None' && (
             <section aria-labelledby="w104-refund-title" className="rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-6 shadow-xs">
@@ -708,7 +711,13 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 </span>
                 <span>{pay.refundTitle}</span>
               </h2>
-              {refundStatus === 'Pending' ? (
+              {refundStatus === 'Pending' && booking.refundReference ? (
+                <div className="break-words rounded-lg bg-amber-50 p-4">
+                  <strong>{booking.refundDisputedAt ? 'Khách báo chưa nhận đủ tiền' : 'Chờ xác nhận nhận tiền'}</strong>
+                  <p>{booking.refundReference} · {formatVnd(booking.refundReported ?? 0)}</p>
+                  <p>Không chuyển thêm trước khi đối soát xong.</p>
+                </div>
+              ) : refundStatus === 'Pending' ? (
                 <div className="space-y-4">
                   <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 sm:gap-5">
                     <div>
@@ -1012,7 +1021,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 <span>{res.w104.sectionOutcomeTitle}</span>
               </h2>
 
-              {outcomeWindowEnded ? (
+              {outcomeWindowEnded && !booking.useStage ? (
                 <div
                   role="status"
                   className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs leading-relaxed text-[#475569]"
@@ -1037,10 +1046,10 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
               ) : (
                 <div className="space-y-4">
                   <p className="text-xs leading-relaxed text-[#5B6E69]">
-                    {prepaid ? pay.outcomePrepaidPrompt : ui.outcomeEligiblePrompt}
+                    {booking.useStage ? 'Chỉ ghi nhận vắng mặt nếu khách chưa nhận dịch vụ.' : prepaid ? pay.outcomePrepaidPrompt : ui.outcomeEligiblePrompt}
                   </p>
 
-                  {!prepaid && (
+                  {!booking.useStage && !prepaid && (
                   <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-4">
                     <div>
                       <label
@@ -1092,7 +1101,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                   )}
 
                   <div className="space-y-2.5">
-                    <button
+                    {!booking.useStage && <button
                       type="button"
                       onClick={() => {
                         if (!prepaid && !isActualAmountValid) {
@@ -1107,7 +1116,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                         verified
                       </span>
                       <span>{ui.markCompletedBtn}</span>
-                    </button>
+                    </button>}
 
                     <button
                       type="button"

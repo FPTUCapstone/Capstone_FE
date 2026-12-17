@@ -1,4 +1,5 @@
 'use client';
+import { ServiceOps } from '@/features/commercial-services/ServiceOps';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -16,6 +17,7 @@ import { ROUTES } from '@/lib/routes';
 
 import {
   cancelTravelerServiceBooking,
+  commercialServiceRequest,
   completeMockServicePayment,
   createTravelerServicePayment,
   formatVietnamDateTime,
@@ -71,7 +73,7 @@ const CANCELLED_BY_LABELS: Record<string, string> = {
 
 function paymentOutcomeNotice(state: ServicePaymentState): Notice {
   if (state.refundStatus === 'Pending') {
-    return { tone: 'warn', text: 'Đã nhận tiền nhưng đặt chỗ không còn hiệu lực. Nhà cung cấp sẽ hoàn tiền cho bạn.' };
+    return { tone: 'warn', text: 'Nhà cung cấp sẽ hoàn tiền cho bạn. Kiểm tra trạng thái đặt chỗ và số tiền trong đơn.' };
   }
   return state.paymentStatus === 'Paid' || state.paymentStatus === 'DepositPaid'
     ? { tone: 'ok', text: 'Thanh toán thành công. Đặt chỗ của bạn đã được xác nhận.' }
@@ -130,6 +132,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
     if (focusTab && focusTab !== tab) router.replace(myRequestsHref(focusTab, itineraryId, focusBookingId), { scroll: false });
   }, [focusTab, tab, itineraryId, focusBookingId, router]);
 
+  const [hotelRevision, setHotelRevision] = useState(0);
   const activeMeta = REQUEST_TABS.find((t) => t.key === tab) ?? REQUEST_TABS[0];
   const listKey = (category: ServiceBookingCategory) =>
     JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, category]);
@@ -207,7 +210,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
             <div className="space-y-8">
               {/* Accepted hotel offers become service bookings: pay, cancel and refund live here (TM-231). */}
               <CommercialRequestList
-                key={listKey('Hotel')}
+                key={listKey('Hotel') + ':' + hotelRevision}
                 session={session}
                 itineraryId={itineraryId}
                 category="Hotel"
@@ -216,7 +219,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
                 heading="Đặt phòng"
                 hideWhenEmpty
               />
-              <StayRequestList itineraryId={itineraryId} embedded />
+              <StayRequestList itineraryId={itineraryId} embedded onBookingChange={() => setHotelRevision(value => value + 1)} />
             </div>
           ) : (
             <CommercialRequestList
@@ -256,6 +259,12 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
   hideWhenEmpty?: boolean;
 }) {
   const [items, setItems] = useState<TravelerServiceBookingItem[]>([]);
+  useEffect(() => {
+    if (category !== 'Hotel' || !items.length) return;
+    const target = window.location.hash.slice(1);
+    if (/^service-booking-\d+$/.test(target)) document.getElementById(target)?.scrollIntoView?.({ block: 'center' });
+  }, [category, items]);
+
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -375,6 +384,19 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
     }
   }
 
+  function reviewRefund(item: TravelerServiceBookingItem, decision: 'received' | 'dispute') {
+    const prompt = decision === 'received'
+      ? 'Bạn đã kiểm tra tài khoản và nhận đủ ' + formatVnd(item.refundReported ?? 0) + ' cho ' + item.requestCode + '?'
+      : 'Báo chưa nhận đủ tiền và yêu cầu đối soát ' + item.requestCode + '?';
+    if (!window.confirm(prompt)) return;
+    void runAction(item, 'Không thể cập nhật. Kiểm tra lại đơn.', async () => {
+      await commercialServiceRequest('/traveler/service-booking-requests/' + item.id + '/refund-review', {
+        method: 'POST', body: JSON.stringify({ decision, version: item.refundVersion }),
+      });
+      finishAction({ tone: 'ok', text: decision === 'received' ? 'Đã ghi nhận khoản tiền bạn nhận.' : 'Đã gửi yêu cầu đối soát.' });
+    });
+  }
+
   function finishAction(notice: Notice) {
     setPaymentNotice(notice);
     setRevision((value) => value + 1);
@@ -402,7 +424,7 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
 
   async function handleCancel(item: TravelerServiceBookingItem) {
     await runAction(item, 'Không thể hủy yêu cầu. Vui lòng tải lại.', async () => {
-      const receipt = await cancelTravelerServiceBooking(item.id);
+      const receipt = await cancelTravelerServiceBooking(item.id, item.cancelRefundAmount);
       const refund = receipt.refundAmount ?? 0;
       finishAction({
         tone: 'ok',
@@ -597,9 +619,16 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                         ) : null}
 
                         {item.refundStatus === 'Pending' ? (
-                          <p className="mt-2 text-xs font-medium text-[#92400E]">
-                            Đối tác đang hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
-                          </p>
+                          <section aria-label="Theo dõi hoàn tiền" className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                            <strong>{item.refundDisputedAt ? 'Đã yêu cầu đối soát' : item.refundReference ? 'Chờ bạn kiểm tra tài khoản' : 'Đang chờ đối tác chuyển tiền'}</strong>
+                            <p>Đối tác đang hoàn {formatVnd((item.refundAmount ?? 0) - (item.refundSettled ?? 0))} cho bạn.</p>
+                            {(item.refundSettled ?? 0) > 0 && <p>Đã nhận trước đó {formatVnd(item.refundSettled ?? 0)}</p>}
+                            {item.refundReference && <p className="break-all">Mã giao dịch {item.refundReference} · {formatVnd(item.refundReported ?? 0)}</p>}
+                            {item.refundVersion && <div className="mt-2 flex flex-wrap gap-3">
+                              {(item.refundReported ?? 0) > 0 && <button type="button" disabled={busyId !== null} className="rounded-lg bg-emerald-800 px-3 py-2 text-white" onClick={() => reviewRefund(item, 'received')}>Đã nhận {formatVnd(item.refundReported ?? 0)}</button>}
+                              {!item.refundDisputedAt && <button type="button" disabled={busyId !== null} className="py-2 font-semibold underline" onClick={() => reviewRefund(item, 'dispute')}>Báo chưa nhận đủ tiền</button>}
+                            </div>}
+                          </section>
                         ) : item.refundStatus === 'Completed' ? (
                           <p className="mt-2 text-xs font-medium text-[#065F46]">
                             Đã hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
@@ -628,7 +657,7 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                           </p>
                         ) : null}
 
-                        {hasConfirmationSlip(item) ? <ServiceConfirmationSlip item={item} /> : null}
+                        {hasConfirmationSlip(item) ? <TravelerSlip item={item} onChange={() => setRevision(v=>v+1)} /> : null}
 
                         {item.itineraryId || canCancel(item) || awaitingPayment ? (
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF2F0] pt-3">
@@ -718,7 +747,11 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                     ? `bạn được hoàn ${formatVnd(cancelTarget.cancelRefundAmount ?? 0)}`
                     : 'bạn không được hoàn tiền'}
                 </strong>
-                . Nhà cung cấp sẽ chuyển khoản hoàn cho bạn.
+                .{(cancelTarget.cancelRefundAmount ?? 0) > 0 && ' Nhà cung cấp sẽ chuyển khoản hoàn cho bạn.'}
+              </p>
+              <p>
+                Phần tiền đặt dịch vụ không được hoàn {formatVnd(Math.max(0, (cancelTarget.amountPaid ?? 0) - (cancelTarget.refundAmount ?? 0) - (cancelTarget.cancelRefundAmount ?? 0)))}.
+                {(cancelTarget.refundAmount ?? 0) > 0 && ' Khoản hoàn đã phát sinh trước đó được theo dõi riêng.'}
               </p>
               <p>{SERVICE_REFUND_POLICY_NOTICE}</p>
             </>
@@ -729,4 +762,13 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
       ) : null}
     </>
   );
+}
+
+function TravelerSlip({ item, onChange }: { item: TravelerServiceBookingItem; onChange: () => void }) {
+  const [state, set] = useState<import('./ServiceOps').UseState>();
+  return <>
+    <ServiceConfirmationSlip item={item} useStateData={state} />
+    {['Confirmed','Completed'].includes(item.status) && item.hasServiceUse &&
+      <ServiceOps onChange={onChange} role="traveler" id={item.id} onState={set}/>}
+  </>;
 }

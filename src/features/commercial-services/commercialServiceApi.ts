@@ -45,6 +45,7 @@ export interface CommercialServiceDetail extends CommercialServiceListItem {
   pickupOrArrivalInstructions: string | null;
   cancellationPolicySummary: string | null;
   paymentPolicy?: ServicePaymentPolicy;
+  depositPercent?: number | null;
   bookingMode?: ServiceBookingMode;
 }
 
@@ -123,6 +124,11 @@ export interface TravelerServiceBookingItem {
   cancelledBy?: 'Traveler' | 'Provider' | 'System' | null;
   cancellationReason?: string | null;
   refundReference?: string | null;
+  refundVersion?: string;
+  hasServiceUse?: boolean;
+  refundReported?: number;
+  refundSettled?: number;
+  refundDisputedAt?: string | null;
   // TM-253: confirmation slip. Provider contact is null until the provider accepted the request.
   providerContactPhone?: string | null;
   providerContactEmail?: string | null;
@@ -183,7 +189,11 @@ export const SERVICE_REFUND_POLICY_NOTICE =
   'Hủy sau khi thanh toán: trước giờ bắt đầu từ 48 giờ hoàn 100%, từ 24 đến dưới 48 giờ hoàn 50%, dưới 24 giờ không hoàn. Nhà cung cấp hủy thì hoàn 100%.';
 
 /** How the traveler pays for this service; shown before the request is sent. */
-export function servicePaymentNotice(service: { category: string; paymentPolicy?: ServicePaymentPolicy }): string {
+export function servicePaymentNotice(service: { category: string; paymentPolicy?: ServicePaymentPolicy; depositPercent?: number | null }): string {
+  if (service.paymentPolicy === 'Deposit') {
+    const share = service.depositPercent ? service.depositPercent + '%' : 'một phần';
+    return 'Sau khi đối tác chấp nhận, bạn trả trước ' + share + ' qua payOS. Phần còn lại thanh toán tại chỗ.';
+  }
   if (service.paymentPolicy === 'Full') return FULL_PREPAYMENT_NOTICE;
   return service.category === 'Vehicle' ? VEHICLE_DIRECT_PAYMENT_NOTICE : RESTAURANT_DIRECT_PAYMENT_NOTICE;
 }
@@ -588,10 +598,10 @@ export function resolveServiceCheckout(checkoutUrl: string): { kind: 'external';
 }
 
 export function cancelTravelerServiceBooking(
-  bookingId: number
+  bookingId: number, expectedRefund?: number
 ): Promise<CommercialServiceSubmission> {
   return commercialServiceRequest<CommercialServiceSubmission>(
-    `/traveler/service-booking-requests/${bookingId}/cancel`,
+    `/traveler/service-booking-requests/${bookingId}/cancel` + (expectedRefund === undefined ? '' : '?expectedRefund=' + expectedRefund),
     { method: 'POST' }
   );
 }
