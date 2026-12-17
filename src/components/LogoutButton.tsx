@@ -39,7 +39,7 @@ export default function LogoutButton({ className = "" }: { className?: string })
           setOpen(true);
         }}
         aria-label={operatorVi.logout.button}
-        className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-3 text-xs font-semibold text-[#4A5D58] transition hover:border-[#174B4A]/40 hover:bg-[#F3F7F4] hover:text-[#103B39] active:scale-[0.98] ${className}`}
+        className={`inline-flex h-9 min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-3 text-xs font-semibold text-[#4A5D58] transition hover:border-[#174B4A]/40 hover:bg-[#F3F7F4] hover:text-[#103B39] active:scale-[0.98] ${className}`}
       >
         <span className="material-symbols-outlined text-base" aria-hidden="true">
           logout
