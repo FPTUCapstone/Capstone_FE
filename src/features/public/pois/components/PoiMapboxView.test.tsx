@@ -177,6 +177,38 @@ describe('PoiMapboxView', () => {
     expect(screen.getByText('Chưa có tọa độ hiển thị')).toBeTruthy();
   });
 
+  it('updates pins without recreating the map when results change', () => {
+    const onSelectPoi = vi.fn();
+    const { rerender } = render(
+      <PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={onSelectPoi} />,
+    );
+    const moved = { ...mockItems[0], latitude: 15, longitude: 107 };
+    rerender(<PoiMapboxView items={[moved]} selectedId={101} onSelectPoi={onSelectPoi} />);
+
+    expect(mockMapRemove).not.toHaveBeenCalled();
+    expect(mockAddControl).toHaveBeenCalledTimes(1);
+    expect(mockMarkerRemove).toHaveBeenCalledTimes(1);
+    expect(mockMarkerSetLngLat).toHaveBeenLastCalledWith([107, 15]);
+    expect(mockFlyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [107, 15] }));
+  });
+
+  it('fits all pins on a new page and zooms only on a subsequent selection', () => {
+    const onSelectPoi = vi.fn();
+    const { rerender } = render(
+      <PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={onSelectPoi} />,
+    );
+    const page = mockItems.map((poi) => ({ ...poi, id: poi.id + 10 }));
+    mockFitBounds.mockClear();
+    mockFlyTo.mockClear();
+    rerender(<PoiMapboxView items={page} selectedId={111} onSelectPoi={onSelectPoi} />);
+    expect(mockFitBounds).toHaveBeenCalledTimes(1);
+    expect(mockFlyTo).not.toHaveBeenCalled();
+
+    rerender(<PoiMapboxView items={page} selectedId={112} onSelectPoi={onSelectPoi} />);
+    expect(mockFitBounds).toHaveBeenCalledTimes(1);
+    expect(mockFlyTo).toHaveBeenCalledTimes(1);
+  });
+
   it('cleans up map and markers when unmounted', () => {
     const { unmount } = render(
       <PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} />

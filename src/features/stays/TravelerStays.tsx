@@ -926,18 +926,24 @@ function StayDetailContent({ poiId, itineraryId, session }: {
   );
 }
 
-export function StayRequestList({ requestId, itineraryId }: { requestId?: number; itineraryId?: number }) {
+export function StayRequestList({ requestId, itineraryId, embedded = false }: {
+  requestId?: number;
+  itineraryId?: number;
+  /** Rendered inside the shared "Yêu cầu của tôi" page, which owns the page title and chrome. */
+  embedded?: boolean;
+}) {
   const session = useWebSession();
   return <StayRequestListContent
     key={`${session.context?.userId ?? ''}:${session.context?.role ?? ''}:${requestId ?? ''}:${itineraryId ?? ''}`}
     requestId={requestId}
     itineraryId={itineraryId}
+    embedded={embedded}
     session={session}
   />;
 }
 
-function StayRequestListContent({ requestId, itineraryId, session }: {
-  requestId?: number; itineraryId?: number; session: ReturnType<typeof useWebSession>;
+function StayRequestListContent({ requestId, itineraryId, embedded, session }: {
+  requestId?: number; itineraryId?: number; embedded: boolean; session: ReturnType<typeof useWebSession>;
 }) {
   const [statusFilter, setStatusFilter] = useState<'all' | StayInquiry['status']>('all');
   const compare = useCompareSelection<StayInquiry>();
@@ -950,10 +956,11 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
   const path = requestId ? `${base}/${requestId}` : `${base}${params.size ? `?${params}` : ''}`;
   const { items, error, hasMore, loadingMore, loadMore, reload } = useStayPages<StayInquiry>(authenticated ? path : undefined, !!requestId);
 
+  const Wrapper = embedded ? 'div' : 'main';
   return (
-    <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]">
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className={embedded ? 'text-[#1C2928]' : 'min-h-screen bg-[#F7F5EF] text-[#1C2928]'}>
+      <Wrapper className={embedded ? 'space-y-5' : 'mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6 lg:px-8'}>
+        {!embedded && <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#995436]">
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -978,7 +985,7 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
               Tìm nơi ở
             </Link>
           </div>
-        </div>
+        </div>}
 
         {session.status === 'unauthenticated' && (
           <div className={`${SURFACE_CARD} space-y-3 p-6 text-center`}>
@@ -1188,7 +1195,7 @@ function StayRequestListContent({ requestId, itineraryId, session }: {
             {loadingMore ? 'Đang tải…' : 'Xem thêm yêu cầu'}
           </button>
         )}
-      </main>
+      </Wrapper>
       <PriceCompareTray
         count={compare.count}
         noun="báo giá"

@@ -13,8 +13,11 @@ import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { ExplorePoisPage } from './ExplorePoisPage';
 
 vi.mock('./PoiMapboxView', () => ({
-  PoiMapboxView: ({ items }: { items: { id: number }[] }) =>
-    <div data-testid="map-ids">{items.map(item => item.id).join(',')}</div>,
+  PoiMapboxView: ({ items }: { items: { id: number }[] }) => (
+    <div data-testid="mapbox-gl-container">
+      <div data-testid="map-ids">{items.map(item => item.id).join(',')}</div>
+    </div>
+  ),
 }));
 
 const push = vi.fn();
@@ -365,6 +368,31 @@ describe('ExplorePoisPage', () => {
     expect(screen.getAllByTestId(/^poi-card-/)).toHaveLength(2);
   });
 
+  it('defers the map on a narrow screen until the map tab is opened', async () => {
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+    expect(screen.queryByTestId('mapbox-gl-container')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '⌖ Bản đồ' }));
+    expect(await screen.findByTestId('mapbox-gl-container')).toBeTruthy();
+  });
+
+  it('waits for the first POI response before loading the desktop map', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      const { unmount } = render(<ExplorePoisPage />);
+      expect(screen.queryByTestId('mapbox-gl-container')).toBeNull();
+      expect(await screen.findByTestId('mapbox-gl-container')).toBeTruthy();
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('switches between list and map view modes', async () => {
     render(<ExplorePoisPage />);
     await screen.findAllByText('Bãi biển Mỹ Khê');
@@ -617,6 +645,7 @@ describe('ExplorePoisPage', () => {
     await screen.findByText('Phù hợp với sở thích văn hóa của bạn');
     expect(screen.getAllByTestId(/^poi-card-/).map(el => el.id)).toEqual(['poi-card-2', 'poi-card-1']);
     expect(screen.queryByText('Gợi ý dành cho bạn')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '⌖ Bản đồ' }));
     expect((await screen.findByTestId('map-ids')).textContent).toBe('2,1');
     expect(screen.queryByTestId(/^poi-recommendation-/)).toBeNull();
     expect(fetchPois).not.toHaveBeenCalled();

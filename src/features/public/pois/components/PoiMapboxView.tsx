@@ -173,7 +173,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
 
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
   const isMapboxConfigured = Boolean(token && token.trim().length > 0);
-  const isSupported = checkWebGLSupported();
+  const [isSupported] = useState(checkWebGLSupported);
 
   let staticError: string | null = null;
   if (!isMapboxConfigured) {
@@ -201,7 +201,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
 
   const selectedPoi = items.find(({ id }) => id === effectiveSelectedId) ?? null;
 
-  // Initialize Mapbox map instance
+  // Seed the camera once. The marker effect handles subsequent result pages.
   useEffect(() => {
     if (staticError || !mapContainerRef.current) return;
 
@@ -333,6 +333,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
       const existing = markersRef.current.get(poi.id);
 
       if (existing) {
+        existing.setLngLat([poi.longitude, poi.latitude]);
         const rootEl = existing.getElement();
         if (rootEl) {
           rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
@@ -369,32 +370,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
         markersRef.current.set(poi.id, marker);
       }
     });
-
   }, [validItems, effectiveSelectedId, hoveredId, mapLoaded, rankOffset, items]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapLoaded) return;
-    if (restoredViewport.current) {
-      restoredViewport.current = false;
-      return;
-    }
-    if (validItems.length === 1) {
-      map.flyTo({
-        center: [validItems[0].longitude, validItems[0].latitude],
-        zoom: 14,
-        essential: true,
-      });
-    } else if (validItems.length > 1) {
-      try {
-        const bounds = new mapboxgl.LngLatBounds();
-        validItems.forEach((poi) => bounds.extend([poi.longitude, poi.latitude]));
-        map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 1000 });
-      } catch {
-        // Fallback gracefully
-      }
-    }
-  }, [validItems, mapLoaded]);
 
   // Group nearby screen positions so overlapping pins remain usable at low zoom.
   useEffect(() => {
@@ -440,10 +416,37 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
     };
   }, [validItems, effectiveSelectedId, mapLoaded]);
 
-  // Center on selected POI when selection changes
+  // A new result page takes precedence over its automatically selected first POI.
+  const framedItems = useRef<PoiSummary[] | null>(null);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !effectiveSelectedId || !mapLoaded || restoredViewport.current) return;
+    if (!map || !mapLoaded) return;
+
+    if (restoredViewport.current) {
+      restoredViewport.current = false;
+      framedItems.current = validItems;
+      return;
+    }
+
+    if (framedItems.current !== validItems) {
+      framedItems.current = validItems;
+      if (validItems.length === 1) {
+        map.flyTo({
+          center: [validItems[0].longitude, validItems[0].latitude],
+          zoom: 14,
+          essential: true,
+        });
+      } else if (validItems.length > 1) {
+        try {
+          const bounds = new mapboxgl.LngLatBounds();
+          validItems.forEach((poi) => bounds.extend([poi.longitude, poi.latitude]));
+          map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 1000 });
+        } catch {
+          // Fallback gracefully
+        }
+      }
+      return;
+    }
 
     if (skipInitialSelection.current) {
       skipInitialSelection.current = false;
