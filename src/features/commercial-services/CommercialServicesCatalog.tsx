@@ -26,8 +26,9 @@ import {
   TravelServicePage,
   TravelServiceResultsBar,
   TravelServiceSkeletonGrid,
-  TravelServiceStatusBadge,
 } from './TravelServiceCatalogUi';
+import { ServiceAvailabilityBadge } from './ServiceAvailabilityBadge';
+import { serviceAttributeValue } from './serviceAttributes';
 import { DistanceBadge, NearbyActiveHeader, NearbyLocationPrompt, NearbyRadiusChips } from './NearbyLocationUi';
 import {
   NEARBY_DEFAULT_RADIUS_KM,
@@ -92,7 +93,7 @@ function AttributeChips({ item }: { item: CommercialServiceListItem }) {
   const chips: string[] = [];
 
   if (item.category === 'Vehicle') {
-    if (attrs.transmission) chips.push(`Hộp số: ${String(attrs.transmission)}`);
+    if (attrs.transmission) chips.push(`Hộp số: ${serviceAttributeValue('transmission', attrs.transmission)}`);
     if (attrs.seats) chips.push(`${String(attrs.seats)} chỗ`);
     if (attrs.luggageCapacity) chips.push(`Hành lý: ${String(attrs.luggageCapacity)}`);
     if (attrs.licenseRequired === true) chips.push('Cần GPLX hợp lệ');
@@ -351,7 +352,7 @@ function CommercialServicesCatalogContent({
                 fallbackLabel={item.providerName}
                 badge={
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <TravelServiceStatusBadge open label="Đang mở đặt" />
+                    <ServiceAvailabilityBadge serviceId={item.id} />
                     <DistanceBadge distanceKm={item.distanceKm} />
                   </div>
                 }
@@ -362,7 +363,7 @@ function CommercialServicesCatalogContent({
                       <span className="text-xs font-semibold text-[#5B6E69]">{unitLabel}</span>
                       {isVehicle && item.refundableDepositAmount ? (
                         <p className="text-[11px] font-medium text-[#995436]">
-                          Cọc hoàn lại: {formatVnd(item.refundableDepositAmount)}
+                          Cọc xe trả khi nhận, hoàn khi trả: {formatVnd(item.refundableDepositAmount)}
                         </p>
                       ) : !isVehicle ? (
                         <p className="text-[11px] font-medium text-[#5B6E69]">Ước tính · Thanh toán tại nhà hàng</p>

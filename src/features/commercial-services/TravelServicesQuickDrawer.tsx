@@ -16,6 +16,7 @@ import {
   PRICE_UNIT_LABELS,
 } from './commercialServiceApi';
 import { TravelServiceCoverImage } from './TravelServiceCoverImage';
+import { myRequestsHref } from './myRequestsHref';
 import type { TravelServiceTab } from './TravelServicesTabs';
 
 interface TravelServicesQuickDrawerProps {
@@ -198,14 +199,7 @@ export function TravelServicesQuickDrawer({
         ? `/services?category=${activeTab}&${itineraryQuery}`
         : `/services?category=${activeTab}`;
 
-  const requestsHref =
-    activeTab === 'stays'
-      ? itineraryQuery
-        ? `/stays/requests?${itineraryQuery}`
-        : '/stays/requests'
-      : itineraryQuery
-        ? `/services/requests?${itineraryQuery}`
-        : '/services/requests';
+  const requestsHref = myRequestsHref(activeTab, itineraryId);
 
   const linkTargetProps = openLinksInNewTab
     ? { target: '_blank' as const, rel: 'noopener noreferrer' }
