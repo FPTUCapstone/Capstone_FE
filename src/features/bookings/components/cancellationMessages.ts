@@ -13,4 +13,26 @@ export const cancellationMessages = {
   refundReconciliation: 'Đơn đặt tour đã được hủy. Khoản hoàn cần được TripMate đối soát thanh toán trước khi tiếp tục.',
   refundNotRequired: 'Đơn đặt tour đã được hủy. Không tìm thấy thanh toán đã xác minh nên không tạo yêu cầu hoàn tiền.',
   failed: 'Không thể hủy đơn đặt tour lúc này. Vui lòng thử lại.',
+  modeFull: 'Hủy toàn bộ đơn',
+  modePartial: 'Hủy bớt người',
+  pickParticipants: 'Chọn hành khách không tham gia nữa',
+  pickHint: 'Những người còn lại vẫn đi tour bình thường, vé QR của họ vẫn dùng được.',
+  pickAtLeastOne: 'Chọn ít nhất một hành khách.',
+  keepAtLeastOne: 'Phải còn ít nhất một hành khách. Muốn hủy tất cả, hãy chọn “Hủy toàn bộ đơn”.',
+  cancelledParticipant: 'đã hủy',
+  shareLabel: 'Phần đã trả của người được chọn',
+  percentLabel: 'Tỷ lệ hoàn theo chính sách',
+  partialConfirm: 'Xác nhận hủy bớt',
+  partialDone: (count: number, remaining: number) =>
+    `Đã hủy ${count} hành khách. Đơn còn ${remaining} khách và vé của họ vẫn dùng được.`,
+  participantTypes: { Adult: 'Người lớn', Child: 'Trẻ em', Infant: 'Em bé' } as Record<string, string>,
+  errors: {
+    'booking.cancellation.partial_unavailable': 'Chỉ có thể hủy bớt người khi đơn đã thanh toán đủ.',
+    'booking.cancellation.partial_participant_invalid': 'Hành khách được chọn không còn trong đơn. Vui lòng tải lại.',
+    'booking.cancellation.partial_covers_all': 'Bạn đang chọn tất cả hành khách. Hãy dùng “Hủy toàn bộ đơn”.',
+    'booking.cancellation.partial_leaves_no_adult':
+      'Trẻ em và em bé cần có ít nhất một người lớn đi cùng. Hãy giữ lại một người lớn hoặc hủy toàn bộ đơn.',
+    'booking.cancellation.window_closed': 'Tour đã khởi hành hoặc đã quá thời hạn hủy đơn.',
+    'booking.cancellation.confirmation_required': 'Vui lòng đánh dấu xác nhận trước khi hủy.',
+  } as Record<string, string>,
 } as const;

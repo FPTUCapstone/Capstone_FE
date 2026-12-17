@@ -31,6 +31,7 @@ const REASON_OPTIONS: Array<{ value: EmergencyTourReason; label: string }> = [
   { value: 'DestinationUnavailable', label: 'Điểm đến bị cô lập / Không khả dụng' },
   { value: 'TransportFailure', label: 'Sự cố phương tiện vận chuyển chính' },
   { value: 'SafetyIncident', label: 'Sự cố mất an toàn khẩn cấp' },
+  { value: 'NotEnoughParticipants', label: 'Không đủ số khách tối thiểu để khởi hành' },
   { value: 'Other', label: 'Trường hợp bất khả kháng khác' },
 ];
 

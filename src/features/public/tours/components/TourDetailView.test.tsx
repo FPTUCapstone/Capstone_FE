@@ -1,4 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  APPLIED_CANCELLATION_POLICY_LINES,
+  APPLIED_CANCELLATION_SUMMARY,
+} from '@/features/bookings/utils/refundTierNotice';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEMO_TOUR_DETAIL_HOI_AN } from '../data/tourDemoFixtures';
@@ -69,25 +73,22 @@ describe('TourDetailView (real data)', () => {
     expect(within(section).getByText(/chưa cung cấp/i)).toBeTruthy();
   });
 
-  it('renders the cancellation rules as a list of notice ranges', () => {
+  // BR-135: every real booking is created with the platform policy, whatever template the
+  // operator picked, so the page shows the policy that will actually be applied.
+  it('renders the cancellation policy that bookings are actually created with', () => {
     renderView();
 
     const section = screen.getByRole('region', { name: /Chính Sách Hoàn Hủy Tour/i });
     const items = within(section).getAllByRole('listitem').map((item) => item.textContent);
-    expect(items).toEqual([
-      'Hủy từ 30 ngày trước ngày khởi hành: miễn phí',
-      'Hủy từ 15 đến 29 ngày trước: phí 25%',
-      'Hủy từ 7 đến 14 ngày trước: phí 50%',
-      'Hủy dưới 7 ngày trước: phí 100%',
-    ]);
+    expect(items).toEqual([...APPLIED_CANCELLATION_POLICY_LINES]);
+    expect(items.join(' ')).not.toContain('Hủy từ 30 ngày trước ngày khởi hành: miễn phí');
   });
 
-  it('shows a placeholder when the tour has no cancellation rules', () => {
+  it('still shows the applied policy when the tour template has no rules', () => {
     renderView(realTourDetailViewModel((wire) => { wire.cancellationPolicy = { rules: [] }; }));
 
     const section = screen.getByRole('region', { name: /Chính Sách Hoàn Hủy Tour/i });
-    expect(within(section).queryAllByRole('listitem')).toHaveLength(0);
-    expect(within(section).getByText(/chưa có thông tin/i)).toBeTruthy();
+    expect(within(section).getAllByRole('listitem')).toHaveLength(APPLIED_CANCELLATION_POLICY_LINES.length);
   });
 
   it('shows Vietnam local departure time, not the host time zone', () => {
@@ -360,7 +361,7 @@ describe('TourDetailView (demo data)', () => {
 
     // Scope clarity & truthful cancellation summary
     expect(screen.getByText('Tour trọn gói có hướng dẫn')).toBeTruthy();
-    expect(screen.getByText('Miễn phí trước 30 ngày')).toBeTruthy();
+    expect(screen.getByText(APPLIED_CANCELLATION_SUMMARY)).toBeTruthy();
     expect(screen.getByRole('link', { name: /Lập lịch trình riêng/i }).getAttribute('href')).toBe('/plan');
 
     // Numeric POI stops link directly to POI detail

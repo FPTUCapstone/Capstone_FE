@@ -63,6 +63,9 @@ export interface TourScheduleDto {
   childPrice?: number;
   infantPrice?: number;
   minimumCapacity?: number;
+  /** Paid participants already reach the minimum: the operator will run this departure. */
+  isDepartureGuaranteed?: boolean;
+  participantsNeededForGuarantee?: number;
   meetingLatitude?: number | null;
   meetingLongitude?: number | null;
   /** Server decision: available capacity and registration still open (BR-59, BR-60). */

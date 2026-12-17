@@ -15,7 +15,22 @@ const CANCELLATION_ERROR_CODES = new Set([
   "booking.cancellation.idempotency_payload_mismatch",
   "booking.cancellation.concurrent_retry_exhausted",
   "booking.not_found",
+  "booking.cancellation.partial_unavailable",
+  "booking.cancellation.partial_participant_invalid",
+  "booking.cancellation.partial_covers_all",
+  "booking.cancellation.partial_leaves_no_adult",
 ]);
+
+const MAX_PARTICIPANT_IDS = 50;
+
+/** BR-158: keep only a bounded list of positive integer participant ids. */
+function readParticipantIds(values: readonly unknown[]): number[] | undefined {
+  const ids = values
+    .map((value) => (typeof value === "string" ? Number(value) : value))
+    .filter((value): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0);
+  const unique = Array.from(new Set(ids)).slice(0, MAX_PARTICIPANT_IDS);
+  return unique.length > 0 ? unique : undefined;
+}
 
 const IDEMPOTENCY_KEY_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,6 +98,10 @@ export async function proxyPostBookingCancellation(
     reasonCategory: "reasonCategory" in source ? source.reasonCategory : undefined,
     reasonDetail: "reasonDetail" in source ? source.reasonDetail : undefined,
     confirmed: source && "confirmed" in source && source.confirmed === true,
+    participantIds:
+      "participantIds" in source && Array.isArray(source.participantIds)
+        ? readParticipantIds(source.participantIds)
+        : undefined,
   };
 
   let response: Response;
@@ -138,10 +157,15 @@ export async function proxyGetBookingCancellationPreview(
     );
   }
 
+  const participantIds = readParticipantIds(new URL(request.url).searchParams.getAll("participantIds"));
+  const query = participantIds
+    ? `?${participantIds.map((id) => `participantIds=${id}`).join("&")}`
+    : "";
+
   let response: Response;
   try {
     response = await fetchBackend(
-      `/api/v1/bookings/${encodeURIComponent(bookingId)}/cancellation-preview`,
+      `/api/v1/bookings/${encodeURIComponent(bookingId)}/cancellation-preview${query}`,
       {
         method: "GET",
         headers: {

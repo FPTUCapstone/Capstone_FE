@@ -19,6 +19,7 @@ export function BookingCancelAction({ bookingId, ticketStatus, onCancelled }: Bo
   const [open, setOpen] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const [cancelledMessage, setCancelledMessage] = useState<string>(m.cancelled);
+  const [partialMessage, setPartialMessage] = useState<string | null>(null);
 
   if (!CANCELLABLE_TICKET_STATUSES.includes(ticketStatus)) return null;
 
@@ -29,6 +30,12 @@ export function BookingCancelAction({ bookingId, ticketStatus, onCancelled }: Bo
           {cancelledMessage}
         </p>
       ) : (
+        <>
+        {partialMessage ? (
+          <p role="status" className="mb-2 text-sm font-semibold text-slate-700">
+            {partialMessage}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -36,6 +43,7 @@ export function BookingCancelAction({ bookingId, ticketStatus, onCancelled }: Bo
         >
           {m.title}
         </button>
+        </>
       )}
       {open ? (
         <BookingCancelDialog
@@ -43,6 +51,14 @@ export function BookingCancelAction({ bookingId, ticketStatus, onCancelled }: Bo
           onClose={() => setOpen(false)}
           onCancelled={(result: BookingCancellationResponse) => {
             setOpen(false);
+            const partialCount = result.cancelledParticipantIds?.length ?? 0;
+            if (partialCount > 0) {
+              // BR-158: the booking and its ticket stay valid for the remaining participants.
+              const message = m.partialDone(partialCount, result.remainingQuantity ?? 0);
+              setPartialMessage(message);
+              onCancelled?.(result, message);
+              return;
+            }
             setCancelled(true);
             const message = result.refundStatus === 'Reconciliation'
                 ? m.refundReconciliation

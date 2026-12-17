@@ -4,7 +4,9 @@ export type EmergencyTourReason =
   | 'DestinationUnavailable'
   | 'TransportFailure'
   | 'SafetyIncident'
-  | 'Other';
+  | 'Other'
+  /** Only for a cancellation before departure: the minimum group size was not reached. */
+  | 'NotEnoughParticipants';
 
 export interface EmergencyTourImpactResponse {
   readonly tourId: number;

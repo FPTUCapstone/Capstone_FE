@@ -26,6 +26,7 @@ import { formatTripDisplayTitle } from '../utils/formatTripDisplayTitle';
 import type { TripDetailFocus } from './TripCard';
 import { useModalFocusTrap } from './useModalFocusTrap';
 import { ComplaintEntryAction } from '@/features/complaints/submit/components/ComplaintEntryAction';
+import { BookingParticipantsEditor } from '@/features/bookings/components/BookingParticipantsEditor';
 
 interface TripDetailDialogProps {
   item: TripListItem;
@@ -168,6 +169,7 @@ function BookingSections({
             </p>
           ))}
         </div>
+        <BookingParticipantsEditor key={detail.id} bookingId={detail.id} disabled={allowDemo} />
       </Section>
       {detail.cancellation && (
         <Section heading={copy.cancellationHeading}>
@@ -178,6 +180,17 @@ function BookingSections({
           )}
           {detail.cancellation.reason && (
             <Row label={copy.cancellationReasonLabel}>{detail.cancellation.reason}</Row>
+          )}
+          {detail.tour.tourId && (
+            <div className="pt-2">
+              <Link
+                href={ROUTES.tour(detail.tour.tourId)}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#103B39]/25 px-4 py-2 text-xs font-bold text-[#103B39] transition hover:bg-teal-50"
+              >
+                <span className="material-symbols-outlined text-base" aria-hidden="true">event_repeat</span>
+                <span>Xem ngày khởi hành khác của tour này</span>
+              </Link>
+            </div>
           )}
         </Section>
       )}

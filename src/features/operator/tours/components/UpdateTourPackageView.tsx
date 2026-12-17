@@ -1518,6 +1518,15 @@ export function UpdateTourPackageView({
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                           Đã bán: {sch.reservedCapacity}
                         </span>
+                        {(sch.minimumCapacity ?? 1) > 1 && sch.reservedCapacity < (sch.minimumCapacity ?? 1) && (
+                          <span
+                            data-testid="schedule-below-minimum"
+                            title="Lịch chưa đủ số khách tối thiểu. Nếu không tổ chức được, hãy hủy chuyến với lý do không đủ khách để du khách được hoàn 100%."
+                            className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"
+                          >
+                            Chưa đủ tối thiểu {sch.reservedCapacity}/{sch.minimumCapacity}
+                          </span>
+                        )}
                         {(isApproved || sch.reservedCapacity > 0) && (
                           <Link
                             href={buildBookingListUrl({ tourId: tour.id, scheduleId: sch.id, isDemo })}
@@ -1549,6 +1558,13 @@ export function UpdateTourPackageView({
                         )}
                       </div>
                     </div>
+                    {isApproved && sch.reservedCapacity > 0 && !sch.id.startsWith('new-version-schedule-') && (
+                      <p className="rounded-lg bg-white p-2 text-[10px] text-slate-600">
+                        Đợt này đã có khách đặt nên không đổi được ngày giờ khởi hành. Muốn dời lịch, hãy
+                        hủy chuyến (khách được hoàn 100%) rồi mở bán đợt mới. Đổi điểm hẹn vẫn được phép và
+                        khách sẽ nhận thông báo khi bản cập nhật được duyệt.
+                      </p>
+                    )}
                     {(!isApproved || sch.id.startsWith('new-version-schedule-')) && !isReadOnly && (
                       <div className="grid grid-cols-2 gap-2">
                         <div>
