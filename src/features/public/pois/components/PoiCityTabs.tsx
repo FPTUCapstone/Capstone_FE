@@ -28,7 +28,21 @@ export function PoiCityTabs({ cities, selected, onSelect }: PoiCityTabsProps) {
       >
         Tất cả
       </button>
-      {cities.map((option) => {
+      {cities.length > 4 && (
+        <label className="min-w-0">
+          <span className="sr-only">Tìm thành phố</span>
+          <input type="search" list="poi-destinations" placeholder={selected ?? 'Tìm thành phố…'}
+            className="min-h-10 w-44 rounded-lg border border-[#DCE2DD] px-3 text-sm"
+            onChange={event => {
+              const city = cities.find(item => item.city.toLowerCase() === event.target.value.trim().toLowerCase());
+              if (city) { onSelect(city.city); event.target.value = ''; }
+            }} />
+          <datalist id="poi-destinations">
+            {cities.map(item => <option value={item.city} key={item.city}>{countFormatter.format(item.poiCount)}</option>)}
+          </datalist>
+        </label>
+      )}
+      {cities.slice(0, cities.length > 4 ? 3 : 4).map((option) => {
         const active = selected === option.city;
         return (
           <button

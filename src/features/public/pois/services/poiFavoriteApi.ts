@@ -124,6 +124,22 @@ async function request(
   return body;
 }
 
+export async function getPoiFavoriteIds(ids: number[], options?: RequestOptions): Promise<number[]> {
+  if (!ids.length) return [];
+  const params = new URLSearchParams();
+  for (const id of new Set(ids)) params.append('ids', String(id));
+  const { status, body } = await requestJson(`${getApiBase()}/pois/favorites/status?${params}`, {
+    method: 'GET',
+    accessToken: options?.accessToken ?? AuthStorage.getContext()?.accessToken,
+    signal: options?.signal,
+    networkError: () => new PoiFavoriteError('Không thể kết nối máy chủ TripMate.', 0),
+  });
+  if (status !== 200 || !Array.isArray(body) || !body.every(isFiniteNumber)) {
+    throw new PoiFavoriteError('Không thể tải trạng thái yêu thích.', status === 200 ? 502 : status);
+  }
+  return body;
+}
+
 export function getPoiFavorite(poiId: number, options?: RequestOptions): Promise<PoiFavoriteDto> {
   return request(poiId, 'GET', options);
 }

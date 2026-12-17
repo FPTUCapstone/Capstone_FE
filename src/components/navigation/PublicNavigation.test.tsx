@@ -398,4 +398,33 @@ describe('PublicNavigation Partner Navigation v2.0 & Role dropdowns', () => {
     render(<PublicNavigation locale="en" />);
     expect(screen.getByRole('link', { name: /Hotel Provider/i }).getAttribute('href')).toBe('/provider/bookings');
   });
+
+  it('renders the mobile menu drawer outside <header> and cleanly restores body scroll lock on close', () => {
+    render(<PublicNavigation locale="vi" />);
+    const openBtn = screen.getByRole('button', { name: publicNavigationVi.drawer.openAria });
+    fireEvent.click(openBtn);
+
+    const dialog = screen.getByRole('dialog', { name: publicNavigationVi.drawer.navAria });
+    const banner = screen.getByRole('banner');
+    expect(banner.contains(dialog)).toBe(false);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: publicNavigationVi.drawer.navAria })).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('highlights the Điểm đến tab when on the home page #destinations anchor', async () => {
+    window.location.hash = '#destinations';
+    try {
+      render(<PublicNavigation locale="vi" />);
+      await waitFor(() => {
+        expect(
+          screen.getByRole('link', { name: publicNavigationVi.links.destinations }).getAttribute('aria-current'),
+        ).toBe('page');
+      });
+    } finally {
+      window.location.hash = '';
+    }
+  });
 });

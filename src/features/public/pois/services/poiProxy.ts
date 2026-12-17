@@ -18,6 +18,12 @@ export async function proxyPoiRequest(
 ): Promise<Response> {
   const safePath = segments.map((segment) => encodeURIComponent(segment)).join('/');
   const query = sanitizeProxyQuery(incomingQuery);
+  if (safePath === 'cities/nearby') {
+    for (const key of ['latitude', 'longitude']) {
+      const value = incomingQuery.get(key);
+      if (value) query.set(key, value);
+    }
+  }
   const queryString = query.size > 0 ? `?${query.toString()}` : '';
   const relativePath = `/api/v1/pois${safePath ? `/${safePath}` : ''}${queryString}`;
 
@@ -29,7 +35,11 @@ export async function proxyPoiRequest(
     const contentType = upstream.headers.get('content-type') ?? 'application/json';
     return new Response(body, {
       status: upstream.status,
-      headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store' },
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': upstream.ok && ['cities', 'categories'].includes(safePath)
+          ? 'public, max-age=300, stale-while-revalidate=60' : 'no-store',
+      },
     });
   } catch (error) {
     if (error instanceof BackendConfigurationError) {
