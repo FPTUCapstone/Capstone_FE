@@ -9,6 +9,8 @@ describe('shared "Yêu cầu của tôi" links', () => {
     expect(myRequestsHref('stays')).toBe('/services/requests?tab=stays');
     expect(myRequestsHref('Vehicle', 9)).toBe('/services/requests?tab=Vehicle&itineraryId=9');
     expect(myRequestsHref('Restaurant')).toBe('/services/requests?tab=Restaurant');
+    expect(myRequestsHref(undefined, undefined, 42)).toBe('/services/requests?booking=42');
+    expect(myRequestsHref('Vehicle', 9, 42)).toBe('/services/requests?tab=Vehicle&itineraryId=9&booking=42');
   });
 
   it('falls back to the stays tab for unknown values', () => {

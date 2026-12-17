@@ -56,7 +56,6 @@ const RESTAURANT_QUICK_NOTES = [
 const VEHICLE_QUICK_NOTES = [
   'Thêm mũ bảo hiểm',
   'Cần áo mưa',
-  'Giao xe tận nơi (nếu có)',
   'Cần giá đỡ điện thoại',
 ];
 
@@ -435,7 +434,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                 {isVehicle && detail.refundableDepositAmount != null ? (
                   <div className="rounded-xl border border-[#EECAB7] bg-[#FDF2EC] p-3.5 text-sm text-[#995436]">
                     <p className="font-bold">
-                      Tiền cọc hoàn lại khi trả xe: {formatVnd(detail.refundableDepositAmount)}
+                      Tiền cọc hoàn lại khi trả xe: {formatVnd(detail.refundableDepositAmount)} / xe
                     </p>
                     <p className="mt-1 text-xs">
                       Khoản cọc tách riêng với giá thuê dự kiến và được hoàn trả trực tiếp khi bàn giao xe đúng thỏa thuận.
@@ -859,7 +858,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                           <div>
                             <label htmlFor="special-request" className="text-xs font-semibold text-[#1C2928]">
                               {isVehicle
-                                ? 'Yêu cầu bổ sung (mũ bảo hiểm, giao xe tận nơi...)'
+                                ? 'Yêu cầu bổ sung (mũ bảo hiểm, áo mưa...)'
                                 : 'Ghi chú ăn uống (dị ứng, ăn chay, phòng riêng...)'}
                             </label>
                             {isRestaurant || isVehicle ? (
@@ -925,7 +924,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                             </div>
                             {isVehicle && detail.refundableDepositAmount ? (
                               <div className="mt-1 flex items-center justify-between text-xs text-[#995436]">
-                                <span>Tiền cọc hoàn lại (trả khi nhận xe)</span>
+                                <span>Tiền cọc hoàn lại (trả khi nhận xe, {quantity} xe)</span>
                                 <span className="font-bold">
                                   {formatVnd(detail.refundableDepositAmount * quantity)}
                                 </span>

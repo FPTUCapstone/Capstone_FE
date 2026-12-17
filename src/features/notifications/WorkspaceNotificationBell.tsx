@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import type { AuthRole } from '@/features/auth/session/authSession';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { ROUTES } from '@/lib/routes';
+import { myRequestsHref } from '@/features/commercial-services/myRequestsHref';
 import { OPERATOR_TOUR_ROUTES } from '@/features/operator/tours/routes';
 import { NotificationBell } from './NotificationBell';
 import { useNotificationInbox } from './useNotificationInbox';
@@ -41,7 +42,10 @@ export function resolveNotificationHref(role: AuthRole, item: NotificationInboxI
   if (role === 'TourOperator' && item.relatedEntityType === 'PostTripComplaint' && id) return ROUTES.partner.postTripComplaint(id);
   if (role === 'ServiceProvider' && item.relatedEntityType === 'ServiceBooking' && id) return ROUTES.provider.bookingDetail(id);
   if (role === 'ServiceProvider' && item.relatedEntityType === 'StayInquiry' && id) return `/provider/stays?requestId=${id}`;
-  if (role === 'Traveler' && item.relatedEntityType === 'ServiceBooking') return ROUTES.serviceRequests;
+  // TM-253: open the booking itself; the requests page moves to its tab and scrolls to it.
+  if (role === 'Traveler' && item.relatedEntityType === 'ServiceBooking') {
+    return id ? myRequestsHref(undefined, undefined, id) : ROUTES.serviceRequests;
+  }
   if (role === 'Traveler' && item.relatedEntityType === 'StayInquiry' && id) return `/stays/requests?requestId=${id}`;
   if (role === 'Administrator' && item.type === 'EmergencyRefundReviewRequired') {
     return item.relatedEntityType === 'TourSchedule' && id

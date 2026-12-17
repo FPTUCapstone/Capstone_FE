@@ -1187,3 +1187,21 @@ textarea {
   outline-offset: 2px;
   box-shadow: 0 0 0 5px rgba(13, 87, 84, 0.18);
 }
+
+/* TM-253: "In / Lưu PDF" on a service confirmation slip prints only that slip. */
+@media print {
+  html[data-print-slip] body * {
+    visibility: hidden;
+  }
+  html[data-print-slip] .tm-confirmation-slip[data-printing],
+  html[data-print-slip] .tm-confirmation-slip[data-printing] * {
+    visibility: visible;
+  }
+  html[data-print-slip] .tm-confirmation-slip[data-printing] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    margin: 0;
+    border: 0;
+    background: #fff;
+  }
+}
