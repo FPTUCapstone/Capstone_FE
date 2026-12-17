@@ -123,6 +123,20 @@ export interface TravelerServiceBookingItem {
   cancelledBy?: 'Traveler' | 'Provider' | 'System' | null;
   cancellationReason?: string | null;
   refundReference?: string | null;
+  // TM-253: confirmation slip. Provider contact is null until the provider accepted the request.
+  providerContactPhone?: string | null;
+  providerContactEmail?: string | null;
+  pickupOrArrivalInstructions?: string | null;
+  cancellationPolicySummary?: string | null;
+  /** Refundable deposit per unit (per vehicle), collected by the provider at pickup. */
+  refundableDepositAmount?: number | null;
+  locationAddress?: string | null;
+  locationLatitude?: number | null;
+  locationLongitude?: number | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  specialRequest?: string | null;
 }
 
 export class CommercialServiceApiError extends Error {
@@ -510,6 +524,14 @@ export function listTravelerServiceBookings(params?: {
   return commercialServiceRequest<TravelerServiceBookingItem[]>(
     `/traveler/service-booking-requests${suffix}`,
     { signal: params?.signal }
+  );
+}
+
+/** One of the signed-in traveler's own service bookings; 404 for a booking that belongs to someone else. */
+export function getTravelerServiceBooking(bookingId: number, signal?: AbortSignal): Promise<TravelerServiceBookingItem> {
+  return commercialServiceRequest<TravelerServiceBookingItem>(
+    `/traveler/service-booking-requests/${bookingId}`,
+    { signal }
   );
 }
 

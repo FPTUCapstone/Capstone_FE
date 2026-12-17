@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
 import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
 import { StayRequestList } from '@/features/stays/TravelerStays';
@@ -19,6 +20,7 @@ import {
   createTravelerServicePayment,
   formatVietnamDateTime,
   formatVnd,
+  getTravelerServiceBooking,
   listTravelerServiceBookings,
   resolveServiceCheckout,
   SERVICE_BOOKING_STATUS_LABELS,
@@ -29,6 +31,7 @@ import {
   type TravelerServiceBookingItem,
 } from './commercialServiceApi';
 import { myRequestsHref, type MyRequestsTab } from './myRequestsHref';
+import { hasConfirmationSlip, ServiceConfirmationSlip } from './ServiceConfirmationSlip';
 import { TravelServicesTabs } from './TravelServicesTabs';
 import { errorText } from '@/lib/vietnameseText';
 
@@ -97,10 +100,36 @@ function browseHref(tab: MyRequestsTab, itineraryId?: number): string {
 }
 
 /** Shared "Yêu cầu của tôi" page: stay inquiries, vehicle rentals and restaurant bookings in one place. */
-export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn }: {
+export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, focusBookingId }: {
   tab: MyRequestsTab; itineraryId?: number; paymentReturn?: PaymentReturn;
+  /** TM-253: a notification opens one booking; the page moves to that booking's tab. */
+  focusBookingId?: number;
 }) {
   const session = useWebSession();
+  const router = useRouter();
+  const [focusTab, setFocusTab] = useState<MyRequestsTab | null>(null);
+  const [focusMissing, setFocusMissing] = useState(false);
+
+  useEffect(() => {
+    if (!focusBookingId || session.status !== 'authenticated' || session.context?.role !== 'Traveler') return;
+    const controller = new AbortController();
+    getTravelerServiceBooking(focusBookingId, controller.signal)
+      .then((item) => {
+        if (controller.signal.aborted) return;
+        setFocusMissing(false);
+        setFocusTab(requestsTabOf(categoryOf(item)));
+      })
+      .catch(() => {
+        // 404 also covers a booking that belongs to another traveler: say nothing more than "not found".
+        if (!controller.signal.aborted) setFocusMissing(true);
+      });
+    return () => controller.abort();
+  }, [focusBookingId, session.status, session.context?.role]);
+
+  useEffect(() => {
+    if (focusTab && focusTab !== tab) router.replace(myRequestsHref(focusTab, itineraryId, focusBookingId), { scroll: false });
+  }, [focusTab, tab, itineraryId, focusBookingId, router]);
+
   const activeMeta = REQUEST_TABS.find((t) => t.key === tab) ?? REQUEST_TABS[0];
   const listKey = (category: ServiceBookingCategory) =>
     JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, category]);
@@ -167,6 +196,12 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn }:
           })}
         </nav>
 
+        {focusMissing ? (
+          <p role="status" className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FEF3E2] px-4 py-3 text-sm font-semibold text-[#92400E]">
+            Không tìm thấy yêu cầu #{focusBookingId} trong tài khoản này. Hãy kiểm tra bạn đã đăng nhập đúng tài khoản.
+          </p>
+        ) : null}
+
         <div className="mt-6">
           {tab === 'stays' ? (
             <div className="space-y-8">
@@ -177,6 +212,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn }:
                 itineraryId={itineraryId}
                 category="Hotel"
                 paymentReturn={paymentReturn}
+                focusBookingId={focusBookingId}
                 heading="Đặt phòng"
                 hideWhenEmpty
               />
@@ -189,6 +225,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn }:
               itineraryId={itineraryId}
               category={tab}
               paymentReturn={paymentReturn}
+              focusBookingId={focusBookingId}
             />
           )}
         </div>
@@ -203,11 +240,16 @@ function requestsTabOf(category: ServiceBookingCategory): MyRequestsTab {
   return category === 'Hotel' ? 'stays' : category;
 }
 
-function CommercialRequestList({ session: { status: sessionStatus, context }, itineraryId, category, paymentReturn, heading, hideWhenEmpty }: {
+function categoryOf(item: TravelerServiceBookingItem): ServiceBookingCategory {
+  return item.serviceCategory === 'Vehicle' || item.serviceCategory === 'Restaurant' ? item.serviceCategory : 'Hotel';
+}
+
+function CommercialRequestList({ session: { status: sessionStatus, context }, itineraryId, category, paymentReturn, focusBookingId, heading, hideWhenEmpty }: {
   session: ReturnType<typeof useWebSession>;
   itineraryId?: number;
   category: ServiceBookingCategory;
   paymentReturn?: PaymentReturn;
+  focusBookingId?: number;
   /** Optional section title, used when the list shares a tab with another list. */
   heading?: string;
   /** Render nothing when there is no booking (and nothing to report) instead of the empty state. */
@@ -264,9 +306,15 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
       itineraryId,
       signal: controller.signal,
     })
-      .then((list) => {
+      .then(async (list) => {
+        // TM-253: a booking opened from a notification may sit on a later page; show it first.
+        let focused: TravelerServiceBookingItem | null = null;
+        if (focusBookingId && !list.some((x) => x.id === focusBookingId)) {
+          focused = await getTravelerServiceBooking(focusBookingId, controller.signal).catch(() => null);
+          if (focused && categoryOf(focused) !== category) focused = null;
+        }
         if (controller.signal.aborted) return;
-        setItems(list);
+        setItems(focused ? [focused, ...list] : list);
         setHasMore(list.length === 20);
         setError('');
         setLoading(false);
@@ -279,7 +327,17 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
       });
 
     return () => controller.abort();
-  }, [sessionStatus, context?.role, category, itineraryId, revision]);
+  }, [sessionStatus, context?.role, category, itineraryId, revision, focusBookingId]);
+
+  // Scroll once to the booking opened from a notification.
+  const scrolledTo = useRef<number | null>(null);
+  useEffect(() => {
+    if (loading || !focusBookingId || scrolledTo.current === focusBookingId) return;
+    const card = document.getElementById(`service-booking-${focusBookingId}`);
+    if (!card) return;
+    scrolledTo.current = focusBookingId;
+    card.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [loading, items, focusBookingId]);
 
   async function loadMore() {
     if (loadingMore || !hasMore || items.length === 0) return;
@@ -386,7 +444,7 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                 </p>
               ) : null}
               <Link
-                href={`${ROUTES.signIn}?returnUrl=${encodeURIComponent(myRequestsHref(requestsTabOf(category), itineraryId))}`}
+                href={`${ROUTES.signIn}?returnUrl=${encodeURIComponent(myRequestsHref(requestsTabOf(category), itineraryId, focusBookingId))}`}
                 className="mt-4 inline-flex rounded-xl bg-[#174B4A] px-5 py-2.5 text-sm font-bold text-white"
               >
                 Đăng nhập
@@ -463,7 +521,12 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                     const awaitingPayment = item.status === 'AwaitingPayment' && (item.amountDueOnline ?? 0) > 0;
                     const prepaid = (item.amountDueOnline ?? 0) > 0;
                     return (
-                      <article key={item.id} className={`${SURFACE_CARD} p-5`}>
+                      <article
+                        key={item.id}
+                        id={`service-booking-${item.id}`}
+                        aria-current={item.id === focusBookingId ? 'true' : undefined}
+                        className={`${SURFACE_CARD} scroll-mt-24 p-5 ${item.id === focusBookingId ? 'ring-2 ring-[#174B4A]' : ''}`}
+                      >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -556,6 +619,16 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                             {item.cancellationReason ? ` Lý do: ${item.cancellationReason}` : ''}
                           </p>
                         ) : null}
+
+                        {item.status === 'Cancelled' && item.refundStatus === 'Pending'
+                          && (item.providerContactPhone || item.providerContactEmail) ? (
+                          <p className="mt-2 text-xs text-[#5B6E69]">
+                            Liên hệ nhà cung cấp về khoản hoàn:{' '}
+                            {[item.providerContactPhone, item.providerContactEmail].filter(Boolean).join(' · ')}
+                          </p>
+                        ) : null}
+
+                        {hasConfirmationSlip(item) ? <ServiceConfirmationSlip item={item} /> : null}
 
                         {item.itineraryId || canCancel(item) || awaitingPayment ? (
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF2F0] pt-3">
