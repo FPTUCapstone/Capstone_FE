@@ -29,6 +29,7 @@ import {
   formatRoutePreview,
   formatTimeRange,
   formatTransportLabel,
+  formatTripCost,
   formatTripDateSpan,
   formatTripDisplayTitle,
   formatTripDuration,
@@ -36,6 +37,7 @@ import {
   tripRowIdentityKey,
   type TripFilter,
 } from '../utils/myItinerariesPresentation';
+import { formatMinutes } from '../utils/itineraryPresentation';
 
 const PAGE_SIZE = 20;
 
@@ -569,10 +571,12 @@ function FeaturedTripCard({ trip, accessToken }: { trip: ItinerarySummaryDto; ac
   if (rowKind !== 'full-multi-day' && timeRange) {
     metaParts.push(duration ? `${timeRange} (${duration})` : timeRange);
   }
-  metaParts.push(`${trip.stopCount} điểm dừng`);
+  metaParts.push(`${trip.stopCount} điểm tham quan`);
   if (transportLabel) {
     metaParts.push(transportLabel);
   }
+  const costLabel = formatTripCost(trip.totalEstimatedCost);
+  if (costLabel) metaParts.push(costLabel);
 
   return (
     <div
@@ -585,6 +589,7 @@ function FeaturedTripCard({ trip, accessToken }: { trip: ItinerarySummaryDto; ac
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <StatusBadge status={trip.status} />
+              <LateBadge minutes={trip.lateMinutes} />
               {rowKind === 'full-multi-day' && trip.dayCount != null && (
                 <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
                   {trip.dayCount} ngày
@@ -695,8 +700,10 @@ function TicketTripRow({
           : timeRange
         : 'Chưa đặt khung giờ';
 
-  const rightDetailItems: string[] = [`${trip.stopCount} điểm dừng`];
+  const rightDetailItems: string[] = [`${trip.stopCount} điểm tham quan`];
   if (transportLabel) rightDetailItems.push(transportLabel);
+  const costLabel = formatTripCost(trip.totalEstimatedCost);
+  if (costLabel) rightDetailItems.push(costLabel);
   rightDetailItems.push(`#${trip.itineraryId}`);
 
   const dotClass =
@@ -744,6 +751,7 @@ function TicketTripRow({
                 {displayTitle}
               </h3>
               {showStatusBadge ? <StatusBadge status={trip.status} /> : null}
+              <LateBadge minutes={trip.lateMinutes} />
               {rowKind === 'single-day-of-trip' && trip.dayNo != null && trip.dayCount != null && (
                 <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
                   Ngày {trip.dayNo}/{trip.dayCount}
@@ -920,10 +928,10 @@ function MultiDayPanel({ breakdown }: { breakdown: MultiDayBreakdownState }) {
                   </span>
                   <span className="font-medium text-[#5B6E69] tabular-nums">{day.dateLabel}</span>
                   <span aria-hidden="true" className="text-[#CBD5D0]">·</span>
-                  <span className="text-[#5B6E69] tabular-nums">{day.stopCount} điểm dừng</span>
+                  <span className="text-[#5B6E69] tabular-nums">{day.stopCount} điểm tham quan</span>
                 </div>
                 <p className="mt-1 truncate text-[11px] text-[#4A5D58]">
-                  {day.stops.length > 0 ? day.stops.join(' → ') : 'Chưa có danh sách điểm dừng'}
+                  {day.stops.length > 0 ? day.stops.join(' → ') : 'Chưa có danh sách điểm tham quan'}
                 </p>
               </div>
               <Link
@@ -937,6 +945,16 @@ function MultiDayPanel({ breakdown }: { breakdown: MultiDayBreakdownState }) {
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/** BUG-22: the plan ends after the time the traveler asked for. */
+function LateBadge({ minutes }: { minutes?: number | null }) {
+  if (!minutes || minutes <= 0) return null;
+  return (
+    <span className="rounded-full border border-amber-300 bg-[#FEF3E2] px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+      Trễ {formatMinutes(minutes)}
+    </span>
   );
 }
 

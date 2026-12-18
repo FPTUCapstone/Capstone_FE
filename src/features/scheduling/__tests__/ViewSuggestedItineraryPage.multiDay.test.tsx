@@ -420,6 +420,35 @@ describe('ViewSuggestedItineraryPage — UC-10 Multi-Day Trip Integration', { ti
     );
   });
 
+  it('warns that regenerating an accepted itinerary puts it back to a draft (QA 2026-12-18, BUG-22)', async () => {
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue(dayDetail({ status: 'Active' }));
+    vi.spyOn(schedulingApi, 'getTripById').mockResolvedValue(tripData());
+    const regenerate = vi.spyOn(schedulingApi, 'regenerateItinerary');
+
+    render(<ViewSuggestedItineraryPage itineraryId="101" />);
+    fireEvent.click(await screen.findByText('Tạo lại lịch trình', undefined, WAIT));
+
+    expect(screen.getByRole('dialog').textContent).toContain('Tạo lại thì lịch trở về bản nháp');
+    expect(regenerate).not.toHaveBeenCalled();
+  });
+
+  it('titles and advises an evening plan in Vietnamese (QA 2026-12-18, BUG-12 and BUG-13)', async () => {
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue(
+      dayDetail({
+        tripId: null, dayNo: null, dayCount: null,
+        title: 'Generated itinerary - 21 Dec 2026',
+        validFrom: '2026-12-21T10:30:00+00:00',
+        startLocation: { latitude: 16, longitude: 108, name: 'A', address: '1 Bạch Đằng, Đà Nẵng, 550000, Việt Nam' },
+      }),
+    );
+
+    render(<ViewSuggestedItineraryPage itineraryId="101" />);
+
+    expect(await screen.findByRole('heading', { name: 'Bảo tàng Chăm – Cầu Rồng' }, WAIT)).toBeDefined();
+    expect(screen.getByText('Đà Nẵng, Việt Nam')).toBeDefined();
+    expect(screen.getByText('Chuẩn bị nước uống và điện thoại đầy pin để chụp ảnh.')).toBeDefined();
+  });
+
   it('never calls getTripById for single-day itineraries (tripId == null)', async () => {
     vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValueOnce(
       dayDetail({ tripId: null, dayNo: null, dayCount: null }),

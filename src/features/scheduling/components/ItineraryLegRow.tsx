@@ -8,6 +8,7 @@ import {
 import {
   formatLegDistance,
   formatLegDuration,
+  legBufferLabel,
   LEG_MODE_LABELS,
   walkHint,
 } from '../utils/itineraryPresentation';
@@ -19,6 +20,8 @@ interface ItineraryLegRowProps {
   /** Name of the stop this leg leads to (accessible label of [Đổi] and of the leg button). */
   toName: string;
   minutes: number;
+  /** Minutes planned on this leg on top of the drive: the buffer and any wait for opening time. */
+  bufferMinutes?: number;
   meters: number | null | undefined;
   mode: TransportMode | null | undefined;
   /** Shown only when the leg can be edited (owner, not navigating, previous item is a visit). */
@@ -35,11 +38,12 @@ interface ItineraryLegRowProps {
 const PILL_CLASS =
   'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-medium shadow-2xs';
 
-/** "9,4 km · khoảng 22 phút · 🛵 Xe máy [Đổi]" (Review 2, D5). */
+/** "9,4 km · khoảng 22 phút + 15 phút dự phòng · 🛵 Xe máy [Đổi]" (Review 2, D5; BUG-02). */
 export function ItineraryLegRow({
   fromName,
   toName,
   minutes,
+  bufferMinutes = 0,
   meters,
   mode,
   onChangeMode,
@@ -51,7 +55,9 @@ export function ItineraryLegRow({
 }: ItineraryLegRowProps) {
   const distance = formatLegDistance(meters);
   const hint = showWalkHint ? walkHint(meters, mode) : null;
-  const parts = [distance, formatLegDuration(minutes), mode ? LEG_MODE_LABELS[mode] : null].filter(
+  const buffer = legBufferLabel(bufferMinutes);
+  const duration = `${formatLegDuration(minutes)}${buffer ? ` + ${buffer}` : ''}`;
+  const parts = [distance, duration, mode ? LEG_MODE_LABELS[mode] : null].filter(
     (part): part is string => Boolean(part),
   );
 

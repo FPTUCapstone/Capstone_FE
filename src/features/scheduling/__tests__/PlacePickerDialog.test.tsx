@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PlacePickerDialog } from '../components/PlacePickerDialog';
@@ -512,8 +512,7 @@ describe('PlacePickerDialog', () => {
         allowAddresses={false}
         allowFavorites
         near={defaultNear}
-        plannedStartTime="08:00"
-        plannedEndTime="16:00"
+        plannedDays={[{ startTime: '08:00', endTime: '16:00' }]}
         onSelect={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -550,8 +549,7 @@ describe('PlacePickerDialog', () => {
         allowAddresses={false}
         allowFavorites
         near={defaultNear}
-        plannedStartTime="18:30"
-        plannedEndTime="22:00"
+        plannedDays={[{ startTime: '18:30', endTime: '22:00' }]}
         onSelect={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -560,5 +558,57 @@ describe('PlacePickerDialog', () => {
     const searchEvening = await screen.findByRole('region', { name: 'Địa điểm tham quan' });
     expect(within(searchEvening).getByText('07:00–17:00 · Đóng').closest('[data-tone]')?.getAttribute('data-tone')).toBe('closed');
     expect(within(searchEvening).getByText('18:00–23:30').closest('[data-tone]')?.getAttribute('data-tone')).toBe('open');
+  });
+
+  describe('trip hours, prices and chosen places (QA 2026-12-18)', () => {
+    const poi = (id: number, name: string, estimatedVisitCost: number | null) => ({
+      id, name, categoryName: 'Museum', address: null, latitude: 16.06, longitude: 108.22,
+      todayOpenTime: '17:00:00', todayCloseTime: '23:00:00', isClosedToday: false, estimatedVisitCost,
+    });
+    const places = [poi(1, 'Chợ đêm', 0), poi(2, 'Bảo tàng', 60000), poi(3, 'Vườn hoa', null)];
+    const renderPicker = (props: Partial<React.ComponentProps<typeof PlacePickerDialog>>) => {
+      vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue(places);
+      const onSelect = vi.fn();
+      render(
+        <PlacePickerDialog title="Chọn" allowAddresses={false} onSelect={onSelect} onClose={vi.fn()} {...props} />,
+      );
+      return onSelect;
+    };
+
+    it('shows the hours of a multi-day trip and accepts a place that fits one of the days', async () => {
+      renderPicker({
+        plannedDays: [{ startTime: '08:00', endTime: '16:00' }, { startTime: '09:00', endTime: '21:00' }],
+      });
+
+      expect(await screen.findByText('theo từng ngày')).toBeDefined();
+      expect(screen.getAllByText('17:00–23:00')[0].closest('[data-tone]')?.getAttribute('data-tone')).toBe('open');
+      cleanup();
+
+      renderPicker({
+        plannedDays: [{ startTime: '09:00', endTime: '18:00' }, { startTime: '09:00', endTime: '18:00' }],
+      });
+      expect(await screen.findByText('09:00–18:00')).toBeDefined();
+    });
+
+    it('shows ticket prices', async () => {
+      renderPicker({});
+      expect(await screen.findByText('Miễn phí')).toBeDefined();
+      expect(screen.getByText('60.000đ')).toBeDefined();
+      expect(screen.getByText('Chưa có giá')).toBeDefined();
+    });
+
+    it('blocks a chosen place when adding, but lets it become the main place', async () => {
+      const onAdd = renderPicker({ chosenPoiIds: [1, 2], primaryPoiId: 1 });
+      const chosen = await screen.findByRole('button', { name: /Bảo tàng/ });
+      expect(chosen.textContent).toContain('Đã chọn');
+      expect(chosen.hasAttribute('disabled')).toBe(true);
+      expect(onAdd).not.toHaveBeenCalled();
+      cleanup();
+
+      const onChange = renderPicker({ chosenPoiIds: [1, 2], primaryPoiId: 1, isExploration: true });
+      expect((await screen.findByRole('button', { name: /Chợ đêm/ })).hasAttribute('disabled')).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: /Bảo tàng/ }));
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
   });
 });

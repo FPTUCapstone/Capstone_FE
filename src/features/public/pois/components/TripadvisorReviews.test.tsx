@@ -103,7 +103,7 @@ describe('TripadvisorReviews (D6, §3.6)', () => {
     expect(screen.queryByText('Chưa có đánh giá gần đây trên Tripadvisor.')).toBeNull();
   });
 
-  it('renders nothing when the POI is not linked to Tripadvisor', async () => {
+  it('says there are no reviews when the POI is not linked to Tripadvisor (BUG-16)', async () => {
     vi.mocked(getExternalReviews).mockResolvedValue({
       ...linked,
       source: null,
@@ -113,10 +113,9 @@ describe('TripadvisorReviews (D6, §3.6)', () => {
       url: null,
       reviews: [],
     });
-    const { container } = render(<TripadvisorReviews poiId={42} />);
+    render(<TripadvisorReviews poiId={42} />);
 
-    await vi.waitFor(() => expect(getExternalReviews).toHaveBeenCalled());
-    await vi.waitFor(() => expect(container.textContent).toBe(''));
+    expect(await screen.findByText('Chưa có đánh giá nào cho địa điểm này.')).toBeDefined();
   });
 
   it('hides its titled card entirely when Tripadvisor is off (UAT A1)', async () => {

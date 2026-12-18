@@ -4,23 +4,22 @@ import {
   ItineraryDetailDto,
   ItineraryDetailItemDto,
   SchedulingResponseDto,
+  TripResponseDto,
 } from '../types/schedulingTypes';
 import { formatVnd } from '@/lib/priceLabel';
 
-import { describeProvenance, splitItineraryCosts } from '../utils/itineraryPresentation';
+import { countVisits, describeProvenance, splitItineraryCosts } from '../utils/itineraryPresentation';
 
 interface ItinerarySummaryCardsProps {
   itinerary: ItineraryDetailDto | SchedulingResponseDto;
+  /** The whole trip when this is one of its days: the budget is compared for the trip, not for the day. */
+  trip?: TripResponseDto | null;
 }
 
-export function ItinerarySummaryCards({ itinerary }: ItinerarySummaryCardsProps) {
+export function ItinerarySummaryCards({ itinerary, trip = null }: ItinerarySummaryCardsProps) {
   const scheduleSource = describeProvenance(itinerary.provenance);
-  const visitCount = itinerary.items.filter(
-    (i) => (('kind' in i ? i.kind : (i as { itemKind: string }).itemKind) === 'Visit'),
-  ).length;
-  const restCount = itinerary.items.filter(
-    (i) => (('kind' in i ? i.kind : (i as { itemKind: string }).itemKind) === 'Rest'),
-  ).length;
+  const visitCount = countVisits(itinerary.items);
+  const restCount = itinerary.items.length - visitCount;
 
   const costs = splitItineraryCosts(
     itinerary.items.map((i) => ({
@@ -32,7 +31,11 @@ export function ItinerarySummaryCards({ itinerary }: ItinerarySummaryCardsProps)
   );
 
   // The request budget is only on the detail response (§3.1); null = no budget given.
-  const budgetVnd = 'budgetVnd' in itinerary ? itinerary.budgetVnd ?? null : null;
+  // A day of a trip gets what the earlier days left over, so "day cost / day budget" reads like more money than the
+  // trip has (QA 2026-12-18, BUG-15): those days compare the whole trip instead.
+  const isTripDay = trip !== null || ('tripId' in itinerary && itinerary.tripId != null);
+  const budgetVnd = !isTripDay && 'budgetVnd' in itinerary ? itinerary.budgetVnd ?? null : null;
+  const tripCost = trip?.days.reduce((sum, day) => sum + day.totalEstimatedCost, 0) ?? 0;
 
   const hours = Math.floor(itinerary.totalDurationMinutes / 60);
   const minutes = itinerary.totalDurationMinutes % 60;
@@ -78,21 +81,27 @@ export function ItinerarySummaryCards({ itinerary }: ItinerarySummaryCardsProps)
             </div>
           </dl>
           <p className="mt-0.5 text-[11px] text-[#5B6E69]">
-            <span>{budgetVnd !== null ? 'Tổng / ngân sách' : 'Tổng'}</span>
+            <span>{budgetVnd !== null ? 'Tổng / ngân sách' : isTripDay ? 'Tổng của ngày này' : 'Tổng'}</span>
             {costs.unknownCount > 0 && (
               <span> · {costs.unknownCount} điểm chưa có thông tin giá</span>
             )}
           </p>
+          {trip !== null && (
+            <p data-testid="trip-cost" className="mt-0.5 text-[11px] text-[#5B6E69]">
+              Cả chuyến: <strong className="font-semibold text-[#1C2928]">{formatVnd(tripCost)}</strong>
+              {trip.budgetVnd !== null && ` / ${formatVnd(trip.budgetVnd)}`}
+            </p>
+          )}
         </div>
 
         {/* Stat 3: Stops count */}
         <div className="bg-white p-4">
-          <p className="text-xs font-semibold text-[#5B6E69]">Số điểm dừng</p>
+          <p className="text-xs font-semibold text-[#5B6E69]">Số điểm tham quan</p>
           <p className="mt-1.5 text-lg font-bold tracking-tight text-[#1C2928] sm:text-xl">
-            {itinerary.items.length} điểm
+            {visitCount} điểm
           </p>
           <p className="mt-1 text-[11px] text-[#5B6E69]">
-            {visitCount} tham quan • {restCount} dừng nghỉ
+            {restCount > 0 ? `Thêm ${restCount} chặng nghỉ` : 'Không có chặng nghỉ'}
           </p>
         </div>
 

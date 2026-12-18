@@ -3,6 +3,7 @@
  * numbered stops + straight route of an itinerary. Pure: the Mapbox components only draw this.
  */
 
+import { withoutPostcode } from './itineraryPresentation';
 import type { GeoPoint } from '../services/placeSearchApi';
 import type { ItineraryDetailDto, ItineraryLocationDto, TransportMode } from '../types/schedulingTypes';
 
@@ -172,7 +173,7 @@ export function buildItineraryMapModel(
       key: 'start',
       kind: 'start',
       label: 'B',
-      title: start.name?.trim() || start.address || MARKER_TITLES.start,
+      title: withoutPostcode(start.name?.trim() || start.address || '') || MARKER_TITLES.start,
       color: MARKER_COLORS.start,
       position: startPosition,
       itemId: null,
@@ -196,7 +197,7 @@ export function buildItineraryMapModel(
         key: 'end',
         kind: 'end',
         label: 'K',
-        title: end.name?.trim() || end.address || MARKER_TITLES.end,
+        title: withoutPostcode(end.name?.trim() || end.address || '') || MARKER_TITLES.end,
         color: MARKER_COLORS.end,
         position: endPosition,
         itemId: null,

@@ -9,6 +9,7 @@ import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 import { getMapboxPublicToken } from '@/lib/mapboxToken';
 
+import { withoutPostcode } from '../utils/itineraryPresentation';
 import { generateIdempotencyKey } from './schedulingApi';
 
 export interface GeoPoint {
@@ -21,6 +22,8 @@ export interface SelectablePoi extends GeoPoint {
   name: string;
   categoryName: string;
   address: string | null;
+  /** Ticket price in VND: 0 is free, null is unknown, undefined when the place did not come from the search. */
+  estimatedVisitCost?: number | null;
   /** Opening time for today (Vietnam time), e.g. "08:00:00". Null when unknown. */
   todayOpenTime?: string | null;
   /** Closing time for today (Vietnam time), e.g. "22:00:00". Null when unknown. */
@@ -124,9 +127,10 @@ export async function searchSelectablePoisPage(
       id: item.id,
       name: item.name,
       categoryName: typeof item.categoryName === 'string' ? item.categoryName : '',
-      address: typeof item.address === 'string' ? item.address : null,
+      address: typeof item.address === 'string' ? withoutPostcode(item.address) : null,
       latitude: item.latitude,
       longitude: item.longitude,
+      estimatedVisitCost: typeof item.estimatedVisitCost === 'number' ? item.estimatedVisitCost : null,
       todayOpenTime: typeof item.todayOpenTime === 'string' ? item.todayOpenTime : null,
       todayCloseTime: typeof item.todayCloseTime === 'string' ? item.todayCloseTime : null,
       isClosedToday: typeof item.isClosedToday === 'boolean' ? item.isClosedToday : null,
@@ -169,7 +173,7 @@ function text(value: unknown): string | null {
 // Mapbox leaves the ward out of the address in Vietnam ("Đào Tấn, Đà Nẵng, 50500"); put the
 // ward from `context` back after the street so branches of one chain can be told apart.
 function addressOf(feature: Record<string, unknown>): string | null {
-  const address = text(feature.full_address) ?? text(feature.place_formatted);
+  const address = withoutPostcode(text(feature.full_address) ?? text(feature.place_formatted) ?? '') || null;
   const context = feature.context as Record<string, Record<string, unknown> | undefined> | undefined;
   const ward = text(context?.neighborhood?.name) ?? text(context?.locality?.name);
   if (!address || !ward || address.includes(ward)) return address;

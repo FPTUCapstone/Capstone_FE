@@ -62,6 +62,27 @@ export function addSinglePoi(
   };
 }
 
+/**
+ * "Đổi" on "Khu vực khám phá": the new place takes the main place's seat, so the count never changes and it also works
+ * when the list is full. A place already in the list only becomes the main one.
+ */
+export function replacePrimaryPoi(
+  state: PlanningPoiSelectionState,
+  poi: SelectablePoi,
+  maxMandatory = MAX_MANDATORY_POIS,
+): PlanningPoiSelectionState {
+  const oldId = state.explorationPoi?.poi?.id;
+  if (state.mandatoryPois.some((item) => item.id === poi.id)) return promotePrimaryPoi(state, poi);
+  if (oldId === undefined || !state.mandatoryPois.some((item) => item.id === oldId)) {
+    return addSinglePoi({ ...state, explorationPoi: null }, poi, true, maxMandatory);
+  }
+  return {
+    explorationPoi: toPickedPlace(poi),
+    mandatoryPois: state.mandatoryPois.map((item) => (item.id === oldId ? poi : item)),
+    searchOriginIds: [...state.searchOriginIds.filter((id) => id !== oldId), poi.id],
+  };
+}
+
 /** Applies multi-selected favorites from the "Khu vực khám phá" dialog while keeping Search-origin POIs. */
 export function applyExplorationFavorites(
   state: PlanningPoiSelectionState,
@@ -150,7 +171,7 @@ export function dropMandatoryIds(
     explorationPoi: removedPrimary
       ? mandatoryPois.length > 0
         ? toPickedPlace(mandatoryPois[0])
-        : state.explorationPoi
+        : null
       : state.explorationPoi,
     mandatoryPois,
     searchOriginIds,

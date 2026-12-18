@@ -46,7 +46,7 @@ export function TripNavigationHeader({
               <span className="text-xs font-semibold text-[#5B6E69]">{dateSpan}</span>
             )}
             <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
-            <span className="text-xs text-[#5B6E69]">{totalStops} điểm dừng</span>
+            <span className="text-xs text-[#5B6E69]">{totalStops} điểm tham quan</span>
           </div>
           <h2 className="mt-1 truncate text-base font-bold tracking-tight text-[#1C2928] sm:text-lg">
             {tripTitle}
