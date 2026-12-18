@@ -7,8 +7,8 @@ export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface ChatSource { id: string; title: string; url: string }
 export interface ChatRequest { message: string; history: ChatMessage[]; context?: ChatContext }
 export type ChatAction =
-  | { type: 'navigate'; label: string; url: string; description?: string }
-  | { type: 'selectContext'; label: string; context: ChatContext; prompt: string; description?: string };
+  | { type: 'navigate'; label: string; url: string; description?: string; imageUrl?: string }
+  | { type: 'selectContext'; label: string; context: ChatContext; prompt: string; description?: string; imageUrl?: string };
 export interface ChatResponse { answer: string; sources: ChatSource[]; context?: ChatContext; actions?: ChatAction[] }
 
 export class SupportChatError extends Error {
@@ -38,7 +38,9 @@ export function safeSourcePath(url: string): string | null {
 
 /** Only existing resource destinations and booking handoff arguments are actionable. */
 export function safeActionPath(url: string): string | null {
-  if (['/tours', '/itineraries', '/partner/bookings'].includes(url)) return url;
+  if (['/tours', '/itineraries', '/partner/bookings', '/pois', '/destinations'].includes(url)) return url;
+  const poiMatch = /^\/pois\/([0-9]+)$/.exec(url);
+  if (poiMatch) return isChatContext({ kind: 'tour', id: poiMatch[1] }) ? url : null;
   const match = /^(\/tours\/([0-9]+)(\/book)?|\/itinerary\/([0-9]+)|\/bookings\/([0-9]+)\/(?:refund|ticket|pay)|\/account\/trips)(?:\?([A-Za-z0-9=&]+))?$/.exec(url);
   if (!match) return null;
   const resourceId = match[2] ?? match[4] ?? match[5];
@@ -62,19 +64,37 @@ export function safeActionPath(url: string): string | null {
   return url;
 }
 
+function safeImageUrl(value: unknown): string | null | undefined {
+  if (value == null) return undefined;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 2000) return null;
+  if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseChatAction(value: unknown): ChatAction | null {
   if (!isRecord(value) || typeof value.label !== 'string' || !value.label.trim() ||
     (value.description != null && typeof value.description !== 'string') ||
-    !Object.keys(value).every(key => ['type', 'label', 'url', 'context', 'prompt', 'description'].includes(key))) return null;
+    !Object.keys(value).every(key => ['type', 'label', 'url', 'context', 'prompt', 'description', 'imageUrl'].includes(key))) return null;
+  const parsedImageUrl = safeImageUrl(value.imageUrl);
+  if (parsedImageUrl === null) return null;
   const description = typeof value.description === 'string' ? { description: value.description } : {};
+  const imageUrl = parsedImageUrl ? { imageUrl: parsedImageUrl } : {};
   if (value.type === 'navigate' && value.context == null && value.prompt == null &&
     typeof value.url === 'string' && safeActionPath(value.url) !== null) {
-    return { type: 'navigate', label: value.label, url: value.url, ...description };
+    return { type: 'navigate', label: value.label, url: value.url, ...description, ...imageUrl };
   }
   if (value.type === 'selectContext' && value.url == null && isChatContext(value.context) &&
     Object.keys(value.context).every(key => key === 'kind' || key === 'id') &&
     typeof value.prompt === 'string' && !!value.prompt.trim() && value.prompt.length <= 2000) {
-    return { type: 'selectContext', label: value.label, context: value.context, prompt: value.prompt, ...description };
+    return { type: 'selectContext', label: value.label, context: value.context, prompt: value.prompt, ...description, ...imageUrl };
   }
   return null;
 }

@@ -104,10 +104,21 @@ describe('server-created support actions', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ answer: 'Help', sources: [], actions }))));
     await expect(sendSupportMessage({ message: 'Hi', history: [] }, 'token')).rejects.toMatchObject({ status: 503 });
   });
-  it.each(['/tours/12', '/account/trips', '/itinerary/9007199254740993', '/bookings/12/refund', '/bookings/12/ticket', '/bookings/12/pay'])('accepts known internal action route %s', async (url) => {
+  it.each(['/tours/12', '/account/trips', '/pois/15', '/itinerary/9007199254740993', '/bookings/12/refund', '/bookings/12/ticket', '/bookings/12/pay'])('accepts known internal action route %s', async (url) => {
     const actions = [{ type: 'navigate', label: 'Open', url }];
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ answer: 'Help', sources: [], actions }))));
     await expect(sendSupportMessage({ message: 'Hi', history: [] }, 'token')).resolves.toMatchObject({ actions });
+  });
+  it('accepts safe POI action imageUrl and rejects unsafe imageUrl values', async () => {
+    const actions = [{ type: 'navigate', label: 'Chùa Linh Ứng', url: '/pois/12', imageUrl: 'https://cdn.example.test/linh-ung.jpg' }];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ answer: 'POI gợi ý', sources: [], actions }))));
+    await expect(sendSupportMessage({ message: 'Gợi ý POI', history: [] }, 'token')).resolves.toMatchObject({ actions });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      answer: 'Unsafe POI', sources: [],
+      actions: [{ type: 'navigate', label: 'Chùa Linh Ứng', url: '/pois/12', imageUrl: 'javascript:alert(1)' }],
+    }))));
+    await expect(sendSupportMessage({ message: 'Gợi ý POI', history: [] }, 'token')).rejects.toMatchObject({ status: 503 });
   });
 });
 
