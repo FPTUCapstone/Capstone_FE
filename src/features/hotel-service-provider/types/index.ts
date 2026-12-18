@@ -41,6 +41,7 @@ export interface BookingRequestItem {
   outcomeRecordedBy?: string;
   responseDeadlineUtc?: string;
   outcomeAvailableAtUtc?: string;
+  noShowAvailableAtUtc?: string;
   autoCompleteAtUtc?: string;
   rowVersion: string;
   // TM-231 payment, cancellation and refund state. The parser always fills the defaults (pay at venue, unpaid, no refund).
@@ -56,6 +57,8 @@ export interface BookingRequestItem {
   refundAmount?: number;
   refundReference?: string;
   useStage?: string;
+  /** Restaurant records close through the service record (seat, bill, no-show after the hold time). */
+  serviceCategory?: string;
   refundReported?: number;
   refundDisputedAt?: string;
 }
@@ -109,6 +112,8 @@ export interface DecisionPayload {
   decision: 'Confirmed' | 'Rejected';
   reason?: string;
   rowVersion: string;
+  /** Another start the provider can serve, sent with a rejection (ISO, UTC). */
+  suggestedStartsAt?: string;
 }
 export interface OutcomePayload {
   outcome: 'Completed' | 'NoShow';

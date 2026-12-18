@@ -1,5 +1,6 @@
 'use client';
 import { ServiceOps } from '@/features/commercial-services/ServiceOps';
+import { ServiceChanges } from '@/features/commercial-services/ServiceChanges';
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -24,9 +25,9 @@ import {
   formatTime,
   formatDateTime,
   formatVnd,
-  isDateInPast,
   formatRemainingSla,
 } from '../../utils/formatters';
+import { outcomeWindow } from '../../utils/outcomeWindow';
 import { hotelProviderVi } from '../../resources/vi';
 import { ROUTES } from '@/lib/routes';
 
@@ -128,6 +129,9 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
   const activeViewId = useRef<string | null>(null);
 
   const [booking, setBooking] = useState<BookingRequestItem | null>(null);
+  const [suggestedLocal, setSuggestedLocal] = useState('');
+  // Bumped after an accepted change so the booking (time, count, price) is read again.
+  const [reload, setReload] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -175,9 +179,12 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         }
         setIsLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
-        setErrorMessage(res.messages.MSG127);
+        // Another provider's booking answers 404/403: say so instead of a connection error (and show nothing of it).
+        setErrorMessage(err instanceof WorkflowError && [403, 404].includes(err.status)
+          ? 'Không tìm thấy yêu cầu đặt dịch vụ hoặc bạn không có quyền xem yêu cầu này.'
+          : res.messages.MSG127);
         setIsLoading(false);
       });
 
@@ -185,7 +192,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       active = false;
       activeViewId.current = null;
     };
-  }, [id, res.messages.MSG127]);
+  }, [id, res.messages.MSG127, reload]);
 
   async function handleCopyText(value: string, label: string) {
     try {
@@ -268,9 +275,16 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       setRejectionError(res.messages.MSG123);
       return;
     }
+    // Vietnam wall-clock time typed by the provider, sent as UTC; the backend re-checks availability.
+    const suggested = suggestedLocal ? new Date(`${suggestedLocal.slice(0, 16)}:00+07:00`) : null;
+    if (suggested && (Number.isNaN(suggested.getTime()) || suggested.getTime() <= now)) {
+      setRejectionError('Giờ đề xuất phải ở tương lai.');
+      return;
+    }
     void submit(
       'decision',
-      { decision: 'Rejected', reason: rejectionReason.trim(), rowVersion: booking.rowVersion },
+      { decision: 'Rejected', reason: rejectionReason.trim(), rowVersion: booking.rowVersion,
+        ...(suggested ? { suggestedStartsAt: suggested.toISOString() } : {}) },
       res.messages.MSG204
     );
   };
@@ -343,8 +357,10 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         outcomeEndedNotice:
           'Thời hạn tự ghi nhận kết quả đã kết thúc. TripMate sẽ tự động hoàn tất yêu cầu theo giá trị ước tính. Tải lại trang để xem trạng thái mới nhất.',
         outcomeLockedTitle: 'Chưa mở ghi nhận kết quả',
-        outcomeLockedBody: (d: string) =>
-          `Chức năng ghi nhận kết quả dịch vụ sẽ mở sau khi ngày sử dụng (${d}) kết thúc theo giờ Việt Nam.`,
+        outcomeLockedBody: (opens: string | undefined, record: boolean) =>
+          opens && Number.isFinite(Date.parse(opens))
+            ? `Có thể ghi nhận ${record ? 'khách vắng mặt' : 'hoàn thành dịch vụ'} từ ${formatDateTime(opens)} (giờ Việt Nam).`
+            : 'Chưa có thời điểm ghi nhận kết quả. Vui lòng tải lại chi tiết đơn.',
         outcomeEligiblePrompt:
           'Ngày sử dụng dịch vụ đã qua. Vui lòng ghi nhận kết quả thực tế và tổng số tiền đã thu từ khách.',
         actualAmountLabel: 'Tổng số tiền thực tế đã thu (₫)',
@@ -401,6 +417,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         refundReasonLabel: 'Nguyên nhân',
         refundReasonCancelled: 'Yêu cầu đã hủy',
         refundReasonPayment: 'Thanh toán muộn hoặc trùng',
+        refundReasonOverpaid: 'Khách trả trước nhiều hơn hóa đơn thực tế',
         refundReferenceLabel: 'Mã giao dịch chuyển khoản hoàn tiền',
         refundReferenceHint: 'Bạn chuyển khoản hoàn tiền cho du khách, rồi nhập mã giao dịch (tối đa 100 ký tự).',
         refundReferenceRequired: 'Vui lòng nhập mã giao dịch (1–100 ký tự).',
@@ -452,8 +469,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
   const isPending =
     booking.status === 'PendingConfirmation' &&
     (!booking.responseDeadlineUtc || Date.parse(booking.responseDeadlineUtc) > now);
-  const beforeUse = !booking.useStage || ['Ready','Delivery'].includes(booking.useStage);
-  const isConfirmed = beforeUse && booking.status === 'Confirmed';
+  const { beforeUse, showSection, opensAt, expired, canComplete, canReportNoShow } = outcomeWindow(booking, now);
   const isTerminal = ['Completed', 'NoShow', 'Rejected', 'Cancelled', 'Expired', 'PaymentExpired'].includes(
     booking.status
   );
@@ -470,17 +486,12 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       : amountPaid > 0 && refundStatus === 'Pending'
       ? pay.statusReceivedPendingRefund
       : pay.statusUnpaid;
-  const outcomeWindowEnded =
-    !!booking.autoCompleteAtUtc && now >= Date.parse(booking.autoCompleteAtUtc);
-  const stayDatePassed = booking.outcomeAvailableAtUtc
-    ? now >= Date.parse(booking.outcomeAvailableAtUtc)
-    : isDateInPast(booking.requestedDate);
 
   const parsedActualAmount = Number(actualAmountInput) || 0;
   const previewCommission = Math.floor(parsedActualAmount / 10);
   const estimatedCommission = Math.floor((booking.estimatedAmount || 0) / 10);
   const sla = isPending ? formatRemainingSla(booking.responseDeadlineUtc, now) : null;
-  const steps = getLifecycleSteps(booking.status, stayDatePassed, prepaid);
+  const steps = getLifecycleSteps(booking.status, canComplete || expired, prepaid);
 
   return (
     <div className="space-y-5">
@@ -701,7 +712,8 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
             </section>
           )}
 
-          {['Confirmed','Completed'].includes(booking.status) && booking.useStage && <ServiceOps role="provider" id={Number(booking.id)} onChange={next => setBooking({ ...booking, rowVersion: next.version, useStage: next.state.stage })}/>}
+          {['Confirmed','Completed','NoShow'].includes(booking.status) && booking.useStage && <ServiceOps role="provider" id={Number(booking.id)} onChange={next => setBooking({ ...booking, rowVersion: next.version, useStage: next.state.stage })}/>}
+          {booking.status === 'Confirmed' && booking.useStage && <ServiceChanges role="provider" id={Number(booking.id)} onChanged={() => setReload(v => v + 1)}/>}
           {/* TM-231 S4: refund owed to the traveler, paid by the provider and confirmed with a transfer reference */}
           {refundStatus !== 'None' && (
             <section aria-labelledby="w104-refund-title" className="rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-6 shadow-xs">
@@ -729,7 +741,9 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                     <div>
                       <dt className="mb-0.5 text-[11.5px] font-semibold text-[#5B6E69]">{pay.refundReasonLabel}</dt>
                       <dd className="text-sm font-bold text-[#1C2928]">
-                        {booking.status === 'Cancelled' ? pay.refundReasonCancelled : pay.refundReasonPayment}
+                        {booking.status === 'Cancelled' ? pay.refundReasonCancelled
+                          : booking.status === 'Completed' && booking.serviceCategory === 'Restaurant' ? pay.refundReasonOverpaid
+                          : pay.refundReasonPayment}
                       </dd>
                     </div>
                   </dl>
@@ -1012,7 +1026,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
           )}
 
           {/* SECTION C: Record Service Outcome (Confirmed State) */}
-          {isConfirmed && (
+          {showSection && (
             <section className="rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-6 shadow-xs">
               <h2 className="mb-3 flex items-center gap-2 border-b border-[#EDF1EE] pb-3 text-sm font-extrabold text-[#1C2928]">
                 <span className="material-symbols-outlined text-[19px] text-[#174B4A]" aria-hidden="true">
@@ -1021,14 +1035,14 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 <span>{res.w104.sectionOutcomeTitle}</span>
               </h2>
 
-              {outcomeWindowEnded && !booking.useStage ? (
+              {expired ? (
                 <div
                   role="status"
                   className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs leading-relaxed text-[#475569]"
                 >
                   {ui.outcomeEndedNotice}
                 </div>
-              ) : !stayDatePassed ? (
+              ) : !canComplete && !canReportNoShow ? (
                 <div className="flex items-start gap-2.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs text-[#64748B]">
                   <span
                     className="material-symbols-outlined shrink-0 text-[20px] text-[#64748B]"
@@ -1039,17 +1053,17 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                   <div>
                     <h3 className="mb-0.5 font-bold text-[#1C2928]">{ui.outcomeLockedTitle}</h3>
                     <p className="leading-relaxed">
-                      {ui.outcomeLockedBody(formatDate(booking.requestedDate))}
+                      {ui.outcomeLockedBody(opensAt, !!booking.useStage)}
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <p className="text-xs leading-relaxed text-[#5B6E69]">
-                    {booking.useStage ? 'Chỉ ghi nhận vắng mặt nếu khách chưa nhận dịch vụ.' : prepaid ? pay.outcomePrepaidPrompt : ui.outcomeEligiblePrompt}
+                    {!canComplete ? 'Chỉ ghi nhận vắng mặt nếu khách chưa nhận dịch vụ.' : prepaid ? pay.outcomePrepaidPrompt : ui.outcomeEligiblePrompt}
                   </p>
 
-                  {!booking.useStage && !prepaid && (
+                  {canComplete && !prepaid && (
                   <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-4">
                     <div>
                       <label
@@ -1101,7 +1115,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                   )}
 
                   <div className="space-y-2.5">
-                    {!booking.useStage && <button
+                    {canComplete && <button
                       type="button"
                       onClick={() => {
                         if (!prepaid && !isActualAmountValid) {
@@ -1118,7 +1132,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                       <span>{ui.markCompletedBtn}</span>
                     </button>}
 
-                    <button
+                    {canReportNoShow && <button
                       type="button"
                       onClick={() => setIsNoShowModalOpen(true)}
                       className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-white px-5 py-2.5 text-xs font-bold text-[#5B21B6] transition hover:bg-[#F1EBFE] cursor-pointer"
@@ -1127,7 +1141,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                         person_off
                       </span>
                       <span>{ui.markNoShowBtn}</span>
-                    </button>
+                    </button>}
                   </div>
                 </div>
               )}
@@ -1268,13 +1282,31 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 </p>
               )}
             </div>
+            {booking?.status === 'PendingConfirmation' && booking.serviceCategory !== 'Hotel' && (
+              <div>
+                <label htmlFor="w104-suggested-start" className="mb-1 block text-xs font-bold text-[#1C2928]">
+                  Đề xuất giờ khác cho khách (không bắt buộc, giờ Việt Nam)
+                </label>
+                <input
+                  id="w104-suggested-start"
+                  type="datetime-local"
+                  disabled={isSubmitting}
+                  value={suggestedLocal}
+                  onChange={(event) => { setSuggestedLocal(event.target.value); setRejectionError(''); }}
+                  className="min-h-11 w-full rounded-xl border border-[#DCE2DD] px-3 text-xs text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20"
+                />
+                <p className="mt-1 text-[11px] text-[#5B6E69]">
+                  Giờ này phải còn chỗ cho cùng số khách và thời lượng. Khách có 24 giờ để đồng ý; khi đồng ý, đơn mới được xác nhận theo giá hiện tại.
+                </p>
+              </div>
+            )}
           </div>
         }
       />
 
       {/* Confirmation Dialog: Mark Completed (CR-05) */}
       <ConfirmationDialog
-        isOpen={isCompletedModalOpen}
+        isOpen={isCompletedModalOpen && canComplete}
         onClose={() => setIsCompletedModalOpen(false)}
         onConfirm={handleRecordCompleted}
         title={res.w104.outcomeSection.completedDialogTitle}
@@ -1294,7 +1326,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
 
       {/* Confirmation Dialog: Mark No-show (CR-05) */}
       <ConfirmationDialog
-        isOpen={isNoShowModalOpen}
+        isOpen={isNoShowModalOpen && canReportNoShow}
         onClose={() => setIsNoShowModalOpen(false)}
         onConfirm={() => {
           void handleRecordNoShow();

@@ -294,7 +294,9 @@ export async function proxyProviderWorkflow(request: Request, id?: string, opera
       if (body instanceof Response) return body;
       if (!validateMutation(body, operation)) return failure(400, { errorCode: operation === 'decision' ? 'MSG123' : 'MSG143' });
       const dto = operation === 'decision'
-        ? { decision: body.decision, rowVersion: body.rowVersion, ...(body.decision === 'Rejected' ? { reason: (body.reason as string).trim() } : {}) }
+        ? { decision: body.decision, rowVersion: body.rowVersion, ...(body.decision === 'Rejected' ? { reason: (body.reason as string).trim() } : {}),
+            ...(body.decision === 'Rejected' && typeof body.suggestedStartsAt === 'string' && !Number.isNaN(Date.parse(body.suggestedStartsAt))
+              ? { suggestedStartsAt: new Date(body.suggestedStartsAt).toISOString() } : {}) }
         : operation === 'cancel'
           ? { reason: (body.reason as string).trim(), rowVersion: body.rowVersion }
           : operation === 'refund-confirmation'
@@ -555,6 +557,62 @@ export async function proxyStaffReconciliation(
   }
 }
 
+const LINE_KINDS = ['item', 'surcharge', 'discount', 'damage'];
+
+/** Bill lines as sent by the service record form; null when any line is malformed. The backend re-totals them. */
+function billLines(value: unknown): { name: string; kind: string; quantity: number; unitPrice: number }[] | null {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 50) return null;
+  const lines = value.map((line) => line && typeof line === 'object' ? line as Record<string, unknown> : {});
+  return lines.every((line) => boundedText(line.name, 120) && typeof line.kind === 'string' && LINE_KINDS.includes(line.kind)
+    && typeof line.quantity === 'number' && Number.isFinite(line.quantity) && line.quantity > 0
+    && typeof line.unitPrice === 'number' && Number.isFinite(line.unitPrice) && line.unitPrice >= 0)
+    ? lines.map((line) => ({ name: (line.name as string).trim(), kind: line.kind as string, quantity: line.quantity as number,
+      unitPrice: line.unitPrice as number }))
+    : null;
+}
+
+/**
+ * Provider change requests of a booking: read, propose (time, end, count, service, own price) and answer. The body is
+ * reduced to the known fields; the backend checks capacity, ownership and the row version.
+ */
+export async function serviceChanges(request: Request, id: string, changeId?: string): Promise<Response> {
+  if (!/^[1-9][0-9]{0,18}$/.test(id) || (changeId !== undefined && !/^[1-9][0-9]{0,4}$/.test(changeId))) return failure(400);
+  if (request.method !== 'GET' && request.method !== 'POST') return failure(405);
+  if (request.method === 'POST' && !isSameOriginRequest(request)) return failure(403);
+  if (request.method === 'GET' && changeId) return failure(405);
+  try {
+    const session = await providerServerContext();
+    if (!session) return failure(401);
+    if (session.role !== 'ServiceProvider' || session.mustChangePassword) return failure(403);
+    let body: string | undefined;
+    if (request.method === 'POST') {
+      const data = await request.json().catch(() => null) as Record<string, unknown> | null;
+      if (!data || !boundedText(data.version, 64)) return failure(400);
+      const note = typeof data.note === 'string' ? data.note.slice(0, 600) : undefined;
+      if (changeId) {
+        if (!['accept', 'reject', 'withdraw'].includes(String(data.decision))) return failure(400);
+        body = JSON.stringify({ version: data.version, decision: data.decision,
+          ...(typeof data.reason === 'string' ? { reason: data.reason.slice(0, 600) } : {}) });
+      } else {
+        const valid = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+        if (!valid(data.startsAt) || (data.endsAt != null && !valid(data.endsAt)) || !Number.isInteger(data.quantity)
+          || (data.quantity as number) < 1 || (data.serviceId != null && !Number.isInteger(data.serviceId))
+          || (data.amount != null && (typeof data.amount !== 'number' || !Number.isFinite(data.amount) || data.amount < 0)))
+          return failure(400);
+        body = JSON.stringify({ version: data.version, startsAt: data.startsAt, endsAt: data.endsAt ?? null,
+          quantity: data.quantity, serviceId: data.serviceId ?? null, amount: data.amount ?? null, note });
+      }
+    }
+    const res = await fetchBackend('/api/v1/provider/service-ops/' + id + '/changes' + (changeId ? '/' + changeId : ''), {
+      method: request.method, body, headers: { Authorization: 'Bearer ' + session.token, 'Content-Type': 'application/json' },
+      signal: request.signal,
+    });
+    const result: unknown = await res.json().catch(() => null);
+    return res.ok ? json({ success: true, data: result }, 200) : failure(res.status, result);
+  } catch { return failure(503); }
+}
+
 export async function serviceOperations(request: Request, role: 'admin' | 'provider', id?: string): Promise<Response> {
   if (id !== undefined && !/^[1-9][0-9]{0,18}$/.test(id)) return failure(400);
   if (request.method !== 'GET' && request.method !== 'POST') return failure(405);
@@ -578,10 +636,19 @@ export async function serviceOperations(request: Request, role: 'admin' | 'provi
       const data = await request.json().catch(() => null);
       if (!boundedText(data?.version,64) || !boundedText(data.action,32) || typeof data.note !== 'string'
         || data.note.length > 600 || !Number.isFinite(data.amount) || data.amount < 0) return failure(400);
+      const lines = billLines(data.lines);
+      if (lines === null) return failure(400);
       const { version, action, note, amount } = data;
-      body = JSON.stringify({version,action,note,amount});
+      body = JSON.stringify({version,action,note,amount,...(lines.length ? { lines } : {})});
     }
-    const res = await fetchBackend('/api/v1/' + role + '/service-ops' + (id ? '/' + id : ''), {
+    // Staff queue: oldest first, paged, searchable by booking code.
+    const query = new URL(request.url).searchParams;
+    const page = Number(query.get('page') ?? '1');
+    const search = (query.get('q') ?? '').trim().slice(0, 30);
+    const suffix = !id && (page > 1 || search)
+      ? '?' + new URLSearchParams({ page: String(Number.isInteger(page) && page > 0 ? page : 1), ...(search ? { q: search } : {}) })
+      : '';
+    const res = await fetchBackend('/api/v1/' + role + '/service-ops' + (id ? '/' + id : '') + suffix, {
       method: request.method, body, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       signal: request.signal,
     });

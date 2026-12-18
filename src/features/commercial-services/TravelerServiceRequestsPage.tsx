@@ -1,5 +1,6 @@
 'use client';
 import { ServiceOps } from '@/features/commercial-services/ServiceOps';
+import { ServiceChanges } from '@/features/commercial-services/ServiceChanges';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -16,6 +17,7 @@ import {
 import { ROUTES } from '@/lib/routes';
 
 import {
+  answerServiceSuggestion,
   cancelTravelerServiceBooking,
   commercialServiceRequest,
   completeMockServicePayment,
@@ -273,6 +275,9 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
   const [busyId, setBusyId] = useState<number | null>(null);
   const [cancelTarget, setCancelTarget] = useState<TravelerServiceBookingItem | null>(null);
   const [revision, setRevision] = useState(0);
+  // One idempotency key per answer until it succeeds, so a retry after a network error never books twice.
+  const suggestionKeys = useRef(new Map<string, string>());
+  const [suggestionTarget, setSuggestionTarget] = useState<{ item: TravelerServiceBookingItem; answer: 'accept' | 'decline' } | null>(null);
   const [paymentNotice, setPaymentNotice] = useState<Notice | null>(
     paymentReturn?.result === 'cancelled'
       ? { tone: 'warn', text: 'Bạn đã hủy thanh toán. Yêu cầu vẫn được giữ đến hạn thanh toán; bạn có thể bấm Thanh toán ngay để thử lại.' }
@@ -394,6 +399,20 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
         method: 'POST', body: JSON.stringify({ decision, version: item.refundVersion }),
       });
       finishAction({ tone: 'ok', text: decision === 'received' ? 'Đã ghi nhận khoản tiền bạn nhận.' : 'Đã gửi yêu cầu đối soát.' });
+    });
+  }
+
+  function answerSuggestion(item: TravelerServiceBookingItem, answer: 'accept' | 'decline') {
+    setSuggestionTarget(null);
+    const when = formatVietnamDateTime(item.suggestedStartAtUtc ?? '');
+    const key = suggestionKeys.current.get(item.id + answer) ?? crypto.randomUUID();
+    suggestionKeys.current.set(item.id + answer, key);
+    void runAction(item, 'Đề xuất không còn hiệu lực, giá đã đổi hoặc giờ này đã hết chỗ.', async () => {
+      const created = await answerServiceSuggestion(item.id, answer, key, item.suggestedAmount);
+      suggestionKeys.current.delete(item.id + answer);
+      finishAction({ tone: 'ok', text: answer === 'accept'
+        ? 'Đã tạo đơn mới ' + created.requestCode + ' vào ' + when + '.'
+        : 'Đã báo nhà cung cấp bạn không nhận giờ đề xuất.' });
     });
   }
 
@@ -642,6 +661,23 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                           </div>
                         ) : null}
 
+                        {item.status === 'Rejected' && item.suggestedStartAtUtc ? (
+                          <section aria-label="Giờ nhà cung cấp đề xuất" className="mt-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">
+                            <p>
+                              <strong>Nhà cung cấp đề xuất {formatVietnamDateTime(item.suggestedStartAtUtc)}</strong>
+                              {item.suggestionValidUntilUtc ? ` · Đồng ý trước ${formatVietnamDateTime(item.suggestionValidUntilUtc)}` : ''}
+                            </p>
+                            <p className="mt-1">Cùng số lượng, thời lượng và ghi chú. Giá theo bảng giá hiện tại
+                              {item.suggestedAmount != null ? `: ${formatVnd(item.suggestedAmount)} (trước đây ${formatVnd(item.estimatedAmount)})` : ''}.</p>
+                            <div className="mt-2 flex flex-wrap gap-3">
+                              <button type="button" disabled={busyId !== null} onClick={() => setSuggestionTarget({ item, answer: 'accept' })}
+                                className="rounded-lg bg-[#174B4A] px-3 py-2 font-semibold text-white disabled:opacity-50">Đồng ý giờ này</button>
+                              <button type="button" disabled={busyId !== null} onClick={() => setSuggestionTarget({ item, answer: 'decline' })}
+                                className="py-2 font-semibold underline disabled:opacity-50">Không nhận giờ này</button>
+                            </div>
+                          </section>
+                        ) : null}
+
                         {item.status === 'Cancelled' && item.cancelledBy ? (
                           <p className="mt-2 text-xs text-[#5B6E69]">
                             Đã hủy bởi {CANCELLED_BY_LABELS[item.cancelledBy] ?? item.cancelledBy}.
@@ -657,7 +693,10 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                           </p>
                         ) : null}
 
-                        {hasConfirmationSlip(item) ? <TravelerSlip item={item} onChange={() => setRevision(v=>v+1)} /> : null}
+                        {hasConfirmationSlip(item) ? <TravelerSlip item={item} onChange={() => setRevision(v=>v+1)} />
+                          // A recorded no-show has no slip, but its service record is where the traveler contests it.
+                          : item.status === 'NoShow' && item.hasServiceUse
+                            ? <ServiceOps role="traveler" id={item.id} onChange={() => setRevision(v=>v+1)} /> : null}
 
                         {item.itineraryId || canCancel(item) || awaitingPayment ? (
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF2F0] pt-3">
@@ -760,6 +799,27 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
           )}
         </ConfirmationDialog>
       ) : null}
+      {suggestionTarget ? (
+        <ConfirmationDialog
+          title={suggestionTarget.answer === 'accept' ? 'Đặt lại vào giờ đề xuất' : 'Không nhận giờ đề xuất'}
+          pending={busyId !== null}
+          onCancel={() => setSuggestionTarget(null)}
+          onConfirm={() => answerSuggestion(suggestionTarget.item, suggestionTarget.answer)}
+          confirmLabel={suggestionTarget.answer === 'accept' ? 'Đồng ý và tạo đơn mới' : 'Không nhận giờ này'}
+        >
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dt>Giờ cũ</dt><dd>{formatVietnamDateTime(suggestionTarget.item.startsAt)} · {formatVnd(suggestionTarget.item.estimatedAmount)}</dd>
+            <dt>Giờ đề xuất</dt><dd><strong>{formatVietnamDateTime(suggestionTarget.item.suggestedStartAtUtc ?? '')}</strong>
+              {suggestionTarget.item.suggestedAmount != null ? ` · ${formatVnd(suggestionTarget.item.suggestedAmount)}` : ''}</dd>
+            {suggestionTarget.item.suggestedAmount != null ? <><dt>Chênh lệch</dt>
+              <dd>{suggestionTarget.item.suggestedAmount >= suggestionTarget.item.estimatedAmount ? '+' : '−'}{formatVnd(Math.abs(suggestionTarget.item.suggestedAmount - suggestionTarget.item.estimatedAmount))}</dd></> : null}
+            <dt>Hạn trả lời</dt><dd>{formatVietnamDateTime(suggestionTarget.item.suggestionValidUntilUtc ?? '')}</dd>
+          </dl>
+          <p>{suggestionTarget.answer === 'accept'
+            ? 'Đơn mới được nhà cung cấp xác nhận ngay. Nếu giá hoặc chỗ trống thay đổi trước khi bạn đồng ý, hệ thống sẽ báo để bạn xem lại.'
+            : 'Nhà cung cấp sẽ được thông báo. Yêu cầu cũ vẫn ở trạng thái bị từ chối.'}</p>
+        </ConfirmationDialog>
+      ) : null}
     </>
   );
 }
@@ -770,5 +830,6 @@ function TravelerSlip({ item, onChange }: { item: TravelerServiceBookingItem; on
     <ServiceConfirmationSlip item={item} useStateData={state} />
     {['Confirmed','Completed'].includes(item.status) && item.hasServiceUse &&
       <ServiceOps onChange={onChange} role="traveler" id={item.id} onState={set}/>}
+    {item.status === 'Confirmed' && item.hasServiceUse && <ServiceChanges role="traveler" id={item.id} onChanged={onChange}/>}
   </>;
 }

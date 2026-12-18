@@ -25,6 +25,8 @@ const ERROR_CODES: Record<string, keyof typeof hotelProviderVi.messages> = {
 };
 
 export class WorkflowError extends Error {
+  /** The backend's own Vietnamese explanation, when it sent one (4xx only). */
+  public title?: string;
   constructor(public readonly code = 'MSG127', public readonly status = 0) {
     const key = ERROR_CODES[code] ?? code;
     const message = hotelProviderVi.messages[key as keyof typeof hotelProviderVi.messages];
@@ -38,7 +40,11 @@ export async function workflowRequest(path: string, init: RequestInit = {}): Pro
     response = await fetch(path, { ...init, credentials: 'same-origin', cache: 'no-store' });
   } catch { throw new WorkflowError(); }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new WorkflowError(body?.errorCode ?? 'MSG127', response.status);
+  if (!response.ok) {
+    const error = new WorkflowError(body?.errorCode ?? 'MSG127', response.status);
+    if (typeof body?.title === 'string' && body.title.trim()) error.title = body.title.trim();
+    throw error;
+  }
   if (!body || typeof body !== 'object' || body.success !== true || !('data' in body)) throw new WorkflowError();
   return body.data;
 }
