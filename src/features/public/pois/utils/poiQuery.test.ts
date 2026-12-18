@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPoiQuery, parsePoiSearchState, sanitizeProxyQuery, toPublicUrlParams } from './poiQuery';
+import { discoveryQuery, buildPoiQuery, parsePoiSearchState, sanitizeProxyQuery, toPublicUrlParams } from './poiQuery';
 
 describe('POI query helpers', () => {
+  it('round-trips the 40-item option and ignores arbitrary page sizes', () => {
+    const state = parsePoiSearchState(new URLSearchParams('pageSize=40'));
+    expect(buildPoiQuery(state).get('pageSize')).toBe('40');
+    expect(toPublicUrlParams(state).get('pageSize')).toBe('40');
+    expect(buildPoiQuery(parsePoiSearchState(new URLSearchParams('pageSize=999'))).get('pageSize')).toBe('20');
+  });
+
+  it('keeps styles only for personal feeds and excludes them from the public API', () => {
+    const state = parsePoiSearchState(new URLSearchParams('city=Huế&feed=personalized&style=photo&page=2'));
+    expect(toPublicUrlParams(state).get('style')).toBe('photo');
+    expect(discoveryQuery(state, {}, true).get('style')).toBe('photo');
+    expect(discoveryQuery(state, {}, false).has('style')).toBe(false);
+    expect(parsePoiSearchState(new URLSearchParams('feed=favorites&style=photo')).style).toBeUndefined();
+    expect(parsePoiSearchState(new URLSearchParams('feed=personalized&style=constructor')).style).toBeUndefined();
+  });
+
   it('keeps only supported upstream query parameters', () => {
     const input = new URLSearchParams({
       search: ' Sơn Trà ',

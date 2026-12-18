@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PoiApiError } from '../types/poi';
@@ -522,7 +522,7 @@ describe('PoiDetailPage favorite heart (UC-10 feedback, D12)', () => {
 
     const heart = screen.getByRole('button', { name: 'Yêu thích' });
     expect(heart.getAttribute('aria-pressed')).toBe('false');
-    expect(vi.mocked(getPoiFavorite).mock.calls[0][0]).toBe(42);
+    await waitFor(() => expect(getPoiFavorite).toHaveBeenCalledWith(42, expect.objectContaining({ signal: expect.any(AbortSignal) })));
   });
 
   it('shows the heart on for a place the traveler already marked', async () => {

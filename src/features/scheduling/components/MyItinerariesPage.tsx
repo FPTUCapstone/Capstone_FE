@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
+import { TripMateSelect } from '@/components/ui/TripMateSelect';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
-import { joinTravelGroup, TravelGroupHttpError } from '@/features/traveler/groups/services/travelGroupApi';
 import { ROUTES } from '@/lib/routes';
 
 import {
+  getItineraryById,
+  getTripById,
   type ItineraryListSort,
   ItineraryHttpError,
   type ItinerarySummaryDto,
@@ -23,12 +25,14 @@ import {
   countTripsByFilter,
   filterTrips,
   formatDateStub,
+  formatRemainingRoutePreview,
   formatRoutePreview,
   formatTimeRange,
   formatTransportLabel,
   formatTripDateSpan,
   formatTripDisplayTitle,
   formatTripDuration,
+  groupTripsByDate,
   tripRowIdentityKey,
   type TripFilter,
 } from '../utils/myItinerariesPresentation';
@@ -57,11 +61,6 @@ export function MyItinerariesPage() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<TripFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
-  const [inviteCode, setInviteCode] = useState('');
-  const [isJoining, setIsJoining] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
-  const [joinSuccess, setJoinSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -128,36 +127,6 @@ export function MyItinerariesPage() {
     setRequest((previous) => ({ page, sort: nextSort, attempt: previous.attempt + 1 }));
   };
 
-  const handleJoinSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = inviteCode.trim();
-    if (!trimmed) {
-      setJoinError('Trường này là bắt buộc.');
-      return;
-    }
-    if (trimmed.length !== 8 || !/^[A-Za-z0-9]{8}$/.test(trimmed)) {
-      setJoinError('Mã lời mời không hợp lệ, đã hết hạn hoặc không còn khả dụng. Vui lòng kiểm tra lại.');
-      return;
-    }
-
-    setIsJoining(true);
-    setJoinError(null);
-    try {
-      const res = await joinTravelGroup(trimmed, { accessToken });
-      setJoinSuccess(`Bạn đã tham gia "${res.groupName}"!`);
-      // Refresh itineraries to immediately surface the newly joined group trip
-      requestPage(1);
-    } catch (err) {
-      if (err instanceof TravelGroupHttpError) {
-        setJoinError(err.message);
-      } else {
-        setJoinError('TripMate tạm thời không thể xử lý yêu cầu. Vui lòng kiểm tra kết nối và thử lại.');
-      }
-    } finally {
-      setIsJoining(false);
-    }
-  };
-
   const handleSortChange = (nextSort: ItineraryListSort) => {
     if (nextSort === request.sort) return;
     requestPage(1, nextSort);
@@ -222,139 +191,15 @@ export function MyItinerariesPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                data-messenger-toggle
-                onClick={() => window.dispatchEvent(new Event('tripmate:toggle-messenger'))}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2.5 text-xs font-semibold text-[#174B4A]"
-              >
-                Tin nhắn
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setInviteCode('');
-                  setJoinError(null);
-                  setJoinSuccess(null);
-                  setIsJoinModalOpen(true);
-                }}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2.5 text-xs font-semibold text-[#174B4A]"
-              >
-                Tham gia nhóm mới
-              </button>
               <Link
-              href={ROUTES.plan}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39]"
-            >
-              <PlusIcon />
-              <span>Lập lịch trình mới</span>
-            </Link>
+                href={ROUTES.plan}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#174B4A] px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39]"
+              >
+                <PlusIcon />
+                <span>Lập lịch trình mới</span>
+              </Link>
             </div>
           </div>
-
-          {/* Join Travel Group Modal */}
-          {isJoinModalOpen && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="join-group-modal-title"
-            >
-              <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-[#103B39]">
-                      <span className="material-symbols-outlined text-xl">group_add</span>
-                    </div>
-                    <div>
-                      <h3 id="join-group-modal-title" className="text-base font-bold text-slate-900">
-                        Tham gia nhóm du lịch
-                      </h3>
-                      <p className="text-xs text-slate-500">Đồng hành trong lịch trình cùng bạn bè</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsJoinModalOpen(false)}
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
-                    aria-label="Đóng"
-                  >
-                    <span className="material-symbols-outlined text-lg">close</span>
-                  </button>
-                </div>
-
-                {joinSuccess ? (
-                  <div className="my-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-center">
-                    <span className="material-symbols-outlined text-3xl text-emerald-600 mb-1">check_circle</span>
-                    <p className="text-sm font-bold text-emerald-900">{joinSuccess}</p>
-                    <p className="mt-1 text-xs text-emerald-700">Lịch trình đã được thêm vào thư viện của bạn.</p>
-                    <button
-                      type="button"
-                      onClick={() => setIsJoinModalOpen(false)}
-                      className="mt-4 w-full rounded-xl bg-[#103B39] py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A]"
-                    >
-                      Hoàn tất
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleJoinSubmit} className="mt-5 space-y-4">
-                    <div>
-                      <label htmlFor="invite-code-input" className="block text-xs font-bold text-slate-700 mb-1.5">
-                        Mã lời mời (8 ký tự) <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        id="invite-code-input"
-                        type="text"
-                        value={inviteCode}
-                        maxLength={8}
-                        onChange={(e) => {
-                          setInviteCode(e.target.value.toUpperCase());
-                          setJoinError(null);
-                        }}
-                        placeholder="VD: A7K4P2QX"
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-center font-mono text-base font-bold uppercase tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-400 focus:border-[#103B39] focus:outline-none focus:ring-2 focus:ring-[#103B39]/20"
-                        autoFocus
-                      />
-                      <p className="mt-1.5 text-[11px] text-slate-500">
-                        Nhập mã gồm 8 ký tự do trưởng nhóm hoặc thành viên cung cấp.
-                      </p>
-                    </div>
-
-                    {joinError && (
-                      <div
-                        role="alert"
-                        className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
-                      >
-                        <span className="material-symbols-outlined text-sm text-rose-600 shrink-0">error</span>
-                        <span>{joinError}</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => setIsJoinModalOpen(false)}
-                        disabled={isJoining}
-                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition disabled:opacity-50"
-                      >
-                        Hủy
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isJoining}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#174B4A] transition disabled:opacity-60"
-                      >
-                        {isJoining && (
-                          <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                        )}
-                        <span>{isJoining ? 'Đang tham gia…' : 'Tham gia nhóm'}</span>
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            </div>
-          )}
 
           {/* Unified Filter, Search & Sort Toolbar */}
           {trips.length > 0 && (
@@ -362,7 +207,7 @@ export function MyItinerariesPage() {
               <div
                 role="group"
                 aria-label="Lọc lịch trình theo trạng thái"
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap"
               >
                 {FILTER_OPTIONS.map((option) => {
                   const active = filter === option.key;
@@ -372,7 +217,7 @@ export function MyItinerariesPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(option.key)}
-                      className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                      className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                         active
                           ? 'border-[#174B4A] bg-[#174B4A] text-white shadow-2xs'
                           : 'border-[#DCE2DD] bg-white text-[#5B6E69] hover:border-[#174B4A]/40 hover:text-[#1C2928]'
@@ -395,7 +240,7 @@ export function MyItinerariesPage() {
                     onChange={(event) => setSearchQuery(event.target.value)}
                     aria-label="Tìm theo điểm đến hoặc #ID"
                     placeholder="Tìm theo điểm đến hoặc #ID..."
-                    className="w-full rounded-xl border border-[#DCE2DD] bg-white py-2 pl-9 pr-8 text-xs text-[#1C2928] placeholder:text-[#5B6E69]/80 focus:border-[#174B4A] focus:outline-none"
+                    className="min-h-10 w-full rounded-xl border border-[#DCE2DD] bg-white py-2 pl-9 pr-8 text-xs text-[#1C2928] placeholder:text-[#5B6E69]/80 focus:border-[#174B4A] focus:outline-none"
                   />
                   {searchQuery.length > 0 && (
                     <button
@@ -409,15 +254,19 @@ export function MyItinerariesPage() {
                   )}
                 </div>
 
-                <select
-                  aria-label="Sắp xếp lịch trình"
+                <TripMateSelect
+                  ariaLabel="Sắp xếp lịch trình"
+                  prefixLabel="Sắp xếp:"
+                  variant="surface"
+                  align="right"
+                  className="w-full sm:w-auto"
                   value={request.sort}
-                  onChange={(event) => handleSortChange(event.target.value as ItineraryListSort)}
-                  className="rounded-xl border border-[#DCE2DD] bg-white px-3 py-2 text-xs font-semibold text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
-                >
-                  <option value="priority">Sắp xếp: Ưu tiên chuyến đi</option>
-                  <option value="newest">Sắp xếp: Mới tạo nhất</option>
-                </select>
+                  onChange={(sort) => handleSortChange(sort as ItineraryListSort)}
+                  options={[
+                    { value: 'priority', label: 'Ưu tiên chuyến đi' },
+                    { value: 'newest', label: 'Mới tạo nhất' },
+                  ]}
+                />
               </div>
             </div>
           )}
@@ -483,7 +332,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {live.map((trip) => (
-                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} />
+                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} accessToken={accessToken} />
                     ))}
                   </div>
                 </section>
@@ -497,7 +346,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {upcoming.map((trip) => (
-                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} />
+                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} accessToken={accessToken} />
                     ))}
                   </div>
                 </section>
@@ -508,12 +357,15 @@ export function MyItinerariesPage() {
                   <SectionHeading
                     dotClassName="bg-[#B8683E]"
                     title={`Bản nháp gần đây (${drafts.length})`}
-                    caption="Xếp mới tạo nhất lên đầu"
+                    caption="Nhóm theo ngày · mới nhất lên đầu"
                   />
-                  <div className="mt-3 space-y-2.5">
-                    {drafts.map((trip, index) => (
-                      <TicketTripRow key={tripRowIdentityKey(trip)} trip={trip} isNewest={index === 0} />
-                    ))}
+                  <div className="mt-3">
+                    <DateGroupedTripList
+                      trips={drafts}
+                      accessToken={accessToken}
+                      hideDraftBadge
+                      newestKey={tripRowIdentityKey(drafts[0])}
+                    />
                   </div>
                 </section>
               )}
@@ -524,10 +376,8 @@ export function MyItinerariesPage() {
                     dotClassName="bg-[#9AA7A2]"
                     title={`Lịch sử · Đã qua (${archive.length})`}
                   />
-                  <div className="mt-3 space-y-2.5">
-                    {archive.map((trip) => (
-                      <TicketTripRow key={tripRowIdentityKey(trip)} trip={trip} />
-                    ))}
+                  <div className="mt-3">
+                    <DateGroupedTripList trips={archive} accessToken={accessToken} />
                   </div>
                 </section>
               )}
@@ -570,20 +420,16 @@ export function MyItinerariesPage() {
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {filteredTrips.map((trip, index) => (
-                    <TicketTripRow
-                      key={tripRowIdentityKey(trip)}
-                      trip={trip}
-                      isNewest={
-                        request.sort === 'newest' &&
-                        filter === 'all' &&
-                        normalizedSearch.length === 0 &&
-                        index === 0
-                      }
-                    />
-                  ))}
-                </div>
+                <DateGroupedTripList
+                  trips={filteredTrips}
+                  accessToken={accessToken}
+                  forceExpandAll={normalizedSearch.length > 0}
+                  newestKey={
+                    request.sort === 'newest' && filter === 'all' && normalizedSearch.length === 0
+                      ? tripRowIdentityKey(filteredTrips[0])
+                      : undefined
+                  }
+                />
               )}
             </section>
           )}
@@ -640,7 +486,74 @@ function SectionHeading({
   );
 }
 
-function FeaturedTripCard({ trip }: { trip: ItinerarySummaryDto }) {
+function DateGroupedTripList({
+  trips,
+  accessToken,
+  newestKey,
+  hideDraftBadge = false,
+  forceExpandAll = false,
+}: {
+  trips: ItinerarySummaryDto[];
+  accessToken?: string;
+  newestKey?: string;
+  hideDraftBadge?: boolean;
+  forceExpandAll?: boolean;
+}) {
+  const groups = useMemo(() => groupTripsByDate(trips), [trips]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
+  return (
+    <div className="space-y-5">
+      {groups.map((group, groupIndex) => {
+        const isOpen = forceExpandAll ? true : expanded[group.key] ?? groupIndex < 3;
+        return (
+          <div key={group.key} className="space-y-2.5">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setExpanded((prev) => ({ ...prev, [group.key]: !isOpen }))}
+              className="group flex w-full cursor-pointer items-center gap-3 py-1 text-left"
+            >
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[#103B39] px-3 py-1 text-xs font-bold text-white shadow-2xs">
+                {group.shortDate}
+              </span>
+              {group.weekdayLabel ? (
+                <span className="shrink-0 text-xs font-semibold text-[#5B6E69]">
+                  {group.weekdayLabel}{group.year ? `, ${group.year}` : ''}
+                </span>
+              ) : null}
+              <span aria-hidden="true" className="h-px flex-1 bg-[#DCE2DD]/80 transition-colors group-hover:bg-[#174B4A]/35" />
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#4A5D58] transition group-hover:border-[#174B4A]/40 group-hover:text-[#103B39] tabular-nums">
+                <span>{group.items.length} lịch trình</span>
+                <span aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+              </span>
+            </button>
+
+            {isOpen ? (
+              <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-2xs divide-y divide-[#ECEEEB]">
+                {group.items.map((trip) => {
+                  const identity = tripRowIdentityKey(trip);
+                  return (
+                    <TicketTripRow
+                      key={identity}
+                      trip={trip}
+                      inDateGroup
+                      hideDraftBadge={hideDraftBadge}
+                      isNewest={newestKey !== undefined && identity === newestKey}
+                      accessToken={accessToken}
+                    />
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function FeaturedTripCard({ trip, accessToken }: { trip: ItinerarySummaryDto; accessToken?: string }) {
   const rowKind = classifyTripRowKind(trip);
   const displayTitle = formatTripDisplayTitle(trip);
   const routePreview = formatRoutePreview(trip.previewStopNames, trip.stopCount);
@@ -649,11 +562,11 @@ function FeaturedTripCard({ trip }: { trip: ItinerarySummaryDto }) {
   const timeRange = rowKind === 'full-multi-day' ? null : formatTimeRange(trip.validFrom, trip.validTo);
   const duration = rowKind === 'full-multi-day' ? null : formatTripDuration(trip.validFrom, trip.validTo);
   const transportLabel = formatTransportLabel(trip.transportMode);
+  const hasMultiDay = rowKind === 'full-multi-day' && trip.tripId != null;
+  const breakdown = useMultiDayBreakdown(hasMultiDay ? trip.tripId! : null, accessToken);
 
   const metaParts: string[] = [];
-  if (rowKind === 'full-multi-day') {
-    if (trip.dayCount != null) metaParts.push(`${trip.dayCount} ngày`);
-  } else if (timeRange) {
+  if (rowKind !== 'full-multi-day' && timeRange) {
     metaParts.push(duration ? `${timeRange} (${duration})` : timeRange);
   }
   metaParts.push(`${trip.stopCount} điểm dừng`);
@@ -662,87 +575,107 @@ function FeaturedTripCard({ trip }: { trip: ItinerarySummaryDto }) {
   }
 
   return (
-    <Link
-      href={ROUTES.itinerary(trip.itineraryId)}
-      className={`group flex flex-col justify-between rounded-2xl border border-[#DCE2DD] border-l-4 bg-white p-5 shadow-2xs transition-all hover:border-[#174B4A]/45 hover:shadow-md ${
+    <div
+      className={`flex flex-col overflow-hidden rounded-2xl border border-[#DCE2DD] border-l-4 bg-white shadow-2xs transition-all hover:border-[#174B4A]/45 hover:shadow-md ${
         trip.openNavigationSessionId !== null ? 'border-l-emerald-600' : 'border-l-[#174B4A]'
       }`}
     >
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <StatusBadge status={trip.status} />
-            {rowKind === 'full-multi-day' && trip.dayCount != null && (
-              <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
-                {trip.dayCount} ngày
+      <Link href={ROUTES.itinerary(trip.itineraryId)} className="group flex flex-1 flex-col justify-between p-5">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusBadge status={trip.status} />
+              {rowKind === 'full-multi-day' && trip.dayCount != null && (
+                <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                  {trip.dayCount} ngày
+                </span>
+              )}
+              {rowKind === 'single-day-of-trip' && trip.dayNo != null && trip.dayCount != null && (
+                <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                  Ngày {trip.dayNo}/{trip.dayCount}
+                </span>
+              )}
+              {trip.openNavigationSessionId !== null && (
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  Đang diễn ra trên app
+                </span>
+              )}
+              {!trip.canManage && (
+                <span className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B6E69]">
+                  Được chia sẻ
+                </span>
+              )}
+              <span className="text-xs font-medium text-[#5B6E69]">#{trip.itineraryId}</span>
+              <span aria-hidden="true" className="text-xs text-[#DCE2DD]">·</span>
+              <span className="text-xs font-medium text-[#5B6E69]">v{trip.version ?? 1}</span>
+            </div>
+
+            {dateSpan ? (
+              <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 text-[11px] font-semibold text-[#5B6E69]">
+                {dateSpan}
               </span>
+            ) : (
+              dateStub && (
+                <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 text-[11px] font-semibold text-[#5B6E69]">
+                  {dateStub.shortLabel}
+                </span>
+              )
             )}
-            {rowKind === 'single-day-of-trip' && trip.dayNo != null && trip.dayCount != null && (
-              <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
-                Ngày {trip.dayNo}/{trip.dayCount}
-              </span>
-            )}
-            {trip.openNavigationSessionId !== null && (
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                Đang diễn ra trên app
-              </span>
-            )}
-            {!trip.canManage && (
-              <span className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B6E69]">
-                Được chia sẻ
-              </span>
-            )}
-            <span className="text-xs font-medium text-[#5B6E69]">#{trip.itineraryId}</span>
-            <span aria-hidden="true" className="text-xs text-[#DCE2DD]">
-              ·
-            </span>
-            <span className="text-xs font-medium text-[#5B6E69]">v{trip.version ?? 1}</span>
           </div>
 
-          {dateSpan ? (
-            <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 text-[11px] font-semibold text-[#5B6E69]">
-              {dateSpan}
-            </span>
-          ) : (
-            dateStub && (
-              <span className="rounded-full bg-[#F7F5EF] px-2.5 py-1 text-[11px] font-semibold text-[#5B6E69]">
-                {dateStub.shortLabel}
-              </span>
-            )
+          <h3 className="mt-3 text-base font-bold tracking-tight text-[#1C2928] transition-colors group-hover:text-[#174B4A] line-clamp-2">
+            {displayTitle}
+          </h3>
+
+          {routePreview && (
+            <p className="mt-1.5 truncate text-xs text-[#5B6E69]">{routePreview}</p>
           )}
         </div>
 
-        <h3 className="mt-3 text-base font-bold tracking-tight text-[#1C2928] transition-colors group-hover:text-[#174B4A] line-clamp-2">
-          {displayTitle}
-        </h3>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECEFE9] pt-3 text-xs">
+          <span className="text-[#5B6E69]">{metaParts.join(' · ')}</span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#174B4A] transition-transform group-hover:translate-x-0.5">
+            <span>Mở lịch</span>
+            <span className="sr-only"> — Xem lịch trình chi tiết</span>
+            <ArrowRightIcon />
+          </span>
+        </div>
+      </Link>
 
-        {routePreview && (
-          <p className="mt-1.5 truncate text-xs text-[#5B6E69]">{routePreview}</p>
-        )}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECEFE9] pt-3 text-xs">
-        <span className="text-[#5B6E69]">{metaParts.join(' · ')}</span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#174B4A] transition-transform group-hover:translate-x-0.5">
-          <span>Mở lịch</span>
-          <span className="sr-only"> — Xem lịch trình chi tiết</span>
-          <ArrowRightIcon />
-        </span>
-      </div>
-    </Link>
+      {hasMultiDay ? (
+        <div className="border-t border-[#ECEFE9] bg-[#FAF9F5]">
+          <button
+            type="button"
+            aria-expanded={breakdown.open}
+            onClick={() => void breakdown.toggle()}
+            className="flex w-full cursor-pointer items-center justify-between px-5 py-2 text-xs font-semibold text-[#174B4A] transition hover:bg-[#EDF3EE]"
+          >
+            <span>{breakdown.open ? 'Thu gọn chi tiết ngày' : `Chi tiết ${trip.dayCount ?? 2} ngày & cụm điểm`}</span>
+            <span aria-hidden="true">{breakdown.open ? '▴' : '▾'}</span>
+          </button>
+          <MultiDayPanel breakdown={breakdown} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
 function TicketTripRow({
   trip,
   isNewest = false,
+  inDateGroup = false,
+  hideDraftBadge = false,
+  accessToken,
 }: {
   trip: ItinerarySummaryDto;
   isNewest?: boolean;
+  inDateGroup?: boolean;
+  hideDraftBadge?: boolean;
+  accessToken?: string;
 }) {
   const rowKind = classifyTripRowKind(trip);
   const displayTitle = formatTripDisplayTitle(trip);
-  const routePreview = formatRoutePreview(trip.previewStopNames, trip.stopCount);
+  const routePreview = formatRemainingRoutePreview(trip, displayTitle);
   const dateStub = formatDateStub(trip.validFrom);
   const dateSpan = rowKind === 'full-multi-day' ? formatTripDateSpan(trip.validFrom, trip.validTo) : null;
   const timeRange = rowKind === 'full-multi-day' ? null : formatTimeRange(trip.validFrom, trip.validTo);
@@ -750,6 +683,8 @@ function TicketTripRow({
   const transportLabel = formatTransportLabel(trip.transportMode);
   const fallbackSchedule =
     rowKind === 'full-multi-day' ? dateSpan : formatSchedule(trip.validFrom, trip.validTo);
+  const hasMultiDay = rowKind === 'full-multi-day' && trip.tripId != null;
+  const breakdown = useMultiDayBreakdown(hasMultiDay ? trip.tripId! : null, accessToken);
 
   const timeSummary =
     rowKind === 'full-multi-day'
@@ -759,95 +694,249 @@ function TicketTripRow({
           ? `${timeRange} · ${duration}`
           : timeRange
         : 'Chưa đặt khung giờ';
-  const detailSummary = `${
-    rowKind === 'full-multi-day' && trip.dayCount != null ? `${trip.dayCount} ngày · ` : ''
-  }${trip.stopCount} điểm dừng${transportLabel ? ` · ${transportLabel}` : ''}`;
+
+  const rightDetailItems: string[] = [`${trip.stopCount} điểm dừng`];
+  if (transportLabel) rightDetailItems.push(transportLabel);
+  rightDetailItems.push(`#${trip.itineraryId}`);
+
+  const dotClass =
+    trip.openNavigationSessionId !== null
+      ? 'bg-emerald-600'
+      : trip.status === 'Active' || trip.status === 'Accepted'
+        ? 'bg-[#174B4A]'
+        : trip.status === 'Draft'
+          ? 'bg-[#C87D4B]'
+          : 'bg-[#9AA7A2]';
+
+  const showStatusBadge = !(hideDraftBadge && trip.status === 'Draft');
+
+  const content = (
+    <>
+      <div className="flex flex-col transition-colors hover:bg-[#FAF9F5]/80 sm:flex-row sm:items-center sm:justify-between">
+        <Link
+          href={ROUTES.itinerary(trip.itineraryId)}
+          className="group flex min-w-0 flex-1 items-center gap-3.5 px-4 py-3.5 sm:px-5"
+        >
+          {inDateGroup ? (
+            <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass}`} />
+          ) : (
+            <div className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-xl border border-[#DCE2DD]/75 bg-[#F7F5EF] text-center">
+              {dateStub ? (
+                <>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#5B6E69]">
+                    {dateStub.weekday}
+                  </span>
+                  <span className="text-base font-extrabold leading-tight text-[#1C2928]">
+                    {dateStub.day}
+                  </span>
+                  <span className="text-[10px] font-medium text-[#5B6E69]">{dateStub.month}</span>
+                </>
+              ) : (
+                <span className="text-[11px] font-semibold text-[#5B6E69]">Tự tạo</span>
+              )}
+            </div>
+          )}
+
+          {/* Clean 2-line zero-duplication hierarchy */}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="line-clamp-2 text-sm font-bold text-[#1C2928] transition-colors group-hover:text-[#006B5F] sm:truncate sm:text-[15px]">
+                {displayTitle}
+              </h3>
+              {showStatusBadge ? <StatusBadge status={trip.status} /> : null}
+              {rowKind === 'single-day-of-trip' && trip.dayNo != null && trip.dayCount != null && (
+                <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                  Ngày {trip.dayNo}/{trip.dayCount}
+                </span>
+              )}
+              {isNewest && (
+                <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                  Mới tạo
+                </span>
+              )}
+              {trip.openNavigationSessionId !== null && (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  Đang diễn ra trên app
+                </span>
+              )}
+              {!trip.canManage && (
+                <span className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2 py-0.5 text-[11px] font-semibold text-[#5B6E69]">
+                  Được chia sẻ
+                </span>
+              )}
+            </div>
+
+            {routePreview ? (
+              <p className="mt-0.5 truncate text-xs text-[#5B6E69]">{routePreview}</p>
+            ) : (
+              fallbackSchedule && (
+                <p className="mt-0.5 truncate text-xs text-[#5B6E69]">{fallbackSchedule}</p>
+              )
+            )}
+          </div>
+        </Link>
+
+        {/* Right Balanced Timing & Soft Pill Actions */}
+        <div className="flex items-center justify-between gap-3 border-t border-[#F0F2EF] px-4 py-2.5 sm:shrink-0 sm:justify-end sm:border-t-0 sm:py-3.5 sm:pl-0 sm:pr-5">
+          <div className="text-left sm:text-right">
+            <p className="text-xs font-semibold text-[#1C2928] tabular-nums">{timeSummary}</p>
+            <p className="mt-0.5 text-[11px] text-[#5B6E69] tabular-nums">{rightDetailItems.join(' · ')}</p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {hasMultiDay ? (
+              <button
+                type="button"
+                aria-expanded={breakdown.open}
+                onClick={() => void breakdown.toggle()}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-1.5 text-xs font-semibold text-[#174B4A] transition hover:border-[#174B4A]/45 hover:bg-[#E8F0EA]"
+              >
+                <span>{breakdown.open ? 'Thu gọn' : `${trip.dayCount ?? 2} ngày`}</span>
+                <span aria-hidden="true">{breakdown.open ? '▴' : '▾'}</span>
+              </button>
+            ) : null}
+            <Link
+              href={ROUTES.itinerary(trip.itineraryId)}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-[#DCE2DD] bg-[#FAF9F5] px-3 py-1.5 text-xs font-semibold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#174B4A] hover:text-white"
+            >
+              <span>Xem</span>
+              <span className="sr-only"> — Xem lịch trình chi tiết</span>
+              <ArrowRightIcon />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {hasMultiDay ? <MultiDayPanel breakdown={breakdown} /> : null}
+    </>
+  );
+
+  if (inDateGroup) {
+    return <div>{content}</div>;
+  }
 
   return (
-    <Link
-      href={ROUTES.itinerary(trip.itineraryId)}
-      className="group flex flex-col gap-3 rounded-2xl border border-[#DCE2DD] bg-white px-4 py-3.5 shadow-2xs transition-all hover:border-[#174B4A]/45 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3.5 sm:gap-4">
-        {/* Date Stub */}
-        <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-[#DCE2DD]/70 bg-[#F7F5EF] text-center">
-          {dateStub ? (
-            <>
-              <span className="text-[10px] font-bold uppercase tracking-wide text-[#5B6E69]">
-                {dateStub.weekday}
-              </span>
-              <span className="text-lg font-extrabold leading-tight text-[#1C2928]">
-                {dateStub.day}
-              </span>
-              <span className="text-[10px] font-medium text-[#5B6E69]">{dateStub.month}</span>
-            </>
-          ) : (
-            <span className="text-[11px] font-semibold text-[#5B6E69]">Tự tạo</span>
-          )}
-        </div>
+    <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-2xs transition-all hover:border-[#174B4A]/45 hover:shadow-sm">
+      {content}
+    </div>
+  );
+}
 
-        {/* Title & Route Preview */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <StatusBadge status={trip.status} />
-            {rowKind === 'full-multi-day' && trip.dayCount != null && (
-              <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
-                {trip.dayCount} ngày
-              </span>
-            )}
-            {rowKind === 'single-day-of-trip' && trip.dayNo != null && trip.dayCount != null && (
-              <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
-                Ngày {trip.dayNo}/{trip.dayCount}
-              </span>
-            )}
-            {isNewest && (
-              <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]">
-                Mới tạo
-              </span>
-            )}
-            {trip.openNavigationSessionId !== null && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                Đang diễn ra trên app
-              </span>
-            )}
-            {!trip.canManage && (
-              <span className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2 py-0.5 text-[11px] font-semibold text-[#5B6E69]">
-                Được chia sẻ
-              </span>
-            )}
-            <span className="text-xs font-medium text-[#5B6E69]">#{trip.itineraryId}</span>
-            <span aria-hidden="true" className="text-xs text-[#DCE2DD]">
-              ·
-            </span>
-            <span className="text-xs font-medium text-[#5B6E69]">v{trip.version ?? 1}</span>
-            <h3 className="w-full truncate text-sm font-bold text-[#1C2928] transition-colors group-hover:text-[#174B4A] sm:w-auto sm:flex-1 sm:text-[15px]">
-              {displayTitle}
-            </h3>
-          </div>
+interface DayClusterRow {
+  dayNo: number;
+  dateLabel: string;
+  itineraryId: number;
+  stopCount: number;
+  stops: string[];
+}
 
-          {routePreview ? (
-            <p className="mt-1 truncate text-xs text-[#5B6E69]">{routePreview}</p>
-          ) : (
-            fallbackSchedule && (
-              <p className="mt-1 truncate text-xs text-[#5B6E69]">{fallbackSchedule}</p>
-            )
-          )}
-        </div>
-      </div>
+interface MultiDayBreakdownState {
+  open: boolean;
+  loading: boolean;
+  error: string | null;
+  days: DayClusterRow[] | null;
+  toggle: () => Promise<void>;
+}
 
-      {/* Right Timing & CTA */}
-      <div className="flex items-center justify-between gap-4 border-t border-[#ECEFE9] pt-2.5 sm:shrink-0 sm:border-t-0 sm:pt-0">
-        <div className="text-left sm:text-right">
-          <p className="text-xs font-semibold text-[#1C2928]">{timeSummary}</p>
-          <p className="mt-0.5 text-[11px] text-[#5B6E69]">{detailSummary}</p>
-        </div>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#DCE2DD] bg-[#FAF9F5] px-3 py-1.5 text-xs font-semibold text-[#174B4A] transition group-hover:border-[#174B4A] group-hover:bg-[#174B4A] group-hover:text-white">
-          <span>Xem</span>
-          <span className="sr-only"> — Xem lịch trình chi tiết</span>
-          <ArrowRightIcon />
-        </span>
-      </div>
-    </Link>
+function formatDayShortDate(isoDate: string): string {
+  const parts = isoDate.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}` : isoDate;
+}
+
+function useMultiDayBreakdown(tripId: number | null, accessToken?: string): MultiDayBreakdownState {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [days, setDays] = useState<DayClusterRow[] | null>(null);
+
+  async function toggle() {
+    if (tripId === null) return;
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    if (days !== null || loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const trip = await getTripById(tripId, { accessToken });
+      const details = await Promise.all(
+        trip.days.map(async (day) => {
+          try {
+            const detail = await getItineraryById(day.itineraryId, { accessToken });
+            const stopNames = detail.items
+              .filter((item) => item.kind === 'Visit' && item.poiName)
+              .map((item) => item.poiName!.trim())
+              .filter(Boolean);
+            return {
+              dayNo: day.dayNo,
+              dateLabel: formatDayShortDate(day.date),
+              itineraryId: day.itineraryId,
+              stopCount: stopNames.length || day.stopCount,
+              stops: stopNames,
+            };
+          } catch {
+            return {
+              dayNo: day.dayNo,
+              dateLabel: formatDayShortDate(day.date),
+              itineraryId: day.itineraryId,
+              stopCount: day.stopCount,
+              stops: [],
+            };
+          }
+        }),
+      );
+      setDays(details.sort((a, b) => a.dayNo - b.dayNo));
+    } catch {
+      setError('Không thể tải chi tiết từng ngày.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return { open, loading, error, days, toggle };
+}
+
+function MultiDayPanel({ breakdown }: { breakdown: MultiDayBreakdownState }) {
+  if (!breakdown.open) return null;
+  return (
+    <div className="border-t border-[#ECEFE9] bg-[#FAF9F5]">
+      {breakdown.loading ? (
+        <p role="status" className="px-4 py-2.5 text-xs text-[#5B6E69] sm:px-5">
+          Đang tải lịch trình từng ngày…
+        </p>
+      ) : breakdown.error ? (
+        <p role="alert" className="px-4 py-2.5 text-xs text-rose-700 sm:px-5">
+          {breakdown.error}
+        </p>
+      ) : breakdown.days && breakdown.days.length > 0 ? (
+        <ul className="divide-y divide-[#E8ECE8]">
+          {breakdown.days.map((day) => (
+            <li key={day.itineraryId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs sm:px-5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded bg-[#E8F0EA] px-1.5 py-0.5 font-bold text-[#103B39]">
+                    Ngày {day.dayNo}
+                  </span>
+                  <span className="font-medium text-[#5B6E69] tabular-nums">{day.dateLabel}</span>
+                  <span aria-hidden="true" className="text-[#CBD5D0]">·</span>
+                  <span className="text-[#5B6E69] tabular-nums">{day.stopCount} điểm dừng</span>
+                </div>
+                <p className="mt-1 truncate text-[11px] text-[#4A5D58]">
+                  {day.stops.length > 0 ? day.stops.join(' → ') : 'Chưa có danh sách điểm dừng'}
+                </p>
+              </div>
+              <Link
+                href={ROUTES.itinerary(day.itineraryId)}
+                className="shrink-0 font-bold text-[#006B5F] hover:underline"
+              >
+                Mở ngày {day.dayNo} →
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

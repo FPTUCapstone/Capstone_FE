@@ -542,6 +542,51 @@ describe('ItineraryTimeline (UC-11)', () => {
       });
     });
 
+    describe('with a free rest (no place)', () => {
+      const freeRest: ItineraryDetailItemDto = {
+        ...mockItems[1],
+        itemId: 41,
+        sequenceNo: 3,
+        poiId: null,
+        poiName: null,
+        category: null,
+        costKind: undefined,
+        estimatedCost: null,
+        recommendationReason: 'Nghỉ tự do',
+        friendlyExplanation: null,
+        plannedArrival: '2026-10-20T10:04:00+07:00',
+        plannedDeparture: '2026-10-20T10:34:00+07:00',
+        stayDurationMinutes: 30,
+        travelDurationFromPreviousMinutes: 0,
+      };
+      // A food stop later in the day hides the separate "Bữa trưa?" card, so only the rest offers a choice.
+      const afterRest = { ...day[2], sequenceNo: 4, costKind: 'AverageSpend' as const };
+      const withFreeRest = [day[0], day[1], freeRest, afterRest];
+
+      it('offers choosing a food or drink place that takes the free rest\'s place', () => {
+        const h = handlers();
+        render(<ItineraryTimeline items={withFreeRest} editable {...h} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Chọn quán' }));
+        // The place goes where the rest is: right after the stop before it, so the rest is dropped.
+        expect(h.onAddFood).toHaveBeenCalledWith(expect.objectContaining({ itemId: 22 }));
+      });
+
+      it('offers no place choice on the free rest to read-only viewers', () => {
+        render(<ItineraryTimeline items={withFreeRest} {...handlers()} />);
+
+        expect(screen.queryByRole('button', { name: 'Chọn quán' })).toBeNull();
+        expect(screen.getByText('Nghỉ tự do — chưa chọn địa điểm')).toBeDefined();
+      });
+
+      it('offers no place choice on a rest that already has a place', () => {
+        const namedRest = { ...freeRest, poiId: 999, poiName: 'Cafe', category: 'Rest Area' };
+        render(<ItineraryTimeline items={[day[0], day[1], namedRest, afterRest]} editable {...handlers()} />);
+
+        expect(screen.queryByRole('button', { name: 'Chọn quán' })).toBeNull();
+      });
+    });
+
     it('offers no "⋯" menu for a stop without a place', () => {
       const rest: ItineraryDetailItemDto = { ...mockItems[1], itemId: 30, sequenceNo: 4, poiId: null, poiName: null };
       render(<ItineraryTimeline items={[...day, rest]} editable {...handlers()} />);

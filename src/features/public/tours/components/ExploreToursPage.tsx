@@ -1,6 +1,7 @@
 'use client';
 
 import { formatDisplayDate } from '@/lib/displayDate';
+import { TripMateSelect } from '@/components/ui/TripMateSelect';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWebSession } from '@/features/auth/session/useWebSession';
@@ -191,30 +192,27 @@ function PublicExploreToursPage() {
         <TourEditorialHero
           locale={locale}
           actionsSlot={
-            <label className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#DCE2DD] bg-white px-3 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A]/40">
-              <span className="shrink-0">{copy.language}</span>
-              <select
-                value={locale}
-                aria-label={copy.language}
-                className="cursor-pointer border-0 bg-transparent py-1 pr-1 text-xs font-bold leading-5 text-[#1C2928] outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
-                onChange={(event) => {
-                  const selected = event.target.value === 'en' ? 'en' : 'vi';
-                  setLocale(selected);
-                  try {
-                    window.localStorage.setItem(searchLocaleKey, selected);
-                  } catch {
-                    /* storage unavailable */
-                  }
-                }}
-              >
-                <option value="vi" lang="vi">
-                  Tiếng Việt
-                </option>
-                <option value="en" lang="en">
-                  English
-                </option>
-              </select>
-            </label>
+            <TripMateSelect
+              ariaLabel={copy.language}
+              prefixLabel={copy.language}
+              variant="surface"
+              size="sm"
+              align="right"
+              value={locale}
+              onChange={(value) => {
+                const selected = value === 'en' ? 'en' : 'vi';
+                setLocale(selected);
+                try {
+                  window.localStorage.setItem(searchLocaleKey, selected);
+                } catch {
+                  /* storage unavailable */
+                }
+              }}
+              options={[
+                { value: 'vi', label: 'Tiếng Việt' },
+                { value: 'en', label: 'English' },
+              ]}
+            />
           }
         />
 

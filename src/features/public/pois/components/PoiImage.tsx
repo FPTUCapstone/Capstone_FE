@@ -61,6 +61,8 @@ export function PoiImage({
   return (
     <img
       src={src}
+      loading="lazy"
+      decoding="async"
       alt={alt}
       className={`object-cover ${className}`}
       onError={() => setFailed(true)}

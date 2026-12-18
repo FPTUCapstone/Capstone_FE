@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getPoiFavorite,
+  getPoiFavoriteIds,
   listFavoritePois,
   PoiFavoriteError,
   setPoiFavorite,
@@ -14,6 +15,16 @@ function respondWith(status: number, body: unknown) {
 describe('POI favorite API (UC-10 feedback, §3.2)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('requests only distinct visible IDs in one authenticated call', async () => {
+    respondWith(200, [42]);
+    expect(await getPoiFavoriteIds([42, 8, 42], { accessToken: 'token' })).toEqual([42]);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/pois\/favorites\/status\?ids=42&ids=8$/),
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer token' }) }),
+    );
   });
 
   it('loads the favorite state with the traveler token', async () => {

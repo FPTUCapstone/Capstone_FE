@@ -1,6 +1,7 @@
 'use client';
 
 import { canUseStayStartPoint, stayRequest, type StayFacility } from '@/features/stays/stayApi';
+import { fetchPoiDetail } from '@/features/public/pois/services/poiApi';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -60,6 +61,7 @@ import {
   promotePrimaryPoi,
   remainingSlotsOf,
   removeMandatoryPoi,
+  toPickedPlace,
   trimMandatoryPoisToLimit,
 } from '../utils/planningPoiSelection';
 import { TravelServicesQuickDrawer } from '@/features/commercial-services/TravelServicesQuickDrawer';
@@ -160,6 +162,7 @@ interface CreateSchedulingRequestFormProps {
   /** Owner of the in-tab form draft; without it nothing is kept. */
   userId?: string | number | null;
   stayPoiId?: number;
+  initialPoiId?: number;
   onSuccess?: (itinerary: SchedulingResponseDto) => void;
   onSuccessTrip?: (trip: TripResponseDto) => void;
 }
@@ -174,6 +177,7 @@ export function CreateSchedulingRequestForm({
   onSuccess,
   onSuccessTrip,
   stayPoiId,
+  initialPoiId,
 }: CreateSchedulingRequestFormProps) {
   // Restores what was typed before leaving the page. The page renders this form only in the
   // browser, after the session is known.
@@ -243,6 +247,36 @@ export function CreateSchedulingRequestForm({
     mandatoryPois: draft?.mandatoryPois ?? [],
     searchOriginIds: [],
   }));
+  useEffect(() => {
+    if (!initialPoiId) return;
+    const controller = new AbortController();
+    fetchPoiDetail(String(initialPoiId), controller.signal)
+      .then((detail) => {
+        if (controller.signal.aborted) return;
+        const weekdayShort = new Intl.DateTimeFormat('en-US', { timeZone: TRIPMATE_TIME_ZONE, weekday: 'short' }).format(new Date());
+        const todayDay = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as Record<string, number>)[weekdayShort] ?? new Date().getDay();
+        const todayHour = detail.openingHours.find((item) => item.dayOfWeek === todayDay);
+        const selectable: SelectablePoi = {
+          id: detail.id,
+          name: detail.name,
+          categoryName: detail.categoryName,
+          address: detail.address,
+          latitude: detail.latitude,
+          longitude: detail.longitude,
+          todayOpenTime: todayHour?.openTime ?? null,
+          todayCloseTime: todayHour?.closeTime ?? null,
+          isClosedToday: todayHour?.isClosed ?? null,
+        };
+        setPoiSelection((prev) => ({
+          ...addSinglePoi(prev, selectable, true, maxMandatoryPois),
+          explorationPoi: toPickedPlace(selectable),
+        }));
+      })
+      .catch(() => {
+        /* Keep manual selection available when initial POI cannot be loaded. */
+      });
+    return () => controller.abort();
+  }, [initialPoiId, maxMandatoryPois]);
   const explorationPoi = poiSelection.explorationPoi;
   const mandatoryPois = poiSelection.mandatoryPois;
   const [endPoi, setEndPoi] = useState<PickedPlace | null>(draft?.endPoi ?? null);
