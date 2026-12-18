@@ -123,7 +123,7 @@ describe('PoiMapboxView', () => {
     render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} />);
 
     expect(screen.getByTestId('mapbox-gl-container')).toBeTruthy();
-    expect(screen.getByText('Bản đồ địa lý tương tác (Mapbox)')).toBeTruthy();
+    expect(screen.queryByText('Bản đồ địa lý tương tác (Mapbox)')).toBeNull();
     expect(mockScrollZoomEnable).toHaveBeenCalled();
   });
 
@@ -136,22 +136,64 @@ describe('PoiMapboxView', () => {
 
     expect(screen.getByText('Bản đồ địa lý chưa khả dụng')).toBeTruthy();
     expect(screen.getByText(/Chưa cấu hình khóa bản đồ Mapbox/i)).toBeTruthy();
-    expect(screen.queryByText('Đang chọn trên bản đồ')).toBeNull();
+    expect(screen.queryByRole('article')).toBeNull();
   });
 
-  it('renders selected POI floating preview card with correct information and detail link', () => {
+  it('renders compact selected POI preview card with detail link and dismiss button', () => {
     render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} />);
 
-    expect(screen.getByText('Đang chọn trên bản đồ')).toBeTruthy();
+    expect(screen.queryByText('Đang chọn trên bản đồ')).toBeNull();
     expect(screen.getByText('Bãi biển Mỹ Khê')).toBeTruthy();
-    expect(screen.getByText('Võ Nguyên Giáp, Đà Nẵng')).toBeTruthy();
     expect(screen.getByText('★ 4.8')).toBeTruthy();
     expect(screen.getByText('Đang mở cửa')).toBeTruthy();
-    expect(screen.getByText('⌖ Cách 2.50 km')).toBeTruthy();
+    expect(screen.getByText('Cách 2.50 km')).toBeTruthy();
 
     const detailLinks = screen.getAllByRole('link', { name: /Xem chi tiết/i });
     expect(detailLinks.length).toBeGreaterThan(0);
     expect(detailLinks[0].getAttribute('href')).toBe('/pois/101');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn xem trước' }));
+    expect(screen.queryByRole('article')).toBeNull();
+
+    fireEvent.click(markerElements[0]);
+    expect(screen.getByRole('article')).toBeTruthy();
+  });
+
+  it('keeps hover tooltip DOM stable on hover, elevates z-index, and opens detail when clicked', () => {
+    const onSelectPoi = vi.fn();
+    const onOpenDetail = vi.fn();
+    const { rerender } = render(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        hoveredId={null}
+        onSelectPoi={onSelectPoi}
+        onOpenDetail={onOpenDetail}
+      />,
+    );
+
+    const markerEl = markerElements[1];
+    const initialChild = markerEl.firstChild;
+
+    rerender(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        hoveredId={102}
+        onSelectPoi={onSelectPoi}
+        onOpenDetail={onOpenDetail}
+      />,
+    );
+
+    expect(markerEl.firstChild).toBe(initialChild);
+    expect(markerEl.style.zIndex).toBe('40');
+
+    const tooltip = markerEl.querySelector('[data-poi-tooltip="102"]');
+    expect(tooltip).toBeTruthy();
+    fireEvent.click(tooltip!);
+
+    expect(onOpenDetail).toHaveBeenCalledWith(mockItems[1]);
+    expect(onSelectPoi).not.toHaveBeenCalled();
   });
 
   it('uses page ranks for map markers', () => {
