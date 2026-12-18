@@ -6,6 +6,7 @@ export const publicNavigationVi = {
   navAria: 'Điều hướng công khai',
   links: {
     explore: 'Khám phá',
+    services: 'Dịch vụ',
     destinations: 'Điểm đến',
     smartItinerary: 'Lập lịch trình',
     myItineraries: 'Lịch trình của tôi',
@@ -37,6 +38,7 @@ export const publicNavigationVi = {
     title: 'Menu',
     navAria: 'Menu điều hướng di động',
     poisDesc: 'Kho danh thắng & toạ độ danh lam',
+    servicesDesc: 'Lưu trú, ẩm thực & tiện ích địa phương',
     planDesc: 'Tối ưu nhịp sinh học & lịch trình',
     toursDesc: 'Trải nghiệm có kiểm duyệt & bảo chứng',
     weatherForecastDesc: 'Theo dõi thời tiết theo giờ & 5 ngày tới',

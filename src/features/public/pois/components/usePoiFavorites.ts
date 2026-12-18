@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/lib/routes';
+import { withReturnUrl } from '@/features/auth/routing/returnUrl';
 import { getPoiFavoriteIds, setPoiFavorite } from '../services/poiFavoriteApi';
 
 export interface PoiFavorites {
@@ -58,7 +59,10 @@ export function usePoiFavorites(
   }, [key, accessToken, allSaved, update]);
   const toggleFavorite = useCallback((id: number) => {
     if (!accessToken) {
-      router.push(ROUTES.signIn);
+      const returnTarget = typeof window !== 'undefined' && window.location.pathname && window.location.pathname !== '/'
+        ? `${window.location.pathname}${window.location.search}`
+        : undefined;
+      router.push(withReturnUrl(ROUTES.signIn, returnTarget));
       return;
     }
     if (saving.current.has(id)) return;

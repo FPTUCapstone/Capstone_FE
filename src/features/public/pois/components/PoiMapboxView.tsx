@@ -377,9 +377,9 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
         });
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-brand-teal font-bold text-white shadow-lg';
+        button.className = 'flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-[#103B39] bg-[#E8F0EA] text-xs font-black text-[#103B39] ring-2 ring-white shadow-lg';
         button.style.zIndex = '15';
-        button.textContent = String(group.length);
+        button.textContent = `${group.length}+`;
         button.setAttribute('aria-label', `${group.length} địa điểm, phóng to`);
         const first = group[0];
         button.addEventListener('click', (event) => {
@@ -502,13 +502,17 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
           <span>Tìm trong khu vực này</span>
         </button>
       ) : null}
-      {/* Empty Coordinates State */}
+      {/* Empty Coordinates / Empty Filter State */}
       {validItems.length === 0 && !mapError ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 p-8 text-center backdrop-blur-xs">
           <div className="max-w-sm rounded-2xl border border-[#DCE2DD] bg-white/95 p-6 shadow-sm">
-            <p className="text-base font-extrabold text-[#1C2928]">Chưa có tọa độ hiển thị</p>
+            <p className="text-base font-extrabold text-[#1C2928]">
+              {items.length === 0 ? 'Không có địa điểm để hiển thị' : 'Chưa có tọa độ hiển thị'}
+            </p>
             <p className="mt-2 text-xs leading-relaxed text-[#5B6E69]">
-              Các địa điểm trong bộ lọc hiện tại chưa có tọa độ khả dụng để đặt điểm mốc trên bản đồ.
+              {items.length === 0
+                ? 'Thử thay đổi bộ lọc hoặc chọn điểm đến khác để xem trên bản đồ.'
+                : 'Các địa điểm trong bộ lọc hiện tại chưa có tọa độ khả dụng để đặt điểm mốc trên bản đồ.'}
             </p>
           </div>
         </div>
@@ -517,10 +521,10 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
       {/* Compact Selected POI Floating Preview */}
       {selectedPoi && !mapError && dismissedId !== selectedPoi.id ? (
         <article
-          className="absolute bottom-3 left-3 right-3 z-20 rounded-xl border border-[#DCE2DD] bg-white/96 p-2.5 shadow-[0_10px_28px_rgba(16,59,57,.16)] backdrop-blur-xs transition-all duration-200"
+          className="absolute bottom-3 left-3 right-3 z-50 rounded-xl border border-[#DCE2DD] bg-white/96 p-2.5 shadow-[0_10px_28px_rgba(16,59,57,.16)] backdrop-blur-xs transition-all duration-200"
           aria-label={`Chi tiết xem trước: ${selectedPoi.name}`}
         >
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 items-start gap-2.5 sm:items-center sm:gap-3">
             <PoiImage
               src={selectedPoi.thumbnailUrl}
               alt={selectedPoi.name}
@@ -531,15 +535,25 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
               className="h-14 w-14 shrink-0 rounded-lg sm:h-16 sm:w-16"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded bg-[#E8F0EA] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[.05em] text-[#103B39]">
-                  Đang chọn trên bản đồ
-                </span>
-                {selectedPoi.averageRating !== null ? (
-                  <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-extrabold text-[#B45309]">
-                    ★ {selectedPoi.averageRating.toFixed(1)}
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded bg-[#E8F0EA] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[.05em] text-[#103B39]">
+                    Đang chọn trên bản đồ
                   </span>
-                ) : null}
+                  {selectedPoi.averageRating !== null ? (
+                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-extrabold text-[#B45309]">
+                      ★ {selectedPoi.averageRating.toFixed(1)}
+                    </span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Ẩn xem trước"
+                  onClick={() => setDismissedId(selectedPoi.id)}
+                  className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-base leading-none text-[#5B6E69] transition hover:bg-[#F3F7F4] hover:text-[#103B39] sm:hidden"
+                >
+                  ×
+                </button>
               </div>
               <h2 className="mt-0.5 line-clamp-1 text-sm font-black leading-tight text-[#1C2928]">
                 {selectedPoi.name}
@@ -559,7 +573,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
                 ) : null}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
               {favorites ? <PoiQuickFavorite id={selectedPoi.id} favorites={favorites} variant="surface" /> : null}
               {onOpenDetail ? (
                 <button
@@ -586,6 +600,25 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
                 ×
               </button>
             </div>
+          </div>
+          <div className="mt-2 flex items-center gap-2 border-t border-[#ECEEEB] pt-2 sm:hidden">
+            {favorites ? <PoiQuickFavorite id={selectedPoi.id} favorites={favorites} variant="surface" /> : null}
+            {onOpenDetail ? (
+              <button
+                type="button"
+                onClick={() => onOpenDetail(selectedPoi)}
+                className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center rounded-lg bg-[#174B4A] px-3 text-xs font-bold text-white transition hover:bg-[#103B39]"
+              >
+                Xem chi tiết →
+              </button>
+            ) : (
+              <Link
+                href={`/pois/${selectedPoi.id}`}
+                className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-[#174B4A] px-3 text-xs font-bold text-white transition hover:bg-[#103B39]"
+              >
+                Xem chi tiết →
+              </Link>
+            )}
           </div>
         </article>
       ) : null}
