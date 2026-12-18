@@ -39,6 +39,25 @@ const ready = async () => {
 };
 
 describe('UpdatePoiPage contact section', () => {
+  it('previews an imported link, validates overrides and submits both fields', async () => {
+    const cid = 'https://www.google.com/maps?cid=123';
+    loadPoiDetailMock.mockResolvedValue(detail({ suggestedGoogleMapsUrl: cid }));
+    const url = 'https://maps.app.goo.gl/abc345';
+    submitPoiContactMock.mockResolvedValue(detail({ googleMapsUrl: url, googlePlaceId: 'ChIJ123', updatedAtUtc: NEW_VERSION }));
+    await ready();
+    expect(screen.getByRole('link', { name: 'Xem trên Google Maps' }).getAttribute('href')).toBe(cid);
+    const input = screen.getByLabelText('Liên kết Google Maps');
+    fireEvent.change(input, { target: { value: 'https://google.com.evil.test/maps' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu liên hệ' }));
+    expect(submitPoiContactMock).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: url } });
+    fireEvent.change(screen.getByLabelText('Google Place ID'), { target: { value: 'ChIJ123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu liên hệ' }));
+    await screen.findByText('Đã lưu thông tin liên hệ.');
+    expect(submitPoiContactMock).toHaveBeenCalledWith('42', expect.objectContaining({
+      googleMaps: { url, placeId: 'ChIJ123' }, expectedUpdatedAtUtc: UPDATED_AT_VERBATIM,
+    }));
+  });
   it('prefills the contact and saves only phone and website with the current version', async () => {
     submitPoiContactMock.mockResolvedValue(detail({ phoneNumber: '+84 236 3822 456', websiteUrl: 'https://mykhe.example/', updatedAtUtc: NEW_VERSION }));
     await ready();

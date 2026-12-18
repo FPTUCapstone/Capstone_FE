@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   fetchPoiCities,
+  fetchDiscovery,
   fetchPoiDetail,
   fetchPois,
   parsePoiCities,
@@ -218,6 +219,22 @@ describe('TM-248 POI city and recommendation parsing', () => {
     distanceKm: null,
     isOpenNow: true,
   };
+
+  it('loads a single authenticated, uncached discovery page with match metadata', async () => {
+    const response = {
+      page: 1, pageSize: 20, totalCount: 1, totalPages: 1, hasPreferences: true, personalizedCount: 1,
+      items: [{ ...summary, recommendationReason: 'Bạn thích biển', isHighlight: true,
+        estimatedVisitCost: 0, costKind: 'AdmissionTicket', hoursReliability: 'unknown' }],
+    };
+    const request = vi.fn().mockResolvedValue({ status: 200, json: async () => response });
+    vi.stubGlobal('fetch', request);
+    try {
+      const result = await fetchDiscovery(new URLSearchParams('feed=personalized&style=nature'), 'traveler');
+      expect(result).toMatchObject(response);
+      expect(request).toHaveBeenCalledWith(expect.stringContaining('/pois/discover?feed=personalized&style=nature'),
+        expect.objectContaining({ cache: 'no-store', headers: expect.objectContaining({ Authorization: 'Bearer traveler' }) }));
+    } finally { vi.unstubAllGlobals(); }
+  });
 
   it('keeps city and today opening hours when the backend sends them and tolerates older backends', () => {
     const page = parsePagedPois({

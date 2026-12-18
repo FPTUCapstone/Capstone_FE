@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { googleMapsDestination, validGoogleMapsLink, validPlaceId } from '@/lib/poiGoogleMaps';
 
 import { submitPoiContact, UpdatePoiApiError } from '../services/update-poi-api';
 import type { AdminPoiDetail } from '../types/update-poi';
@@ -57,23 +58,37 @@ export function PoiContactSection({ poiId, detail, disabled, onSaved, onStale }:
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
-  const dirty = phone.trim() !== (detail.phoneNumber ?? '') || website.trim() !== (detail.websiteUrl ?? '');
+  const [link, setLink] = useState(detail.googleMapsUrl ?? '');
+  const [placeId, setPlaceId] = useState(detail.googlePlaceId ?? '');
+  const url = link.trim();
+  const place = placeId.trim();
+  const invalidLink = Boolean(url && !validGoogleMapsLink(url));
+  const invalidPlace = Boolean(place && !validPlaceId(place));
+  const mapsChanged = url !== (detail.googleMapsUrl ?? '') || place !== (detail.googlePlaceId ?? '');
+  const dirty = mapsChanged || phone.trim() !== (detail.phoneNumber ?? '') || website.trim() !== (detail.websiteUrl ?? '');
+  const suggested = detail.suggestedGoogleMapsUrl;
+  const preview = googleMapsDestination({
+    ...detail, googleMapsUrl: url || (place ? null : suggested), googlePlaceId: place,
+  });
 
   const save = async () => {
     if (saving || disabled) return;
     const validation = validateContact(phone, website);
     setErrors(validation);
     setMessage(null);
-    if (validation.phoneNumber || validation.websiteUrl) return;
+    if (validation.phoneNumber || validation.websiteUrl || invalidLink || invalidPlace) return;
     setSaving(true);
     try {
       const saved = await submitPoiContact(poiId, {
         phoneNumber: phone.trim() || null,
         websiteUrl: website.trim() || null,
+        ...(mapsChanged ? { googleMaps: { url: url || null, placeId: place || null } } : {}),
         expectedUpdatedAtUtc: detail.updatedAtUtc,
       });
       setPhone(saved.phoneNumber ?? '');
       setWebsite(saved.websiteUrl ?? '');
+      setLink(saved.googleMapsUrl ?? '');
+      setPlaceId(saved.googlePlaceId ?? '');
       setMessage({ kind: 'success', text: 'Đã lưu thông tin liên hệ.' });
       onSaved(saved);
     } catch (error) {
@@ -137,6 +152,31 @@ export function PoiContactSection({ poiId, detail, disabled, onSaved, onStale }:
           {errors.websiteUrl ? <span id="poi-contact-website-error" className="mt-1 block font-normal text-red-700">{errors.websiteUrl}</span> : null}
         </label>
       </div>
+      <fieldset disabled={disabled || saving} className="mt-5 min-w-0 border-t border-brand-border pt-3">
+        <legend className="pr-3 text-sm font-bold">Google Maps</legend>
+        <p className="text-sm text-brand-textSecondary">
+          Ưu tiên liên kết đã nhập, sau đó đến Place ID. Để trống cả hai để dùng
+          {suggested && validGoogleMapsLink(suggested) ? ' liên kết có sẵn trong danh mục.' : ' tọa độ địa điểm.'}
+        </p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="poi-map-url" className="text-xs font-semibold">Liên kết Google Maps</label>
+            <input id="poi-map-url" type="url" value={link} maxLength={2048} className={inputClass}
+              placeholder="https://maps.app.goo.gl/…" aria-invalid={invalidLink}
+              onChange={event => { setLink(event.target.value); setMessage(null); }} />
+            {invalidLink && <p role="alert" className="text-sm text-red-700">Dùng liên kết địa điểm HTTPS của Google Maps.</p>}
+          </div>
+          <div>
+            <label htmlFor="poi-map-id" className="text-xs font-semibold">Google Place ID</label>
+            <input id="poi-map-id" value={placeId} maxLength={255} className={inputClass}
+              placeholder="ChIJ…" aria-invalid={invalidPlace}
+              onChange={event => { setPlaceId(event.target.value); setMessage(null); }} />
+            {invalidPlace && <p role="alert" className="text-sm text-red-700">Chỉ dùng chữ cái, chữ số, dấu gạch ngang hoặc gạch dưới.</p>}
+          </div>
+        </div>
+        {!invalidLink && !invalidPlace && <a href={preview} target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-primary underline">Xem trên Google Maps</a>}
+      </fieldset>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"

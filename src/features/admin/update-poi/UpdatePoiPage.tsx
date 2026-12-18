@@ -16,6 +16,7 @@ import { loadCatalogue, PoiApiError } from '@/features/admin/create-poi/services
 import type { PoiCatalogue, PoiFormData, ValidationErrors } from '@/features/admin/create-poi/types/poi';
 import { DeactivatePoiDialog } from '@/features/admin/catalogue/components/DeactivatePoiDialog';
 import type { PoiManagementItem } from '@/features/admin/catalogue/types/poi-management';
+import { PoiGuideEditor } from './PoiGuideEditor';
 import type { AdministrationRole } from '@/features/auth/session/authSession';
 import {
   DuplicatePoiConfirmDialog,
@@ -590,6 +591,8 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                 </div>
               </div>
             </form>
+            {!isInactive && <PoiGuideEditor key={poiId} id={String(poiId)} category={detail.categoryName}
+              admin={role === 'Administrator'} masterVersion={detail.updatedAtUtc} />}
 
             {/* Outside the main form: Enter here must not submit the full-replace update. */}
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyItinerariesPage, formatSchedule } from '../components/MyItinerariesPage';
 import * as schedulingApi from '../services/schedulingApi';
 import type { ItinerarySummaryDto } from '../services/schedulingApi';
-import * as travelGroupApi from '@/features/traveler/groups/services/travelGroupApi';
 
 const mocks = vi.hoisted(() => ({ replace: vi.fn() }));
 
@@ -92,7 +91,7 @@ describe('MyItinerariesPage (/itineraries)', () => {
     expect(screen.getByText('Mới tạo')).toBeDefined();
     expect(screen.getByText('Phố cổ Hội An – Chùa Cầu')).toBeDefined();
     expect(
-      screen.getByText('Phố cổ Hội An → Chùa Cầu → Bảo tàng Hội An → +2 điểm'),
+      screen.getByText('Tiếp theo: Bảo tàng Hội An · +2 điểm khác'),
     ).toBeDefined();
     expect(screen.getAllByText(/4g/)).toHaveLength(2);
     expect(screen.getByText(/Ô tô/)).toBeDefined();
@@ -190,9 +189,8 @@ describe('MyItinerariesPage (/itineraries)', () => {
 
     await waitFor(() => expect(screen.getByText('Lịch Active')).toBeDefined());
 
-    fireEvent.change(screen.getByLabelText('Sắp xếp lịch trình'), {
-      target: { value: 'newest' },
-    });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Sắp xếp lịch trình' }));
+    fireEvent.click(screen.getByRole('option', { name: /Mới tạo nhất/ }));
 
     await waitFor(() => expect(screen.getByText('Lịch vừa tạo')).toBeDefined());
     expect(list).toHaveBeenLastCalledWith(1, 20, {
@@ -276,77 +274,20 @@ describe('MyItinerariesPage (/itineraries)', () => {
     expect(mocks.replace).toHaveBeenCalledWith('/partner');
   });
 
-  it('opens join group modal and successfully joins travel group', async () => {
-    const listSpy = vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValue({
+  it('does not render redundant messages or join-group buttons on the itineraries header', async () => {
+    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValueOnce({
       items: [trip()],
       page: 1,
       pageSize: 20,
       totalCount: 1,
     });
 
-    const joinSpy = vi.spyOn(travelGroupApi, 'joinTravelGroup').mockResolvedValueOnce({
-      groupId: 99,
-      groupName: 'Đà Lạt Mộng Mơ',
-      itineraryId: 202,
-    });
-
     render(<MyItinerariesPage />);
 
     await waitFor(() => expect(screen.getByText('Đà Nẵng một ngày')).toBeDefined());
 
-    // Click "Tham gia nhóm" button in header
-    fireEvent.click(screen.getByRole('button', { name: /Tham gia nhóm/ }));
-
-    // Modal dialog is open
-    expect(screen.getByRole('dialog')).toBeDefined();
-    expect(screen.getByText('Mã lời mời (8 ký tự)')).toBeDefined();
-
-    // Fill in 8-char code
-    const input = screen.getByPlaceholderText('VD: A7K4P2QX');
-    fireEvent.change(input, { target: { value: 'a7k4p2qx' } });
-    expect((input as HTMLInputElement).value).toBe('A7K4P2QX');
-
-    // Submit form
-    fireEvent.click(screen.getByRole('button', { name: 'Tham gia nhóm' }));
-
-    await waitFor(() => {
-      expect(joinSpy).toHaveBeenCalledWith('A7K4P2QX', { accessToken: 'traveler-token' });
-      expect(screen.getByText(/Bạn đã tham gia "Đà Lạt Mộng Mơ"!/)).toBeDefined();
-    });
-
-    // Re-fetched list (refetch runs in an effect after the success message renders)
-    await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2));
-  });
-
-  it('displays error in modal when join group fails', async () => {
-    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValue({
-      items: [trip()],
-      page: 1,
-      pageSize: 20,
-      totalCount: 1,
-    });
-
-    vi.spyOn(travelGroupApi, 'joinTravelGroup').mockRejectedValueOnce(
-      new travelGroupApi.TravelGroupHttpError(
-        400,
-        'Mã lời mời không hợp lệ, đã hết hạn hoặc không còn khả dụng. Vui lòng kiểm tra lại.',
-        'travel_group.invitation_unavailable',
-      ),
-    );
-
-    render(<MyItinerariesPage />);
-    await waitFor(() => expect(screen.getByText('Đà Nẵng một ngày')).toBeDefined());
-
-    fireEvent.click(screen.getByRole('button', { name: /Tham gia nhóm/ }));
-    const input = screen.getByPlaceholderText('VD: A7K4P2QX');
-    fireEvent.change(input, { target: { value: 'INVALID1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tham gia nhóm' }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Mã lời mời không hợp lệ, đã hết hạn hoặc không còn khả dụng/),
-      ).toBeDefined();
-    });
+    expect(screen.queryByRole('button', { name: /Tham gia nhóm/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tin nhắn/ })).toBeNull();
   });
 
   it('renders grouped multi-day trips with day count & date span (no 60g) and single-day group slices with Ngày k/N', async () => {
@@ -390,6 +331,79 @@ describe('MyItinerariesPage (/itineraries)', () => {
     expect(screen.getByText('Ngày 2/4')).toBeDefined();
     expect(screen.getByText(/4g/)).toBeDefined();
     expect(container.querySelectorAll('main .material-symbols-outlined')).toHaveLength(0);
+  });
+
+  it('groups draft itineraries by date (18/12 then 17/12), supports date search, and expands day clusters inside the card', async () => {
+    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValueOnce({
+      items: [
+        trip({
+          itineraryId: 601,
+          tripId: 61,
+          dayNo: 1,
+          dayCount: 2,
+          title: 'Lịch Đà Nẵng 18/12',
+          status: 'Draft',
+          validFrom: '2099-12-18T01:00:00Z',
+          validTo: '2099-12-19T10:00:00Z',
+          stopCount: 5,
+        }),
+        trip({
+          itineraryId: 602,
+          title: 'Lịch nháp 17/12',
+          status: 'Draft',
+          validFrom: '2099-12-17T01:00:00Z',
+          validTo: '2099-12-17T05:00:00Z',
+          stopCount: 3,
+        }),
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+    });
+
+    vi.spyOn(schedulingApi, 'getTripById').mockResolvedValueOnce({
+      tripId: 61,
+      title: 'Lịch Đà Nẵng 18/12',
+      startDate: '2099-12-18',
+      dayCount: 2,
+      timeZoneId: 'Asia/Ho_Chi_Minh',
+      budgetVnd: null,
+      lodging: null,
+      unplacedPlaces: [],
+      days: [
+        { dayNo: 1, date: '2099-12-18', itineraryId: 601, schedulingRequestId: 1, status: 'Draft', validFrom: null, validTo: null, lateMinutes: 0, totalEstimatedCost: 0, stopCount: 2 },
+        { dayNo: 2, date: '2099-12-19', itineraryId: 603, schedulingRequestId: 2, status: 'Draft', validFrom: null, validTo: null, lateMinutes: 0, totalEstimatedCost: 0, stopCount: 1 },
+      ],
+    });
+
+    vi.spyOn(schedulingApi, 'getItineraryById')
+      .mockResolvedValueOnce({
+        itineraryId: 601,
+        items: [
+          { kind: 'Visit', poiName: 'Bãi biển Mỹ Khê' },
+          { kind: 'Visit', poiName: 'Chùa Linh Ứng' },
+        ],
+      } as never)
+      .mockResolvedValueOnce({
+        itineraryId: 603,
+        items: [{ kind: 'Visit', poiName: 'Chùa Cầu' }],
+      } as never);
+
+    render(<MyItinerariesPage />);
+
+    await waitFor(() => expect(screen.getByText('Ngày 18/12')).toBeDefined());
+    expect(screen.getByText('Ngày 17/12')).toBeDefined();
+
+    // Expand multi-day breakdown right inside the card.
+    fireEvent.click(screen.getByRole('button', { name: /2 ngày/ }));
+    expect(await screen.findByText('Bãi biển Mỹ Khê → Chùa Linh Ứng')).toBeDefined();
+    expect(screen.getByText('Chùa Cầu')).toBeDefined();
+
+    // Search by date filters to 17/12 only.
+    const searchInput = screen.getByLabelText('Tìm theo điểm đến hoặc #ID');
+    fireEvent.change(searchInput, { target: { value: '17/12' } });
+    expect(screen.getByText('Lịch nháp 17/12')).toBeDefined();
+    expect(screen.queryByText('Lịch Đà Nẵng 18/12')).toBeNull();
   });
 });
 

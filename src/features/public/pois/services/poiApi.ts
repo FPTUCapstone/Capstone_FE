@@ -52,6 +52,12 @@ function parseSummary(value: unknown): PoiSummary {
   }
   return {
     ...(value as unknown as PoiSummary),
+    recommendationReason: typeof value.recommendationReason === 'string' ? value.recommendationReason.trim() : null,
+    isHighlight: value.isHighlight === true,
+    estimatedVisitCost: typeof value.estimatedVisitCost === 'number' && value.estimatedVisitCost >= 0 ? value.estimatedVisitCost : null,
+    costKind: COST_KINDS.includes(value.costKind as CostKind) ? value.costKind as CostKind : null,
+    hoursReliability: value.hoursReliability === 'scheduled' || value.hoursReliability === 'unknown' ? value.hoursReliability : null,
+    isVerified: typeof value.isVerified === 'boolean' ? value.isVerified : undefined,
     city: typeof value.city === 'string' ? value.city : null,
     todayOpeningHours: value.todayOpeningHours == null ? null : parseOpeningHour(value.todayOpeningHours),
   };
@@ -73,6 +79,8 @@ export function parsePagedPois(value: unknown): PagedPois {
     pageSize: value.pageSize,
     totalCount: value.totalCount,
     totalPages: value.totalPages,
+    ...(typeof value.hasPreferences === 'boolean' ? { hasPreferences: value.hasPreferences } : {}),
+    ...(typeof value.personalizedCount === 'number' ? { personalizedCount: value.personalizedCount } : {}),
     items: value.items.map(parseSummary),
   };
 }
@@ -110,6 +118,8 @@ function parseTag(value: unknown): PoiTag {
   return value as unknown as PoiTag;
 }
 
+import { parseGuide } from './guide';
+
 export function parsePoiDetail(value: unknown): PoiDetail {
   if (
     !isRecord(value) ||
@@ -145,6 +155,8 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     id: value.id,
     name: value.name,
     description: value.description,
+    city: typeof value.city === 'string' ? value.city : null,
+    guide: parseGuide(value.guide),
     status: value.status,
     categoryId: value.categoryId,
     categoryName: value.categoryName,
@@ -167,6 +179,8 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     ...(typeof value.isVerified === 'boolean' ? { isVerified: value.isVerified } : {}),
     phoneNumber: typeof value.phoneNumber === 'string' && value.phoneNumber.trim() ? value.phoneNumber.trim() : null,
     websiteUrl: typeof value.websiteUrl === 'string' && value.websiteUrl.trim() ? value.websiteUrl.trim() : null,
+    googleMapsUrl: typeof value.googleMapsUrl === 'string' ? value.googleMapsUrl : null,
+    googlePlaceId: typeof value.googlePlaceId === 'string' ? value.googlePlaceId : null,
     visitTips: typeof value.visitTips === 'string' && value.visitTips.trim() ? value.visitTips.trim() : null,
     estimatedVisitCost: typeof value.estimatedVisitCost === 'number' ? value.estimatedVisitCost : null,
     costKind: COST_KINDS.includes(value.costKind as CostKind) ? (value.costKind as CostKind) : null,
@@ -257,6 +271,15 @@ export async function fetchPoiCategories(signal?: AbortSignal): Promise<PoiCateg
   return parsePoiCategories(await requestJson('/api/pois/categories', signal));
 }
 
+export async function fetchDiscovery(query: URLSearchParams, accessToken: string, signal?: AbortSignal): Promise<PagedPois> {
+  const { status, body } = await requestBackendJson(`${getApiBase()}/pois/discover?${query}`, {
+    method: 'GET', accessToken, signal, cache: 'no-store',
+    networkError: () => new PoiApiError('Không thể kết nối máy chủ khám phá.', 0),
+  });
+  if (status !== 200) throw new PoiApiError('Không thể tải danh sách địa điểm.', status, asProblem(body));
+  return parsePagedPois(body);
+}
+
 export async function fetchPois(query: URLSearchParams, signal?: AbortSignal): Promise<PagedPois> {
   if (isDemoFixturesEnabled()) {
     return getSamplePagedPois(query);
@@ -334,7 +357,14 @@ export function parsePoiRecommendations(value: unknown): PoiRecommendation[] {
   });
 }
 
+export async function fetchNearbyCity(latitude: number, longitude: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ latitude: latitude.toFixed(4), longitude: longitude.toFixed(4) });
+  const city = await requestJson('/api/pois/cities/nearby?' + params, signal);
+  return city == null ? null : parsePoiCities([city])[0];
+}
+
 export interface PoiRecommendationRequest {
+  city?: string;
   latitude: number;
   longitude: number;
   radiusKm: number;
@@ -351,6 +381,7 @@ export async function fetchPoiRecommendations(
     accessToken: options.accessToken ?? AuthStorage.getContext()?.accessToken,
     signal: options.signal,
     jsonBody: {
+      ...(request.city ? { city: request.city } : {}),
       explorationLatitude: request.latitude,
       explorationLongitude: request.longitude,
       searchRadiusKm: request.radiusKm,
