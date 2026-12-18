@@ -6,7 +6,6 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { ActionButton } from '@/components/ui/ActionButton';
-import { fieldClassName } from '@/components/ui/FormControls';
 import {
   sendSupportMessage, safeSourcePath, SupportChatError, isChatContext,
   type ChatAction, type ChatContext, type ChatMessage, type ChatRequest, type ChatSource,
@@ -15,6 +14,150 @@ import { SUPPORT_CHAT_OPEN_EVENT, type SupportChatOpenDetail } from './supportCh
 import { SupportChatAnswer } from './SupportChatAnswer';
 
 type DisplayMessage = ChatMessage & { sources?: ChatSource[]; actions?: ChatAction[] };
+
+const TRAVELER_STARTER_PROMPTS = [
+  { label: '📸 Địa điểm đẹp ở Đà Nẵng', prompt: 'Gợi ý giúp mình vài địa điểm check-in đẹp ở Đà Nẵng' },
+  { label: '🗺️ Tour nổi bật', prompt: 'Tìm giúp mình các tour nổi bật hiện nay' },
+  { label: '💳 Chính sách hoàn tiền', prompt: 'Chính sách hoàn tiền đặt tour hoạt động như thế nào?' },
+] as const;
+
+const OPERATOR_STARTER_PROMPTS = [
+  { label: '📋 Đơn đặt tour', prompt: 'Hướng dẫn kiểm tra và xác nhận đơn đặt tour' },
+  { label: '💳 Hoàn tiền & đối soát', prompt: 'Quy trình xử lý yêu cầu hoàn tiền cho khách như thế nào?' },
+] as const;
+
+function ActionImageThumbnail({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <span className="flex h-14 w-16 shrink-0 items-center justify-center rounded-lg bg-[#E8F0EA] text-[#174B4A]" aria-hidden="true">
+        <span className="material-symbols-outlined text-[20px]">image</span>
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className="h-14 w-16 shrink-0 rounded-lg border border-[#DCE2DD] bg-[#E8F0EA] object-cover"
+    />
+  );
+}
+
+function FeaturedActionImage({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="relative block h-32 w-full overflow-hidden bg-[#E8F0EA]">
+      {failed ? (
+        <span className="flex h-full w-full items-center justify-center text-[#174B4A]" aria-hidden="true">
+          <span className="material-symbols-outlined text-[28px]">image</span>
+        </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={alt} onError={() => setFailed(true)} className="h-full w-full object-cover" />
+      )}
+      <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[10.5px] font-bold text-[#174B4A] backdrop-blur-xs">
+        Địa điểm
+      </span>
+    </span>
+  );
+}
+
+function SupportChatActionsList({
+  actions,
+  pending,
+  unauthorized,
+  allowItinerary,
+  onNavigate,
+  onSelectContext,
+}: {
+  actions: ChatAction[];
+  pending: boolean;
+  unauthorized: boolean;
+  allowItinerary: boolean;
+  onNavigate: () => void;
+  onSelectContext: (action: Extract<ChatAction, { type: 'selectContext' }>) => void;
+}) {
+  const imageActions = actions.filter((a) => a.type === 'navigate' && !!a.imageUrl);
+  const isSingleFeatured = imageActions.length === 1;
+  const pillNavActions = imageActions.length > 0
+    ? actions.filter((a) => a.type === 'navigate' && !a.imageUrl && !a.description)
+    : [];
+  const cardActions = actions.filter((a) => !pillNavActions.includes(a));
+
+  return (
+    <>
+      {cardActions.length ? <ul className="mt-3 space-y-2" aria-label="Thao tác gợi ý">
+        {cardActions.map((action, actionIndex) => <li key={actionIndex}>
+          {action.type === 'navigate' ? (
+            action.imageUrl ? (
+              isSingleFeatured ? (
+                <Link href={action.url} prefetch={false} onClick={onNavigate}
+                  className="block overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#F7F5EF] transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A]">
+                  <FeaturedActionImage src={action.imageUrl} alt={action.label} />
+                  <span className="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-[13.5px] font-bold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
+                      {action.description ? <span className="mt-0.5 block break-words text-[11.5px] text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
+                    </span>
+                    <span className="shrink-0 rounded-lg bg-[#E8F0EA] px-2.5 py-1 text-[11.5px] font-bold text-[#174B4A]">
+                      Xem →
+                    </span>
+                  </span>
+                </Link>
+              ) : (
+                <Link href={action.url} prefetch={false} onClick={onNavigate}
+                  className="flex min-h-11 items-center gap-2.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-2 transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A]">
+                  <ActionImageThumbnail src={action.imageUrl} alt={action.label} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[13px] font-bold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
+                    {action.description ? <span className="mt-0.5 block break-words text-[11.5px] text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
+                  </span>
+                  <span className="shrink-0 rounded-lg bg-[#E8F0EA] px-2 py-1 text-[11px] font-bold text-[#174B4A]">
+                    Xem →
+                  </span>
+                </Link>
+              )
+            ) : (
+              <Link href={action.url} prefetch={false} onClick={onNavigate}
+                className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2.5 transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A]">
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[13px] font-semibold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
+                  {action.description ? <span className="mt-0.5 block break-words text-xs text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
+                </span>
+                <span className="material-symbols-outlined shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">arrow_forward</span>
+              </Link>
+            )
+          ) : (
+            <button type="button" onClick={() => onSelectContext(action)}
+              disabled={pending || unauthorized || (!allowItinerary && action.context.kind === 'itinerary')}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-2.5 text-left transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A] disabled:opacity-60">
+              {action.imageUrl ? <ActionImageThumbnail src={action.imageUrl} alt={action.label} /> : null}
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-[13px] font-semibold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
+                {action.description ? <span className="mt-0.5 block break-words text-xs text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
+              </span>
+              <span className="material-symbols-outlined shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">chat_bubble_outline</span>
+            </button>
+          )}
+        </li>)}
+      </ul> : null}
+      {pillNavActions.length ? (
+        <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Điều hướng mở rộng">
+          {pillNavActions.map((action, pillIndex) => action.type === 'navigate' ? (
+            <Link key={pillIndex} href={action.url} prefetch={false} onClick={onNavigate}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[#C5D9CE] bg-[#E8F0EA] px-3 py-1 text-xs font-bold text-[#174B4A] transition hover:bg-[#DCE9E0] focus-visible:ring-2 focus-visible:ring-[#174B4A]">
+              <span>{action.label}</span>
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span>
+            </Link>
+          ) : null)}
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 export function SupportChat({ avoidMessenger = false }: { avoidMessenger?: boolean } = {}) {
   const { status, context } = useWebSession();
@@ -78,6 +221,14 @@ function SupportChatPanel({ accessToken, allowItinerary, avoidMessenger }: { acc
   useEffect(() => {
     if (open && logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [messages, pending, error, open]);
+  useEffect(() => {
+    const textarea = inputRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    if (textarea.scrollHeight > 0) {
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 112)}px`;
+    }
+  }, [draft, open]);
 
   const cancelPending = useCallback(() => {
     requestRef.current?.abort();
@@ -175,85 +326,202 @@ function SupportChatPanel({ accessToken, allowItinerary, avoidMessenger }: { acc
     void submit(requestFor(action.prompt, action.context));
   }
 
+  const starterPrompts = allowItinerary ? TRAVELER_STARTER_PROMPTS : OPERATOR_STARTER_PROMPTS;
+
   return (
-    <div data-support-position="right" data-messenger-active={avoidMessenger} className={`pointer-events-none fixed bottom-4 right-4 max-w-[calc(100vw-2rem)] font-sans text-brand-textPrimary ${open ? 'z-[60]' : 'z-[45]'}`}>
+    <div data-support-position="right" data-messenger-active={avoidMessenger} className={`pointer-events-none fixed bottom-4 right-4 max-w-[calc(100vw-2rem)] font-sans text-[#1C2928] ${open ? 'z-[60]' : 'z-[45]'}`}>
       {open ? (
         <section id={id} aria-label="Cuộc trò chuyện hỗ trợ" onKeyDown={(event) => {
           if (event.key === 'Escape') { event.stopPropagation(); close(); }
-        }} className="pointer-events-auto mb-3 flex max-h-[calc(100dvh-6rem)] w-[26rem] max-w-full flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-2xl">
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-brand-border px-4 py-2">
-            <h2 className="font-bold">Hỗ trợ TripMate</h2>
-            <button type="button" onClick={close} className="min-h-11 min-w-11 rounded-lg focus-visible:ring-2 focus-visible:ring-brand-teal" aria-label="Đóng chat hỗ trợ">Đóng</button>
+        }} className="pointer-events-auto mb-3 flex h-[min(640px,calc(100dvh-6.5rem))] w-[26.5rem] max-w-full flex-col overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-2xl">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#DCE2DD] bg-white px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#174B4A] to-[#246A68] text-white shadow-xs" aria-hidden="true">
+                <span className="material-symbols-outlined !text-[20px]">support_agent</span>
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="truncate text-[15px] font-bold text-[#1C2928]">Hỗ trợ TripMate</h2>
+                  <span className="rounded-full border border-[#C5D9CE] bg-[#E8F0EA] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#174B4A]">
+                    AI
+                  </span>
+                </div>
+                <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#5B6E69]">
+                  <span className="inline-block size-1.5 rounded-full bg-[#0E7A56]" aria-hidden="true" />
+                  Gợi ý địa điểm, tour &amp; lịch trình
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={resetConversation}
+                aria-label="Xóa trò chuyện"
+                title="Xóa trò chuyện"
+                className="flex min-h-10 min-w-10 items-center justify-center rounded-xl text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928] focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+              >
+                <span className="material-symbols-outlined !text-[18px]" aria-hidden="true">refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Đóng chat hỗ trợ"
+                title="Đóng chat hỗ trợ"
+                className="flex min-h-10 min-w-10 items-center justify-center rounded-xl text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928] focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+              >
+                <span className="material-symbols-outlined !text-[19px]" aria-hidden="true">close</span>
+              </button>
+            </div>
           </header>
-          {selectedContext ? <div className="flex shrink-0 items-center justify-between gap-2 border-b border-brand-border px-4 py-1 text-xs">
+          {selectedContext ? <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#C5D9CE] bg-[#E8F0EA] px-4 py-1.5 text-xs font-semibold text-[#174B4A]">
             <span className="min-w-0 break-words">{selectedContext.kind} #{selectedContext.id}</span>
-            <button type="button" aria-label="Bỏ ngữ cảnh" className="min-h-11 min-w-11 rounded-lg focus-visible:ring-2 focus-visible:ring-brand-teal" onClick={() => {
+            <button type="button" aria-label="Bỏ ngữ cảnh" className="min-h-8 rounded-full bg-[#174B4A]/10 px-2.5 text-[11px] font-bold text-[#174B4A] transition hover:bg-[#174B4A]/15 focus-visible:ring-2 focus-visible:ring-[#174B4A]" onClick={() => {
               cancelPending(); setSelection({ pathname, context: null });
             }}>Bỏ</button>
           </div> : null}
-          <div ref={logRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4" data-lenis-prevent>
-            {!messages.length ? <p className="mb-3 text-sm text-brand-textSecondary">Hãy hỏi về tour, đơn đặt tour, hoàn tiền hoặc lịch trình.</p> : null}
-            <div role="log" aria-label="Nội dung trò chuyện" aria-live="polite" aria-relevant="additions text" className="space-y-3">
+          <div ref={logRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#F7F5EF] px-3.5 py-4" data-lenis-prevent>
+            {!messages.length && !pending ? (
+              <div className="mb-3 rounded-2xl border border-[#DCE2DD] bg-white p-4 text-center shadow-2xs">
+                <div className="mx-auto mb-2.5 flex size-11 items-center justify-center rounded-xl bg-[#E8F0EA] text-[#174B4A]" aria-hidden="true">
+                  <span className="material-symbols-outlined !text-[24px]">support_agent</span>
+                </div>
+                <p className="text-sm font-bold text-[#1C2928]">TripMate có thể giúp gì cho bạn?</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">Hãy hỏi về tour, đơn đặt tour, hoàn tiền hoặc lịch trình.</p>
+                <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                  {starterPrompts.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      disabled={error?.status === 401}
+                      onClick={() => void submit(requestFor(item.prompt, selectedContext))}
+                      className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-1 text-[11.5px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] hover:text-[#174B4A] disabled:opacity-50"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div role="log" aria-label="Nội dung trò chuyện" aria-live="polite" aria-relevant="additions text" className="space-y-4">
               {messages.map((message, index) => (
-                <article key={index} className={`rounded-xl p-3 text-sm ${message.role === 'user' ? 'bg-brand-lightTeal' : 'bg-brand-surface'}`}>
-                  <p className="mb-2 text-xs font-medium text-brand-textSecondary">{message.role === 'user' ? 'Bạn' : 'Hỗ trợ TripMate'}</p>
-                  {message.role === 'assistant' ? <SupportChatAnswer text={message.content} /> :
-                    <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed [overflow-wrap:anywhere]">{message.content}</p>}
-                  {message.actions?.length ? <ul className="mt-3 space-y-2" aria-label="Thao tác gợi ý">
-                    {message.actions.map((action, actionIndex) => <li key={actionIndex}>
-                      {action.type === 'navigate' ? <Link href={action.url} prefetch={false} onClick={close}
-                        className="block min-h-11 rounded-xl border border-brand-border bg-white p-3 focus-visible:ring-2 focus-visible:ring-brand-teal">
-                        <span className="block break-words font-semibold [overflow-wrap:anywhere]">{action.label}</span>
-                        {action.description ? <span className="mt-1 block break-words text-xs text-brand-textSecondary [overflow-wrap:anywhere]">{action.description}</span> : null}
-                      </Link> : <button type="button" onClick={() => selectAction(action)}
-                        disabled={!!pending || error?.status === 401 || (!allowItinerary && action.context.kind === 'itinerary')}
-                        className="block min-h-11 w-full rounded-xl border border-brand-border bg-white p-3 text-left focus-visible:ring-2 focus-visible:ring-brand-teal disabled:opacity-60">
-                        <span className="block break-words font-semibold [overflow-wrap:anywhere]">{action.label}</span>
-                        {action.description ? <span className="mt-1 block break-words text-xs text-brand-textSecondary [overflow-wrap:anywhere]">{action.description}</span> : null}
-                      </button>}
-                    </li>)}
-                  </ul> : null}
-                  {message.sources?.length ? <details className="mt-3 border-t border-brand-border pt-1 text-xs text-brand-textSecondary">
-                    <summary className="min-h-11 cursor-pointer content-center rounded-lg focus-visible:ring-2 focus-visible:ring-brand-teal">Nguồn tham khảo ({message.sources.length})</summary>
-                    <ul className="space-y-1" aria-label="Nguồn tham khảo">
-                    {message.sources.map((source, sourceIndex) => {
-                      const href = safeSourcePath(source.url);
-                      return <li key={`${source.id}-${sourceIndex}`} className="break-words [overflow-wrap:anywhere]">
-                        {href ? <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center underline focus-visible:ring-2 focus-visible:ring-brand-teal">{source.title}</Link> : source.title}
-                      </li>;
-                    })}
-                    </ul>
-                  </details> : null}
-                </article>
+                message.role === 'user' ? (
+                  <article key={index} className="flex justify-end">
+                    <div className="flex max-w-[82%] flex-col items-end">
+                      <p className="mb-1 px-1 text-[11px] font-semibold text-[#5B6E69]">Bạn</p>
+                      <div className="rounded-2xl rounded-br-xs bg-[#174B4A] px-3.5 py-2.5 text-sm text-white shadow-xs">
+                        <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed [overflow-wrap:anywhere]">{message.content}</p>
+                      </div>
+                    </div>
+                  </article>
+                ) : (
+                  <article key={index} className="flex items-start gap-2">
+                    <span className="mt-5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-[#C5D9CE] bg-[#E8F0EA] text-[#174B4A]" aria-hidden="true">
+                      <span className="material-symbols-outlined !text-[15px]">smart_toy</span>
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col items-start">
+                      <p className="mb-1 flex items-center gap-1.5 px-0.5 text-[11px] font-bold text-[#174B4A]">
+                        <span>Hỗ trợ TripMate</span>
+                        <span className="rounded-full border border-[#C5D9CE] bg-[#E8F0EA] px-1.5 py-0.5 text-[9.5px] font-bold leading-none text-[#174B4A]">
+                          AI
+                        </span>
+                      </p>
+                      <div className="w-full rounded-2xl rounded-tl-xs border border-[#DCE2DD] bg-white px-3.5 py-3 text-sm text-[#1C2928] shadow-xs">
+                        <SupportChatAnswer text={message.content} />
+                        {message.actions?.length ? (
+                          <SupportChatActionsList
+                            actions={message.actions}
+                            pending={!!pending}
+                            unauthorized={error?.status === 401}
+                            allowItinerary={allowItinerary}
+                            onNavigate={close}
+                            onSelectContext={selectAction}
+                          />
+                        ) : null}
+                        {message.sources?.length ? <details className="mt-3 border-t border-dashed border-[#DCE2DD] pt-1.5 text-xs text-[#5B6E69]">
+                          <summary className="min-h-9 cursor-pointer content-center rounded-lg font-semibold text-[#174B4A] focus-visible:ring-2 focus-visible:ring-[#174B4A]">Nguồn tham khảo ({message.sources.length})</summary>
+                          <ul className="space-y-1 pt-1" aria-label="Nguồn tham khảo">
+                          {message.sources.map((source, sourceIndex) => {
+                            const href = safeSourcePath(source.url);
+                            return <li key={`${source.id}-${sourceIndex}`} className="break-words [overflow-wrap:anywhere]">
+                              {href ? <Link href={href} prefetch={false} className="inline-flex min-h-9 items-center text-[#174B4A] underline focus-visible:ring-2 focus-visible:ring-[#174B4A]">{source.title}</Link> : source.title}
+                            </li>;
+                          })}
+                          </ul>
+                        </details> : null}
+                      </div>
+                    </div>
+                  </article>
+                )
               ))}
-              {pending ? <p className="whitespace-pre-wrap break-words text-sm">{pending.message}</p> : null}
+              {pending ? (
+                <>
+                  <article className="flex justify-end">
+                    <div className="flex max-w-[82%] flex-col items-end">
+                      <p className="mb-1 px-1 text-[11px] font-semibold text-[#5B6E69]">Bạn</p>
+                      <div className="rounded-2xl rounded-br-xs bg-[#174B4A] px-3.5 py-2.5 text-sm text-white shadow-xs">
+                        <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed [overflow-wrap:anywhere]">{pending.message}</p>
+                      </div>
+                    </div>
+                  </article>
+                  <div className="flex items-start gap-2">
+                    <span className="mt-5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-[#C5D9CE] bg-[#E8F0EA] text-[#174B4A]" aria-hidden="true">
+                      <span className="material-symbols-outlined !text-[15px]">smart_toy</span>
+                    </span>
+                    <div className="flex flex-col items-start">
+                      <p className="mb-1 flex items-center gap-1.5 px-0.5 text-[11px] font-bold text-[#174B4A]">
+                        <span>Hỗ trợ TripMate</span>
+                        <span className="rounded-full border border-[#C5D9CE] bg-[#E8F0EA] px-1.5 py-0.5 text-[9.5px] font-bold leading-none text-[#174B4A]">AI</span>
+                      </p>
+                      <div role="status" className="inline-flex items-center gap-2 rounded-2xl rounded-tl-xs border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-xs font-medium text-[#5B6E69] shadow-xs">
+                        <span className="inline-flex items-center gap-1" aria-hidden="true">
+                          <span className="size-1.5 animate-pulse rounded-full bg-[#174B4A]" />
+                          <span className="size-1.5 animate-pulse rounded-full bg-[#174B4A] [animation-delay:150ms]" />
+                          <span className="size-1.5 animate-pulse rounded-full bg-[#174B4A] [animation-delay:300ms]" />
+                        </span>
+                        Bộ phận hỗ trợ đang trả lời…
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : null}
             </div>
-            {pending ? <p role="status" className="mt-3 text-sm">Bộ phận hỗ trợ đang trả lời…</p> : null}
-            {error ? <div className="mt-3 text-sm">
-              <p role="alert">{error.message}</p>
-              {error.status === 401 ? <Link href="/sign-in" className="inline-flex min-h-11 items-center underline focus-visible:ring-2 focus-visible:ring-brand-teal" onClick={() => AuthStorage.clear()}>Đăng nhập lại</Link> : null}
+            {error ? <div className="mt-3 rounded-xl border border-[#FECDD3] bg-[#FFF5F6] p-3 text-sm text-[#991B1B]">
+              <p role="alert" className="font-medium">{error.message}</p>
+              {error.status === 401 ? <Link href="/sign-in" className="mt-1 inline-flex min-h-10 items-center font-semibold underline focus-visible:ring-2 focus-visible:ring-[#174B4A]" onClick={() => AuthStorage.clear()}>Đăng nhập lại</Link> : null}
               {failed && [429, 503].includes(error.status) ? <ActionButton variant="outline" className="mt-2" onClick={() => void submit(failed)}>Thử lại</ActionButton> : null}
             </div> : null}
           </div>
-          <form className="shrink-0 space-y-2 border-t border-brand-border p-4" onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
-            <label htmlFor={`${id}-message`} className="text-sm font-semibold">Tin nhắn</label>
-            <textarea ref={inputRef} id={`${id}-message`} rows={2} maxLength={2000} value={draft}
-              disabled={!!pending || error?.status === 401} className={fieldClassName}
-              aria-describedby={`${id}-message-help`} onChange={(event) => {
-                setDraft(event.target.value);
-                setFailed(null);
-                if (error?.status !== 401) setError(null);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault(); sendDraft();
-                }
-              }} />
-            <p id={`${id}-message-help`} className="text-xs text-brand-textSecondary">{draft.length}/2000 · Enter để gửi · Shift+Enter để xuống dòng</p>
-            <div className="flex flex-wrap justify-between gap-2">
-              <ActionButton type="button" variant="outline" onClick={resetConversation}>Xóa trò chuyện</ActionButton>
-              <ActionButton type="submit" disabled={!canSend} loading={!!pending}>Gửi</ActionButton>
+          <form className="shrink-0 border-t border-[#DCE2DD] bg-white px-3.5 py-2.5" onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
+            <label htmlFor={`${id}-message`} className="sr-only">Tin nhắn</label>
+            <div className="flex items-end gap-2 rounded-2xl border border-[#DCE2DD] bg-[#F7F5EF] py-1.5 pl-3.5 pr-1.5 transition focus-within:border-[#174B4A] focus-within:bg-white">
+              <textarea ref={inputRef} id={`${id}-message`} rows={Math.min(5, Math.max(1, draft.split('\n').length))} maxLength={2000} value={draft}
+                placeholder="Hỏi địa điểm, ảnh POI, tour, lịch trình…"
+                disabled={!!pending || error?.status === 401}
+                className="max-h-28 min-h-8 w-full resize-none bg-transparent py-1 text-sm text-[#1C2928] placeholder:text-[#5B6E69] focus:outline-hidden disabled:opacity-60"
+                aria-describedby={`${id}-message-help`} onChange={(event) => {
+                  setDraft(event.target.value);
+                  setFailed(null);
+                  if (error?.status !== 401) setError(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault(); sendDraft();
+                  }
+                }} />
+              <button
+                type="submit"
+                disabled={!canSend}
+                aria-label="Gửi"
+                title="Gửi"
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#174B4A] text-white transition hover:bg-[#103B39] focus-visible:ring-2 focus-visible:ring-[#174B4A] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className="material-symbols-outlined !text-[18px]" aria-hidden="true">send</span>
+              </button>
             </div>
+            <p id={`${id}-message-help`} className="mt-1.5 flex justify-between px-1 text-[11px] text-[#5B6E69]">
+              <span>Enter để gửi · Shift+Enter xuống dòng</span>
+              <span className="tabular-nums">{draft.length}/2000</span>
+            </p>
           </form>
         </section>
       ) : null}

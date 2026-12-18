@@ -448,3 +448,35 @@ it('clears an expired-session error across batched logout and same-user login', 
   send('New session question');
   await screen.findByText('Refund guidance');
 });
+
+it('renders distinct right-aligned user bubble, left-aligned AI bubble with avatar, fixed height, and single featured POI card', async () => {
+  vi.mocked(sendSupportMessage).mockResolvedValueOnce({
+    answer: 'Thông tin Chùa Linh Ứng:',
+    sources: [],
+    actions: [
+      {
+        type: 'navigate',
+        label: 'Chùa Linh Ứng',
+        url: '/pois/12',
+        description: 'Tâm linh · Đang mở · 4.8★',
+        imageUrl: 'https://cdn.example.test/linh-ung.jpg',
+      },
+      { type: 'navigate', label: 'Khám phá địa điểm', url: '/pois' },
+    ],
+  });
+  render(<SupportChat />); openChat();
+  const panel = screen.getByRole('region', { name: 'Cuộc trò chuyện hỗ trợ' });
+  expect(panel.className).toContain('h-[min(640px,calc(100dvh-6.5rem))]');
+  send('Cho mình xem Chùa Linh Ứng');
+  const poiLink = await screen.findByRole('link', { name: /Chùa Linh Ứng/ });
+  expect(poiLink.getAttribute('href')).toBe('/pois/12');
+  expect(screen.getByText('Tâm linh · Đang mở · 4.8★')).toBeDefined();
+  expect(screen.getByText('Địa điểm')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Khám phá địa điểm' }).closest('div')?.getAttribute('aria-label')).toBe('Điều hướng mở rộng');
+  const img = screen.getByRole('img', { name: 'Chùa Linh Ứng' }) as HTMLImageElement;
+  expect(img.getAttribute('src')).toBe('https://cdn.example.test/linh-ung.jpg');
+  const userArticle = screen.getByText('Cho mình xem Chùa Linh Ứng').closest('article');
+  const aiArticle = screen.getByText('Thông tin Chùa Linh Ứng:').closest('article');
+  expect(userArticle?.className).toContain('justify-end');
+  expect(aiArticle?.className).not.toContain('justify-end');
+});
