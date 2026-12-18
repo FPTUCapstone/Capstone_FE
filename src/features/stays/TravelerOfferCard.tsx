@@ -62,9 +62,9 @@ export function TravelerOfferCard({ offer, facilityName, onChanged }: {
         </button>
       )}
       {offer.status === 'Accepted' && (
-        <Link href={ROUTES.serviceRequests}
+        <Link href={offer.serviceBookingId ? ROUTES.serviceRequests + '#service-booking-' + offer.serviceBookingId : ROUTES.serviceRequests}
           className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]">
-          {prepaid ? 'Xem đặt phòng và thanh toán' : 'Xem đặt phòng'}
+          Xem trạng thái đặt phòng
         </Link>
       )}
       {confirming && (

@@ -926,7 +926,8 @@ function StayDetailContent({ poiId, itineraryId, session }: {
   );
 }
 
-export function StayRequestList({ requestId, itineraryId, embedded = false }: {
+export function StayRequestList({ requestId, itineraryId, embedded = false, onBookingChange }: {
+  onBookingChange?: () => void;
   requestId?: number;
   itineraryId?: number;
   /** Rendered inside the shared "Yêu cầu của tôi" page, which owns the page title and chrome. */
@@ -938,11 +939,13 @@ export function StayRequestList({ requestId, itineraryId, embedded = false }: {
     requestId={requestId}
     itineraryId={itineraryId}
     embedded={embedded}
+    onBookingChange={onBookingChange}
     session={session}
   />;
 }
 
-function StayRequestListContent({ requestId, itineraryId, embedded, session }: {
+function StayRequestListContent({ requestId, itineraryId, embedded, session, onBookingChange }: {
+  onBookingChange?: () => void;
   requestId?: number; itineraryId?: number; embedded: boolean; session: ReturnType<typeof useWebSession>;
 }) {
   const [statusFilter, setStatusFilter] = useState<'all' | StayInquiry['status']>('all');
@@ -1144,7 +1147,7 @@ function StayRequestListContent({ requestId, itineraryId, embedded, session }: {
                 </div>
 
                 {item.offer ? (
-                  <TravelerOfferCard offer={item.offer} facilityName={item.facilityName} onChanged={reload} />
+                  <TravelerOfferCard offer={item.offer} facilityName={item.facilityName} onChanged={() => { reload(); onBookingChange?.(); }} />
                 ) : (
                   <DirectExchangeNotice />
                 )}

@@ -14,6 +14,10 @@ export interface PendingServiceRefund {
   refundAmount: number;
   pendingSinceUtc: string;
   daysPending: number;
+  refundVersion?: string;
+  refundReference?: string;
+  refundReported?: number;
+  refundDisputedAt?: string;
 }
 
 export interface PendingRefundFilters {
@@ -45,10 +49,20 @@ function row(value: unknown): PendingServiceRefund {
     refundAmount: data.refundAmount as number,
     pendingSinceUtc: data.pendingSinceUtc,
     daysPending: data.daysPending as number,
+    refundVersion: typeof data.refundVersion === 'string' ? data.refundVersion : undefined,
+    refundReference: typeof data.refundReference === 'string' ? data.refundReference : undefined,
+    refundReported: nonNegative(data.refundReported) ? Number(data.refundReported) : undefined,
+    refundDisputedAt: typeof data.refundDisputedAt === 'string' ? data.refundDisputedAt : undefined,
   };
 }
 
 export const StaffRefundService = {
+  async resolve(item: PendingServiceRefund, decision: 'verified' | 'retry', evidence: string) {
+    await workflowRequest('/api/admin/service-bookings/refunds', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: item.bookingId, version: item.refundVersion, decision, evidence }),
+    });
+  },
   async list(filters: PendingRefundFilters = {}) {
     const query = new URLSearchParams();
     if (filters.olderThanDays !== undefined) query.set('olderThanDays', String(filters.olderThanDays));

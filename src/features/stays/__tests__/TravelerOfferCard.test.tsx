@@ -40,9 +40,9 @@ describe('Traveler Web: accepting a hotel offer (TM-231 SB-13)', () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
-  it('leads an accepted prepaid offer to the payment, and shows no action on a closed one', () => {
+  it('links an accepted offer to the actual reservation, and shows no action on a closed one', () => {
     const { rerender } = render(<TravelerOfferCard offer={offer({ status: 'Accepted', serviceBookingId: 40 })} facilityName="Biển Xanh" onChanged={vi.fn()} />);
-    expect(screen.getByRole('link', { name: 'Xem đặt phòng và thanh toán' }).getAttribute('href')).toBe('/services/requests');
+    expect(screen.getByRole('link', { name: 'Xem trạng thái đặt phòng' }).getAttribute('href')).toBe('/services/requests#service-booking-40');
     rerender(<TravelerOfferCard offer={offer({ status: 'Expired' })} facilityName="Biển Xanh" onChanged={vi.fn()} />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();

@@ -45,6 +45,7 @@ export interface CommercialServiceDetail extends CommercialServiceListItem {
   pickupOrArrivalInstructions: string | null;
   cancellationPolicySummary: string | null;
   paymentPolicy?: ServicePaymentPolicy;
+  depositPercent?: number | null;
   bookingMode?: ServiceBookingMode;
 }
 
@@ -123,6 +124,25 @@ export interface TravelerServiceBookingItem {
   cancelledBy?: 'Traveler' | 'Provider' | 'System' | null;
   cancellationReason?: string | null;
   refundReference?: string | null;
+  refundVersion?: string;
+  hasServiceUse?: boolean;
+  refundReported?: number;
+  refundSettled?: number;
+  refundDisputedAt?: string | null;
+  // TM-253: confirmation slip. Provider contact is null until the provider accepted the request.
+  providerContactPhone?: string | null;
+  providerContactEmail?: string | null;
+  pickupOrArrivalInstructions?: string | null;
+  cancellationPolicySummary?: string | null;
+  /** Refundable deposit per unit (per vehicle), collected by the provider at pickup. */
+  refundableDepositAmount?: number | null;
+  locationAddress?: string | null;
+  locationLatitude?: number | null;
+  locationLongitude?: number | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  specialRequest?: string | null;
 }
 
 export class CommercialServiceApiError extends Error {
@@ -169,7 +189,11 @@ export const SERVICE_REFUND_POLICY_NOTICE =
   'Hủy sau khi thanh toán: trước giờ bắt đầu từ 48 giờ hoàn 100%, từ 24 đến dưới 48 giờ hoàn 50%, dưới 24 giờ không hoàn. Nhà cung cấp hủy thì hoàn 100%.';
 
 /** How the traveler pays for this service; shown before the request is sent. */
-export function servicePaymentNotice(service: { category: string; paymentPolicy?: ServicePaymentPolicy }): string {
+export function servicePaymentNotice(service: { category: string; paymentPolicy?: ServicePaymentPolicy; depositPercent?: number | null }): string {
+  if (service.paymentPolicy === 'Deposit') {
+    const share = service.depositPercent ? service.depositPercent + '%' : 'một phần';
+    return 'Sau khi đối tác chấp nhận, bạn trả trước ' + share + ' qua payOS. Phần còn lại thanh toán tại chỗ.';
+  }
   if (service.paymentPolicy === 'Full') return FULL_PREPAYMENT_NOTICE;
   return service.category === 'Vehicle' ? VEHICLE_DIRECT_PAYMENT_NOTICE : RESTAURANT_DIRECT_PAYMENT_NOTICE;
 }
@@ -513,6 +537,14 @@ export function listTravelerServiceBookings(params?: {
   );
 }
 
+/** One of the signed-in traveler's own service bookings; 404 for a booking that belongs to someone else. */
+export function getTravelerServiceBooking(bookingId: number, signal?: AbortSignal): Promise<TravelerServiceBookingItem> {
+  return commercialServiceRequest<TravelerServiceBookingItem>(
+    `/traveler/service-booking-requests/${bookingId}`,
+    { signal }
+  );
+}
+
 /** State the backend returns after asking payOS about a booking's payment link (status sync). */
 export interface ServicePaymentState {
   bookingId: number;
@@ -566,10 +598,10 @@ export function resolveServiceCheckout(checkoutUrl: string): { kind: 'external';
 }
 
 export function cancelTravelerServiceBooking(
-  bookingId: number
+  bookingId: number, expectedRefund?: number
 ): Promise<CommercialServiceSubmission> {
   return commercialServiceRequest<CommercialServiceSubmission>(
-    `/traveler/service-booking-requests/${bookingId}/cancel`,
+    `/traveler/service-booking-requests/${bookingId}/cancel` + (expectedRefund === undefined ? '' : '?expectedRefund=' + expectedRefund),
     { method: 'POST' }
   );
 }

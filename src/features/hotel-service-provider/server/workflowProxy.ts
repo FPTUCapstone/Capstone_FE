@@ -427,6 +427,26 @@ export async function proxyProviderStatements(
 }
 
 /** TM-231 S6: Staff read the service-booking refunds still owed by providers (read only, Staff only like the backend). */
+export async function reviewStaffRefund(request: Request): Promise<Response> {
+  if (request.method !== 'POST' || !isSameOriginRequest(request)) return failure(403);
+  try {
+    const store = await cookies();
+    const session = verifyAdminSessionFromCookies(store);
+    const token = store.get(ADMIN_ACCESS_TOKEN_COOKIE)?.value;
+    if (!session || !token) return failure(401);
+    if (session.role !== 'Staff' || session.mustChangePassword) return failure(403);
+    const body = await request.json().catch(() => null);
+    if (!Number.isSafeInteger(body?.id) || body.id < 1 || !['verified', 'retry'].includes(body.decision)
+        || !boundedText(body.evidence, 300) || !boundedText(body.version, 64)) return failure(400);
+    const { version, evidence, decision } = body;
+    const response = await fetchBackend('/api/v1/admin/service-bookings/refunds/' + body.id + '/review', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, evidence, decision }), signal: request.signal,
+    });
+    return response.ok ? json({ success: true, data: true }, 200) : failure(response.status);
+  } catch { return failure(503); }
+}
+
 export async function proxyStaffServiceRefunds(request: Request): Promise<Response> {
   if (request.method !== 'GET') return failure(405);
   const incoming = new URL(request.url).searchParams;
@@ -533,4 +553,38 @@ export async function proxyStaffReconciliation(
   } catch {
     return failure(503);
   }
+}
+
+export async function serviceOperations(request: Request, role: 'admin' | 'provider', id?: string): Promise<Response> {
+  if (id !== undefined && !/^[1-9][0-9]{0,18}$/.test(id)) return failure(400);
+  if (request.method !== 'GET' && request.method !== 'POST') return failure(405);
+  if (request.method === 'POST' && (!id || !isSameOriginRequest(request))) return failure(403);
+  try {
+    let token: string;
+    if (role === 'provider') {
+      const session = await providerServerContext();
+      if (!session) return failure(401);
+      if (session.role !== 'ServiceProvider' || session.mustChangePassword) return failure(403);
+      token = session.token;
+    } else {
+      const store = await cookies();
+      const session = verifyAdminSessionFromCookies(store);
+      token = store.get(ADMIN_ACCESS_TOKEN_COOKIE)?.value ?? '';
+      if (!session || !token) return failure(401);
+      if (session.role !== 'Staff' || session.mustChangePassword) return failure(403);
+    }
+    let body: string | undefined;
+    if (request.method === 'POST') {
+      const data = await request.json().catch(() => null);
+      if (!boundedText(data?.version,64) || !boundedText(data.action,32) || typeof data.note !== 'string'
+        || data.note.length > 600 || !Number.isFinite(data.amount) || data.amount < 0) return failure(400);
+      const { version, action, note, amount } = data;
+      body = JSON.stringify({version,action,note,amount});
+    }
+    const res = await fetchBackend('/api/v1/' + role + '/service-ops' + (id ? '/' + id : ''), {
+      method: request.method, body, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      signal: request.signal,
+    });
+    return res.ok ? json({ success:true, data:await res.json() },200) : failure(res.status);
+  } catch { return failure(503); }
 }

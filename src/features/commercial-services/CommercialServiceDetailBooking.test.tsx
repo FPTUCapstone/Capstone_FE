@@ -31,6 +31,14 @@ describe('Service detail tells the traveler how the service is paid (TM-231)', (
     expect(screen.queryByText(/thanh toán tiền thuê và đặt cọc|thanh toán theo hóa đơn/)).toBeNull();
   });
 
+  it('does not mislabel a legacy deposit as in-person payment', async () => {
+    vi.mocked(getCommercialServiceDetail).mockResolvedValue(detail({ paymentPolicy: 'Deposit', depositPercent: 30, bookingMode: 'Request' }));
+    render(<CommercialServiceDetailBooking serviceId={5} />);
+    expect(await screen.findByText('Thanh toán trước một phần qua payOS')).toBeDefined();
+    expect(screen.getByText(/trả trước 30% qua payOS/)).toBeDefined();
+    expect(screen.queryByText('Thanh toán tại chỗ')).toBeNull();
+  });
+
   it('keeps the pay-at-venue wording, also for a backend that sends no policy', async () => {
     vi.mocked(getCommercialServiceDetail).mockResolvedValue(detail({}));
     render(<CommercialServiceDetailBooking serviceId={5} />);

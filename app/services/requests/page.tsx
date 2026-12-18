@@ -21,6 +21,7 @@ export default async function ServiceRequestsPage({ searchParams }: {
       tab={parseMyRequestsTab(tab)}
       itineraryId={positiveId(itineraryId) ?? undefined}
       paymentReturn={paymentReturn}
+      focusBookingId={bookingId ?? undefined}
     />
   );
 }

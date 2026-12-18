@@ -56,7 +56,6 @@ const RESTAURANT_QUICK_NOTES = [
 const VEHICLE_QUICK_NOTES = [
   'Thêm mũ bảo hiểm',
   'Cần áo mưa',
-  'Giao xe tận nơi (nếu có)',
   'Cần giá đỡ điện thoại',
 ];
 
@@ -223,7 +222,8 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
 
   const isVehicle = detail?.category === 'Vehicle';
   const isRestaurant = detail?.category === 'Restaurant';
-  const isPrepaid = detail?.paymentPolicy === 'Full';
+  const isDeposit = detail?.paymentPolicy === 'Deposit';
+  const isPrepaid = detail?.paymentPolicy === 'Full' || isDeposit;
   const returnIso = useMemo(
     () => (isVehicle ? vietnamLocalInputToIso(returnLocal) : null),
     [isVehicle, returnLocal]
@@ -435,7 +435,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                 {isVehicle && detail.refundableDepositAmount != null ? (
                   <div className="rounded-xl border border-[#EECAB7] bg-[#FDF2EC] p-3.5 text-sm text-[#995436]">
                     <p className="font-bold">
-                      Tiền cọc hoàn lại khi trả xe: {formatVnd(detail.refundableDepositAmount)}
+                      Tiền cọc hoàn lại khi trả xe: {formatVnd(detail.refundableDepositAmount)} / xe
                     </p>
                     <p className="mt-1 text-xs">
                       Khoản cọc tách riêng với giá thuê dự kiến và được hoàn trả trực tiếp khi bàn giao xe đúng thỏa thuận.
@@ -487,7 +487,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                     </span>
                     <div className="rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] p-4 text-sm">
                       <p className="text-xs font-semibold text-[#5B6E69]">
-                        {isPrepaid ? 'Cần thanh toán sau khi được xác nhận' : isVehicle ? 'Giá thuê dự kiến' : 'Ngân sách ăn uống dự kiến'}
+                        {isDeposit ? 'Tổng giá dự kiến' : isPrepaid ? 'Cần thanh toán sau khi được xác nhận' : isVehicle ? 'Giá thuê dự kiến' : 'Ngân sách ăn uống dự kiến'}
                       </p>
                       <p className="mt-1 text-lg font-extrabold text-[#174B4A]">
                         {formatVnd(receipt.estimatedAmount)}
@@ -562,7 +562,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                         <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                           {isPrepaid ? 'credit_card' : 'storefront'}
                         </span>
-                        {isPrepaid ? 'Thanh toán trước toàn bộ qua payOS' : 'Thanh toán tại chỗ'}
+                        {isDeposit ? 'Thanh toán trước một phần qua payOS' : isPrepaid ? 'Thanh toán trước toàn bộ qua payOS' : 'Thanh toán tại chỗ'}
                       </p>
                       {isPrepaid ? (
                         <p className="mt-2 text-[11px] leading-relaxed text-[#5B6E69]">{SERVICE_REFUND_POLICY_NOTICE}</p>
@@ -859,7 +859,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                           <div>
                             <label htmlFor="special-request" className="text-xs font-semibold text-[#1C2928]">
                               {isVehicle
-                                ? 'Yêu cầu bổ sung (mũ bảo hiểm, giao xe tận nơi...)'
+                                ? 'Yêu cầu bổ sung (mũ bảo hiểm, áo mưa...)'
                                 : 'Ghi chú ăn uống (dị ứng, ăn chay, phòng riêng...)'}
                             </label>
                             {isRestaurant || isVehicle ? (
@@ -913,7 +913,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                             ) : null}
                             <div className="flex items-center justify-between">
                               <span className="font-semibold text-[#3B4E4A]">
-                                {isPrepaid
+                                {isPrepaid && !isDeposit
                                   ? 'Số tiền thanh toán trực tuyến'
                                   : isVehicle
                                     ? 'Tổng giá thuê dự kiến'
@@ -923,9 +923,15 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                                 {formatVnd(estimatedTotal)}
                               </span>
                             </div>
+                            {isDeposit && detail.depositPercent != null && (
+                              <p className="text-sm">
+                                Trả trước {formatVnd(Math.floor(estimatedTotal * detail.depositPercent / 100))} qua payOS.
+                                Còn trả tại chỗ {formatVnd(estimatedTotal - Math.floor(estimatedTotal * detail.depositPercent / 100))}.
+                              </p>
+                            )}
                             {isVehicle && detail.refundableDepositAmount ? (
                               <div className="mt-1 flex items-center justify-between text-xs text-[#995436]">
-                                <span>Tiền cọc hoàn lại (trả khi nhận xe)</span>
+                                <span>Tiền cọc hoàn lại (trả khi nhận xe, {quantity} xe)</span>
                                 <span className="font-bold">
                                   {formatVnd(detail.refundableDepositAmount * quantity)}
                                 </span>

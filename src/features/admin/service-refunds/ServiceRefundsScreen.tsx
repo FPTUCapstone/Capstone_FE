@@ -1,4 +1,5 @@
 'use client';
+import { ServiceOps } from '@/features/commercial-services/ServiceOps';
 
 import { useEffect, useState } from 'react';
 import { ActionButton } from '@/components/ui/ActionButton';
@@ -13,10 +14,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 const WHO: Record<string, string> = { Traveler: 'Du khách', Provider: 'Đối tác', System: 'Hệ thống' };
 
-/**
- * TM-231 S6: the refunds a provider still owes after a cancelled or duplicate prepaid booking. Read-only for Staff:
- * the provider pays and confirms the transfer reference, Staff only follow up.
- */
+/** Staff review disputed transfers. Providers perform bank transfers. */
 export function ServiceRefundsScreen() {
   const [olderThanDays, setOlderThanDays] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(1);
@@ -35,13 +33,23 @@ export function ServiceRefundsScreen() {
   }, [olderThanDays, page, revision]);
 
   const pages = data ? Math.max(1, Math.ceil(data.totalCount / PAGE_SIZE)) : 1;
+  const resolve = async (item: PendingServiceRefund, decision: 'verified' | 'retry') => {
+    const action = decision === 'verified' ? 'Đã xác minh khách nhận đủ khoản chuyển' : 'Đã xác minh chuyển thất bại, yêu cầu chuyển lại';
+    const evidence = window.prompt(action + ' ' + formatVnd(item.refundReported ?? 0) + ' · ' + item.requestCode + '. Nhập căn cứ đối soát (5–300 ký tự, không ghi thông tin tài khoản).')?.trim();
+    if (!evidence) return;
+    if (evidence.length < 5 || evidence.length > 300) { setError('Căn cứ cần từ 5 đến 300 ký tự.'); return; }
+    setLoading(true);
+    try { await StaffRefundService.resolve(item, decision, evidence); reload(); }
+    catch { setError('Chưa thể đối soát. Hãy tải lại đơn trước khi thử lại.'); setLoading(false); }
+  };
   const reload = () => { setLoading(true); setError(''); setRevision((value) => value + 1); };
 
   return <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-8" lang="vi">
     <header>
       <h1 className="text-2xl font-bold">Hoàn tiền dịch vụ chờ xử lý</h1>
-      <p className="mt-2 text-sm text-brand-textSecondary">Các khoản đối tác dịch vụ còn phải hoàn cho du khách. Đối tác tự chuyển khoản và xác nhận mã giao dịch; nhân viên chỉ theo dõi và nhắc đối tác, không thao tác thay.</p>
+      <p className="mt-2 text-sm text-brand-textSecondary">Các khoản đối tác dịch vụ còn phải hoàn cho du khách. Đối tác chuyển khoản. Nhân viên kiểm tra chứng từ khi có tranh chấp.</p>
     </header>
+    <ServiceOps role="admin"/>
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-sm font-semibold">Chờ từ
         <select value={olderThanDays === undefined ? '' : String(olderThanDays)} onChange={(event) => { setLoading(true); setPage(1); setOlderThanDays(event.target.value === '' ? undefined : Number(event.target.value)); }} className="ml-2 min-h-11 rounded-xl border border-brand-border bg-white px-3 text-sm font-normal">
@@ -68,7 +76,14 @@ export function ServiceRefundsScreen() {
               <td role="cell" data-label="Trạng thái" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none">{STATUS_LABELS[item.status] ?? item.status}</td>
               <td role="cell" data-label="Hủy bởi" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none">{item.cancelledBy ? WHO[item.cancelledBy] : '—'}</td>
               <td role="cell" data-label="Đã thanh toán" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none font-mono">{formatVnd(item.amountPaid)}</td>
-              <td role="cell" data-label="Cần hoàn" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none font-mono font-semibold">{formatVnd(item.refundAmount)}</td>
+              <td role="cell" data-label="Cần hoàn" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none font-mono font-semibold"><div>{formatVnd(item.refundAmount)}
+                {item.refundDisputedAt && <p className="text-red-800">Khách báo chưa nhận đủ</p>}
+                {item.refundReference && <p className="break-all">{item.refundReference} · {formatVnd(item.refundReported ?? 0)}</p>}
+                {item.refundVersion && item.refundDisputedAt && !!item.refundReported && <div className="flex flex-wrap gap-2">
+                  <ActionButton onClick={() => void resolve(item, 'verified')}>Đã xác minh tiền đến</ActionButton>
+                  <ActionButton onClick={() => void resolve(item, 'retry')}>Chuyển thất bại</ActionButton>
+                </div>}
+              </div></td>
               <td role="cell" data-label="Chờ từ" className="flex items-start justify-between gap-4 px-4 py-2 before:shrink-0 before:text-xs before:font-semibold before:text-brand-textSecondary before:content-[attr(data-label)] md:table-cell md:py-4 md:before:content-none"><p>{formatDateTime(item.pendingSinceUtc)}</p><p className="mt-1 text-xs text-brand-textSecondary">{item.daysPending} ngày</p></td>
             </tr>)}</tbody>
           </table>

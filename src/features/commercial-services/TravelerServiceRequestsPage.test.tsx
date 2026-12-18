@@ -4,17 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/features/auth/session/useWebSession', () => ({
   useWebSession: () => ({ status: 'authenticated', context: { userId: 10, role: 'Traveler', fullName: 'Mai', email: 'mai@x.vn', accessToken: 't' } }),
 }));
+const routerReplace = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: routerReplace, push: vi.fn() }) }));
 vi.mock('./TravelServicesTabs', () => ({ TravelServicesTabs: () => null }));
 vi.mock('@/features/stays/TravelerStays', () => ({ StayRequestList: () => <p>Danh sách hỏi phòng</p> }));
 vi.mock('./commercialServiceApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./commercialServiceApi')>()),
+  commercialServiceRequest: vi.fn(),
   listTravelerServiceBookings: vi.fn(),
+  getTravelerServiceBooking: vi.fn(),
   cancelTravelerServiceBooking: vi.fn(),
   syncTravelerServicePayment: vi.fn(),
   createTravelerServicePayment: vi.fn(),
   completeMockServicePayment: vi.fn(),
 }));
-import { cancelTravelerServiceBooking, completeMockServicePayment, createTravelerServicePayment, listTravelerServiceBookings, resolveServiceCheckout, SERVICE_BOOKING_STATUS_LABELS, syncTravelerServicePayment, type TravelerServiceBookingItem } from './commercialServiceApi';
+import { commercialServiceRequest, cancelTravelerServiceBooking, completeMockServicePayment, createTravelerServicePayment, getTravelerServiceBooking, listTravelerServiceBookings, resolveServiceCheckout, SERVICE_BOOKING_STATUS_LABELS, syncTravelerServicePayment, type TravelerServiceBookingItem } from './commercialServiceApi';
 import { TravelerServiceRequestsPage } from './TravelerServiceRequestsPage';
 
 const item = (over: Partial<TravelerServiceBookingItem> = {}): TravelerServiceBookingItem => ({
@@ -227,6 +231,7 @@ describe('Traveler Web: cancelling with the refund the server quotes (TM-231 D1/
     expect(cancelTravelerServiceBooking).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole('button', { name: 'Xác nhận hủy' }));
     expect(await screen.findByText(/Đã hủy SR-31\. Nhà cung cấp sẽ hoàn .*150\.000/)).toBeDefined();
+    expect(cancelTravelerServiceBooking).toHaveBeenCalledWith(31, 150000);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -254,5 +259,168 @@ describe('Traveler Web: cancelling with the refund the server quotes (TM-231 D1/
     render(<TravelerServiceRequestsPage tab="Vehicle" />);
     expect(await screen.findByText(/Đã hủy bởi nhà cung cấp\. Lý do: Xe hỏng/)).toBeDefined();
     expect(screen.queryByRole('button', { name: /^Hủy/ })).toBeNull();
+  });
+  it.each([['received', /Đã nhận/], ['dispute', /Báo chưa nhận/]] as const)('reviews only the displayed transfer using its version: %s', async (decision, name) => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status: 'Cancelled', refundAmount: 300000, refundSettled: 200000, refundReported: 100000, refundVersion: 'v1', refundReference: 'FT-123', refundStatus: 'Pending' })]);
+      render(<TravelerServiceRequestsPage tab="Vehicle" />);
+      fireEvent.click(await screen.findByRole('button', { name }));
+      await waitFor(() => expect(commercialServiceRequest).toHaveBeenCalledWith('/traveler/service-booking-requests/31/refund-review', {
+        method: 'POST', body: JSON.stringify({ decision, version: 'v1' }),
+      }));
+      expect(confirm).toHaveBeenCalledOnce();
+    } finally { confirm.mockRestore(); }
+  });
+});
+
+describe('Traveler Web: confirmation slip after the provider accepts (TM-253)', () => {
+  const slipFields: Partial<TravelerServiceBookingItem> = {
+    providerContactPhone: '0905123456', providerContactEmail: 'hub@xe.vn',
+    pickupOrArrivalInstructions: 'Nhận xe tại quầy lễ tân', cancellationPolicySummary: 'Hủy miễn phí trước 24 giờ',
+    refundableDepositAmount: 500000, locationAddress: '12 Bạch Đằng, Hải Châu', locationLatitude: 16.0678, locationLongitude: 108.2208,
+    contactName: 'Mai', contactPhone: '0911000111', specialRequest: 'Thêm mũ bảo hiểm',
+  };
+
+  it('shows the slip of a confirmed rental with contact, map, amounts and the deposit per vehicle', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({
+      status: 'Confirmed', quantity: 2, estimatedAmount: 600000, amountPaid: 200000, ...slipFields,
+    })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' });
+    const s = within(slip);
+    expect(s.getByRole('link', { name: '0905123456' }).getAttribute('href')).toBe('tel:0905123456');
+    expect(s.getByRole('link', { name: 'Mở Google Maps' }).getAttribute('href')).toBe('https://www.google.com/maps/search/?api=1&query=16.0678,108.2208');
+    expect(s.getByText('Nhận xe tại quầy lễ tân')).toBeDefined();
+    expect(s.getByText(/Hủy miễn phí trước 24 giờ/)).toBeDefined();
+    expect(s.getByText('Thêm mũ bảo hiểm')).toBeDefined();
+    expect(s.getByText('Còn trả tại chỗ').nextElementSibling?.textContent).toMatch(/400\.000/);
+    expect(s.getByText(/Tiền cọc hoàn lại \(trả khi nhận xe, 2 xe\)/).nextElementSibling?.textContent).toMatch(/1\.000\.000/);
+    expect(s.getByText('Cần chuẩn bị khi nhận xe').nextElementSibling?.textContent).toMatch(/1\.400\.000/);
+    expect(s.getByText(/không phải hóa đơn/)).toBeDefined();
+    expect(s.getByRole('button', { name: 'In / Lưu PDF' })).toBeDefined();
+  });
+
+  it('excludes a duplicate transfer from the amount credited to the rental', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({
+      status: 'Confirmed', amountPaid: 200000, refundAmount: 100000, refundStatus: 'Pending', ...slipFields,
+    })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' });
+    expect(within(slip).getByText('Còn trả tại chỗ').nextElementSibling?.textContent).toMatch(/200\.000/);
+  });
+
+  it('searches the map by the location label when the service has no POI', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status: 'Confirmed', fulfilmentLocationLabel: 'Hải Châu, Đà Nẵng' })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' });
+    expect(within(slip).getByRole('link', { name: 'Mở Google Maps' }).getAttribute('href'))
+      .toBe(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Hải Châu, Đà Nẵng')}`);
+  });
+
+  it('distinguishes temporary holds from paid bookings', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([awaiting(slipFields)]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' });
+    expect(within(slip).getByText(/trước hạn để xác nhận đặt chỗ/)).toBeDefined();
+  });
+
+  it.each(['PendingConfirmation', 'Rejected', 'Expired', 'Cancelled'])('shows no slip for a %s booking', async (status) => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    await screen.findByText('SR-31');
+    expect(screen.queryByRole('region', { name: /Phiếu xác nhận/ })).toBeNull();
+  });
+
+  it('prints only the slip', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status: 'Confirmed', ...slipFields })]);
+    let printedWith: string | undefined;
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => { printedWith = document.documentElement.dataset.printSlip; });
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'In / Lưu PDF' }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    expect(printedWith).toBe('true');
+    window.dispatchEvent(new Event('afterprint'));
+    expect(document.documentElement.dataset.printSlip).toBeUndefined();
+    printSpy.mockRestore();
+  });
+
+  it('gives the provider contact for a refund that is still pending', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({
+      status: 'Cancelled', amountPaid: 300000, refundStatus: 'Pending', refundAmount: 300000, providerContactPhone: '0905123456',
+    })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    expect(await screen.findByText(/Liên hệ nhà cung cấp về khoản hoàn: 0905123456/)).toBeDefined();
+  });
+});
+
+describe('Traveler Web: slip title, amounts and missing place (TM-253 review §1, §2)', () => {
+  it.each([
+    ['AwaitingPayment', 'Giữ chỗ chờ thanh toán'],
+    ['Confirmed', 'Phiếu xác nhận dịch vụ'],
+    ['Completed', 'Dịch vụ đã hoàn tất'],
+  ])('titles a %s slip "%s"', async (status, title) => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' });
+    expect(within(slip).getByRole('heading', { name: title })).toBeDefined();
+  });
+
+  it('does not count the unpaid online part as due on site', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([awaiting({
+      paymentPolicy: 'Deposit', estimatedAmount: 600000, amountDueOnline: 180000,
+    })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const s = within(await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' }));
+    expect(s.getByText(/Cần thanh toán online/).nextElementSibling?.textContent).toMatch(/180\.000/);
+    expect(s.getByText('Còn trả tại chỗ').nextElementSibling?.textContent).toMatch(/420\.000/);
+  });
+
+  it('does not claim the on-site part was collected once the booking is completed', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status: 'Completed', estimatedAmount: 300000 })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const s = within(await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' }));
+    expect(s.queryByText('Còn trả tại chỗ')).toBeNull();
+    expect(s.getByText('Phần thanh toán tại chỗ (ngoài TripMate)')).toBeDefined();
+  });
+
+  it('leaves out the place and the map link when the booking has no place at all', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([item({ status: 'Confirmed' })]);
+    render(<TravelerServiceRequestsPage tab="Vehicle" />);
+    const s = within(await screen.findByRole('region', { name: 'Phiếu xác nhận SR-31' }));
+    expect(s.queryByText('Địa điểm nhận xe')).toBeNull();
+    expect(s.queryByRole('link', { name: 'Mở Google Maps' })).toBeNull();
+  });
+});
+
+describe('Traveler Web: opening a booking from a notification (TM-253 review §4)', () => {
+  beforeEach(() => routerReplace.mockReset());
+
+  it('shows the booking first and highlights it even when it is not on the first page', async () => {
+    const other = item({ id: 50, requestCode: 'SR-50' });
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([other]);
+    vi.mocked(getTravelerServiceBooking).mockResolvedValue(item({ id: 42, requestCode: 'SR-42', status: 'Confirmed' }));
+    render(<TravelerServiceRequestsPage tab="Vehicle" focusBookingId={42} />);
+    const code = await screen.findByText('SR-42');
+    const card = code.closest('article');
+    expect(card?.getAttribute('aria-current')).toBe('true');
+    expect(card?.id).toBe('service-booking-42');
+    expect(screen.getAllByRole('article').map((a) => a.id)).toEqual(['service-booking-42', 'service-booking-50']);
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+
+  it('moves to the tab of the booking', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([]);
+    vi.mocked(getTravelerServiceBooking).mockResolvedValue(item({ id: 42, requestCode: 'SR-42', serviceCategory: 'Restaurant' }));
+    render(<TravelerServiceRequestsPage tab="stays" focusBookingId={42} />);
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith('/services/requests?tab=Restaurant&booking=42', { scroll: false }));
+  });
+
+  it('says the booking was not found when it belongs to someone else', async () => {
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([]);
+    vi.mocked(getTravelerServiceBooking).mockRejectedValue(new Error('Not found'));
+    render(<TravelerServiceRequestsPage tab="Vehicle" focusBookingId={99} />);
+    expect(await screen.findByText(/Không tìm thấy yêu cầu #99/)).toBeDefined();
+    expect(screen.queryByText('SR-99')).toBeNull();
   });
 });

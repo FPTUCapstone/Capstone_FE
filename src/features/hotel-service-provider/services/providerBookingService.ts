@@ -63,6 +63,9 @@ function booking(value: unknown): BookingRequestItem {
     refundStatus: oneOf(data.refundStatus, REFUND_STATUSES, 'None'),
     refundAmount: money(data.refundAmount),
     refundReference: text(data.refundReference),
+    useStage: text(data.useStage),
+    refundReported: money(data.refundReported),
+    refundDisputedAt: text(data.refundDisputedAt),
   };
 }
 

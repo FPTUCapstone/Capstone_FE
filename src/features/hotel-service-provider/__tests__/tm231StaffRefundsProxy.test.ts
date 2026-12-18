@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { proxyStaffServiceRefunds } from '../server/workflowProxy';
+import { serviceOperations, proxyStaffServiceRefunds, reviewStaffRefund } from '../server/workflowProxy';
 
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({ fetchBackend: vi.fn(), session: vi.fn() }));
@@ -20,6 +20,38 @@ describe('TM-231 Staff pending refunds proxy', () => {
     vi.resetAllMocks();
     mocks.session.mockReturnValue({ role: 'Staff', mustChangePassword: false });
     mocks.fetchBackend.mockResolvedValue(Response.json(page));
+  });
+
+  it('limits settlement decisions to staff and forwards only the operation fields', async () => {
+    const payload = { action: 'assess', version: 'v1', amount: 50000, note: 'Có chứng từ' };
+    const post = (id: string) => serviceOperations(new Request(origin + '/api/admin/service-ops/9', {
+      method: 'POST', body: JSON.stringify({ ...payload, actor: 23 }),
+    }), 'admin', id);
+    expect((await post('../9')).status).toBe(400);
+    expect((await post('9')).status).toBe(200);
+    const [path, init] = mocks.fetchBackend.mock.calls[0];
+    expect(path).toBe('/api/v1/admin/service-ops/9');
+    expect(JSON.parse(init.body)).toEqual(payload);
+    mocks.session.mockReturnValue({ role: 'Traveler' });
+    expect((await post('9')).status).toBe(403);
+  });
+
+  const review = (decision: string) => reviewStaffRefund(new Request(origin + '/api/admin/service-bookings/refunds', {
+    method: 'POST', body: JSON.stringify({ id: 9, decision, evidence: 'Bank trace 01', version: 'v1', amount: 999 }),
+  }));
+
+  it('forwards a staff decision but never accepts a client supplied amount', async () => {
+    expect((await review('retry')).status).toBe(200);
+    const [path, init] = mocks.fetchBackend.mock.calls[0];
+    expect(path).toBe('/api/v1/admin/service-bookings/refunds/9/review');
+    expect(JSON.parse(init.body)).toEqual({ decision: 'retry', evidence: 'Bank trace 01', version: 'v1' });
+  });
+
+  it('blocks wrong roles and traveler commands', async () => {
+    expect((await review('received')).status).toBe(400);
+    mocks.session.mockReturnValue({ role: 'ServiceProvider' });
+    expect((await review('verified')).status).toBe(403);
+    expect(mocks.fetchBackend).not.toHaveBeenCalled();
   });
 
   it('forwards only the known query values with the Staff token and wraps the page in the workflow envelope', async () => {
