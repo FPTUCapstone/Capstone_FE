@@ -581,7 +581,7 @@ describe('PlacePickerDialog', () => {
       });
 
       expect(await screen.findByText('theo từng ngày')).toBeDefined();
-      expect(screen.getAllByText('17:00–23:00')[0].closest('[data-tone]')?.getAttribute('data-tone')).toBe('open');
+      expect((await screen.findAllByText('17:00–23:00'))[0].closest('[data-tone]')?.getAttribute('data-tone')).toBe('open');
       cleanup();
 
       renderPicker({
