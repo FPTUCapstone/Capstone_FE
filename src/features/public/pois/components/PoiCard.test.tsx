@@ -23,6 +23,19 @@ describe('PoiCard', () => {
     expect(screen.getByText(/Giá vé dự kiến/)).toBeTruthy();
     expect(screen.getByText('Chưa rõ giờ mở cửa')).toBeTruthy();
     expect(screen.queryByText(/Nổi bật tại/)).toBeNull();
+    const categoryBadge = screen
+      .getAllByText('Văn hóa')
+      .map((el) => el.closest('span.rounded-full'))
+      .find(Boolean);
+    expect(categoryBadge?.className).toContain('bg-[#F1ECE0]');
+    expect(categoryBadge?.className).toContain('text-[#66461D]');
+  });
+
+  it('shows top-right rating without repeating popularity text when no personal reason is set', () => {
+    render(<PoiCard poi={{ ...poi, recommendationReason: null, city: 'Đà Nẵng' }} showRankReason rank={1} />);
+    expect(screen.getByText('4.5')).toBeTruthy();
+    expect(screen.getByText('(100)')).toBeTruthy();
+    expect(screen.queryByText(/Nổi bật tại/)).toBeNull();
   });
 
   it('opens the in-place detail drawer when clicking the POI title', () => {

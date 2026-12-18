@@ -28,7 +28,7 @@ export interface PoiCardProps {
   showRankReason?: boolean;
 }
 
-export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSelected = false, onSelect, onOpenDetail, rank, showRankReason = false }: PoiCardProps) {
+export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSelected = false, onSelect, onOpenDetail, rank }: PoiCardProps) {
   const categoryVisual = getPoiCategoryVisual(poi.categoryName);
   const categoryLabel = getPoiCategoryLabel(poi.categoryName);
   const opening = getPoiOpeningDisplay(poi, now);
@@ -37,10 +37,6 @@ export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSele
       : poi.estimatedVisitCost === 0 ? 'Miễn phí' : `Chi phí dự kiến: ${new Intl.NumberFormat('vi-VN').format(poi.estimatedVisitCost)} VNĐ/người`
     : 'Chưa cập nhật giá';
   const personalReason = poi.recommendationReason?.trim() || null;
-  const rankReason =
-    !personalReason && showRankReason && poi.averageRating !== null && poi.reviewCount > 0
-      ? `Nổi bật${poi.city ? ` tại ${poi.city}` : ''}: ★ ${poi.averageRating.toFixed(1)} từ ${formatReviewCount(poi.reviewCount)} đánh giá`
-      : null;
 
   function handleCardClick() {
     onSelect?.(poi);
@@ -87,11 +83,13 @@ export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSele
       {/* Information Body */}
       <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 sm:p-4">
         <div>
-          {/* Row 1: Quiet category + optional highlight + unified rating */}
+          {/* Row 1: Soft-pill category + optional highlight + unified rating */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex min-w-0 items-center gap-1 text-xs font-semibold text-[#5B6E69]">
-                <PoiCategoryIcon kind={categoryVisual.kind} className="h-3.5 w-3.5 shrink-0 opacity-80" />
+              <span
+                className={`inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-black/8 ${categoryVisual.badgeClass}`}
+              >
+                <PoiCategoryIcon kind={categoryVisual.kind} className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{categoryLabel}</span>
               </span>
               {poi.isHighlight ? (
@@ -112,7 +110,7 @@ export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSele
             ) : null}
           </div>
 
-          <h2 className="mt-1 line-clamp-1 min-w-0 text-base font-bold tracking-[-0.015em] text-[#1C2928] transition-colors group-hover:text-[#006B5F]">
+          <h2 className="mt-1.5 line-clamp-1 min-w-0 text-base font-bold tracking-[-0.015em] text-[#1C2928] transition-colors group-hover:text-[#006B5F]">
             {onOpenDetail ? (
               <button
                 type="button"
@@ -151,8 +149,6 @@ export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSele
 
           {personalReason ? (
             <p className="mt-1.5 line-clamp-1 text-xs font-medium text-[#006B5F]">{personalReason}</p>
-          ) : rankReason ? (
-            <p className="mt-1.5 line-clamp-1 text-[11px] font-medium text-[#5B6E69]">{rankReason}</p>
           ) : null}
 
           {/* Clean 2-line typographic metadata (no pill soup) */}

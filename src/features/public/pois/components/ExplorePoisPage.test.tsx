@@ -631,11 +631,13 @@ describe('ExplorePoisPage', () => {
     expect(screen.getByTestId('poi-rank-21').textContent).toBe('21');
   });
 
-  it('shows the review count with the stars and an honest reason for the ranking', async () => {
+  it('shows the review count with the stars without repeating the popularity summary line', async () => {
     render(<ExplorePoisPage />);
     await screen.findAllByText('Bãi biển Mỹ Khê');
 
-    expect(screen.getByText('Nổi bật tại Đà Nẵng: ★ 4.7 từ 320 đánh giá')).toBeTruthy();
+    expect(screen.getByText('4.7')).toBeTruthy();
+    expect(screen.getByText('(320)')).toBeTruthy();
+    expect(screen.queryByText('Nổi bật tại Đà Nẵng: ★ 4.7 từ 320 đánh giá')).toBeNull();
   });
 
   it('ranks matches inside the only list with the same filters and no duplicate picks', async () => {
