@@ -16,6 +16,8 @@ const copy = tourModerationEn.draftVersion.decision;
 function isActiveBookingsConflict(error: unknown): error is ModerationApiError {
   if (!(error instanceof ModerationApiError) || error.status !== 409) return false;
   if (error.errorCode === 'operator_tour.schedule_has_active_bookings') return true;
+  // A sold departure cannot be moved; the Backend title explains how to reschedule instead.
+  if (error.errorCode === 'operator_tour.schedule_time_locked_by_sold_slots') return true;
   const text = error.title ?? error.message ?? '';
   return /\bMSG143\b/i.test(text);
 }

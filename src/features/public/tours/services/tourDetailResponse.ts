@@ -50,6 +50,8 @@ export interface TourDetailWire {
     availabilityStatus: TourAvailabilityStatus;
     bookable: boolean;
     minimumCapacity?: number;
+    isDepartureGuaranteed?: boolean;
+    participantsNeededForGuarantee?: number;
     meetingLatitude?: number | null;
     meetingLongitude?: number | null;
   }[];
@@ -209,6 +211,10 @@ export function parseTourDetailResponse(payload: unknown): TourDetailWire {
         availabilityStatus: availability(schedule.availabilityStatus),
         bookable: bool(schedule.bookable),
         ...(schedule.minimumCapacity !== undefined ? { minimumCapacity: nonNegativeInteger(schedule.minimumCapacity) } : {}),
+        ...(schedule.isDepartureGuaranteed !== undefined ? { isDepartureGuaranteed: bool(schedule.isDepartureGuaranteed) } : {}),
+        ...(schedule.participantsNeededForGuarantee !== undefined
+          ? { participantsNeededForGuarantee: nonNegativeInteger(schedule.participantsNeededForGuarantee) }
+          : {}),
         ...(schedule.meetingLatitude !== undefined ? { meetingLatitude: nullableNumber(schedule.meetingLatitude) } : {}),
         ...(schedule.meetingLongitude !== undefined ? { meetingLongitude: nullableNumber(schedule.meetingLongitude) } : {}),
       };
@@ -309,6 +315,8 @@ export function mapTourDetailResponse(wire: TourDetailWire): TourDetailDto {
     infantPrice: schedule.infantPrice ?? undefined,
     bookable: schedule.bookable,
     minimumCapacity: schedule.minimumCapacity,
+    isDepartureGuaranteed: schedule.isDepartureGuaranteed,
+    participantsNeededForGuarantee: schedule.participantsNeededForGuarantee,
     meetingLatitude: schedule.meetingLatitude ?? null,
     meetingLongitude: schedule.meetingLongitude ?? null,
   }));

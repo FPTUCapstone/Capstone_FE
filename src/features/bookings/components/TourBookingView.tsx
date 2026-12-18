@@ -6,13 +6,13 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { WebAuthContext } from '@/features/auth/session/authSession';
-import { describeCancellationRules } from '@/features/public/tours/services/tourDetailResponse';
 import type { TourDetailDto, TourScheduleDto } from '@/features/public/tours/types/tour';
 import { ROUTES } from '@/lib/routes';
 import { BookingContractPreview } from './BookingContractPreview';
 import { BookingContractDownload } from './BookingContractDownload';
 import { createBooking, quoteBooking } from '../services/bookingApi';
 import { BookingApiError } from '../types/booking';
+import { buildRefundTierNotice } from '../utils/refundTierNotice';
 import type {
   BookingDto,
   BookingParticipantRequestDto,
@@ -1238,16 +1238,25 @@ export function TourBookingView({
                 )}
               </div>
 
-              {tour.cancellationRules && tour.cancellationRules.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">
-                  <p className="font-bold text-slate-800 mb-1">Chính sách hủy hiển thị của gói tour:</p>
-                  <ul className="list-disc pl-4 space-y-0.5">
-                    {describeCancellationRules(tour.cancellationRules).map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {selectedSchedule && (() => {
+                const notice = buildRefundTierNotice(selectedSchedule.startDatetime);
+                if (!notice) return null;
+                const tone = notice.tone === 'danger'
+                  ? 'border-rose-300 bg-rose-50 text-rose-900'
+                  : notice.tone === 'warning'
+                    ? 'border-amber-300 bg-amber-50 text-amber-900'
+                    : 'border-teal-200 bg-teal-50/70 text-slate-700';
+                return (
+                  <div data-testid="refund-tier-notice"
+                    className={`rounded-xl border p-3 text-[11px] ${tone}`}>
+                    <p className="mb-1 font-bold">Mức hoàn tiền áp dụng cho đơn này</p>
+                    <ul className="list-disc space-y-0.5 pl-4">
+                      {notice.lines.map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                  </div>
+                );
+              })()}
+
 
               {/* Agreement checkbox */}
               <div className={`rounded-xl border p-3 transition ${requiredFieldErrors.agreedTerms ? 'border-red-500 bg-red-50' : 'border-transparent'}`}>

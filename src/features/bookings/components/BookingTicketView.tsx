@@ -374,7 +374,15 @@ export function BookingTicketView({ ticketKey, returnPath }: BookingTicketViewPr
         </Link>
         {!ticket.isDemo && <BookingContractDownload bookingId={ticket.bookingId} />}
         <BookingCancelAction bookingId={ticket.bookingId} ticketStatus={ticket.ticketStatus}
-          onCancelled={(_result, message) => {
+          onCancelled={(result, message) => {
+            if ((result.cancelledParticipantIds?.length ?? 0) > 0) {
+              // Partial cancellation: the ticket still admits the remaining travellers.
+              setCancellationOutcome({ ticketId: ticket.ticketId, message });
+              void fetchTicket({ ticketId: ticket.ticketId }, { allowDemo })
+                .then((updated) => showTicket(updated))
+                .catch(() => { /* The current ticket stays usable. */ });
+              return;
+            }
             cancelledTicketRef.current = ticket.ticketId;
             setCancellationOutcome({ ticketId: ticket.ticketId, message });
             setConfirming(false);

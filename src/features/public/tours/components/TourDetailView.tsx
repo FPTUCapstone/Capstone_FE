@@ -6,6 +6,10 @@ import Link from 'next/link';
 
 import type { TourDetailDto, TourScheduleDto } from '../types/tour';
 import { describeCancellationRules } from '../services/tourDetailResponse';
+import {
+  APPLIED_CANCELLATION_POLICY_LINES,
+  APPLIED_CANCELLATION_SUMMARY,
+} from '@/features/bookings/utils/refundTierNotice';
 import { formatDateDisplay, formatDateTimeVietnam, formatVndPrice, localizeTourCategory } from '../utils/tourQuery';
 import { summarizeTourCancellation } from '../utils/tourRouteMap';
 import { summarizeTourItinerary, TourItinerarySection } from './TourItinerarySection';
@@ -31,6 +35,14 @@ interface TourDetailViewProps {
 function isSelectable(schedule: TourScheduleDto): boolean {
   if (schedule.bookable !== undefined) return schedule.bookable;
   return schedule.status === 'Available' && schedule.remainingSlots > 0;
+}
+
+/** Whether enough travellers have paid for the operator to run the departure. */
+function departureGuaranteeLabel(schedule: TourScheduleDto): { text: string; guaranteed: boolean } | null {
+  if (schedule.isDepartureGuaranteed === undefined || (schedule.minimumCapacity ?? 1) <= 1) return null;
+  if (schedule.isDepartureGuaranteed) return { text: 'Đã đủ khách khởi hành', guaranteed: true };
+  const needed = schedule.participantsNeededForGuarantee ?? 0;
+  return { text: `Cần thêm ${needed} khách để chắc chắn khởi hành`, guaranteed: false };
 }
 
 function scheduleAvailabilityLabel(schedule: TourScheduleDto): { text: string; warning: boolean } {
@@ -60,8 +72,15 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
   // single tour-level meeting point.
   const meetingPoint =
     selectedSchedule?.bookable !== undefined ? selectedSchedule.meetingPoint : tour.meetingPoint;
-  const cancellationLines = tour.cancellationRules ? describeCancellationRules(tour.cancellationRules) : [];
-  const cancellationSummary = summarizeTourCancellation(tour.cancellationRules);
+  // Real bookings always follow the BR-135 policy (see APPLIED_CANCELLATION_POLICY_LINES); the
+  // operator's template is only shown for demo fixtures, which have no Backend booking behind them.
+  const isRealTour = tour.schedules.some((schedule) => schedule.bookable !== undefined);
+  const cancellationLines = isRealTour
+    ? [...APPLIED_CANCELLATION_POLICY_LINES]
+    : tour.cancellationRules ? describeCancellationRules(tour.cancellationRules) : [];
+  const cancellationSummary = isRealTour
+    ? APPLIED_CANCELLATION_SUMMARY
+    : summarizeTourCancellation(tour.cancellationRules);
 
   const { totalStops, formattedVisitDuration } = summarizeTourItinerary(tour.itinerary);
 
@@ -875,6 +894,7 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                     const selectable = isSelectable(schedule);
                     const isSelected = schedule.scheduleId === selectedScheduleId;
                     const availability = scheduleAvailabilityLabel(schedule);
+                    const guarantee = departureGuaranteeLabel(schedule);
 
                     return (
                       <button
@@ -916,6 +936,16 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                           >
                             {availability.text}
                           </span>
+                          {guarantee ? (
+                            <span
+                              data-testid="departure-guarantee"
+                              className={`mt-0.5 block text-[10px] font-semibold ${
+                                guarantee.guaranteed ? 'text-emerald-700' : 'text-amber-700'
+                              }`}
+                            >
+                              {guarantee.text}
+                            </span>
+                          ) : null}
                         </div>
                       </button>
                     );

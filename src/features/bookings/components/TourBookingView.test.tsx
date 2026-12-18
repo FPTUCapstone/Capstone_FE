@@ -574,7 +574,9 @@ describe('TourBookingView with real tour detail data (UC-26 handoff)', () => {
       />,
     );
 
-    expect(screen.getByText(/Chính sách hủy hiển thị của gói tour:/i)).toBeTruthy();
+    // The applied BR-135 tiers replace the operator template that contradicted them.
+    expect(screen.getByTestId('refund-tier-notice')).toBeTruthy();
+    expect(screen.queryByText(/Chính sách hủy hiển thị của gói tour:/i)).toBeNull();
     expect(screen.getByText(/900\.000/)).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /Điều khoản đặt tour & Chính sách hoàn hủy/i }));
     const submitBtn = screen.getByRole('button', { name: /Tiếp tục thanh toán/i }) as HTMLButtonElement;

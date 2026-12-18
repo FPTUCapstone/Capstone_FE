@@ -1,5 +1,22 @@
+export interface BookingCancellationParticipant {
+  participantId: number;
+  fullName: string;
+  participantType: 'Adult' | 'Child' | 'Infant' | string;
+  isCancelled: boolean;
+  cancelledAtUtc: string | null;
+  paidShare: number;
+}
+
 export interface BookingCancellationPreview {
   bookingId: number;
+  /** BR-158: every participant ever on the booking (cancelled ones flagged). */
+  participants?: BookingCancellationParticipant[];
+  partialCancellationAvailable?: boolean;
+  partialUnavailableReason?: string | null;
+  scope?: 'Full' | 'Partial';
+  refundBaseAmount?: number;
+  refundPercent?: number | null;
+  quantity?: number;
   canCancel: boolean;
   blockingReasonCode: string | null;
   blockingReason: string | null;
@@ -15,6 +32,8 @@ export interface BookingCancellationInput {
   reasonCategory?: string;
   reasonDetail?: string;
   confirmed: boolean;
+  /** BR-158: cancel only these participants; omit for a full cancellation. */
+  participantIds?: number[];
 }
 
 export interface BookingCancellationResponse {
@@ -24,6 +43,8 @@ export interface BookingCancellationResponse {
   refundStatus: string;
   cancelledAtUtc: string;
   refundId: number | null;
+  cancelledParticipantIds?: number[] | null;
+  remainingQuantity?: number | null;
 }
 
 export type CancellationResult<T> = { ok: true; data: T } | { ok: false; errorCode: string };
@@ -40,9 +61,13 @@ async function readResult<T>(response: Response): Promise<CancellationResult<T>>
 
 export async function fetchBookingCancellationPreview(
   bookingId: string,
+  participantIds?: readonly number[],
 ): Promise<CancellationResult<BookingCancellationPreview>> {
   try {
-    const response = await fetch(`/api/v1/bookings/${encodeURIComponent(bookingId)}/cancellation-preview`, {
+    const query = participantIds && participantIds.length > 0
+      ? `?${participantIds.map((id) => `participantIds=${encodeURIComponent(String(id))}`).join('&')}`
+      : '';
+    const response = await fetch(`/api/v1/bookings/${encodeURIComponent(bookingId)}/cancellation-preview${query}`, {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
     });
