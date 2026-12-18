@@ -60,90 +60,11 @@ function pinBodyClass(active: boolean): string {
 }
 
 function buildMarkerContent(
-  poi: PoiSummary,
   isActive: boolean,
   rank: number | undefined,
-  onTooltipAction: () => void,
 ): { container: HTMLDivElement; pinBody: HTMLDivElement } {
-  const categoryLabel = getPoiCategoryLabel(poi.categoryName);
   const container = document.createElement('div');
-  container.className = 'poi-marker-container group relative flex items-center justify-center';
-
-  // Hover Tooltip Annotation Badge — uses pb-2.5 (not margin) so pointer stays inside .group when moving from pin to card
-  const tooltipWrapper = document.createElement('div');
-  tooltipWrapper.className =
-    'pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 pb-2.5 z-50 w-max max-w-[260px] opacity-0 -translate-y-1 transition-all duration-150 group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto';
-
-  const tooltipCard = document.createElement('div');
-  tooltipCard.className =
-    'cursor-pointer rounded-xl border border-[#DCE2DD] bg-white/98 p-3 shadow-xl backdrop-blur-xs text-left transition hover:border-[#174B4A]/40';
-  tooltipCard.setAttribute('data-poi-tooltip', String(poi.id));
-  tooltipCard.addEventListener('click', (event) => {
-    event.stopPropagation();
-    onTooltipAction();
-  });
-
-  // Category, Rating, Status Row
-  const headerRow = document.createElement('div');
-  headerRow.className = 'flex items-center gap-1.5 text-[10px] font-bold';
-
-  const categoryBadge = document.createElement('span');
-  categoryBadge.className = 'rounded-md bg-[#103B39] px-2 py-0.5 text-white';
-  categoryBadge.textContent = categoryLabel;
-  headerRow.appendChild(categoryBadge);
-
-  if (poi.averageRating !== null) {
-    const ratingBadge = document.createElement('span');
-    ratingBadge.className = 'text-[#e65100] font-black';
-    ratingBadge.textContent = `★ ${poi.averageRating.toFixed(1)}`;
-    headerRow.appendChild(ratingBadge);
-  }
-
-  const statusBadge = document.createElement('span');
-  statusBadge.className = poi.isOpenNow ? 'text-[#103B39]' : 'text-[#68767c]';
-  statusBadge.textContent = getPoiOpeningDisplay(poi, null).label;
-  headerRow.appendChild(statusBadge);
-
-  tooltipCard.appendChild(headerRow);
-
-  // Safe POI Name text node
-  const nameEl = document.createElement('p');
-  nameEl.className = 'mt-1.5 text-xs font-black text-[#1C2928] leading-tight line-clamp-1';
-  nameEl.textContent = poi.name;
-  tooltipCard.appendChild(nameEl);
-
-  // Safe Address text node (if present)
-  if (poi.address && poi.address.trim()) {
-    const addressEl = document.createElement('p');
-    addressEl.className = 'mt-0.5 text-[11px] text-[#55666e] line-clamp-1';
-    addressEl.textContent = poi.address;
-    tooltipCard.appendChild(addressEl);
-  }
-
-  // Action Cue Row
-  const footerRow = document.createElement('button');
-  footerRow.type = 'button';
-  footerRow.className =
-    'mt-1.5 flex w-full cursor-pointer items-center justify-between text-[11px] text-[#103B39] font-extrabold border-t border-[#e8eff1] pt-1.5 hover:underline';
-
-  const footerText = document.createElement('span');
-  footerText.textContent = 'Xem chi tiết';
-  const footerArrow = document.createElement('span');
-  footerArrow.textContent = '→';
-
-  footerRow.appendChild(footerText);
-  footerRow.appendChild(footerArrow);
-  tooltipCard.appendChild(footerRow);
-
-  tooltipWrapper.appendChild(tooltipCard);
-
-  // Tooltip triangle pointer
-  const arrowPointer = document.createElement('div');
-  arrowPointer.className =
-    'mx-auto h-0 w-0 border-x-5 border-t-5 border-x-transparent border-t-[#cfe1de]';
-  tooltipWrapper.appendChild(arrowPointer);
-
-  container.appendChild(tooltipWrapper);
+  container.className = 'poi-marker-container relative flex items-center justify-center';
 
   // Nested Pin Body (SVG constructed via DOM APIs without untrusted markup)
   const pinBody = document.createElement('div');
@@ -190,14 +111,12 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
   const [movedItems, setMovedItems] = useState<PoiSummary[] | null>(null);
   const hoverRef = useRef(onHover);
   const selectRef = useRef(onSelectPoi);
-  const openDetailRef = useRef(onOpenDetail);
   const initialItems = useRef(items);
   const restoredViewport = useRef(false);
   const skipInitialSelection = useRef(false);
   const programmaticMoveRef = useRef(false);
   useEffect(() => { selectRef.current = onSelectPoi; }, [onSelectPoi]);
   useEffect(() => { hoverRef.current = onHover; }, [onHover]);
-  useEffect(() => { openDetailRef.current = onOpenDetail; }, [onOpenDetail]);
 
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
   const isMapboxConfigured = Boolean(token && token.trim().length > 0);
@@ -366,22 +285,15 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
       const isSelected = poi.id === effectiveSelectedId;
       const isActive = isSelected || hoveredId === poi.id;
       const existing = markersRef.current.get(poi.id);
-      const handleTooltipAction = () => {
-        setDismissedId(null);
-        if (openDetailRef.current) {
-          openDetailRef.current(poi);
-        } else {
-          selectRef.current(poi.id);
-        }
-      };
 
       if (existing) {
         existing.marker.setLngLat([poi.longitude, poi.latitude]);
         if (existing.poi !== poi || existing.rank !== rank) {
           const rootEl = existing.marker.getElement();
-          const { container, pinBody } = buildMarkerContent(poi, isActive, rank, handleTooltipAction);
+          const { container, pinBody } = buildMarkerContent(isActive, rank);
           if (rootEl) {
             rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
+            rootEl.title = poi.name;
             rootEl.replaceChildren(container);
           }
           existing.pinBody = pinBody;
@@ -394,10 +306,11 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
         rootEl.setAttribute('role', 'button');
         rootEl.setAttribute('tabindex', '0');
         rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
+        rootEl.title = poi.name;
         rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
         rootEl.setAttribute('data-poi-id', String(poi.id));
         rootEl.style.zIndex = hoveredId === poi.id ? '40' : isSelected ? '30' : '10';
-        const { container, pinBody } = buildMarkerContent(poi, isActive, rank, handleTooltipAction);
+        const { container, pinBody } = buildMarkerContent(isActive, rank);
         rootEl.appendChild(container);
 
         rootEl.addEventListener('mouseenter', () => hoverRef.current?.(poi.id));
