@@ -312,7 +312,7 @@ describe('ExplorePoisPage', () => {
   });
 
   it('only prefetches the next page near pagination and reuses it on navigation', async () => {
-    let intersect!: () => void;
+    let intersect: (() => void) | undefined;
     vi.stubGlobal('IntersectionObserver', class {
       constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
         intersect = () => callback([{ isIntersecting: true }]);
@@ -327,7 +327,8 @@ describe('ExplorePoisPage', () => {
       const view = render(<ExplorePoisPage />);
       await screen.findAllByText('Bãi biển Mỹ Khê');
       expect(fetchPois).toHaveBeenCalledTimes(1);
-      intersect();
+      await waitFor(() => expect(intersect).toBeTypeOf('function'));
+      intersect!();
       await waitFor(() => expect(fetchPois).toHaveBeenCalledTimes(2));
       expect(vi.mocked(fetchPois).mock.calls[1][0].get('page')).toBe('2');
       currentSearch = 'page=2';
