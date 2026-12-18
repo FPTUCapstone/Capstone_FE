@@ -7,12 +7,22 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 
 import type { PoiSummary } from '../types/poi';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
+import { getPoiOpeningDisplay } from '../utils/poiOpeningDisplay';
 import { PoiImage } from './PoiImage';
+import { PoiQuickFavorite } from './PoiQuickFavorite';
+import type { PoiFavorites } from './usePoiFavorites';
 import { errorText } from '@/lib/vietnameseText';
 
 export interface PoiMapboxViewProps {
   items: PoiSummary[];
   selectedId: number | null;
+  rankOffset?: number;
+  now?: number | null;
+  onUnavailable?: () => void;
+  favorites?: PoiFavorites;
+  hoveredId?: number | null;
+  onHover?: (id: number | null) => void;
+  onSearchArea?: (latitude: number, longitude: number, radiusKm: number) => void;
   onSelectPoi: (id: number) => void;
 }
 
@@ -40,7 +50,7 @@ function checkWebGLSupported(): boolean {
   return true;
 }
 
-function buildMarkerContent(poi: PoiSummary, isSelected: boolean): HTMLElement {
+function buildMarkerContent(poi: PoiSummary, isSelected: boolean, rank?: number): HTMLElement {
   const categoryLabel = getPoiCategoryLabel(poi.categoryName);
   const container = document.createElement('div');
   container.className = 'poi-marker-container group relative flex items-center justify-center';
@@ -72,7 +82,7 @@ function buildMarkerContent(poi: PoiSummary, isSelected: boolean): HTMLElement {
 
   const statusBadge = document.createElement('span');
   statusBadge.className = poi.isOpenNow ? 'text-[#103B39]' : 'text-[#68767c]';
-  statusBadge.textContent = poi.isOpenNow ? '● Đang mở cửa' : '○ Đã đóng';
+  statusBadge.textContent = getPoiOpeningDisplay(poi, null).label;
   headerRow.appendChild(statusBadge);
 
   tooltipCard.appendChild(headerRow);
@@ -134,18 +144,32 @@ function buildMarkerContent(poi: PoiSummary, isSelected: boolean): HTMLElement {
     'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z'
   );
   svg.appendChild(path);
-  pinBody.appendChild(svg);
+  if (rank !== undefined) {
+    const number = document.createElement('span');
+    number.className = 'text-xs font-black text-white';
+    number.textContent = String(rank);
+    pinBody.appendChild(number);
+  } else {
+    pinBody.appendChild(svg);
+  }
 
   container.appendChild(pinBody);
 
   return container;
 }
 
-export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewProps) {
+export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hoveredId, onHover, onSearchArea, rankOffset, onUnavailable, now = null }: PoiMapboxViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<Map<number, mapboxgl.Marker>>(new Map());
   const [mapLoaded, setMapLoaded] = useState(false);
+  const hoverRef = useRef(onHover);
+  const selectRef = useRef(onSelectPoi);
+  const initialItems = useRef(items);
+  const restoredViewport = useRef(false);
+  const skipInitialSelection = useRef(false);
+  useEffect(() => { selectRef.current = onSelectPoi; }, [onSelectPoi]);
+  useEffect(() => { hoverRef.current = onHover; }, [onHover]);
 
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
   const isMapboxConfigured = Boolean(token && token.trim().length > 0);
@@ -160,6 +184,11 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
 
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const mapError = staticError ?? runtimeError;
+  const unavailableRef = useRef(onUnavailable);
+  useEffect(() => { unavailableRef.current = onUnavailable; }, [onUnavailable]);
+  useEffect(() => {
+    if (mapError) unavailableRef.current?.();
+  }, [mapError]);
 
   const validItems = useMemo(
     () => items.filter((poi) => isValidCoordinate(poi.latitude, poi.longitude)),
@@ -173,28 +202,46 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
   const selectedPoi = items.find(({ id }) => id === effectiveSelectedId) ?? null;
 
   // Seed the camera once. The marker effect handles subsequent result pages.
-  const [initialPoi] = useState(() => validItems[0]);
-
   useEffect(() => {
     if (staticError || !mapContainerRef.current) return;
 
     try {
       mapboxgl.accessToken = token ?? '';
 
-      const initialCenter: [number, number] = initialPoi
-        ? [initialPoi.longitude, initialPoi.latitude]
-        : [108.2022, 16.0544];
+      const first = initialItems.current.find((poi) => isValidCoordinate(poi.latitude, poi.longitude));
+      let viewport: { center: [number, number]; zoom: number } | null = null;
+      try {
+        const stored = sessionStorage.getItem('poi-explorer-viewport');
+        if (stored) {
+          const parsed = JSON.parse(stored) as { center: [number, number]; zoom: number };
+          if (Array.isArray(parsed.center) && parsed.center.length === 2
+            && isValidCoordinate(parsed.center[1], parsed.center[0]) && Number.isFinite(parsed.zoom)
+            && parsed.zoom >= 0 && parsed.zoom <= 22) viewport = parsed;
+        }
+      } catch { /* Storage may be unavailable. */ }
+      restoredViewport.current = Boolean(viewport);
+      skipInitialSelection.current = Boolean(viewport);
+      const initialCenter: [number, number] = viewport?.center
+        ?? (first ? [first.longitude, first.latitude] : [108.2022, 16.0544]);
 
       const map = new mapboxgl.Map({
         container: mapContainerRef.current,
         style: 'mapbox://styles/mapbox/streets-v12',
         center: initialCenter,
-        zoom: initialPoi ? 11 : 9,
+        zoom: viewport?.zoom ?? (first ? 11 : 9),
         attributionControl: true,
       });
 
       // Enable mouse wheel zoom as requested, isolated from page Lenis via data-lenis-prevent
       map.scrollZoom.enable();
+      map.on('moveend', () => {
+        const center = map.getCenter();
+        try {
+          sessionStorage.setItem('poi-explorer-viewport', JSON.stringify({
+            center: [center.lng, center.lat], zoom: map.getZoom(),
+          }));
+        } catch { /* Storage may be unavailable. */ }
+      });
 
       // Add navigation controls (zoom in/out, compass)
       map.addControl(
@@ -263,7 +310,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         setRuntimeError(`Không thể khởi tạo bản đồ Mapbox: ${message}`);
       });
     }
-  }, [staticError, token, initialPoi]);
+  }, [staticError, token]);
 
   // Synchronize Markers whenever validItems, effectiveSelectedId or mapLoaded changes
   useEffect(() => {
@@ -281,6 +328,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
 
     // Create or update markers with nested structure to prevent CSS transform jitter
     validItems.forEach((poi) => {
+      const rank = rankOffset === undefined ? undefined : rankOffset + items.findIndex((item) => item.id === poi.id) + 1;
       const isSelected = poi.id === effectiveSelectedId;
       const existing = markersRef.current.get(poi.id);
 
@@ -290,7 +338,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         if (rootEl) {
           rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
           rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
-          rootEl.replaceChildren(buildMarkerContent(poi, isSelected));
+          rootEl.replaceChildren(buildMarkerContent(poi, isSelected || hoveredId === poi.id, rank));
         }
       } else {
         const rootEl = document.createElement('div');
@@ -300,11 +348,19 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
         rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
         rootEl.setAttribute('data-poi-id', String(poi.id));
-        rootEl.appendChild(buildMarkerContent(poi, isSelected));
+        rootEl.appendChild(buildMarkerContent(poi, isSelected || hoveredId === poi.id, rank));
 
+        rootEl.addEventListener('mouseenter', () => hoverRef.current?.(poi.id));
+        rootEl.addEventListener('mouseleave', () => hoverRef.current?.(null));
+        rootEl.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            selectRef.current(poi.id);
+          }
+        });
         rootEl.addEventListener('click', (e) => {
           e.stopPropagation();
-          onSelectPoi(poi.id);
+          selectRef.current(poi.id);
         });
 
         const marker = new mapboxgl.Marker({ element: rootEl })
@@ -314,13 +370,63 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
         markersRef.current.set(poi.id, marker);
       }
     });
-  }, [validItems, effectiveSelectedId, mapLoaded, onSelectPoi]);
+  }, [validItems, effectiveSelectedId, hoveredId, mapLoaded, rankOffset, items]);
+
+  // Group nearby screen positions so overlapping pins remain usable at low zoom.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+    const markers = markersRef.current;
+    const clusters: mapboxgl.Marker[] = [];
+    function refreshClusters() {
+      clusters.splice(0).forEach((marker) => marker.remove());
+      markers.forEach((marker) => { marker.getElement().style.display = ''; });
+      if (!map || typeof map.project !== 'function' || map.getZoom() >= 15) return;
+      const groups = new Map<string, PoiSummary[]>();
+      validItems.forEach((poi) => {
+        const point = map.project([poi.longitude, poi.latitude]);
+        const key = `${Math.floor(point.x / 48)}:${Math.floor(point.y / 48)}`;
+        groups.set(key, [...(groups.get(key) ?? []), poi]);
+      });
+      groups.forEach((group) => {
+        if (group.length < 2 || group.some((poi) => poi.id === effectiveSelectedId)) return;
+        group.forEach((poi) => {
+          const marker = markers.get(poi.id);
+          if (marker) marker.getElement().style.display = 'none';
+        });
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-brand-teal font-bold text-white shadow-lg';
+        button.textContent = String(group.length);
+        button.setAttribute('aria-label', `${group.length} địa điểm, phóng to`);
+        const first = group[0];
+        button.addEventListener('click', (event) => {
+          event.stopPropagation();
+          map.easeTo({ center: [first.longitude, first.latitude], zoom: Math.min(16, map.getZoom() + 2) });
+        });
+        clusters.push(new mapboxgl.Marker({ element: button }).setLngLat([first.longitude, first.latitude]).addTo(map));
+      });
+    }
+    refreshClusters();
+    map.on('moveend', refreshClusters);
+    return () => {
+      map.off('moveend', refreshClusters);
+      clusters.forEach((marker) => marker.remove());
+      markers.forEach((marker) => { marker.getElement().style.display = ''; });
+    };
+  }, [validItems, effectiveSelectedId, mapLoaded]);
 
   // A new result page takes precedence over its automatically selected first POI.
   const framedItems = useRef<PoiSummary[] | null>(null);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
+
+    if (restoredViewport.current) {
+      restoredViewport.current = false;
+      framedItems.current = validItems;
+      return;
+    }
 
     if (framedItems.current !== validItems) {
       framedItems.current = validItems;
@@ -342,6 +448,10 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
       return;
     }
 
+    if (skipInitialSelection.current) {
+      skipInitialSelection.current = false;
+      return;
+    }
     const target = validItems.find((p) => p.id === effectiveSelectedId);
     if (target) {
       map.flyTo({
@@ -384,10 +494,24 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
       />
 
       {/* Map Header Status Badge */}
-      <div className="absolute left-4 top-4 z-20 max-w-[calc(100%-4rem)] rounded-lg border border-[#DCE2DD] bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#174B4A] shadow-sm backdrop-blur">
+      {!mapError && <div className="absolute left-4 top-4 z-20 max-w-[calc(100%-4rem)] rounded-lg border border-[#DCE2DD] bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#174B4A] shadow-sm backdrop-blur">
         Bản đồ địa lý tương tác (Mapbox)
-      </div>
+      </div>}
 
+      {onSearchArea && !mapError && mapLoaded ? (
+        <button type="button" className="absolute right-4 top-16 z-20 min-h-11 rounded-xl bg-brand-teal px-3 text-sm font-bold text-white shadow"
+          onClick={() => {
+            const map = mapRef.current;
+            if (!map) return;
+            const center = map.getCenter();
+            const bounds = map.getBounds();
+            if (!bounds) return;
+            const north = bounds.getNorth();
+            const south = bounds.getSouth();
+            const radiusKm = Math.max(1, Math.min(100, Math.ceil((north - south) * 55.6)));
+            onSearchArea(center.lat, center.lng, radiusKm);
+          }}>Tìm trong khu vực này</button>
+      ) : null}
       {/* Empty Coordinates State */}
       {validItems.length === 0 && !mapError ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 p-8 text-center backdrop-blur-xs">
@@ -401,7 +525,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
       ) : null}
 
       {/* Selected POI Floating Preview Card */}
-      {selectedPoi ? (
+      {selectedPoi && !mapError ? (
         <article
           className="absolute bottom-4 left-4 right-4 z-20 rounded-xl border border-[#DCE2DD] bg-white/98 p-3.5 shadow-[0_14px_40px_rgba(16,59,57,.18)] backdrop-blur-xs transition-all duration-300 sm:p-4"
           aria-label={`Chi tiết xem trước: ${selectedPoi.name}`}
@@ -436,7 +560,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6E69]">
                 <span className="font-semibold text-[#30434c]">{getPoiCategoryLabel(selectedPoi.categoryName)}</span>
                 <span className={`font-bold ${selectedPoi.isOpenNow ? 'text-[#174B4A]' : 'text-[#68767c]'}`}>
-                  {selectedPoi.isOpenNow ? '● Đang mở cửa' : '○ Đã đóng'}
+                  {getPoiOpeningDisplay(selectedPoi, now).label}
                 </span>
                 {selectedPoi.distanceKm !== null ? (
                   <span className="font-semibold text-[#174B4A]">
@@ -445,6 +569,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi }: PoiMapboxViewP
                 ) : null}
               </div>
             </div>
+            {favorites ? <PoiQuickFavorite id={selectedPoi.id} favorites={favorites} variant="surface" /> : null}
             <Link
               href={`/pois/${selectedPoi.id}`}
               className="hidden min-h-10 shrink-0 items-center rounded-lg bg-[#174B4A] px-3.5 text-sm font-bold text-white transition hover:bg-[#103B39] sm:inline-flex"

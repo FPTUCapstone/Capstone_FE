@@ -2,13 +2,23 @@ import type { CostKind } from '@/lib/priceLabel';
 
 export type PoiSort = 'name' | 'distance' | 'rating' | 'popular';
 
+export const POI_STYLES = {
+  nature: 'Thiên nhiên', culture: 'Văn hóa', food: 'Ẩm thực',
+  photo: 'Chụp ảnh', relax: 'Thư giãn', scenic: 'Ngắm cảnh',
+} as const;
+export type PoiStyle = keyof typeof POI_STYLES;
+export type PoiFeed = 'popular' | 'personalized' | 'favorites' | 'nearby';
+
 export interface PoiSearchState {
+  feed?: PoiFeed;
+  style?: PoiStyle;
   search: string;
   categoryId: number | null;
   /** Explore "Selected area" (UC-12); null means every city. */
   city: string | null;
   openNow: boolean;
   sort: PoiSort;
+  pageSize?: 20 | 40;
   page: number;
 }
 
@@ -25,6 +35,12 @@ export interface PoiCategoryOption {
 }
 
 export interface PoiSummary {
+  recommendationReason?: string | null;
+  isHighlight?: boolean;
+  estimatedVisitCost?: number | null;
+  costKind?: CostKind | null;
+  isVerified?: boolean;
+  hoursReliability?: 'scheduled' | 'unknown' | null;
   id: number;
   name: string;
   categoryId: number;
@@ -67,6 +83,8 @@ export interface PoiRecommendation {
 }
 
 export interface PagedPois {
+  hasPreferences?: boolean;
+  personalizedCount?: number;
   page: number;
   pageSize: number;
   totalCount: number;

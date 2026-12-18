@@ -33,14 +33,20 @@ export function PoiListSkeleton() {
 
 interface EmptyStateProps {
   onReset: () => void;
+  onRemoveOpenNow?: () => void;
+  onExpandRadius?: () => void;
 }
 
-export function PoiEmptyState({ onReset }: EmptyStateProps) {
+export function PoiEmptyState({ onReset, onRemoveOpenNow, onExpandRadius }: EmptyStateProps) {
   return (
     <div className="rounded-2xl border border-dashed border-[#bfcdd2] bg-white px-5 py-14 text-center">
       <span className="text-4xl" aria-hidden="true">⌕</span>
       <h2 className="mt-4 text-2xl font-black text-[#1C2928]">Không tìm thấy địa điểm phù hợp</h2>
       <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#5c6970]">Không có điểm tham quan nào khớp với từ khóa hoặc bộ lọc hiện tại.</p>
+      <div className="flex flex-wrap justify-center gap-3 text-sm font-bold text-[#174B4A]">
+        {onRemoveOpenNow && <button className="min-h-11 underline" type="button" onClick={onRemoveOpenNow}>Bỏ lọc đang mở cửa</button>}
+        {onExpandRadius && <button className="min-h-11 underline" type="button" onClick={onExpandRadius}>Mở rộng bán kính</button>}
+      </div>
       <button type="button" onClick={onReset} className="mt-6 min-h-11 rounded-xl bg-[#103B39] px-5 text-sm font-bold text-white hover:bg-[#174B4A]">
         Đặt lại tìm kiếm và bộ lọc
       </button>
