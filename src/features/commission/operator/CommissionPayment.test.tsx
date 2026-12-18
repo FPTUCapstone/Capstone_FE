@@ -3,9 +3,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommissionStatementDetailScreen } from './CommissionStatementDetailScreen';
 vi.mock('@/features/operator/common/components/PartnerWorkspaceLayout', () => ({ PartnerWorkspaceLayout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 const stmt = { id: 1, statementCode: 'DCO-7', period: '2026-10', eligibleBaseVnd: 100000, commissionRateSnapshot: .1, commissionAmountVnd: 10000, status: 'Issued', allowedActions: ['Pay', 'CompleteMock'], payment: { paymentId: 81, provider: 'Mock', status: 'Pending', checkoutUrl: null, expiresAtUtc: '2099-11-01T00:00:00Z', canCompleteMock: true } };
 afterEach(() => vi.unstubAllGlobals());
 describe('commission payment', () => {
+  it('reconciles an existing payOS link before reopening checkout instead of navigating to a possibly cancelled URL', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...stmt, allowedActions: ['Pay'], payment: { ...stmt.payment, provider: 'PayOS', canCompleteMock: false, checkoutUrl: 'https://pay.payos.vn/web/cancelled-link' } }))
+      .mockResolvedValueOnce(Response.json({ errorCode: 'commission.payment_gateway_unavailable' }, { status: 503 }));
+    vi.stubGlobal('fetch', fetcher);
+    render(<CommissionStatementDetailScreen statementId="1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán qua payOS' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/operator/commission-statements/1/payment-link?force=true', { method: 'POST' }));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
   it('explains credits carried into and out of the statement and shows held rows', async () => {
     const calculation = { grossRevenueVnd: 100000, completedRefundsVnd: 200000, revenueCommissionVnd: 10000, refundCommissionCreditVnd: 20000, creditBroughtForwardVnd: 5000, creditAppliedVnd: 0, creditCarriedForwardVnd: 15000, heldBookingCount: 2, ambiguousLegacyBookingCount: 1 };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...stmt, commissionAmountVnd: 0, allowedActions: [], payment: null, calculation })));

@@ -100,8 +100,9 @@ export async function proxyOperatorCreateCommissionPaymentLink(
   if (!isSameOriginRequest(request)) return failure('FORBIDDEN_ORIGIN', 403);
   const session = await requireOperatorToken(request);
   if (!session.ok) return session.response;
+  const force = new URL(request.url).searchParams.get('force') === 'true';
   return forward(
-    `/api/v1/operator/commission-statements/${encodeURIComponent(id)}/payment-link`,
+    `/api/v1/operator/commission-statements/${encodeURIComponent(id)}/payment-link${force ? '?force=true' : ''}`,
     session.token,
     { method: 'POST', signal: request.signal },
   );
