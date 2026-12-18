@@ -100,7 +100,7 @@ export function TourRecommendationsSection({
       {errorCode === 'tour_recommendation.interest_tags_required' && (
         <div role="alert" data-message-code="MSG183" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
           Bạn cần thiết lập ít nhất một thẻ sở thích để nhận gợi ý tour.{' '}
-          <Link href="/account/preferences" className="font-bold underline">Mở Travel Preferences</Link>
+          <Link href="/account/preferences" className="font-bold underline">Mở Sở thích du lịch</Link>
         </div>
       )}
 
@@ -113,7 +113,7 @@ export function TourRecommendationsSection({
       {!isLoading && !errorCode && recommendations.length === 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-700">
           Không tìm thấy tour phù hợp.{' '}
-          <Link href="/tours" className="font-bold text-teal-700 underline">Mở Tour Search</Link>
+          <Link href="/tours" className="font-bold text-teal-700 underline">Tìm kiếm tour</Link>
         </div>
       )}
 

@@ -45,6 +45,42 @@ export function TourContractPanel() {
     setRevision((value) => value + 1);
   }
 
+  async function activate(versionId: string) {
+    if (!confirm('Công bố lại hợp đồng này cho tất cả tour?')) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(`${url}/versions/${encodeURIComponent(versionId)}/activate`, { method: 'POST' });
+      if (!response.ok) throw new Error(contractError(response.status, 'Không thể công bố lại hợp đồng.'));
+      setMessage('Đã công bố lại hợp đồng thành công.');
+      refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Không thể công bố lại hợp đồng.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(versionId: string) {
+    if (!confirm('Xóa hợp đồng này? Thao tác không thể hoàn tác.')) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(`${url}/versions/${encodeURIComponent(versionId)}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        if (body?.errorCode === 'CANNOT_DELETE_CURRENT') throw new Error('Không thể xóa hợp đồng đang áp dụng.');
+        throw new Error(contractError(response.status, 'Không thể xóa hợp đồng.'));
+      }
+      setMessage('Đã xóa hợp đồng.');
+      refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Không thể xóa hợp đồng.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -119,7 +155,15 @@ export function TourContractPanel() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-5 py-4">
-                      <a href={`${url}/versions/${encodeURIComponent(item.versionId)}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#103B39] underline">Xem PDF</a>
+                      <span className="inline-flex items-center gap-3">
+                        <a href={`${url}/versions/${encodeURIComponent(item.versionId)}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#103B39] underline">Xem PDF</a>
+                        {!item.isCurrent && (
+                          <>
+                            <button disabled={busy} onClick={() => activate(item.versionId)} className="font-semibold text-[#103B39] underline disabled:opacity-50">Công bố lại</button>
+                            <button disabled={busy} onClick={() => remove(item.versionId)} className="font-semibold text-red-600 underline disabled:opacity-50">Xóa</button>
+                          </>
+                        )}
+                      </span>
                     </td>
                   </tr>
                 ))}

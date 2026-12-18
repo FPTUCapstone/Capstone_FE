@@ -16,7 +16,7 @@ it('keeps group actions compact and exposes invite-code entry in the conversatio
   fireEvent(window, new Event('tripmate:toggle-messenger'));
   const picker = await screen.findByRole('complementary', { name: 'Danh sách trò chuyện' });
   expect(within(picker).getByRole('button', { name: 'Nhập mã mời nhóm du lịch' })).toBeDefined();
-  fireEvent.click(within(picker).getByRole('button', { name: 'Mở Nhóm trong database' }));
+  fireEvent.click(await within(picker).findByRole('button', { name: 'Mở Nhóm trong database' }));
   expect(await screen.findByRole('button', { name: 'Thông tin nhóm và thành viên' })).toBeDefined();
   expect(screen.queryByRole('button', { name: 'Mời vào nhóm du lịch' })).toBeNull();
 });
@@ -85,7 +85,7 @@ it('formats location-share previews cleanly in dock picker, renders LocationSnap
   expect(within(picker).getByRole('link', { name: 'Mở toàn màn hình' }).getAttribute('href')).toBe('/messages');
   expect(within(picker).getByRole('button', { name: 'Đóng danh sách tin nhắn' })).toBeDefined();
 
-  fireEvent.click(within(picker).getByRole('button', { name: 'Mở Nhóm trong database' }));
+  fireEvent.click(await within(picker).findByRole('button', { name: 'Mở Nhóm trong database' }));
   expect(await screen.findByText('Vị trí được chia sẻ')).toBeDefined();
   expect(screen.queryByText(/tripmate:location-share:/i)).toBeNull();
 });

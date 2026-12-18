@@ -14,15 +14,22 @@ export interface PlanDraft {
   mandatoryPois: SelectablePoi[];
   startDate: string;
   startTime: string;
-  durationHours: string;
-  durationMinutes: string;
-  customDurationOpen: boolean;
+  endTime?: string;
+  durationHours?: string;
+  durationMinutes?: string;
+  customDurationOpen?: boolean;
   searchRadiusKm: number;
   returnToStart: boolean;
   /** Only set when chosen by hand, so the saved travel preference still applies otherwise. */
   transportMode?: TransportMode;
   restPreference: RestPreference;
   budgetVnd: number | '';
+  lunchBreak?: boolean;
+  /** UC-10 multi-day optional draft fields (backward-compatible with legacy drafts). */
+  dayCount?: number;
+  tripTitle?: string;
+  lodging?: PickedPlace | null;
+  tripDayHours?: Array<{ startTime: string; endTime: string }>;
 }
 
 export function loadPlanDraft(userId: string | number): PlanDraft | null {

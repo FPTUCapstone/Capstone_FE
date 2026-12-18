@@ -12,6 +12,8 @@ import {
   type StayFacility,
   type StayInquiry,
 } from './stayApi';
+import { OfferCard } from './OfferCard';
+import { OfferComposer } from './OfferComposer';
 import { useStayPages } from './useStayPages';
 
 const CARD_CLASS =
@@ -339,6 +341,7 @@ function InquiryReply({
   const [replyText, setReplyText] = useState('');
   const [busyAction, setBusyAction] = useState<'reply' | 'decline' | null>(null);
   const [error, setError] = useState('');
+  const [composing, setComposing] = useState(false);
   const nights = countStayNights(inquiry.arrival, inquiry.departure);
 
   async function submitDecision(declined: boolean) {
@@ -476,6 +479,40 @@ function InquiryReply({
           <p className="mt-1 whitespace-pre-wrap text-sm text-[#7F1D1D]">{inquiry.reply}</p>
         </div>
       ) : null}
+
+      {/* TM-231 S5: a priced offer; sending one answers the inquiry and replaces any open offer */}
+      {inquiry.status !== 'Declined' && (
+        <div className="space-y-3 border-t border-[#EEF1ED] pt-3.5">
+          {inquiry.offer && (
+            <OfferCard
+              offer={inquiry.offer}
+              onChanged={(offer) => {
+                const updated = { ...inquiry, offer };
+                setInquiry(updated);
+                onUpdated?.(updated);
+              }}
+            />
+          )}
+          {composing ? (
+            <OfferComposer
+              inquiry={inquiry}
+              replacesOpenOffer={inquiry.offer?.status === 'Open'}
+              onClose={() => setComposing(false)}
+              onSent={(offer) => {
+                const updated: StayInquiry = { ...inquiry, status: 'Replied', offer };
+                setInquiry(updated);
+                setComposing(false);
+                onUpdated?.(updated);
+              }}
+            />
+          ) : (
+            <button type="button" className={BTN_SECONDARY} onClick={() => setComposing(true)}>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">request_quote</span>
+              Soạn báo giá
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

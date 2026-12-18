@@ -12,7 +12,7 @@ export interface TimeSeriesPoint {
   date: string;
   label: string;
   primaryValue: number;
-  secondaryValue?: number;
+  secondaryValue?: number | null;
 }
 
 export interface DonutSegment {

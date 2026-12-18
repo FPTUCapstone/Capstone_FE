@@ -76,11 +76,11 @@ describe('AlgorithmConfigForm', () => {
     expect((speed as HTMLInputElement).value).toBe('30');
   });
 
-  it('states configuration-only scope: no claim that services consume the values yet', async () => {
+  it('states that saved parameters apply to subsequent requests while existing itineraries remain unchanged', async () => {
     render(<AlgorithmConfigForm />);
-    const description = await screen.findByText(/Store the four approved algorithm configuration values/);
-    expect(description.textContent).toContain('do not consume these values yet');
-    expect(description.textContent).not.toContain('used by scheduling');
+    const description = await screen.findByText(/Configure the four approved algorithm parameters/);
+    expect(description.textContent).toContain('subsequent scheduling, rerouting, and weather alert requests');
+    expect(description.textContent).toContain('Existing itinerary versions remain unchanged');
   });
 
   it('surfaces the server not-initialized message when the managed rows are missing', async () => {
@@ -106,6 +106,36 @@ describe('AlgorithmConfigForm', () => {
     vi.mocked(service.getAlgorithmParameters).mockRejectedValue(new service.AlgorithmConfigError(401));
     render(<AlgorithmConfigForm />);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/admin/login?returnUrl=%2Fadmin%2Fsettings%2Falgorithm-parameters'));
+  });
+
+  it('restores default values into the form without saving until Save Configuration is clicked', async () => {
+    vi.mocked(service.getAlgorithmParameters).mockResolvedValue({
+      ...loaded,
+      bufferTimeMinutes: 25,
+      defaultTravelSpeedKmh: 45,
+      reroutingSearchRadiusKm: 12,
+      weatherAlertThresholdSeverity: 'Extreme',
+    });
+    vi.mocked(service.updateAlgorithmParameters).mockResolvedValue(loaded);
+
+    render(<AlgorithmConfigForm />);
+    expect(await screen.findByDisplayValue('25')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Defaults' }));
+    expect(service.updateAlgorithmParameters).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('15')).toBeDefined();
+    expect(screen.getByDisplayValue('30')).toBeDefined();
+    expect(screen.getByDisplayValue('5')).toBeDefined();
+    expect(screen.getByDisplayValue('Severe')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+    await waitFor(() => expect(service.updateAlgorithmParameters).toHaveBeenCalledWith({
+      bufferTimeMinutes: 15,
+      defaultTravelSpeedKmh: 30,
+      reroutingSearchRadiusKm: 5,
+      weatherAlertThresholdSeverity: 'Severe',
+    }));
+    expect(await screen.findByText(CONFIG_MESSAGES.success)).toBeDefined();
   });
 
   it('shows MSG126 when the API denies permission (403)', async () => {

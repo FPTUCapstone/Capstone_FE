@@ -4,7 +4,7 @@ import { chatRequest, TravelGroupHttpError } from './travelGroupApi';
 export interface ChatUser { userId: number; displayName: string; avatarUrl: string | null }
 export interface DirectConversation {
   conversationId: number; otherUserId: number; displayName: string; avatarUrl: string | null;
-  lastMessage: string | null; lastMessageAtUtc: string | null; unreadCount: number;
+  lastMessage: string | null; lastMessageAtUtc: string | null; createdAtUtc?: string | null; unreadCount: number;
 }
 export interface DirectMessage {
   messageId: number; conversationId: number; senderUserId: number; senderName: string;
@@ -13,6 +13,7 @@ export interface DirectMessage {
 export interface DirectPage { items: DirectConversation[]; nextBeforeConversationId: number | null }
 const id = (v: unknown) => Number.isSafeInteger(v) && Number(v) > 0;
 const nullable = (v: unknown) => v === null || typeof v === 'string';
+const optionalNullableTimestamp = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && Number.isFinite(Date.parse(v)));
 const failure = () => new TravelGroupHttpError(502, 'Dữ liệu trò chuyện từ máy chủ không hợp lệ.', 'server.invalid_contract');
 const base = () => `${getApiBase()}/direct-conversations`;
 function conversation(v: unknown): v is DirectConversation {
@@ -20,6 +21,7 @@ function conversation(v: unknown): v is DirectConversation {
   const x = v as DirectConversation;
   return id(x.conversationId) && id(x.otherUserId) && typeof x.displayName === 'string'
     && nullable(x.avatarUrl) && nullable(x.lastMessage) && nullable(x.lastMessageAtUtc)
+    && optionalNullableTimestamp(x.createdAtUtc)
     && Number.isSafeInteger(x.unreadCount) && x.unreadCount >= 0;
 }
 function message(v: unknown): v is DirectMessage {
@@ -31,8 +33,8 @@ function message(v: unknown): v is DirectMessage {
     && typeof x.createdAtUtc === 'string' && Number.isFinite(Date.parse(x.createdAtUtc));
 }
 export async function searchChatUsers(search: string, signal?: AbortSignal): Promise<ChatUser[]> {
-  if (search.trim().length < 2) return [];
-  const data = await chatRequest<ChatUser[]>(`${base()}/users?${new URLSearchParams({ search: search.trim(), limit: '20' })}`, 'GET', undefined, signal);
+  if (!/^[0-9]{10,11}$/.test(search.trim())) return [];
+  const data = await chatRequest<ChatUser[]>(`${base()}/users?${new URLSearchParams({ phone: search.trim() })}`, 'GET', undefined, signal);
   if (!Array.isArray(data) || !data.every(u => u && typeof u === 'object' && id(u.userId) && typeof u.displayName === 'string' && nullable(u.avatarUrl))) throw failure();
   return data;
 }

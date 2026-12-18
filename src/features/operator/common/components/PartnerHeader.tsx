@@ -37,6 +37,7 @@ const TAB_LABELS: Record<PartnerWorkspaceTabKey, string> = {
   commissions: 'Hoa hồng & Thanh toán',
   refunds: 'Hoàn tiền trực tiếp',
   profile: 'Hồ sơ doanh nghiệp',
+  security: 'Đổi mật khẩu',
 };
 
 export function PartnerHeader({

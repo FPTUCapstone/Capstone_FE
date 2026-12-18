@@ -17,12 +17,20 @@ interface VerifyEmailHandlerProps {
   flow?: string;
   /** TM-245: safe in-app page to return to after signing in. */
   returnUrl?: string;
+  /** TM-252: opened by the "Continue" button of Firebase's hosted action page. */
+  isContinueStep?: boolean;
 }
 
-export function VerifyEmailHandler({ mode, oobCode, returnUrl }: VerifyEmailHandlerProps) {
+export function VerifyEmailHandler({ mode, oobCode, returnUrl, isContinueStep = false }: VerifyEmailHandlerProps) {
   const isInitialValid = mode === 'verifyEmail' && Boolean(oobCode);
-  const [status, setStatus] = useState<'verifying' | 'success' | 'incomplete' | 'error'>(
-    isInitialValid ? 'verifying' : 'error'
+  // TM-245: Firebase's hosted action page applies the code itself, then its "Continue"
+  // button opens `continueUrl` (/verify-email?step=continue) with no mode/oobCode. That is a
+  // hand-off to sign-in, not a broken link. Sign-in confirms the verification with the
+  // Backend. A partial or foreign Firebase link (mode or oobCode present) still fails.
+  // Emails sent before TM-252 carry only returnUrl, so that alone still counts.
+  const isHostedContinue = !mode && !oobCode && (isContinueStep || Boolean(returnUrl));
+  const [status, setStatus] = useState<'verifying' | 'success' | 'incomplete' | 'continue' | 'error'>(
+    isInitialValid ? 'verifying' : isHostedContinue ? 'continue' : 'error'
   );
   const [errorMessage, setErrorMessage] = useState(
     isInitialValid ? '' : 'Thiếu mã xác minh hoặc liên kết không hợp lệ.'
@@ -127,6 +135,32 @@ export function VerifyEmailHandler({ mode, oobCode, returnUrl }: VerifyEmailHand
         </h2>
         <p className="text-sm text-brand-textSecondary leading-relaxed max-w-sm mx-auto mb-8">
           Email của bạn đã được xác minh thành công. Vui lòng đăng nhập để kích hoạt tài khoản và bắt đầu hành trình cùng TripMate.
+        </p>
+
+        <Link
+          href={withReturnUrl(ROUTES.signIn, returnUrl)}
+          className="w-full h-12 bg-brand-teal hover:bg-brand-brightTeal active:scale-[0.98] text-white font-semibold text-base rounded-xl shadow-btn transition-all duration-200 flex items-center justify-center gap-2 group"
+        >
+          <span>Đến trang đăng nhập</span>
+          <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-0.5">arrow_forward</span>
+        </Link>
+      </div>
+    );
+  }
+
+  if (status === 'continue') {
+    return (
+      <div className="bg-brand-card rounded-3xl shadow-card-lg p-6 sm:p-8 md:p-10 border border-slate-100 text-center">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-lightTeal text-brand-teal border border-brand-teal/20 shadow-sm">
+          <span className="material-symbols-outlined text-3xl" aria-hidden="true">login</span>
+        </div>
+        <h2 className="text-2xl sm:text-3xl font-bold text-brand-navy tracking-tight mb-2">
+          Tiếp tục đăng nhập
+        </h2>
+        <p className="text-sm text-brand-textSecondary leading-relaxed max-w-sm mx-auto mb-8">
+          {returnUrl
+            ? 'Nếu bạn vừa xác minh email trên trang xác nhận, hãy đăng nhập để TripMate kích hoạt tài khoản và đưa bạn quay lại trang đang xem.'
+            : 'Nếu bạn vừa xác minh email trên trang xác nhận, hãy đăng nhập để tiếp tục sử dụng TripMate.'}
         </p>
 
         <Link

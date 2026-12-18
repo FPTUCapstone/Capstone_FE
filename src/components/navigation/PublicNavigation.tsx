@@ -70,6 +70,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
   const itemRefs = useRef<Map<string, HTMLElement>>(new Map());
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [clickedKey, setClickedKey] = useState<string | null>(null);
+  const [isDestinationsActive, setIsDestinationsActive] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
 
   if (prevPathname !== pathname) {
@@ -106,14 +107,12 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
   }, [isDrawerOpen]);
 
   useEffect(() => {
-    if (isDrawerOpen) {
-      closeButtonRef.current?.focus();
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!isDrawerOpen) return;
+    closeButtonRef.current?.focus({ preventScroll: true });
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousOverflow;
     };
   }, [isDrawerOpen]);
 
@@ -204,8 +203,41 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
 
   const isHome = isLanding || pathname === '/' || pathname === '';
 
+  useEffect(() => {
+    if (!isHome) return;
+    const syncDestinations = (fromScroll = false) => {
+      const hashMatches = window.location.hash === '#destinations';
+      const section = document.getElementById('destinations');
+      if (section) {
+        const rect = section.getBoundingClientRect();
+        const inView = rect.top <= 180 && rect.bottom > 100;
+        if (inView) {
+          setIsDestinationsActive(true);
+        } else if (fromScroll && rect.top > 220) {
+          setIsDestinationsActive(false);
+        } else {
+          setIsDestinationsActive(hashMatches);
+        }
+        return;
+      }
+      setIsDestinationsActive(hashMatches);
+    };
+    const onScroll = () => syncDestinations(true);
+    const onHashChange = () => syncDestinations(false);
+    const frame = requestAnimationFrame(() => syncDestinations(false));
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, [isHome, pathname]);
+
   const activeRouteKey = isHome
-    ? null
+    ? isDestinationsActive
+      ? 'destinations'
+      : null
     : pathname.startsWith('/pois')
     ? 'pois'
     : pathname.startsWith('/stays') || pathname.startsWith('/services')
@@ -322,6 +354,9 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
 
   useEffect(() => {
     function handleResize() {
+      if (window.innerWidth >= 1280) {
+        setIsDrawerOpen(false);
+      }
       updateActivePill(selectedKey, false);
       if (hoveredKey && hoveredKey !== selectedKey) {
         updateHoverPill(hoveredKey);
@@ -356,8 +391,9 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
   }
 
   return (
+    <>
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-200 px-4 sm:px-8 py-3.5 ${
+      className={`sticky top-0 z-40 w-full transition-all duration-200 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 ${
         isScrolled
           ? 'border-b border-[#E5E0D8]/90 bg-[#F8F6F1]/95 backdrop-blur-md shadow-xs'
           : 'border-b border-[#E5E0D8]/60 bg-[#F8F6F1]'
@@ -372,16 +408,17 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
         />
       )}
 
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 xl:gap-4">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 xl:gap-3 min-[1420px]:grid min-[1420px]:grid-cols-[1fr_auto_1fr] min-[1420px]:items-center min-[1420px]:gap-4">
         {/* Brand Logo */}
         <Link
           href={ROUTES.home}
           onClick={() => {
+            setIsDestinationsActive(false);
             setClickedKey(null);
             updateActivePill(null);
           }}
           aria-label={strings.brandAria}
-          className="shrink-0 rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+          className="shrink-0 rounded-lg p-1 min-[1420px]:justify-self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
         >
           <BrandLogo />
         </Link>
@@ -393,7 +430,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
             setHoveredKey(null);
             updateHoverPill(null);
           }}
-          className="relative hidden md:flex items-center gap-1 bg-[#EFECE4]/80 p-1.5 rounded-2xl border border-[#E5E0D8]"
+          className="relative hidden shrink-0 items-center gap-0.5 rounded-full border border-[#E5E0D8]/90 bg-[#EFECE4]/85 p-1 xl:flex min-[1420px]:justify-self-center"
           aria-label={strings.navAria}
         >
           {/* Active Sliding Pill Indicator (Solid White) */}
@@ -401,7 +438,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
             ref={pillRef}
             aria-hidden="true"
             data-testid="nav-sliding-pill"
-            className="absolute rounded-xl bg-white shadow-xs border border-[#E5E0D8]/90 pointer-events-none z-0 nav-sliding-pill opacity-0"
+            className="absolute rounded-full bg-white shadow-xs border border-[#E5E0D8]/90 pointer-events-none z-0 nav-sliding-pill opacity-0"
           />
 
           {/* Translucent Hover Indicator Pill */}
@@ -409,18 +446,18 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
             ref={hoverPillRef}
             aria-hidden="true"
             data-testid="nav-hover-pill"
-            className="absolute rounded-xl bg-white/55 backdrop-blur-xs border border-white/50 pointer-events-none z-0 nav-hover-pill opacity-0"
+            className="absolute rounded-full bg-white/55 backdrop-blur-xs border border-white/50 pointer-events-none z-0 nav-hover-pill opacity-0"
           />
 
           {navItems.map((item) => {
             const isSelected = selectedKey === item.key;
             const isHovered = hoveredKey === item.key && !isSelected;
-            const linkClassName = `relative z-10 whitespace-nowrap rounded-xl px-2.5 xl:px-3.5 py-2 text-xs font-bold transition-colors duration-200 btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A] ${
+            const linkClassName = `relative z-10 whitespace-nowrap rounded-full px-2.5 2xl:px-3.5 py-1.5 text-xs transition-colors duration-200 btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A] ${
               isSelected
-                ? 'text-[#174B4A]'
+                ? 'font-bold text-[#103B39]'
                 : isHovered
-                ? 'text-[#1C2928]'
-                : 'text-[#1C2928]/70'
+                ? 'font-semibold text-[#1C2928]'
+                : 'font-semibold text-[#1C2928]/70'
             }`;
 
             const commonProps = {
@@ -453,6 +490,10 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                     }
                   }
                 } catch {}
+                if (item.key === 'destinations' && isHome) {
+                  setIsDestinationsActive(true);
+                  document.getElementById('destinations')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
                 setClickedKey(item.key);
                 updateActivePill(item.key, true);
               },
@@ -473,16 +514,16 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
           })}
         </nav>
 
-        {context && pathname !== ROUTES.messages && <button type="button" data-messenger-toggle aria-expanded={messengerState.expanded} aria-controls="tripmate-messenger-picker" className="relative grid size-10 shrink-0 place-items-center rounded-full text-brand-teal transition hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-offset-2 sm:hidden" aria-label="Mở tin nhắn" title="Tin nhắn" onClick={() => window.dispatchEvent(new Event('tripmate:toggle-messenger'))}><span className="material-symbols-outlined" aria-hidden="true">forum</span>{messengerState.unread > 0 && <span aria-label={`${messengerState.unread} tin chưa đọc`} className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{messengerState.unread > 99 ? '99+' : messengerState.unread}</span>}</button>}
-        {/* Desktop Account / Session Actions */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Desktop & Mobile Account / Session Actions */}
+        <div className="flex shrink-0 items-center justify-end gap-2 min-[1420px]:justify-self-end">
+          {context && pathname !== ROUTES.messages && <button type="button" data-messenger-toggle aria-expanded={messengerState.expanded} aria-controls="tripmate-messenger-picker" className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-brand-teal transition hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-offset-2 sm:hidden" aria-label="Mở tin nhắn" title="Tin nhắn" onClick={() => window.dispatchEvent(new Event('tripmate:toggle-messenger'))}><span className="material-symbols-outlined text-[20px]" aria-hidden="true">forum</span>{messengerState.unread > 0 && <span aria-label={`${messengerState.unread} tin chưa đọc`} className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{messengerState.unread > 99 ? '99+' : messengerState.unread}</span>}</button>}
           {context?.role === 'Traveler' && !context.mustChangePassword && (
             <WorkspaceNotificationBell key={context.userId} role="Traveler" />
           )}
-        <div className="hidden sm:flex items-center gap-2 xl:gap-3">
-          {context && pathname !== ROUTES.messages && <button type="button" data-messenger-toggle aria-expanded={messengerState.expanded} aria-controls="tripmate-messenger-picker" className="relative grid size-10 shrink-0 place-items-center rounded-full text-brand-teal transition hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Mở tin nhắn" title="Tin nhắn" onClick={() => window.dispatchEvent(new Event('tripmate:toggle-messenger'))}><span className="material-symbols-outlined" aria-hidden="true">forum</span>{messengerState.unread > 0 && <span aria-label={`${messengerState.unread} tin chưa đọc`} className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{messengerState.unread > 99 ? '99+' : messengerState.unread}</span>}</button>}
+        <div className="hidden shrink-0 items-center gap-2 sm:flex">
+          {context && pathname !== ROUTES.messages && <button type="button" data-messenger-toggle aria-expanded={messengerState.expanded} aria-controls="tripmate-messenger-picker" className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-brand-teal transition hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Mở tin nhắn" title="Tin nhắn" onClick={() => window.dispatchEvent(new Event('tripmate:toggle-messenger'))}><span className="material-symbols-outlined text-[20px]" aria-hidden="true">forum</span>{messengerState.unread > 0 && <span aria-label={`${messengerState.unread} tin chưa đọc`} className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{messengerState.unread > 99 ? '99+' : messengerState.unread}</span>}</button>}
           {status === 'authenticated' ? (
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {context?.role === 'TourOperator' ? (
                 /* Role-Aware Tour Operator Dropdown Menu */
                 <div className="relative" ref={partnerMenuRef}>
@@ -652,7 +693,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                 <Link
                   href={ROUTES.account.profile}
                   aria-label={strings.account.profileAria}
-                  className="flex items-center gap-2 rounded-xl border border-[#B2D6C4] bg-[#E8F0EA] px-3.5 py-1.5 text-xs font-bold text-[#174B4A] transition hover:bg-[#d5e7dc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+                  className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#CBE0D4] bg-[#E8F0EA]/90 px-3 text-xs font-semibold text-[#103B39] transition hover:bg-[#dcebe1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
                 >
                   {currentTravelerProfile?.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -666,7 +707,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                       account_circle
                     </span>
                   )}
-                  <span className="max-w-[140px] truncate">{displayName}</span>
+                  <span className="max-w-[100px] 2xl:max-w-[145px] truncate">{displayName}</span>
                 </Link>
               )}
 
@@ -676,21 +717,21 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
             <div
               role="status"
               aria-label={strings.account.restoringAria}
-              className="h-10 w-24 animate-pulse rounded-xl bg-gray-200"
+              className="h-9 w-24 animate-pulse rounded-full bg-gray-200"
             >
               <span className="sr-only">{strings.account.restoringSrText}</span>
             </div>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <Link
                 href={ROUTES.signIn}
-                className="min-h-10 inline-flex items-center px-4 py-2 text-xs font-bold text-[#1C2928] hover:text-[#174B4A] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+                className="inline-flex h-9 items-center rounded-full px-3.5 text-xs font-semibold text-[#1C2928] hover:bg-[#EFECE4] hover:text-[#103B39] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
               >
                 {strings.account.signIn}
               </Link>
               <Link
                 href={ROUTES.register}
-                className="min-h-10 inline-flex items-center rounded-xl bg-[#174B4A] text-white px-4 py-2 text-xs font-bold shadow-xs hover:bg-[#103B39] transition btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
+                className="inline-flex h-9 items-center rounded-full bg-[#174B4A] text-white px-4 text-xs font-semibold shadow-xs hover:bg-[#103B39] transition btn-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]"
               >
                 {strings.account.register}
               </Link>
@@ -699,7 +740,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
         </div>
 
         {/* Mobile Hamburger Button */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex shrink-0 items-center gap-2 xl:hidden">
           <button
             type="button"
             onClick={() => setIsDrawerOpen(true)}
@@ -711,6 +752,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
         </div>
         </div>
       </div>
+    </header>
 
       {/* Tour Operator Logout Confirmation Dialog */}
       <LogoutDialog
@@ -719,9 +761,15 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
         onConfirm={handlePartnerLogoutConfirm}
       />
 
-      {/* Accessible Mobile Drawer */}
+      {/* Accessible Mobile Drawer (rendered outside <header> so header backdrop-filter never traps fixed positioning) */}
       {isDrawerOpen && (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label={drawerStrings.navAria}>
+        <div
+          className="fixed inset-0 z-50 xl:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={drawerStrings.navAria}
+          data-lenis-prevent
+        >
           <div
             className="fixed inset-0 bg-[#1C2928]/40 backdrop-blur-xs transition-opacity"
             onClick={() => setIsDrawerOpen(false)}
@@ -730,7 +778,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
 
           <div
             ref={drawerRef}
-            className="fixed inset-y-0 right-0 w-full max-w-xs bg-[#F8F6F1] shadow-2xl p-6 flex flex-col justify-between overflow-y-auto"
+            className="fixed inset-y-0 right-0 z-10 w-full max-w-xs rounded-l-2xl bg-[#F8F6F1] shadow-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between overflow-y-auto"
           >
             <div>
               {/* Drawer Top Header */}
@@ -908,7 +956,7 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                       <span>{strings.account.logOut}</span>
                     </button>
                   ) : (
-                    <LogoutButton />
+                    <LogoutButton className="w-full justify-center h-10" />
                   )}
                 </div>
               ) : (
@@ -933,6 +981,6 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
           </div>
         </div>
       )}
-    </header>
+    </>
   );
 }

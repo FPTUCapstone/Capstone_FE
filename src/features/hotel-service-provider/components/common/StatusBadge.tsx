@@ -3,14 +3,11 @@
 import React from 'react';
 import type { BookingRequestStatus, StatementStatus } from '../../types';
 import { hotelProviderVi } from '../../resources/vi';
-import { hotelProviderEn } from '../../resources/en';
-import { useProviderLocale, type ProviderLocale } from './ProviderLocaleContext';
 
 interface StatusBadgeProps {
   status: BookingRequestStatus | StatementStatus | string;
   className?: string;
   size?: 'sm' | 'md';
-  locale?: ProviderLocale;
 }
 
 interface StatusConfig {
@@ -21,10 +18,8 @@ interface StatusConfig {
   icon: string;
 }
 
-export function StatusBadge({ status, className = '', size = 'md', locale }: StatusBadgeProps) {
-  const contextLocale = useProviderLocale('vi').locale;
-  const activeLocale = locale ?? contextLocale;
-  const statuses = activeLocale === 'en' ? hotelProviderEn.statuses : hotelProviderVi.statuses;
+export function StatusBadge({ status, className = '', size = 'md' }: StatusBadgeProps) {
+  const statuses = hotelProviderVi.statuses;
 
   const configs: Record<string, StatusConfig> = {
     // Booking statuses
@@ -34,6 +29,20 @@ export function StatusBadge({ status, className = '', size = 'md', locale }: Sta
       text: 'text-[#92400E]',
       border: 'border-[#FDE68A]',
       icon: 'schedule',
+    },
+    AwaitingPayment: {
+      label: statuses.awaitingPayment,
+      bg: 'bg-[#EFF6FF]',
+      text: 'text-[#1D4ED8]',
+      border: 'border-[#BFDBFE]',
+      icon: 'payments',
+    },
+    PaymentExpired: {
+      label: statuses.paymentExpired,
+      bg: 'bg-[#F1F5F9]',
+      text: 'text-[#64748B]',
+      border: 'border-[#CBD5E1]',
+      icon: 'timer_off',
     },
     Confirmed: {
       label: statuses.confirmed,

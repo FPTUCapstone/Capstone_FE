@@ -2,6 +2,8 @@ import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 
+import { roundCoordinate } from './nearbyLocation';
+
 export type CommercialCategory = 'Vehicle' | 'Restaurant';
 
 export interface CommercialServiceListItem {
@@ -31,12 +33,19 @@ export interface PagedCommercialServiceResponse {
   items: CommercialServiceListItem[];
 }
 
+/** TM-231: `Full` is paid online through the provider's payOS channel once the provider accepts. */
+export type ServicePaymentPolicy = 'PayAtVenue' | 'Full' | 'Deposit';
+/** `ContactOnly`: the service must be paid online but the provider cannot receive online payments yet. */
+export type ServiceBookingMode = 'Request' | 'ContactOnly';
+
 export interface CommercialServiceDetail extends CommercialServiceListItem {
   providerId: number;
   providerContactEmail: string | null;
   providerContactPhone: string | null;
   pickupOrArrivalInstructions: string | null;
   cancellationPolicySummary: string | null;
+  paymentPolicy?: ServicePaymentPolicy;
+  bookingMode?: ServiceBookingMode;
 }
 
 export interface CommercialServiceOption {
@@ -78,6 +87,8 @@ export interface CommercialServiceSubmission {
   requestCode: string;
   status: string;
   estimatedAmount: number;
+  refundAmount?: number;
+  refundStatus?: 'None' | 'Pending' | 'Completed';
 }
 
 export interface TravelerServiceBookingItem {
@@ -98,6 +109,20 @@ export interface TravelerServiceBookingItem {
   actualAmount?: number | null;
   priceUnit?: string;
   fulfilmentLocationLabel?: string | null;
+  // TM-231: payment, cancellation and refund state.
+  paymentPolicy?: ServicePaymentPolicy;
+  amountDueOnline?: number;
+  amountPaid?: number;
+  paymentStatus?: 'Unpaid' | 'Paid' | 'DepositPaid';
+  paymentDeadline?: string | null;
+  refundStatus?: 'None' | 'Pending' | 'Completed';
+  refundAmount?: number;
+  /** Decided by the server at read time; `cancelRefundAmount` is what cancelling now would give back. */
+  canCancel?: boolean;
+  cancelRefundAmount?: number;
+  cancelledBy?: 'Traveler' | 'Provider' | 'System' | null;
+  cancellationReason?: string | null;
+  refundReference?: string | null;
 }
 
 export class CommercialServiceApiError extends Error {
@@ -114,6 +139,8 @@ export class CommercialServiceApiError extends Error {
 
 export const SERVICE_BOOKING_STATUS_LABELS: Record<string, string> = {
   PendingConfirmation: 'Chờ nhà cung cấp xác nhận',
+  AwaitingPayment: 'Chờ thanh toán',
+  PaymentExpired: 'Hết hạn thanh toán',
   Confirmed: 'Đã xác nhận',
   Rejected: 'Đã từ chối',
   Expired: 'Đã hết hạn (quá 24h)',
@@ -134,6 +161,18 @@ export const VEHICLE_DIRECT_PAYMENT_NOTICE =
 
 export const RESTAURANT_DIRECT_PAYMENT_NOTICE =
   'Nhà hàng sẽ xác nhận giữ bàn trong 24 giờ. Mức giá hiển thị chỉ là ngân sách ước tính — bạn thanh toán theo hóa đơn thực tế tại nhà hàng.';
+
+export const FULL_PREPAYMENT_NOTICE =
+  'Nhà cung cấp xác nhận trong 24 giờ. Sau khi được xác nhận, bạn thanh toán trực tuyến toàn bộ số tiền qua payOS trước hạn để giữ chỗ.';
+
+export const SERVICE_REFUND_POLICY_NOTICE =
+  'Hủy sau khi thanh toán: trước giờ bắt đầu từ 48 giờ hoàn 100%, từ 24 đến dưới 48 giờ hoàn 50%, dưới 24 giờ không hoàn. Nhà cung cấp hủy thì hoàn 100%.';
+
+/** How the traveler pays for this service; shown before the request is sent. */
+export function servicePaymentNotice(service: { category: string; paymentPolicy?: ServicePaymentPolicy }): string {
+  if (service.paymentPolicy === 'Full') return FULL_PREPAYMENT_NOTICE;
+  return service.category === 'Vehicle' ? VEHICLE_DIRECT_PAYMENT_NOTICE : RESTAURANT_DIRECT_PAYMENT_NOTICE;
+}
 
 export function formatVnd(amount: number): string {
   return new Intl.NumberFormat('vi-VN', {
@@ -260,6 +299,21 @@ export function clearBookingIdempotencyKey(storageKey: string): void {
   }
 }
 
+const SERVICE_BOOKING_ERRORS: Record<string, string> = {
+  MSG70: 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.',
+  MSG71: 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.',
+  MSG75: 'Dịch vụ hiện tạm ngừng nhận yêu cầu đặt mới.',
+  MSG76: 'Khung giờ đã qua. Vui lòng chọn thời gian trong tương lai.',
+  'ServiceBooking.ChannelNotReady': 'Nhà cung cấp chưa sẵn sàng nhận thanh toán trực tuyến. Vui lòng liên hệ nhà cung cấp hoặc thử lại sau.',
+  'ServiceBooking.AmountTooSmall': 'Số tiền thanh toán trực tuyến tối thiểu là 2.000 VND.',
+  'ServiceBooking.DuplicateActiveRequest': 'Bạn đã có một yêu cầu đang xử lý cho dịch vụ và khung giờ này. Xem trong Yêu cầu của tôi.',
+  'ServiceBooking.PaymentWindowClosed': 'Đã quá hạn thanh toán cho yêu cầu này. Bạn có thể gửi yêu cầu mới.',
+  'ServiceBooking.PaymentLinkInProgress': 'Liên kết thanh toán đang được tạo. Vui lòng thử lại sau ít phút.',
+  'ServiceBooking.PaymentGatewayUnavailable': 'Cổng thanh toán payOS chưa phản hồi. Vui lòng thử lại sau ít phút.',
+  'ServiceProviderRequest.InvalidState': 'Trạng thái yêu cầu vừa thay đổi. Vui lòng kiểm tra lại yêu cầu của bạn.',
+  'ServiceProviderRequest.VersionConflict': 'Yêu cầu vừa được cập nhật ở nơi khác. Vui lòng kiểm tra lại yêu cầu của bạn.',
+};
+
 export async function commercialServiceRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set('Accept', 'application/json');
@@ -281,15 +335,11 @@ export async function commercialServiceRequest<T>(path: string, init?: RequestIn
         ? 'Vui lòng đăng nhập để tiếp tục.'
         : response.status === 403
           ? 'Chỉ tài khoản Du khách mới có thể gửi yêu cầu đặt dịch vụ.'
-          : errorCode === 'MSG70' || errorCode === 'MSG71'
-            ? 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.'
-            : errorCode === 'MSG75'
-              ? 'Dịch vụ hiện tạm ngừng nhận yêu cầu đặt mới.'
-              : errorCode === 'MSG76'
-                ? 'Khung giờ đã qua. Vui lòng chọn thời gian trong tương lai.'
-                : vietnameseText(errorBody?.title) && response.status < 500
-                  ? errorBody.title
-                  : 'Không thể xử lý yêu cầu dịch vụ. Vui lòng thử lại.';
+          : errorCode && SERVICE_BOOKING_ERRORS[errorCode]
+            ? SERVICE_BOOKING_ERRORS[errorCode]
+            : vietnameseText(errorBody?.title) && response.status < 500
+              ? errorBody.title
+              : 'Không thể xử lý yêu cầu dịch vụ. Vui lòng thử lại.';
     throw new CommercialServiceApiError(mappedMessage, response.status, errorCode);
   }
 
@@ -312,6 +362,59 @@ export function exploreCommercialServices(params: {
   return commercialServiceRequest<PagedCommercialServiceResponse>(
     `/commercial-services?${query.toString()}`,
     { signal: params.signal }
+  );
+}
+
+/** TM-231 `GET /commercial-services/nearby`: services whose POI lies within `radiusKm`, nearest first. */
+export interface NearbyCommercialService {
+  id: number;
+  category: string;
+  name: string;
+  providerName: string;
+  priceAmount: number;
+  currencyCode: string;
+  priceUnit: string;
+  coverImageUrl: string | null;
+  poiId: number;
+  poiName: string;
+  poiAddress: string | null;
+  poiLatitude: number;
+  poiLongitude: number;
+  distanceKm: number;
+  bookingMode: ServiceBookingMode;
+  paymentPolicy: ServicePaymentPolicy;
+  depositPercent: number | null;
+}
+
+export interface NearbyCommercialServicePage {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  radiusKm: number;
+  items: NearbyCommercialService[];
+}
+
+export function getNearbyCommercialServices(params: {
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  category: CommercialCategory;
+  page?: number;
+  pageSize?: number;
+  signal?: AbortSignal;
+}): Promise<NearbyCommercialServicePage> {
+  const query = new URLSearchParams({
+    lat: String(roundCoordinate(params.latitude)),
+    lng: String(roundCoordinate(params.longitude)),
+    radiusKm: String(params.radiusKm),
+    category: params.category,
+    page: String(params.page ?? 1),
+    pageSize: String(params.pageSize ?? 12),
+  });
+  return commercialServiceRequest<NearbyCommercialServicePage>(
+    `/commercial-services/nearby?${query.toString()}`,
+    { signal: params.signal },
   );
 }
 
@@ -341,6 +444,20 @@ export function isAvailabilityUnavailableError(error: unknown): boolean {
       error.errorCode === 'ServiceProviderRequest.NotFound' ||
       error.status === 404)
   );
+}
+
+/**
+ * Why the availability of a service cannot be shown:
+ * - `closed`: the provider stopped taking new requests (MSG75);
+ * - `notBookable`: the booking API does not know the service (404), although the catalog lists it.
+ */
+export type AvailabilityClosedReason = 'closed' | 'notBookable';
+
+export function availabilityClosedReason(error: unknown): AvailabilityClosedReason | null {
+  if (!(error instanceof CommercialServiceApiError)) return null;
+  if (error.errorCode === 'MSG75') return 'closed';
+  if (error.errorCode === 'ServiceProviderRequest.NotFound' || error.status === 404) return 'notBookable';
+  return null;
 }
 
 export function getCommercialServiceAvailability(
@@ -379,7 +496,7 @@ export async function submitCommercialBookingRequest(
 
 export function listTravelerServiceBookings(params?: {
   beforeId?: number;
-  category?: CommercialCategory;
+  category?: CommercialCategory | 'Hotel';
   status?: string;
   itineraryId?: number;
   signal?: AbortSignal;
@@ -394,6 +511,58 @@ export function listTravelerServiceBookings(params?: {
     `/traveler/service-booking-requests${suffix}`,
     { signal: params?.signal }
   );
+}
+
+/** State the backend returns after asking payOS about a booking's payment link (status sync). */
+export interface ServicePaymentState {
+  bookingId: number;
+  status: string;
+  paymentStatus: 'Unpaid' | 'Paid' | 'DepositPaid';
+  amountPaid: number;
+  refundStatus?: 'None' | 'Pending' | 'Completed';
+}
+
+/** TM-231 C15: after the payer returns from checkout, ask the backend to confirm the payment with payOS. */
+export function syncTravelerServicePayment(bookingId: number): Promise<ServicePaymentState> {
+  return commercialServiceRequest<ServicePaymentState>(
+    `/traveler/service-booking-requests/${bookingId}/payments/sync`,
+    { method: 'POST' }
+  );
+}
+
+export interface ServicePaymentLink {
+  bookingId: number;
+  checkoutUrl: string;
+  amountVnd: number;
+  expiresAt: string;
+  paymentDeadline: string;
+}
+
+/** TM-231 C1/C2: create the payOS link of an accepted prepaid request, or reuse the one still open. */
+export function createTravelerServicePayment(bookingId: number): Promise<ServicePaymentLink> {
+  return commercialServiceRequest<ServicePaymentLink>(
+    `/traveler/service-booking-requests/${bookingId}/payments`,
+    { method: 'POST' }
+  );
+}
+
+/** TM-231 C13: settles the link when the local backend runs the Mock provider; the endpoint is 404 otherwise. */
+export function completeMockServicePayment(bookingId: number): Promise<ServicePaymentState> {
+  return commercialServiceRequest<ServicePaymentState>(
+    `/traveler/service-booking-requests/${bookingId}/payments/mock-complete`,
+    { method: 'POST' }
+  );
+}
+
+/** Where to send the payer. Only HTTPS pages are opened; the local Mock checkout has no page for service bookings. */
+export function resolveServiceCheckout(checkoutUrl: string): { kind: 'external'; url: string } | { kind: 'mock' } | null {
+  try {
+    const url = new URL(checkoutUrl);
+    if (['localhost', '127.0.0.1'].includes(url.hostname) && url.pathname === '/checkout/mock') return { kind: 'mock' };
+    return url.protocol === 'https:' ? { kind: 'external', url: url.href } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function cancelTravelerServiceBooking(

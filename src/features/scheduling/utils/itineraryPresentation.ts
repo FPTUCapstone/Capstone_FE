@@ -120,9 +120,22 @@ export function creationSuccessMessage(provenance: SchedulingProvenanceDto | nul
   return { messageCode: 'MSG30', message: 'Khởi tạo lịch trình thành công!' };
 }
 
-/** The one way a stop is named in the UI: its place name, or its position for an unnamed stop. */
-export function stopDisplayName(item: Pick<ItineraryDetailItemDto, 'poiName' | 'sequenceNo'>): string {
-  return item.poiName ?? `điểm dừng ${item.sequenceNo}`;
+/** The reason the backend gives a planned lunch break (Capstone_BE docs/UC-10-1a-api-contract.md, "Lunch break"). */
+export const LUNCH_BREAK_LABEL = 'Nghỉ ăn trưa';
+
+/** UC-10 phase 1a: the lunch break is a rest stop without a place, told apart from free rest by its reason. */
+export function isLunchBreak(
+  item: Partial<Pick<ItineraryDetailItemDto, 'poiId' | 'recommendationReason'>>,
+): boolean {
+  return item.poiId === null && item.recommendationReason?.trim() === LUNCH_BREAK_LABEL;
+}
+
+/** The one way a stop is named in the UI: its place name, the lunch break, or its position for an unnamed stop. */
+export function stopDisplayName(
+  item: Pick<ItineraryDetailItemDto, 'poiName' | 'sequenceNo'> &
+    Partial<Pick<ItineraryDetailItemDto, 'poiId' | 'recommendationReason'>>,
+): string {
+  return item.poiName ?? (isLunchBreak(item) ? LUNCH_BREAK_LABEL : `điểm dừng ${item.sequenceNo}`);
 }
 
 export interface ItineraryCostSplit {
@@ -293,6 +306,24 @@ export function describeStopInfeasible(
   return `${prefix}"${name}" ${REASON_TEXT[details.reason](details)}.`;
 }
 
+/** UC-10 multi-day: Vietnamese message for 422 `trip.place_used_on_another_day`. */
+export function describePlaceUsedOnAnotherDay(
+  details: { poiId: number | null; dayNo: number | null },
+  nameOf?: PoiNameLookup,
+): string {
+  const resolvedName = details.poiId !== null ? nameOf?.(details.poiId) ?? null : null;
+  if (details.dayNo !== null && details.dayNo > 0) {
+    if (resolvedName) {
+      return `Không thể thêm "${resolvedName}" vì địa điểm này đã nằm trong Ngày ${details.dayNo} của chuyến đi.`;
+    }
+    return `Địa điểm này đã nằm trong Ngày ${details.dayNo} của chuyến đi. Mỗi địa điểm chỉ có thể xuất hiện ở một ngày.`;
+  }
+  if (resolvedName) {
+    return `Không thể thêm "${resolvedName}" vì địa điểm này đã có ở một ngày khác trong chuyến đi.`;
+  }
+  return 'Địa điểm này đã có ở một ngày khác trong chuyến đi. Mỗi địa điểm chỉ có thể xuất hiện ở một ngày.';
+}
+
 /** D11-2: short reason shown on a suggestion. */
 export function unfitReasonLabel(
   suggestion: Pick<
@@ -383,4 +414,36 @@ export function stopExplanation(
   if (friendly) return friendly;
   const reason = item.recommendationReason?.trim();
   return reason ? reason : null;
+}
+
+const POI_CATEGORY_VI_MAP: Record<string, string> = {
+  nature: 'Thiên nhiên',
+  'natural attraction': 'Thiên nhiên',
+  beach: 'Bãi biển',
+  culture: 'Văn hóa',
+  heritage: 'Di sản',
+  'culture & museum': 'Bảo tàng & Văn hóa',
+  'culture & heritage': 'Văn hóa & Di sản',
+  museum: 'Bảo tàng',
+  shopping: 'Mua sắm',
+  entertainment: 'Giải trí',
+  viewpoint: 'Điểm ngắm cảnh',
+  relaxation: 'Thư giãn',
+  architecture: 'Kiến trúc',
+  'food & drink': 'Ẩm thực',
+  restaurant: 'Ẩm thực',
+  cafe: 'Cà phê',
+  'theme park': 'Công viên giải trí',
+  'water park': 'Công viên nước',
+  park: 'Công viên',
+  religious: 'Tâm linh',
+  landmark: 'Danh thắng',
+  nightlife: 'Giải trí đêm',
+};
+
+/** Maps common English POI category names to Vietnamese; preserves already-localized strings. */
+export function formatPoiCategoryVi(category?: string | null): string | null {
+  const trimmed = category?.trim();
+  if (!trimmed) return null;
+  return POI_CATEGORY_VI_MAP[trimmed.toLowerCase()] ?? trimmed;
 }

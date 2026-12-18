@@ -9,18 +9,21 @@ import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigat
 import { ROUTES } from '@/lib/routes';
 import { CreateSchedulingRequestForm } from './CreateSchedulingRequestForm';
 
-export function CreateSchedulingRequestPage({ stayPoiId }: { stayPoiId?: number } = {}) {
+export function CreateSchedulingRequestPage({ stayPoiId, initialPoiId }: { stayPoiId?: number; initialPoiId?: number } = {}) {
   const router = useRouter();
   const { status, context } = useWebSession();
 
   useEffect(() => {
     if (status === 'unauthenticated') {
-      const returnUrl = stayPoiId ? `${ROUTES.plan}?stayPoiId=${stayPoiId}` : ROUTES.plan;
+      const params = new URLSearchParams();
+      if (stayPoiId) params.set('stayPoiId', String(stayPoiId));
+      if (initialPoiId) params.set('poiId', String(initialPoiId));
+      const returnUrl = params.toString() ? `${ROUTES.plan}?${params.toString()}` : ROUTES.plan;
       router.replace(`${ROUTES.signIn}?returnUrl=${encodeURIComponent(returnUrl)}`);
     } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
       router.replace(getRoleWorkspaceDestination(context));
     }
-  }, [status, context, router, stayPoiId]);
+  }, [status, context, router, stayPoiId, initialPoiId]);
 
   if (status === 'restoring') {
     return (
@@ -71,7 +74,14 @@ export function CreateSchedulingRequestPage({ stayPoiId }: { stayPoiId?: number 
           <CreateSchedulingRequestForm
             userId={context.userId}
             stayPoiId={stayPoiId}
+            initialPoiId={initialPoiId}
             onSuccess={(itinerary) => router.push(ROUTES.itinerary(itinerary.itineraryId))}
+            onSuccessTrip={(trip) => {
+              const firstDay = trip.days[0];
+              if (firstDay) {
+                router.push(ROUTES.itinerary(firstDay.itineraryId));
+              }
+            }}
           />
         </div>
       </main>

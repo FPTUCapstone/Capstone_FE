@@ -14,7 +14,7 @@ import {
   ADMIN_SESSION_SECRET_ENV,
   createAdminSessionSeal,
 } from '@/lib/server/adminSession';
-import { proxyPoiDetail, proxyPoiUpdate } from './update-poi-proxy';
+import { proxyGuide, proxyPoiContactUpdate, proxyPoiDetail, proxyPoiUpdate, proxyPoiVisitTipsUpdate } from './update-poi-proxy';
 
 const SECRET = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString('base64url');
 const URL_ = 'http://localhost:3001/api/admin/pois/42';
@@ -37,6 +37,93 @@ beforeEach(() => {
 });
 afterEach(() => {
   if (previous === undefined) delete process.env[ADMIN_SESSION_SECRET_ENV]; else process.env[ADMIN_SESSION_SECRET_ENV] = previous;
+});
+
+describe('guide permissions and concurrency', () => {
+  const action = { revisionId: '12', action: 'publish' };
+  const guard = { expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, expectedVersion: 'v1' };
+
+  it('blocks foreign origins, staff publication and invalid paths before forwarding', async () => {
+    expect((await proxyGuide(put({}, { origin: 'https://example.org' }), '42')).status).toBe(403);
+    expect((await proxyGuide(put(guard), '42', action)).status).toBe(403);
+    cookiesMock.mockResolvedValue(cookiesFor('Administrator'));
+    expect((await proxyGuide(put(guard), '42', { ...action, action: '../restore' })).status).toBe(404);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('only sends version guards on restore and sanitizes conflicts', async () => {
+    cookiesMock.mockResolvedValue(cookiesFor('Administrator'));
+    fetchBackendMock.mockResolvedValue(upstream({ errorCode: 'Poi.StaleVersion', detail: 'private' }, 409));
+    const result = await proxyGuide(put({ ...guard, payload: {}, reviewerId: 5 }), '42', { ...action, action: 'restore' });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ errorCode: 'Poi.StaleVersion' });
+    const [path, init] = fetchBackendMock.mock.calls[0];
+    expect(path).toBe('/api/v1/admin/pois/42/guide/12/restore');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual(guard);
+  });
+});
+
+describe('proxyPoiContactUpdate (PUT /contact)', () => {
+  it('only forwards the two map fields and requires both keys for a replacement', async () => {
+    expect((await proxyPoiContactUpdate(put({ googleMaps: { placeId: null } }), '42')).status).toBe(400);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+    fetchBackendMock.mockResolvedValue(upstream(ADMIN_POI_DETAIL_JSON, 200));
+    const googleMaps = { url: 'https://www.google.com/maps?cid=123', placeId: null };
+    await proxyPoiContactUpdate(put({ googleMaps: { ...googleMaps, sourceUrl: 'private' } }), '42');
+    expect(JSON.parse(fetchBackendMock.mock.calls[0][1].body).googleMaps).toEqual(googleMaps);
+  });
+  it('forwards only the contact fields to the contact endpoint with the bearer token', async () => {
+    fetchBackendMock.mockResolvedValue(upstream(ADMIN_POI_DETAIL_JSON, 200));
+    const response = await proxyPoiContactUpdate(
+      put({ phoneNumber: '0236 3822 456', websiteUrl: 'https://a.vn/', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, name: 'injected' }),
+      '42',
+    );
+    expect(response.status).toBe(200);
+    expect(fetchBackendMock.mock.calls[0][0]).toBe('/api/v1/admin/pois/42/contact');
+    expect(fetchBackendMock.mock.calls[0][1].method).toBe('PUT');
+    expect(fetchBackendMock.mock.calls[0][1].headers.Authorization).toBe('Bearer staff-token');
+    expect(JSON.parse(fetchBackendMock.mock.calls[0][1].body)).toEqual({
+      phoneNumber: '0236 3822 456', websiteUrl: 'https://a.vn/', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM,
+    });
+  });
+
+  it('rejects a cross-origin request and a request without a session before the backend', async () => {
+    expect((await proxyPoiContactUpdate(put({}, { origin: 'https://evil.example', 'content-type': 'application/json' }), '42')).status).toBe(403);
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyPoiContactUpdate(put({}), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+
+  it('passes the stale-version code through and drops backend internals', async () => {
+    fetchBackendMock.mockResolvedValue(upstream({ errorCode: 'Poi.StaleVersion', traceId: 'abc', detail: 'sql' }, 409));
+    const response = await proxyPoiContactUpdate(put({ expectedUpdatedAtUtc: UPDATED_AT_VERBATIM }), '42');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ errorCode: 'Poi.StaleVersion' });
+  });
+});
+
+describe('proxyPoiVisitTipsUpdate (PUT /visit-tips)', () => {
+  it('forwards only the tips fields to the visit-tips endpoint with the bearer token', async () => {
+    fetchBackendMock.mockResolvedValue(upstream(ADMIN_POI_DETAIL_JSON, 200));
+    const response = await proxyPoiVisitTipsUpdate(
+      put({ visitTips: 'Đi buổi sáng.', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, name: 'injected' }),
+      '42',
+    );
+    expect(response.status).toBe(200);
+    expect(fetchBackendMock.mock.calls[0][0]).toBe('/api/v1/admin/pois/42/visit-tips');
+    expect(fetchBackendMock.mock.calls[0][1].headers.Authorization).toBe('Bearer staff-token');
+    expect(JSON.parse(fetchBackendMock.mock.calls[0][1].body)).toEqual({
+      visitTips: 'Đi buổi sáng.', expectedUpdatedAtUtc: UPDATED_AT_VERBATIM,
+    });
+  });
+
+  it('rejects a cross-origin request and a request without a session before the backend', async () => {
+    expect((await proxyPoiVisitTipsUpdate(put({}, { origin: 'https://evil.example', 'content-type': 'application/json' }), '42')).status).toBe(403);
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyPoiVisitTipsUpdate(put({}), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('proxyPoiDetail (GET)', () => {

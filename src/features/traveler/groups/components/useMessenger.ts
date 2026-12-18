@@ -19,18 +19,27 @@ import {
 
 export interface Thread {
   key: string; id: number; kind: 'group' | 'direct'; title: string; preview: string | null;
-  updatedAt: string | null; unread: number; group?: GroupConversation; direct?: DirectConversation; chatGroup?: boolean; isClosed?: boolean;
+  updatedAt: string | null; createdAtUtc?: string | null; avatarUrl?: string | null; unread: number; group?: GroupConversation; direct?: DirectConversation; chatGroup?: boolean; isClosed?: boolean;
 }
 export type Message = GroupMessageApiDto | DirectMessage;
 interface OutboxOperation {
   clientMessageId: string; threadKey: string; type: string; content: string; draftRevision: number; confirmed: boolean;
 }
-export const groupThread = (g: GroupConversation): Thread => ({ key: `group:${g.groupId}`, id: g.groupId, kind: 'group', title: g.groupName, preview: g.lastMessage, updatedAt: g.lastMessageAtUtc, unread: g.unreadCount ?? 0, group: g });
-export const directThread = (d: DirectConversation): Thread => ({ key: `direct:${d.conversationId}`, id: d.conversationId, kind: 'direct', title: d.displayName, preview: d.lastMessage, updatedAt: d.lastMessageAtUtc, unread: d.unreadCount, direct: d });
+export function compareMessengerThreads(a: Thread, b: Thread): number {
+  const aTime = a.updatedAt ? Date.parse(a.updatedAt) : Number.NaN;
+  const bTime = b.updatedAt ? Date.parse(b.updatedAt) : Number.NaN;
+  const aValid = Number.isFinite(aTime);
+  const bValid = Number.isFinite(bTime);
+  if (aValid && bValid && bTime !== aTime) return bTime - aTime;
+  if (aValid !== bValid) return bValid ? 1 : -1;
+  return 0;
+}
+export const groupThread = (g: GroupConversation): Thread => ({ key: `group:${g.groupId}`, id: g.groupId, kind: 'group', title: g.groupName, preview: g.lastMessage, updatedAt: g.lastMessageAtUtc ?? g.createdAtUtc ?? null, createdAtUtc: g.createdAtUtc ?? null, avatarUrl: g.avatarUrl ?? null, unread: g.unreadCount ?? 0, group: g });
+export const directThread = (d: DirectConversation): Thread => ({ key: `direct:${d.conversationId}`, id: d.conversationId, kind: 'direct', title: d.displayName, preview: d.lastMessage, updatedAt: d.lastMessageAtUtc ?? d.createdAtUtc ?? null, createdAtUtc: d.createdAtUtc ?? null, avatarUrl: d.avatarUrl ?? null, unread: d.unreadCount, direct: d });
 // Synthetic UI fields identify an independent conversation; they never go to travel APIs.
 export const chatGroupThread = (g: ChatGroupConversation): Thread => ({
   key: `chat-group:${g.groupId}`, id: g.groupId, kind: 'group', chatGroup: true, isClosed: g.isClosed === true,
-  title: g.groupName, preview: g.lastMessage, updatedAt: g.lastMessageAtUtc, unread: g.unreadCount,
+  title: g.groupName, preview: g.lastMessage, updatedAt: g.lastMessageAtUtc ?? g.createdAtUtc ?? null, createdAtUtc: g.createdAtUtc ?? null, avatarUrl: g.avatarUrl ?? null, unread: g.unreadCount,
   group: { ...g, itineraryId: 0, itineraryTitle: null, itinerarySourceType: 'Independent', status: g.isClosed ? 'Closed' : 'Active' },
 });
 interface ListCursors { group: number | null; direct: number | null; chatGroup: number | null }
@@ -254,7 +263,7 @@ export function useMessenger(userId: number, role: AuthRole, readable = true, au
       setCursors({ group: groups.nextBeforeGroupId, direct: direct.nextBeforeConversationId, chatGroup: chatGroups.nextBeforeGroupId });
       setListError(null);
       setListStatus(undefined);
-      if (autoSelectFirst && !active.current && rows.length) select(rows[0]);
+      if (autoSelectFirst && !active.current && rows.length) select([...rows].sort(compareMessengerThreads)[0]);
       else if (active.current && !more) {
         const current = rows.find(t => t.key === active.current?.key);
         if (current) { active.current = current; setSelected(current); }

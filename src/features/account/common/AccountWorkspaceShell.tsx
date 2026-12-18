@@ -116,6 +116,20 @@ export function AccountWorkspaceShell({ children }: AccountWorkspaceShellProps) 
       const returnUrl = encodeURIComponent(pathname || ROUTES.account.profile);
       router.replace(`${ROUTES.signIn}?returnUrl=${returnUrl}`);
     } else if (status === 'authenticated' && context && context.role !== 'Traveler') {
+      if (pathname.startsWith(ROUTES.account.security)) {
+        if (context.role === 'TourOperator') {
+          router.replace(ROUTES.partner.security);
+          return;
+        }
+        if (context.role === 'ServiceProvider') {
+          router.replace(ROUTES.provider.security);
+          return;
+        }
+        if (context.role === 'Administrator' || context.role === 'Staff') {
+          router.replace(ROUTES.admin.accountSecurity);
+          return;
+        }
+      }
       router.replace(getRoleWorkspaceDestination(context));
     }
   }, [status, context, router, pathname]);

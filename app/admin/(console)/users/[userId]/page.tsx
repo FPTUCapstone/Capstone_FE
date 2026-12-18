@@ -129,6 +129,7 @@ export default async function UserAccountDetailPage({ params }: { params: Promis
                     }}
                     locked={locked}
                     currentLock={currentLock}
+                    leaveAfterUnlock={session.role === 'Administrator' && detail.account.role === 'TourOperator'}
                   />
                 </div>
               ) : (

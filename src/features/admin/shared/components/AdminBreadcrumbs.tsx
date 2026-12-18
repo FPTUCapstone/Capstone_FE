@@ -23,6 +23,7 @@ const ROUTE_LABELS: Record<string, string> = {
   'payout-settlements': 'Đối soát thanh toán',
   settlement: 'Đối soát',
   refunds: 'Hoàn tiền',
+  'service-bookings': 'Đặt dịch vụ',
   escalated: 'Hoàn tiền cần xử lý nâng cao',
   'refund-reconciliation': 'Đối soát hoàn tiền',
   bookings: 'Đặt chỗ trên nền tảng',
@@ -123,6 +124,8 @@ export function AdminBreadcrumbs({ role = 'Administrator', className = '' }: Adm
               >
                 {crumb.label}
               </span>
+            ) : crumb.href === '/admin/service-bookings' ? (
+              <span>{crumb.label}</span>
             ) : (
               <Link
                 href={crumb.href}

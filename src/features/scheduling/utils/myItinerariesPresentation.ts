@@ -8,6 +8,59 @@ import {
 } from '../types/schedulingTypes';
 
 export type TripFilter = 'all' | 'confirmed' | 'draft' | 'shared';
+export type TripRowKind = 'full-multi-day' | 'single-day-of-trip' | 'single-day';
+
+/**
+ * Distinguishes a grouped multi-day trip row from a single-day slice of a trip
+ * (e.g. a travel-group member who only has access to one day) and a single-day itinerary.
+ */
+export function classifyTripRowKind(
+  trip: Pick<ItinerarySummaryDto, 'tripId' | 'dayNo' | 'dayCount' | 'validFrom' | 'validTo' | 'canManage'>,
+): TripRowKind {
+  if (trip.tripId == null || (trip.dayCount ?? 0) <= 1) {
+    return 'single-day';
+  }
+  const startDay = vietnamDayKey(trip.validFrom ?? undefined);
+  const endDay = vietnamDayKey(trip.validTo ?? undefined);
+  if (startDay && endDay) {
+    if (startDay === endDay && trip.dayNo != null) {
+      return 'single-day-of-trip';
+    }
+    return 'full-multi-day';
+  }
+  if (!trip.canManage && trip.dayNo != null) {
+    return 'single-day-of-trip';
+  }
+  return 'full-multi-day';
+}
+
+/** Formats Vietnam calendar date span (`15/12 – 18/12`, or `15/12` when same day). */
+export function formatTripDateSpan(
+  validFrom: string | null,
+  validTo: string | null,
+): string | null {
+  const startDay = vietnamDayKey(validFrom ?? undefined);
+  if (!startDay) return null;
+  const [, sm, sd] = startDay.split('-');
+  const endDay = vietnamDayKey(validTo ?? undefined);
+  if (!endDay || endDay === startDay) {
+    return `${sd}/${sm}`;
+  }
+  const [, em, ed] = endDay.split('-');
+  return `${sd}/${sm} – ${ed}/${em}`;
+}
+
+export function tripRowIdentityKey(
+  trip: Pick<
+    ItinerarySummaryDto,
+    'itineraryId' | 'tripId' | 'dayNo' | 'dayCount' | 'validFrom' | 'validTo' | 'canManage'
+  >,
+): string {
+  if (classifyTripRowKind(trip) === 'full-multi-day' && trip.tripId != null) {
+    return `trip:${trip.tripId}`;
+  }
+  return `itinerary:${trip.itineraryId}`;
+}
 
 export interface DateStub {
   weekday: string;
@@ -230,6 +283,122 @@ export function classifyTrips(
   return { live, upcoming, drafts, archive };
 }
 
+export interface TripDateGroup {
+  key: string;
+  shortDate: string;
+  weekdayLabel: string | null;
+  year: string | null;
+  items: ItinerarySummaryDto[];
+}
+
+/**
+ * Avoids repeating the first 1-2 stops when the display title was already synthesized from them.
+ */
+export function formatRemainingRoutePreview(
+  trip: ItinerarySummaryDto,
+  displayTitle: string,
+): string | null {
+  const clean = (trip.previewStopNames ?? []).map((name) => name.trim()).filter(Boolean);
+  if (clean.length === 0) return null;
+
+  const autoTwo = clean.length >= 2 ? `${clean[0]} – ${clean[1]}` : null;
+  const autoOne = clean[0];
+  let skipped = 0;
+  if (autoTwo && displayTitle === autoTwo) {
+    skipped = 2;
+  } else if (displayTitle === autoOne) {
+    skipped = 1;
+  }
+
+  if (skipped === 0) {
+    return formatRoutePreview(trip.previewStopNames, trip.stopCount);
+  }
+
+  const remainingNamed = clean.slice(skipped);
+  const extraCount = Math.max(0, trip.stopCount - skipped - remainingNamed.length);
+  if (remainingNamed.length === 0 && extraCount === 0) {
+    return null;
+  }
+  if (remainingNamed.length === 0) {
+    return `+${extraCount} điểm khác`;
+  }
+  const namedText = remainingNamed.slice(0, 2).join(' → ');
+  const hiddenCount = Math.max(0, trip.stopCount - skipped - Math.min(remainingNamed.length, 2));
+  return hiddenCount > 0
+    ? `Tiếp theo: ${namedText} · +${hiddenCount} điểm khác`
+    : `Tiếp theo: ${namedText}`;
+}
+
+function normalizeSearchText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replaceAll('đ', 'd');
+}
+
+function formatDateGroupMeta(dayKey: string, sampleIso: string | null): { shortDate: string; weekdayLabel: string | null; year: string | null } {
+  const parts = dayKey.split('-');
+  if (parts.length !== 3) {
+    return { shortDate: 'Chưa đặt ngày', weekdayLabel: null, year: null };
+  }
+  const [year, month, day] = parts;
+  let weekdayLabel: string | null = null;
+  const parsed = sampleIso ? new Date(sampleIso) : new Date(`${dayKey}T05:00:00Z`);
+  if (!Number.isNaN(parsed.getTime())) {
+    weekdayLabel = new Intl.DateTimeFormat('vi-VN', {
+      timeZone: TRIPMATE_TIME_ZONE,
+      weekday: 'long',
+    }).format(parsed);
+    if (weekdayLabel.length > 0) {
+      weekdayLabel = weekdayLabel.charAt(0).toUpperCase() + weekdayLabel.slice(1);
+    }
+  }
+  return {
+    shortDate: `Ngày ${day}/${month}`,
+    weekdayLabel,
+    year,
+  };
+}
+
+/**
+ * Groups itineraries by Vietnam calendar date (validFrom, falling back to createdAt),
+ * sorted newest date first with unscheduled items at the end.
+ */
+export function groupTripsByDate(trips: ItinerarySummaryDto[]): TripDateGroup[] {
+  const buckets = new Map<string, { sampleIso: string | null; items: ItinerarySummaryDto[] }>();
+
+  for (const trip of trips) {
+    const sourceIso = trip.validFrom ?? trip.createdAt ?? null;
+    const key = (sourceIso ? vietnamDayKey(sourceIso) : null) ?? 'unscheduled';
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.items.push(trip);
+    } else {
+      buckets.set(key, { sampleIso: sourceIso, items: [trip] });
+    }
+  }
+
+  return Array.from(buckets.entries())
+    .sort(([a], [b]) => {
+      if (a === 'unscheduled') return 1;
+      if (b === 'unscheduled') return -1;
+      return b.localeCompare(a);
+    })
+    .map(([key, bucket]) => {
+      const meta = key === 'unscheduled'
+        ? { shortDate: 'Chưa đặt ngày', weekdayLabel: null, year: null }
+        : formatDateGroupMeta(key, bucket.sampleIso);
+      return {
+        key,
+        shortDate: meta.shortDate,
+        weekdayLabel: meta.weekdayLabel,
+        year: meta.year,
+        items: bucket.items,
+      };
+    });
+}
+
 export function filterTrips(
   trips: ItinerarySummaryDto[],
   filter: TripFilter,
@@ -242,7 +411,7 @@ export function filterTrips(
     return true;
   });
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchText(searchQuery.trim());
   if (!normalizedQuery) return byStatus;
 
   const numericQuery = normalizedQuery.replace(/^#/, '');
@@ -250,10 +419,23 @@ export function filterTrips(
     const idText = String(trip.itineraryId);
     if (`#${idText}`.includes(normalizedQuery)) return true;
     if (numericQuery.length > 0 && idText.includes(numericQuery)) return true;
-    if ((trip.title ?? '').toLowerCase().includes(normalizedQuery)) return true;
-    if (formatTripDisplayTitle(trip).toLowerCase().includes(normalizedQuery)) return true;
+    if (trip.tripId != null) {
+      const tripIdText = String(trip.tripId);
+      if (`#${tripIdText}`.includes(normalizedQuery)) return true;
+      if (numericQuery.length > 0 && tripIdText.includes(numericQuery)) return true;
+    }
+    if (normalizeSearchText(trip.title ?? '').includes(normalizedQuery)) return true;
+    if (normalizeSearchText(formatTripDisplayTitle(trip)).includes(normalizedQuery)) return true;
+    const dateKey = vietnamDayKey(trip.validFrom ?? trip.createdAt ?? undefined);
+    if (dateKey) {
+      const [year, month, day] = dateKey.split('-');
+      const dateSearch = `${day}/${month}/${year} ${day}/${month} ngay ${day}/${month}`;
+      if (dateSearch.includes(normalizedQuery)) return true;
+    }
+    const dateSpan = formatTripDateSpan(trip.validFrom, trip.validTo);
+    if (dateSpan && normalizeSearchText(dateSpan).includes(normalizedQuery)) return true;
     return (trip.previewStopNames ?? []).some((name) =>
-      name.toLowerCase().includes(normalizedQuery),
+      normalizeSearchText(name).includes(normalizedQuery),
     );
   });
 }

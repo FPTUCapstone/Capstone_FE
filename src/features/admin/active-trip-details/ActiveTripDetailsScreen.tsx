@@ -13,7 +13,11 @@ import {
   type ActiveTripDetail,
   type GroupPanel,
 } from './activeTripDetails';
-import { ActiveTripDetailsError, fetchActiveTripDetails } from './activeTripDetailsService';
+import {
+  ActiveTripDetailsError,
+  exportActiveTripSummary,
+  fetchActiveTripDetails,
+} from './activeTripDetailsService';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'forbidden' | 'unavailable';
 
@@ -22,6 +26,8 @@ export function ActiveTripDetailsScreen({ tripId }: { tripId: string }) {
   const [detail, setDetail] = useState<ActiveTripDetail | null>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [retryKey, setRetryKey] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
 
   const load = useCallback((signal: AbortSignal) => {
     fetchActiveTripDetails(tripId, signal)
@@ -40,7 +46,33 @@ export function ActiveTripDetailsScreen({ tripId }: { tripId: string }) {
       });
   }, [replace, tripId]);
 
-  const retry = () => { setState('loading'); setDetail(null); setRetryKey((value) => value + 1); };
+  const retry = () => { setState('loading'); setDetail(null); setExportNotice(null); setRetryKey((value) => value + 1); };
+
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportNotice(null);
+    try {
+      const { blob, filename } = await exportActiveTripSummary(tripId);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setExportNotice({ tone: 'success', message: 'Trip summary exported successfully.' });
+    } catch (error: unknown) {
+      if (error instanceof ActiveTripDetailsError && error.status === 401) {
+        replace(`${ROUTES.admin.login}?returnUrl=${encodeURIComponent(`${ROUTES.admin.activeTrips}/${tripId}`)}`);
+        return;
+      }
+      setExportNotice({ tone: 'error', message: DETAIL_MESSAGES.unavailable });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,15 +95,30 @@ export function ActiveTripDetailsScreen({ tripId }: { tripId: string }) {
           {detail ? <Badge>{detail.tripType === 'SelfPlanned' ? 'Self-Planned' : 'Tour'}</Badge> : null}
           {detail ? <Badge alert={detail.currentState === 'Interrupted'}>{detail.currentState}</Badge> : null}
           {state === 'ready' ? (
-            <button
-              type="button"
-              onClick={retry}
-              className="ml-auto rounded-xl border border-[#9fb3c8] px-4 py-2 text-sm font-bold text-[#243b53] hover:bg-[#edf2f7]"
-            >
-              Refresh
-            </button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={handleExport}
+                className="rounded-xl bg-[#103B39] px-4 py-2 text-sm font-bold text-white hover:bg-[#174B4A] disabled:opacity-50"
+              >
+                {exporting ? 'Exporting…' : 'Export Trip Summary'}
+              </button>
+              <button
+                type="button"
+                onClick={retry}
+                className="rounded-xl border border-[#9fb3c8] px-4 py-2 text-sm font-bold text-[#243b53] hover:bg-[#edf2f7]"
+              >
+                Refresh
+              </button>
+            </div>
           ) : null}
         </div>
+        {exportNotice ? (
+          <div className="mt-4">
+            <FeedbackAlert tone={exportNotice.tone}>{exportNotice.message}</FeedbackAlert>
+          </div>
+        ) : null}
         {detail ? (
           <p className="mt-2 text-sm text-[#5B6E69]">
             {detail.groupOrTraveler}
@@ -98,8 +145,9 @@ export function ActiveTripDetailsScreen({ tripId }: { tripId: string }) {
 function TripDetailSections({ detail }: { detail: ActiveTripDetail }) {
   return (
     <div className="space-y-6">
-      <section aria-label="Trip status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Trip status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatusCard label="Current Day" value={detail.currentDay ?? 'Not available'} />
+        <StatusCard label="Start Date" value={formatVietnamDateTime(detail.startedAtUtc)} />
         <StatusCard label="Members" value={detail.members} />
         <StatusCard label="Open Alerts" value={detail.openAlerts} alert={detail.openAlerts > 0} />
         <StatusCard label="Last Synced" value={formatVietnamDateTime(detail.lastSyncedAtUtc)} />

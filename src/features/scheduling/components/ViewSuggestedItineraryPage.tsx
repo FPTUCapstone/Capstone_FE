@@ -8,16 +8,22 @@ import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigation';
 import { getMapboxPublicToken } from '@/lib/mapboxToken';
+import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
 import { formatVnd } from '@/lib/priceLabel';
 import { ROUTES } from '@/lib/routes';
+import { paceLabels } from '@/features/account/preferences/resources/labels';
 
 import {
   acceptItinerary,
+  closeFillPrompt,
   getItineraryById,
+  getItinerarySuggestions,
+  ITINERARY_INVALID_STATE_CODE,
   ItineraryHttpError,
   NAVIGATION_IN_PROGRESS_CODE,
   regenerateItinerary,
   StopInfeasibleError,
+  TripPlaceUsedOnAnotherDayError,
   updateItineraryStops,
 } from '../services/schedulingApi';
 import {
@@ -27,6 +33,7 @@ import {
   ItineraryDetailItemDto,
   ItineraryStopInput,
   ItinerarySuggestionDto,
+  ItinerarySuggestionsDto,
   StopRemovalReason,
   SuggestionQuery,
   vietnamDayKey,
@@ -36,22 +43,28 @@ import { handOffEdit, LastItineraryEdit, takeEditHandoff } from '../utils/itiner
 import { useExplanationRefresh } from './useExplanationRefresh';
 import { useItineraryWeatherTips } from './useItineraryWeatherTips';
 import { usePreTripCheck } from './usePreTripCheck';
+import { useTripOverview } from './useTripOverview';
 import { PreTripCheckBanner } from './PreTripCheckBanner';
+import { TripNavigationHeader } from './TripNavigationHeader';
 import {
+  describePlaceUsedOnAnotherDay,
   describeProvenance,
   describeStopInfeasible,
   diffArrivalMinutes,
   formatMinutes,
-  PROVENANCE_BADGE_CLASS,
+  formatPoiCategoryVi,
   stopDisplayName,
 } from '../utils/itineraryPresentation';
+import { fetchPoiDetail } from '@/features/public/pois/services/poiApi';
 import {
   currentStops,
   insertAfterItem,
+  insertFillSuggestions,
   removeStop,
   reorderStops,
   replaceStop,
   withLegMode,
+  withStayMinutes,
 } from '../utils/itineraryStops';
 import { buildItineraryMapModel, MARKER_COLORS, MapMarkerKind } from '../utils/mapGeometry';
 import { ItineraryReorderDialog } from './ItineraryReorderDialog';
@@ -68,6 +81,7 @@ import { ItineraryStays } from '@/features/stays/TravelerStays';
 import { itineraryStatusLabel } from '@/lib/displayLabels';
 import { errorText } from '@/lib/vietnameseText';
 import { TravelServicesQuickDrawer } from '@/features/commercial-services/TravelServicesQuickDrawer';
+import { myRequestsHref } from '@/features/commercial-services/myRequestsHref';
 import type { TravelServiceTab } from '@/features/commercial-services/TravelServicesTabs';
 
 /** How long the Undo toast stays after an edit (Review 2, D11-4). */
@@ -94,7 +108,60 @@ type PendingConfirmation =
     }
   | { kind: 'remove-mandatory'; item: ItineraryDetailItemDto }
   | { kind: 'replace-mandatory'; item: ItineraryDetailItemDto; indoorOnly?: boolean }
-  | { kind: 'regenerate' };
+  | { kind: 'regenerate' }
+  | {
+      kind: 'accept-trip-overtime';
+      overtimeDays: Array<{ dayNo: number; lateMinutes: number }>;
+    };
+
+/**
+ * The spare-time question is asked once per draft: every saved edit is a new itinerary row of the same scheduling
+ * request, so the "already asked" mark follows the request, not the row or its version.
+ */
+function fillClosedKey(itinerary: ItineraryDetailDto): string {
+  return itinerary.schedulingRequestId > 0
+    ? `tripmate_fill_closed:request:${itinerary.schedulingRequestId}`
+    : `tripmate_fill_closed:itinerary:${itinerary.itineraryId}`;
+}
+
+function isFillClosedInSession(key: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Says the day already has as many sightseeing places as the traveler's pace allows (the planner stops there too). */
+function paceFullNote(fill: ItinerarySuggestionsDto): string | null {
+  const { travelPace, paceStopCount, paceStopLimit } = fill;
+  if (!travelPace || paceStopCount == null || paceStopLimit == null || paceStopCount < paceStopLimit) {
+    return null;
+  }
+  return `Bạn đã có ${paceStopCount} điểm tham quan, đủ cho nhịp ${paceLabels[travelPace]}. Bạn muốn thêm điểm hay về sớm?`;
+}
+
+/**
+ * Keeps the answer on the server too, so another tab or the app does not ask again. Best effort: this tab already
+ * hides the prompt, and a failure only means another device may ask once more.
+ */
+function rememberFillAnswered(itineraryId: number) {
+  void closeFillPrompt(itineraryId).catch(() => undefined);
+}
+
+function storeFillClosed(key: string, closed: boolean) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (closed) {
+      window.sessionStorage.setItem(key, '1');
+    } else {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors (private browsing / disabled storage).
+  }
+}
 
 function computeExtendedEndTime(
   itinerary: ItineraryDetailDto,
@@ -150,6 +217,19 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const [removalFor, setRemovalFor] = useState<ItineraryDetailItemDto | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmation | null>(null);
   const [serviceDrawerTab, setServiceDrawerTab] = useState<TravelServiceTab | null>(null);
+  const [stayDrafts, setStayDrafts] = useState<Map<number, string>>(() => new Map());
+  const [stayValidationError, setStayValidationError] = useState<string | null>(null);
+  const [unplacedPoiNames, setUnplacedPoiNames] = useState<Record<number, string>>({});
+  const [fillFetchState, setFillFetchState] = useState<{
+    key: string;
+    items: ItinerarySuggestionDto[];
+    spareMinutes: number | null;
+    paceNote: string | null;
+  } | null>(null);
+  const [selectedFillPoiIds, setSelectedFillPoiIds] = useState<Set<number>>(() => new Set());
+  const [fillClosedOverrides, setFillClosedOverrides] = useState<Map<string, boolean>>(() => new Map());
+  const [failedFillThumbnails, setFailedFillThumbnails] = useState<Set<string>>(() => new Set());
+  const [poiPhotoUrls, setPoiPhotoUrls] = useState<Record<number, string | null>>({});
   // Map ↔ timeline synchronization and active marker selection
   const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
   // The preview card opens only from a map marker. Opening it on hover changed the page height under the
@@ -300,6 +380,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         // The edit that moved us here already returned this version.
         setItinerary(handoff.itinerary);
         setLastEdit(handoff.lastEdit);
+        setStayDrafts(new Map());
+        setStayValidationError(null);
         setError(null);
         setLoading(false);
         return;
@@ -307,6 +389,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       setLoading(true);
       setError(null);
       setItinerary(null);
+      setStayDrafts(new Map());
+      setStayValidationError(null);
 
       try {
         const data = await getItineraryById(itineraryId);
@@ -348,6 +432,110 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   const weatherTips = useItineraryWeatherTips({ itineraryId: Number(itineraryId), itinerary });
   // TM-234: weather and closure risks for a trip today or tomorrow; null shows no banner.
   const preTripCheck = usePreTripCheck(itinerary);
+  // UC-10 multi-day: load parent trip overview when this itinerary belongs to a trip.
+  const tripOverview = useTripOverview(itinerary?.tripId ?? null);
+  const trip = tripOverview.trip;
+  const currentTripDay = useMemo(() => {
+    if (!trip || !itinerary) return null;
+    return (
+      trip.days.find(
+        (day) =>
+          day.itineraryId === itinerary.itineraryId ||
+          (itinerary.dayNo != null && day.dayNo === itinerary.dayNo),
+      ) ?? null
+    );
+  }, [trip, itinerary]);
+  const isTripDay = Boolean(itinerary?.tripId != null);
+  const isClosedTripDay = Boolean(
+    isTripDay &&
+      (itinerary?.status === 'Completed' ||
+        itinerary?.status === 'Cancelled' ||
+        currentTripDay?.status === 'Completed' ||
+        currentTripDay?.status === 'Cancelled'),
+  );
+  const closedTripDayStatus =
+    currentTripDay?.status === 'Completed' || currentTripDay?.status === 'Cancelled'
+      ? currentTripDay.status
+      : itinerary?.status;
+  const isWaitingForFreshTrip = Boolean(
+    isTripDay && tripOverview.state !== 'hidden' && !tripOverview.isFresh,
+  );
+
+  // UC-10 draft overflow: resolve display names for unplaced mandatory POIs.
+  const unplacedPoiIds = useMemo(
+    () => (itinerary?.status === 'Draft' ? itinerary.overflow?.unplacedPoiIds ?? [] : []),
+    [itinerary],
+  );
+  useEffect(() => {
+    const missing = unplacedPoiIds.filter((id) => unplacedPoiNames[id] === undefined);
+    if (missing.length === 0) return;
+    const controller = new AbortController();
+    void Promise.all(
+      missing.map(async (id) => {
+        try {
+          const detail = await fetchPoiDetail(String(id), controller.signal);
+          return [id, detail.name] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      if (controller.signal.aborted) return;
+      const resolved = entries.filter((entry): entry is readonly [number, string] => entry !== null);
+      if (resolved.length === 0) return;
+      setUnplacedPoiNames((prev) => ({
+        ...prev,
+        ...Object.fromEntries(resolved),
+      }));
+    });
+    return () => controller.abort();
+  }, [unplacedPoiIds, unplacedPoiNames]);
+
+  const timelinePoiIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (itinerary?.items ?? [])
+            .filter((item) => !item.thumbnailUrl?.trim())
+            .map((item) => item.poiId)
+            .filter((id): id is number => typeof id === 'number' && id > 0),
+        ),
+      ),
+    [itinerary],
+  );
+  useEffect(() => {
+    const missing = timelinePoiIds.filter((id) => poiPhotoUrls[id] === undefined);
+    if (missing.length === 0) return;
+    const controller = new AbortController();
+    void Promise.all(
+      missing.map(async (id) => {
+        try {
+          const detail = await fetchPoiDetail(String(id), controller.signal);
+          const photoUrl = detail?.photos?.[0]?.url?.trim() || null;
+          return [id, photoUrl] as const;
+        } catch {
+          return [id, null] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (controller.signal.aborted || entries.length === 0) return;
+      setPoiPhotoUrls((prev) => ({
+        ...prev,
+        ...Object.fromEntries(entries),
+      }));
+    });
+    return () => controller.abort();
+  }, [timelinePoiIds, poiPhotoUrls]);
+
+  const resolvedPoiPhotoUrls = useMemo(() => {
+    const resolved: Record<number, string | null> = { ...poiPhotoUrls };
+    for (const item of itinerary?.items ?? []) {
+      if (typeof item.poiId !== 'number' || item.kind === 'Rest') continue;
+      const direct = item.thumbnailUrl?.trim() || resolved[item.poiId] || null;
+      resolved[item.poiId] = resolvePoiCoverImage(item.poiName, item.address ?? item.category, direct);
+    }
+    return resolved;
+  }, [itinerary, poiPhotoUrls]);
 
   const errorPresentation = getErrorPresentation(error?.status);
   const signInHref = `${ROUTES.signIn}?returnUrl=${encodeURIComponent(ROUTES.itinerary(itineraryId))}`;
@@ -365,6 +553,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       undoTo?: ItineraryStopInput[];
       /** Names of places not yet in the itinerary, for infeasibility messages. */
       extraNames?: ReadonlyMap<number, string>;
+      /** Runs once the edit is saved. */
+      onSaved?: () => void;
     },
   ) => {
     if (!itinerary || mutationPending) return;
@@ -384,12 +574,24 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       setEditingOrder(false);
       setItinerary(successor);
       setLastEdit(nextEdit);
+      setStayDrafts(new Map());
+      setStayValidationError(null);
+      if (successor.tripId != null || before.tripId != null) {
+        tripOverview.reload();
+      }
+      edit?.onSaved?.();
       if (successor.itineraryId !== before.itineraryId) {
         // The [id] page remounts for the new id: hand it the result so badges and Undo survive.
         handOffEdit({ itinerary: successor, lastEdit: nextEdit });
         router.replace(ROUTES.itinerary(successor.itineraryId));
       }
     } catch (mutationFailure) {
+      const nameOf = (poiId: number | null) =>
+        poiId === null
+          ? null
+          : before.items.find((entry) => entry.poiId === poiId)?.poiName ??
+            edit?.extraNames?.get(poiId) ??
+            null;
       if (
         mutationFailure instanceof ItineraryHttpError &&
         mutationFailure.code === NAVIGATION_IN_PROGRESS_CODE
@@ -398,14 +600,29 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         setEditingOrder(false);
         setItinerary({ ...before, isNavigationInProgress: true });
       }
+      if (
+        mutationFailure instanceof ItineraryHttpError &&
+        mutationFailure.code === ITINERARY_INVALID_STATE_CODE
+      ) {
+        setEditingOrder(false);
+        if (before.tripId != null) {
+          tripOverview.reload();
+        }
+        void getItineraryById(before.itineraryId)
+          .then((fresh) => setItinerary(fresh))
+          .catch(() => {
+            // Best-effort refresh after invalid_state.
+          });
+      }
       if (mutationFailure instanceof StopInfeasibleError) {
-        const nameOf = (poiId: number | null) =>
-          poiId === null
-            ? null
-            : before.items.find((entry) => entry.poiId === poiId)?.poiName ??
-              edit?.extraNames?.get(poiId) ??
-              null;
         setMutationError(describeStopInfeasible(mutationFailure.details, nameOf));
+      } else if (mutationFailure instanceof TripPlaceUsedOnAnotherDayError) {
+        setMutationError(
+          describePlaceUsedOnAnotherDay(
+            { poiId: mutationFailure.poiId, dayNo: mutationFailure.dayNo },
+            nameOf,
+          ),
+        );
       } else {
         setMutationError(
           errorText(mutationFailure, 'Không thể cập nhật lịch trình. Vui lòng thử lại sau.'),
@@ -417,13 +634,29 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   };
 
   /** Review 2 (§3.4): every stop edit sends the full stops list and can be undone. */
-  const applyStops = (stops: ItineraryStopInput[], extraNames?: ReadonlyMap<number, string>) => {
+  const applyStops = (
+    stops: ItineraryStopInput[],
+    extraNames?: ReadonlyMap<number, string>,
+    onSaved?: () => void,
+  ) => {
     if (!itinerary) return;
     const itineraryId = itinerary.itineraryId;
     void applyMutation(() => updateItineraryStops(itineraryId, stops), {
       undoTo: currentStops(itinerary.items),
       extraNames,
+      onSaved,
     });
+  };
+
+  const setFillClosed = (key: string, closed: boolean) => {
+    storeFillClosed(key, closed);
+    setFillClosedOverrides((prev) => new Map(prev).set(key, closed));
+  };
+
+  /** An edit that freed time (a shorter stay, a removed place of the traveler's own, a new plan) may ask again. */
+  const reopenFillFor = (target: ItineraryDetailDto) => {
+    const key = fillClosedKey(target);
+    return () => setFillClosed(key, false);
   };
 
   const undoLastEdit = () => {
@@ -433,7 +666,9 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     void applyMutation(() => updateItineraryStops(itineraryId, stops), {});
   };
 
-  const canEditStops = Boolean(itinerary?.canManage && !itinerary.isNavigationInProgress);
+  const canEditStops = Boolean(
+    itinerary?.canManage && !itinerary.isNavigationInProgress && !isClosedTripDay,
+  );
 
   const openFoodSuggestions = (afterItem: ItineraryDetailItemDto) =>
     setSuggestionTarget({
@@ -516,10 +751,11 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     const itineraryId = itinerary.itineraryId;
     const previousStops = currentStops(itinerary.items);
     const stops = removeStop(previousStops, poiId);
+    const ownPlace = Boolean(removalFor?.isMandatory);
     // Only a removal sends removedStops: Undo and every other edit keep sending the plain stops list.
     void applyMutation(
       () => updateItineraryStops(itineraryId, stops, { removedStops: [{ poiId, reason }] }),
-      { undoTo: previousStops },
+      { undoTo: previousStops, onSaved: ownPlace ? reopenFillFor(itinerary) : undefined },
     );
   };
 
@@ -538,7 +774,211 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     [itinerary],
   );
 
-  const showAcceptPrimary = Boolean(itinerary?.canManage && itinerary.status === 'Draft');
+  const isDraft = itinerary?.status === 'Draft';
+  const hasOtherDraftDays = Boolean(
+    trip &&
+      itinerary &&
+      trip.days.some((day) => day.dayNo !== itinerary.dayNo && day.status === 'Draft'),
+  );
+  const showAcceptPrimary = Boolean(
+    itinerary?.canManage &&
+      !isClosedTripDay &&
+      (itinerary.status === 'Draft' || (trip !== null && hasOtherDraftDays)),
+  );
+  const overflow = isDraft ? itinerary?.overflow ?? null : null;
+  const lateMinutes = Math.max(
+    overflow?.lateMinutes ?? 0,
+    isDraft ? currentTripDay?.lateMinutes ?? 0 : 0,
+  );
+  const showOverflowBanner = Boolean(
+    (overflow && (overflow.lateMinutes > 0 || overflow.unplacedPoiIds.length > 0)) ||
+      (isDraft && lateMinutes > 0),
+  );
+
+  const handleAcceptClick = () => {
+    if (!itinerary || mutationPending || isWaitingForFreshTrip) return;
+    if (trip !== null) {
+      const otherOvertimeDraftDays = trip.days.filter(
+        (day) =>
+          day.dayNo !== itinerary.dayNo && day.status === 'Draft' && day.lateMinutes > 0,
+      );
+      if (otherOvertimeDraftDays.length > 0) {
+        const overtimeDays = trip.days
+          .filter((day) => {
+            if (day.dayNo === itinerary.dayNo) {
+              return itinerary.status === 'Draft' && lateMinutes > 0;
+            }
+            return day.status === 'Draft' && day.lateMinutes > 0;
+          })
+          .map((day) => ({
+            dayNo: day.dayNo,
+            lateMinutes: day.dayNo === itinerary.dayNo ? lateMinutes : day.lateMinutes,
+          }))
+          .sort((a, b) => a.dayNo - b.dayNo);
+        setPendingConfirm({ kind: 'accept-trip-overtime', overtimeDays });
+        return;
+      }
+    }
+    void applyMutation(() => acceptItinerary(itinerary.itineraryId));
+  };
+
+  const acceptButtonLabel = isWaitingForFreshTrip
+    ? tripOverview.hasError
+      ? 'Chờ tải thông tin chuyến'
+      : 'Đang tải thông tin chuyến…'
+    : trip !== null
+      ? lateMinutes > 0
+        ? `Chấp nhận cả chuyến (trễ ${lateMinutes} phút)`
+        : 'Chấp nhận cả chuyến'
+      : lateMinutes > 0
+        ? `Chấp nhận (về trễ ${lateMinutes} phút)`
+        : 'Chấp nhận lịch trình';
+  const spareMinutes = useMemo(() => {
+    if (
+      !itinerary ||
+      !isDraft ||
+      !itinerary.canManage ||
+      itinerary.isNavigationInProgress ||
+      !overflow ||
+      overflow.lateMinutes > 0 ||
+      !overflow.plannedReturnUtc
+    ) {
+      return 0;
+    }
+    const diff = Math.floor(
+      (Date.parse(overflow.windowEndUtc) - Date.parse(overflow.plannedReturnUtc)) / 60_000,
+    );
+    return Number.isFinite(diff) && diff > 0 ? diff : 0;
+  }, [itinerary, isDraft, overflow]);
+  const fillKey = itinerary ? `${itinerary.itineraryId}:v${itinerary.version}` : null;
+  const fillClosedStorageKey = itinerary ? fillClosedKey(itinerary) : null;
+  const fillDismissed =
+    fillClosedStorageKey !== null &&
+    (fillClosedOverrides.get(fillClosedStorageKey) ?? isFillClosedInSession(fillClosedStorageKey));
+  const canShowFill =
+    Boolean(itinerary) &&
+    isDraft &&
+    Boolean(itinerary?.canManage) &&
+    !itinerary?.isNavigationInProgress &&
+    !isClosedTripDay &&
+    spareMinutes >= 60 &&
+    !fillDismissed;
+  const fillSuggestions =
+    canShowFill && fillFetchState && fillFetchState.key === fillKey ? fillFetchState.items : [];
+  const fillPaceNote =
+    canShowFill && fillFetchState && fillFetchState.key === fillKey ? fillFetchState.paceNote : null;
+  const fillSpareMinutesFromApi =
+    canShowFill && fillFetchState && fillFetchState.key === fillKey
+      ? fillFetchState.spareMinutes
+      : null;
+
+  useEffect(() => {
+    if (!itinerary || !fillKey || !canShowFill) {
+      return;
+    }
+    const controller = new AbortController();
+    void getItinerarySuggestions(itinerary.itineraryId, { kind: 'Fill' }, { signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setFillFetchState({
+          key: fillKey,
+          items: res.items,
+          spareMinutes: res.spareMinutes ?? null,
+          paceNote: paceFullNote(res),
+        });
+        setSelectedFillPoiIds(new Set(res.items.map((item) => item.poiId)));
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setFillFetchState({ key: fillKey, items: [], spareMinutes: null, paceNote: null });
+        setSelectedFillPoiIds(new Set());
+      });
+    return () => controller.abort();
+  }, [itinerary, fillKey, canShowFill]);
+
+  const handleToggleFillPoi = (poiId: number) => {
+    setSelectedFillPoiIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(poiId)) {
+        next.delete(poiId);
+      } else {
+        next.add(poiId);
+      }
+      return next;
+    });
+  };
+
+  const handleAcceptFillSuggestions = () => {
+    if (!itinerary || selectedFillPoiIds.size === 0) return;
+    const chosen = fillSuggestions.filter((item) => selectedFillPoiIds.has(item.poiId));
+    if (chosen.length === 0) return;
+    setFillClosed(fillClosedKey(itinerary), true);
+    rememberFillAnswered(itinerary.itineraryId);
+    applyStops(insertFillSuggestions(currentStops(itinerary.items), chosen));
+  };
+
+  const handleDismissFillBanner = () => {
+    if (!itinerary || !fillClosedStorageKey) return;
+    setFillClosed(fillClosedStorageKey, true);
+    rememberFillAnswered(itinerary.itineraryId);
+  };
+
+  const hasStayChanges = useMemo(() => {
+    if (!itinerary) return false;
+    for (const item of itinerary.items) {
+      if (item.kind !== 'Visit' || item.poiId === null) continue;
+      const draft = stayDrafts.get(item.poiId);
+      if (draft !== undefined && draft.trim() !== String(item.stayDurationMinutes)) {
+        return true;
+      }
+    }
+    return false;
+  }, [itinerary, stayDrafts]);
+
+  const handleStayMinutesChange = (poiId: number, value: string) => {
+    setStayValidationError(null);
+    setStayDrafts((prev) => {
+      const next = new Map(prev);
+      next.set(poiId, value);
+      return next;
+    });
+  };
+
+  const handleRescheduleStays = () => {
+    if (!itinerary) return;
+    const overrides = new Map<number, number>();
+    let shortened = false;
+    for (const item of itinerary.items) {
+      if (item.kind !== 'Visit' || item.poiId === null) continue;
+      const raw = stayDrafts.get(item.poiId);
+      if (raw === undefined) continue;
+      const trimmed = raw.trim();
+      if (!/^\d+$/.test(trimmed)) {
+        setStayValidationError('Thời gian dừng mỗi điểm phải từ 15 đến 600 phút.');
+        return;
+      }
+      const minutes = Number(trimmed);
+      if (!Number.isInteger(minutes) || minutes < 15 || minutes > 600) {
+        setStayValidationError('Thời gian dừng mỗi điểm phải từ 15 đến 600 phút.');
+        return;
+      }
+      if (minutes !== item.stayDurationMinutes) {
+        overrides.set(item.poiId, minutes);
+        shortened ||= minutes < item.stayDurationMinutes;
+      }
+    }
+    setStayValidationError(null);
+    applyStops(
+      withStayMinutes(currentStops(itinerary.items), overrides),
+      undefined,
+      shortened ? reopenFillFor(itinerary) : undefined,
+    );
+  };
+
+  const handleDismissFillStop = (item: ItineraryDetailItemDto) => {
+    if (!itinerary || item.poiId === null) return;
+    applyStops(removeStop(currentStops(itinerary.items), item.poiId));
+  };
 
   if (status === 'restoring') {
     return (
@@ -653,8 +1093,35 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                 </div>
               )}
 
-              {/* Journey Header Card */}
-              <div className="rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-2xs sm:p-6">
+              {/* UC-10 Multi-Day Trip Header & Tabs */}
+              {trip !== null && (
+                <TripNavigationHeader
+                  trip={trip}
+                  currentItineraryId={itinerary.itineraryId}
+                  currentDayNo={itinerary.dayNo}
+                />
+              )}
+
+              {tripOverview.hasError && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-[#FEF3E2] px-4 py-3 text-xs text-amber-950"
+                >
+                  <span>
+                    Không tải được thông tin chuyến nhiều ngày mới nhất. Nút chấp nhận tạm khóa cho tới khi tải lại thành công.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={tripOverview.reload}
+                    className="shrink-0 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-50"
+                  >
+                    Thử tải lại thông tin chuyến
+                  </button>
+                </div>
+              )}
+
+              {/* Journey Header Card (Coastal Teal Editorial Gradient) */}
+              <div className="rounded-2xl bg-gradient-to-br from-[#174B4A] to-[#103B39] p-5 text-white shadow-[0_10px_28px_rgba(16,59,57,0.16)] sm:p-6">
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0 flex-1 space-y-2">
                     {/* Quiet Meta Status Row */}
@@ -662,50 +1129,50 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           itinerary.status === 'Active'
-                            ? 'bg-[#E8F0EA] text-[#174B4A]'
+                            ? 'bg-[#149E6E] text-white'
                             : itinerary.status === 'Draft'
-                            ? 'bg-[#FEF3E2] text-[#995436]'
-                            : 'bg-[#F7F5EF] text-[#5B6E69]'
+                            ? 'bg-[#C86D4B] text-white'
+                            : 'bg-white/20 text-white'
                         }`}
                       >
                         {itineraryStatusLabel(itinerary.status)}
                       </span>
-                      <span className="font-medium text-[#5B6E69]">#{itinerary.itineraryId}</span>
-                      <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
-                      <span className="font-medium text-[#5B6E69]">v{itinerary.version}</span>
+                      <span className="font-medium text-white/80">#{itinerary.itineraryId}</span>
+                      <span aria-hidden="true" className="text-white/40">•</span>
+                      <span className="font-medium text-white/80">v{itinerary.version}</span>
                       {scheduleSource && (
                         <span
                           data-testid="schedule-source-badge"
                           title={scheduleSource.detail}
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PROVENANCE_BADGE_CLASS[scheduleSource.tone]}`}
+                          className="inline-flex items-center rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white"
                         >
                           {scheduleSource.label}
                         </span>
                       )}
                       {!itinerary.canManage && (
-                        <span className="rounded-full bg-[#FEF3E2] px-2.5 py-0.5 text-xs font-semibold text-[#995436]">
+                        <span className="rounded-full bg-[#C86D4B] px-2.5 py-0.5 text-xs font-semibold text-white">
                           Chỉ xem
                         </span>
                       )}
                     </div>
 
                     {/* Itinerary Title */}
-                    <h1 className="text-xl font-bold tracking-tight text-[#1C2928] sm:text-2xl">
+                    <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
                       {itinerary.title || 'Lịch trình khám phá'}
                     </h1>
 
                     {/* Destination & Date/Time Range Sub-meta */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5B6E69] sm:text-sm">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-white/85 sm:text-sm">
                       <span>{destinationLabel}</span>
                       {scheduleDateLabel && (
                         <>
-                          <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
+                          <span aria-hidden="true" className="text-white/40">•</span>
                           <span className="capitalize">{scheduleDateLabel}</span>
                         </>
                       )}
                       {itinerary.transportMode && (
                         <>
-                          <span aria-hidden="true" className="text-[#DCE2DD]">•</span>
+                          <span aria-hidden="true" className="text-white/40">•</span>
                           <span>
                             {itinerary.transportMode === 'Walking'
                               ? 'Đi bộ'
@@ -723,21 +1190,21 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     {showAcceptPrimary && (
                       <button
                         type="button"
-                        onClick={() => void applyMutation(() => acceptItinerary(itinerary.itineraryId))}
-                        disabled={mutationPending}
-                        className="inline-flex items-center rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={handleAcceptClick}
+                        disabled={mutationPending || isWaitingForFreshTrip}
+                        className="inline-flex items-center rounded-xl bg-[#C86D4B] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#B25C3C] disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        Chấp nhận lịch trình
+                        {acceptButtonLabel}
                       </button>
                     )}
 
-                    {itinerary.canManage && !itinerary.isNavigationInProgress && (
+                    {itinerary.canManage && !itinerary.isNavigationInProgress && !isClosedTripDay && (
                       <>
                         <button
                           type="button"
                           onClick={startAdjustingOrder}
                           disabled={mutationPending || editingOrder}
-                          className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2928] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           Chỉnh sửa thứ tự
                         </button>
@@ -745,7 +1212,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                           type="button"
                           onClick={() => setPendingConfirm({ kind: 'regenerate' })}
                           disabled={mutationPending}
-                          className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2928] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           Tạo lại lịch trình
                         </button>
@@ -756,8 +1223,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       href={ROUTES.plan}
                       className={
                         showAcceptPrimary
-                          ? 'inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2928] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF]'
-                          : 'inline-flex items-center rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39]'
+                          ? 'inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25'
+                          : 'inline-flex items-center rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#174B4A] shadow-2xs transition hover:bg-[#F7F5EF]'
                       }
                     >
                       Tùy chỉnh lại
@@ -766,7 +1233,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     <button
                       type="button"
                       onClick={handlePrint}
-                      className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] hover:text-[#1C2928]"
+                      className="inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25"
                     >
                       In lịch trình
                     </button>
@@ -784,14 +1251,215 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                 </div>
               )}
 
+              {isClosedTripDay && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-3 text-sm text-[#5B6E69]"
+                >
+                  {closedTripDayStatus === 'Cancelled'
+                    ? 'Ngày này trong chuyến đi đã bị hủy nên không thể tạo lại hoặc chỉnh sửa.'
+                    : 'Ngày này trong chuyến đi đã hoàn tất nên không thể tạo lại hoặc chỉnh sửa.'}
+                </div>
+              )}
+
               {mutationError && !editingOrder && (
                 <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                   {mutationError}
                 </div>
               )}
 
+              {showOverflowBanner && (
+                <div
+                  data-testid="draft-overflow-banner"
+                  role="status"
+                  className="rounded-2xl border border-amber-300/80 bg-[#FEF3E2] p-4 text-xs text-amber-950 shadow-2xs sm:text-sm"
+                >
+                  <p className="font-bold text-amber-900">
+                    {lateMinutes > 0
+                      ? overflow
+                        ? `Bản nháp vượt giờ: về lúc ${formatVietnamTime(overflow.plannedReturnUtc ?? undefined)} (trễ ${lateMinutes} phút so với khung giờ kết thúc ${formatVietnamTime(overflow.windowEndUtc)})`
+                        : `Bản nháp vượt giờ: trễ ${lateMinutes} phút so với khung giờ dự kiến của ngày này`
+                      : 'Một số điểm bạn chọn chưa kịp xếp trước 24:00'}
+                  </p>
+                  {overflow && overflow.unplacedPoiIds.length > 0 && (
+                    <div className="mt-2">
+                      <p className="font-semibold text-amber-900">Không xếp được:</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-amber-950">
+                        {overflow.unplacedPoiIds.map((poiId) => (
+                          <li key={poiId}>{unplacedPoiNames[poiId] ?? `Địa điểm #${poiId}`}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="mt-2 text-xs text-amber-900/90">
+                    Bạn có thể chỉnh số phút dừng ở từng điểm rồi bấm Xếp lại lịch, bỏ bớt điểm, hoặc vẫn chấp nhận lịch trình này.
+                  </p>
+                </div>
+              )}
+
               {/* Summary Stats Cards */}
               <ItinerarySummaryCards itinerary={itinerary} />
+
+              {overflow && !fillDismissed && fillSuggestions.length > 0 && (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Gợi ý thêm điểm tiện đường"
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget && !mutationPending) {
+                      handleDismissFillBanner();
+                    }
+                  }}
+                >
+                  <div
+                    data-testid="spare-time-fill-banner"
+                    role="status"
+                    className="max-h-[85dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-2xl border border-[#174B4A]/25 bg-white p-4 text-xs text-[#1C2928] shadow-xl sm:p-5"
+                  >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-bold text-[#174B4A]">Thời gian còn nhiều</span>
+                      <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
+                        Dư {formatMinutes(fillSpareMinutesFromApi ?? spareMinutes)} trước{' '}
+                        {formatVietnamTime(overflow.windowEndUtc)}
+                      </span>
+                      <span className="text-[#5B6E69]">— Gợi ý thêm điểm tiện đường:</span>
+                      {fillPaceNote && <span className="basis-full text-[#5B6E69]">{fillPaceNote}</span>}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={mutationPending}
+                      onClick={handleDismissFillBanner}
+                      aria-label="Đóng gợi ý thêm điểm"
+                      className="rounded-md px-1.5 py-0.5 text-xs font-bold text-[#5B6E69] transition hover:bg-[#F7F5EF] hover:text-[#1C2928] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div
+                    className={`grid grid-cols-1 gap-2 ${
+                      fillSuggestions.length > 1 ? 'md:grid-cols-2' : ''
+                    }`}
+                  >
+                    {fillSuggestions.map((suggestion) => {
+                      const checked = selectedFillPoiIds.has(suggestion.poiId);
+                      const thumbUrl = suggestion.thumbnailUrl?.trim() || null;
+                      const showThumb = Boolean(thumbUrl && !failedFillThumbnails.has(thumbUrl));
+                      const categoryLabel = formatPoiCategoryVi(suggestion.category);
+                      const costLabel =
+                        suggestion.estimatedCost === null || suggestion.estimatedCost === undefined
+                          ? null
+                          : suggestion.estimatedCost === 0
+                            ? 'Miễn phí'
+                            : formatVnd(suggestion.estimatedCost);
+                      return (
+                        <label
+                          key={suggestion.poiId}
+                          className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 transition ${
+                            checked
+                              ? 'border-[#174B4A] bg-[#F4F8F5]'
+                              : 'border-[#DCE2DD] bg-white hover:border-[#174B4A]/45'
+                          } ${mutationPending ? 'cursor-not-allowed opacity-60' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={mutationPending}
+                            onChange={() => handleToggleFillPoi(suggestion.poiId)}
+                            className="sr-only"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold transition ${
+                              checked
+                                ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                : 'border-[#B8C4BE] bg-white text-transparent'
+                            }`}
+                          >
+                            ✓
+                          </span>
+                          {showThumb && thumbUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element -- external POI thumbnails come from arbitrary CDN hosts
+                            <img
+                              src={thumbUrl}
+                              alt={suggestion.name}
+                              loading="lazy"
+                              onError={() =>
+                                setFailedFillThumbnails((prev) => {
+                                  if (prev.has(thumbUrl)) return prev;
+                                  const next = new Set(prev);
+                                  next.add(thumbUrl);
+                                  return next;
+                                })
+                              }
+                              className="h-11 w-11 shrink-0 rounded-lg border border-[#DCE2DD]/60 object-cover"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-bold text-[#1C2928]">
+                                {suggestion.name}
+                              </span>
+                              {categoryLabel && (
+                                <span className="shrink-0 rounded-full bg-[#E8F0EA] px-1.5 py-0.5 text-[11px] font-medium text-[#174B4A]">
+                                  {categoryLabel}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-[#5B6E69]">
+                              {suggestion.stayDurationMinutes != null && (
+                                <span>{suggestion.stayDurationMinutes} phút</span>
+                              )}
+                              {costLabel && (
+                                <span>
+                                  {suggestion.stayDurationMinutes != null ? ' · ' : ''}
+                                  {costLabel}
+                                </span>
+                              )}
+                              <span>
+                                {suggestion.stayDurationMinutes != null || costLabel ? ' · ' : ''}
+                                <Link
+                                  href={ROUTES.poi(suggestion.poiId)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="font-semibold text-[#174B4A] hover:underline"
+                                >
+                                  Chi tiết ↗
+                                </Link>
+                              </span>
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={mutationPending}
+                      onClick={handleDismissFillBanner}
+                      className="inline-flex items-center rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#5B6E69] transition hover:border-[#174B4A]/40 hover:text-[#1C2928] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Không, giữ nguyên lịch
+                    </button>
+                    <button
+                      type="button"
+                      disabled={selectedFillPoiIds.size === 0 || mutationPending}
+                      onClick={handleAcceptFillSuggestions}
+                      className="inline-flex items-center rounded-xl bg-[#174B4A] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {selectedFillPoiIds.size > 0
+                        ? `Thêm ${selectedFillPoiIds.size} điểm vào lịch trình`
+                        : 'Thêm vào lịch trình'}
+                    </button>
+                  </div>
+                </div>
+                </div>
+              )}
               {preTripCheck !== null && (
                 <PreTripCheckBanner
                   check={preTripCheck}
@@ -832,7 +1500,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     Đặt bàn nhà hàng
                   </button>
                   <Link
-                    href={`/services/requests?itineraryId=${itinerary.itineraryId}`}
+                    href={myRequestsHref('stays', itinerary.itineraryId)}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 font-semibold text-[#3B4E4A] transition hover:border-[#174B4A] hover:text-[#174B4A]"
                   >
                     Yêu cầu của tôi
@@ -871,7 +1539,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                           : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]/40 hover:bg-[#E8F0EA]/40'
                       }`}
                     >
-                      <span>Ngày {idx + 1}</span>
+                      <span>Ngày {(itinerary.dayNo ?? 1) + idx}</span>
                       <span className={`text-[11px] font-normal ${activeDayKey === d.key ? 'text-white/80' : 'text-[#5B6E69]'}`}>
                         ({d.count} điểm)
                       </span>
@@ -909,6 +1577,14 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     endLocation={itinerary.endLocation}
                     initialLeg={itinerary.initialLeg}
                     returnLeg={itinerary.returnLeg}
+                    isDraft={isDraft}
+                    stayDrafts={stayDrafts}
+                    onChangeStayMinutes={handleStayMinutesChange}
+                    onRescheduleStays={handleRescheduleStays}
+                    hasStayChanges={hasStayChanges}
+                    stayValidationError={stayValidationError}
+                    onDismissFillStop={handleDismissFillStop}
+                    poiPhotoUrls={resolvedPoiPhotoUrls}
                   />
                 </div>
 
@@ -1284,7 +1960,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
           const { item } = pendingConfirm;
           return (
             <ConfirmationDialog
-              title="Bỏ điểm đã chọn bắt buộc?"
+              title="Bỏ điểm bạn đã chọn?"
               cancelLabel="Giữ lại"
               confirmLabel="Tiếp tục bỏ điểm"
               variant="danger"
@@ -1296,7 +1972,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               }}
             >
               <p>
-                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã đánh dấu bắt buộc khi lập lịch. Bỏ điểm này sẽ gỡ khỏi danh sách bắt buộc của chuyến đi.
+                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã chọn khi lập lịch. Bỏ điểm này thì TripMate sẽ không giữ nó trong lịch nữa.
               </p>
             </ConfirmationDialog>
           );
@@ -1306,7 +1982,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
           const { item, indoorOnly } = pendingConfirm;
           return (
             <ConfirmationDialog
-              title="Thay điểm đã chọn bắt buộc?"
+              title="Thay điểm bạn đã chọn?"
               cancelLabel="Giữ lại"
               confirmLabel="Tiếp tục thay điểm"
               variant="danger"
@@ -1318,7 +1994,38 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               }}
             >
               <p>
-                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã đánh dấu bắt buộc khi lập lịch. Thay bằng địa điểm khác sẽ bỏ điểm này khỏi danh sách bắt buộc.
+                <span className="font-semibold text-[#1C2928]">{stopDisplayName(item)}</span> là điểm bạn đã chọn khi lập lịch. Thay bằng địa điểm khác thì TripMate sẽ không giữ điểm này nữa.
+              </p>
+            </ConfirmationDialog>
+          );
+        }
+
+        if (pendingConfirm.kind === 'accept-trip-overtime') {
+          return (
+            <ConfirmationDialog
+              title="Xác nhận chấp nhận cả chuyến?"
+              cancelLabel="Quay lại"
+              confirmLabel="Vẫn chấp nhận cả chuyến"
+              pendingLabel="Đang chấp nhận..."
+              pending={mutationPending}
+              onCancel={() => setPendingConfirm(null)}
+              onConfirm={() => {
+                setPendingConfirm(null);
+                void applyMutation(() => acceptItinerary(itinerary.itineraryId));
+              }}
+            >
+              <p>
+                Thao tác này sẽ chấp nhận tất cả các ngày đang ở bản nháp trong chuyến, bao gồm các ngày đang vượt khung giờ:
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-xs font-semibold text-amber-900">
+                {pendingConfirm.overtimeDays.map((day) => (
+                  <li key={day.dayNo}>
+                    Ngày {day.dayNo}: trễ {day.lateMinutes} phút
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-[#5B6E69]">
+                Bạn có thể quay lại để chuyển sang từng ngày chỉnh sửa trước, hoặc tiếp tục chấp nhận cả chuyến.
               </p>
             </ConfirmationDialog>
           );
@@ -1334,13 +2041,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
             onCancel={() => setPendingConfirm(null)}
             onConfirm={() => {
               setPendingConfirm(null);
-              void applyMutation(() => regenerateItinerary(itinerary.itineraryId));
+              void applyMutation(() => regenerateItinerary(itinerary.itineraryId), {
+                onSaved: reopenFillFor(itinerary),
+              });
             }}
           >
             <p>
               {hasAddedRestaurant
                 ? 'Các quán ăn bạn đã thêm sẽ không được giữ lại vì lịch trình được tạo lại từ yêu cầu ban đầu.'
-                : 'TripMate sẽ ưu tiên những địa điểm chưa có trong lịch trình hiện tại; các điểm bạn đã chọn bắt buộc vẫn được giữ nguyên.'}
+                : 'TripMate sẽ ưu tiên những địa điểm chưa có trong lịch trình hiện tại; các điểm bạn đã chọn vẫn được giữ nguyên.'}
             </p>
           </ConfirmationDialog>
         );

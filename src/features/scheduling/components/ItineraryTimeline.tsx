@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
 import {
@@ -14,6 +15,9 @@ import {
 } from '../types/schedulingTypes';
 import {
   arrivalShiftLabel,
+  formatPoiCategoryVi,
+  isLunchBreak,
+  LUNCH_BREAK_LABEL,
   lunchCardAfterIndex,
   MOTORBIKE_ESTIMATE_NOTE,
   stopDisplayName,
@@ -60,6 +64,16 @@ interface ItineraryTimelineProps {
   returnLeg?: ItineraryBoundaryLegDto | null;
   /** TM-234: risk text per flagged item id (pre-trip check); those stops carry a "Cần xem lại" badge. */
   riskTexts?: ReadonlyMap<number, string>;
+  /** UC-10 draft overflow: show "Mới" badges and draft stay editing controls. */
+  isDraft?: boolean;
+  stayDrafts?: ReadonlyMap<number, string>;
+  onChangeStayMinutes?: (poiId: number, value: string) => void;
+  onRescheduleStays?: () => void;
+  hasStayChanges?: boolean;
+  stayValidationError?: string | null;
+  onDismissFillStop?: (item: ItineraryDetailItemDto) => void;
+  /** Resolved POI cover URLs keyed by poiId. */
+  poiPhotoUrls?: Record<number, string | null | undefined>;
 }
 
 export function ItineraryTimeline({
@@ -85,7 +99,17 @@ export function ItineraryTimeline({
   initialLeg = null,
   returnLeg = null,
   riskTexts,
+  isDraft = false,
+  stayDrafts,
+  onChangeStayMinutes,
+  onRescheduleStays,
+  hasStayChanges = false,
+  stayValidationError = null,
+  onDismissFillStop,
+  poiPhotoUrls,
 }: ItineraryTimelineProps) {
+  const [failedThumbnails, setFailedThumbnails] = useState<Set<string>>(() => new Set());
+
   if (!items || items.length === 0) {
     return (
       <div className="rounded-2xl border border-[#DCE2DD] bg-white p-8 text-center text-[#5B6E69] shadow-2xs">
@@ -117,7 +141,13 @@ export function ItineraryTimeline({
 
   const visitCount = items.filter((item) => item.kind === 'Visit' && item.poiId !== null).length;
   const canAddFood = editable && onAddFood !== undefined;
-  const lunchAfterIndex = canAddFood ? lunchCardAfterIndex(items, tripStart, tripEnd) : null;
+  // UC-10 phase 1a: a planned lunch break already marks lunch, so it offers the restaurant choice itself
+  // and the separate D11-1 lunch card is not shown.
+  const hasLunchBreak = items.some(
+    (item) => (item.kind ?? (item as unknown as { itemKind?: string }).itemKind) === 'Rest' && isLunchBreak(item),
+  );
+  const lunchAfterIndex =
+    canAddFood && !hasLunchBreak ? lunchCardAfterIndex(items, tripStart, tripEnd) : null;
   const lastItem = items[items.length - 1];
 
   const startName = startLocation?.name?.trim() || null;
@@ -162,11 +192,27 @@ export function ItineraryTimeline({
 
   return (
     <div className="relative space-y-5">
-      <div className="flex flex-col gap-1 border-b border-[#DCE2DD] pb-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-[#DCE2DD] pb-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-bold text-[#1C2928] sm:text-lg">
           Lộ trình tham quan chi tiết ({items.length} điểm dừng)
         </h2>
+        {editable && onRescheduleStays && visitCount > 0 && (
+          <button
+            type="button"
+            onClick={onRescheduleStays}
+            disabled={busy || !hasStayChanges}
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#174B4A] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Xếp lại lịch
+          </button>
+        )}
       </div>
+
+      {stayValidationError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-800">
+          {stayValidationError}
+        </div>
+      )}
 
       {hasMotorbikeLeg && (
         <p className="text-xs text-[#5B6E69]">{MOTORBIKE_ESTIMATE_NOTE}</p>
@@ -213,6 +259,15 @@ export function ItineraryTimeline({
           const isDining = item.costKind === 'AverageSpend' ||
             Boolean(item.category && /ẩm thực|quán|nhà hàng|food|restaurant|cafe|coffee|ăn uống/i.test(item.category));
           const isRestCard = isRest || isDining;
+          const isLunch = isRest && isLunchBreak(item);
+          const stopTitle = item.poiName || (isLunch ? LUNCH_BREAK_LABEL : 'Điểm dừng chân theo lộ trình');
+          const primaryThumb =
+            !isRest && item.poiId !== null
+              ? (item.thumbnailUrl?.trim() || poiPhotoUrls?.[item.poiId]?.trim() || null)
+              : null;
+          const resolvedPhotoUrl =
+            primaryThumb && !failedThumbnails.has(primaryThumb) ? primaryThumb : null;
+          const explanation = stopExplanation(item);
           const isLast = index === items.length - 1;
           const arrivalTime = formatTime(item.plannedArrival);
           const departureTime = formatTime(item.plannedDeparture);
@@ -232,11 +287,13 @@ export function ItineraryTimeline({
                 vietnamDayKey(item.plannedArrival));
           const badgeLabel = isDining
             ? 'Ăn uống / Nghỉ ngơi'
-            : isRest
-              ? item.poiId === null
-                ? 'Nghỉ tự do — chưa chọn địa điểm'
-                : 'Nghỉ ngơi'
-              : 'Điểm tham quan';
+            : isLunch
+              ? 'Nghỉ trưa — chưa chọn quán'
+              : isRest
+                ? item.poiId === null
+                  ? 'Nghỉ tự do — chưa chọn địa điểm'
+                  : 'Nghỉ ngơi'
+                : 'Điểm tham quan';
 
           return (
             <div
@@ -298,7 +355,9 @@ export function ItineraryTimeline({
 
               {/* Stop Card */}
               <div
-                className={`relative ml-11 sm:ml-12 rounded-2xl border p-4 shadow-2xs transition sm:p-5 ${
+                className={`relative ml-11 sm:ml-12 rounded-2xl border shadow-2xs transition ${
+                  resolvedPhotoUrl ? 'flex flex-col sm:flex-row' : 'p-4 sm:p-5'
+                } ${
                   highlightedItemId === item.itemId ? 'ring-2 ring-[#174B4A]/45 border-[#174B4A]/50 ' : ''
                 }${
                   item.isUnavailable
@@ -329,8 +388,33 @@ export function ItineraryTimeline({
                   {item.sequenceNo}
                 </div>
 
+                {/* Large POI Cover Media (left on desktop, top on narrow viewports) */}
+                {resolvedPhotoUrl && (
+                  <div className="relative h-44 shrink-0 overflow-hidden rounded-t-[15px] bg-[#E8F0EA] sm:h-auto sm:w-52 sm:rounded-l-[15px] sm:rounded-tr-none">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- external POI thumbnails come from arbitrary CDN hosts */}
+                    <img
+                      src={resolvedPhotoUrl}
+                      alt={stopTitle}
+                      loading="lazy"
+                      onError={() => {
+                        setFailedThumbnails((prev) => {
+                          if (prev.has(resolvedPhotoUrl)) return prev;
+                          const next = new Set(prev);
+                          next.add(resolvedPhotoUrl);
+                          return next;
+                        });
+                      }}
+                      className="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#102A29]/45 via-transparent to-transparent"
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
+
                 {/* Content body */}
-                <div className="min-w-0">
+                <div className={`min-w-0 flex-1 ${resolvedPhotoUrl ? 'p-4 sm:p-5' : ''}`}>
                   {/* Top row: Time-first schedule + quiet tags + actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -345,18 +429,37 @@ export function ItineraryTimeline({
                             : 'bg-[#E8F0EA] text-[#174B4A]'
                         }`}
                       >
+                        {isLunch && (
+                          <span className="material-symbols-outlined mr-1 !text-[14px]" aria-hidden="true">
+                            restaurant
+                          </span>
+                        )}
                         {badgeLabel}
                       </span>
 
                       {item.category && (
                         <span className="inline-flex items-center rounded-full border border-[#DCE2DD]/80 bg-[#F7F5EF] px-2.5 py-0.5 text-[11px] font-medium text-[#5B6E69]">
-                          {item.category}
+                          {formatPoiCategoryVi(item.category)}
                         </span>
                       )}
 
-                      {item.isMandatory && (
-                        <span className="inline-flex items-center rounded-full border border-rose-200/80 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
-                          Bắt buộc
+                      {isDraft && item.addedByFill && (
+                        <span
+                          data-testid={`fill-new-badge-${item.itemId}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800"
+                        >
+                          <span>Mới</span>
+                          {editable && onDismissFillStop && item.poiId !== null && visitCount > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => onDismissFillStop(item)}
+                              disabled={busy}
+                              aria-label={`Bỏ điểm gợi ý ${stopTitle}`}
+                              className="inline-flex h-4 w-4 items-center justify-center rounded-full text-xs leading-none hover:bg-emerald-200/80 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <span aria-hidden="true">×</span>
+                            </button>
+                          )}
                         </span>
                       )}
 
@@ -390,17 +493,17 @@ export function ItineraryTimeline({
 
                   {/* Stop title */}
                   <h3 className="mt-2 text-base font-bold text-[#1C2928] sm:text-[17px]">
-                    {item.poiName || 'Điểm dừng chân theo lộ trình'}
+                    {stopTitle}
                   </h3>
 
                   {/* Editorial explanation with subtle left accent bar (UC-10) */}
-                  {stopExplanation(item) && (
+                  {explanation && explanation !== stopTitle && (
                     <p
                       className={`mt-2 border-l-2 pl-3 text-xs leading-relaxed text-[#5B6E69] sm:text-sm ${
                         isRestCard ? 'border-[#B96D4C]/60' : 'border-[#174B4A]/50'
                       }`}
                     >
-                      {stopExplanation(item)}
+                      {explanation}
                     </p>
                   )}
 
@@ -413,6 +516,23 @@ export function ItineraryTimeline({
                           {item.stayDurationMinutes} phút
                         </strong>
                       </span>
+                      {editable && !isRest && item.poiId !== null && onChangeStayMinutes && (
+                        <label className="inline-flex items-center gap-1 rounded-lg border border-[#DCE2DD] bg-[#F7F5EF] px-2 py-0.5 text-[11px] font-medium text-[#5B6E69]">
+                          <span>Chỉnh:</span>
+                          <input
+                            type="number"
+                            min={15}
+                            max={600}
+                            step={5}
+                            disabled={busy}
+                            aria-label={`Thời gian dừng tại ${stopTitle} (phút)`}
+                            value={stayDrafts?.get(item.poiId) ?? String(item.stayDurationMinutes)}
+                            onChange={(e) => onChangeStayMinutes(item.poiId!, e.target.value)}
+                            className="w-16 rounded border border-[#DCE2DD] bg-white px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-[#1C2928] focus:border-[#174B4A] focus:outline-none disabled:opacity-60"
+                          />
+                          <span>phút</span>
+                        </label>
+                      )}
                       {item.isDurationCompressed && (
                         <span
                           className="inline-flex items-center rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[10px] font-semibold text-[#174B4A]"
@@ -438,6 +558,17 @@ export function ItineraryTimeline({
                         <span>Chi tiết địa điểm</span>
                         <span aria-hidden="true">→</span>
                       </Link>
+                    ) : isRest && canAddFood && previous ? (
+                      // A lunch break or free rest without a place: the chosen food or drink place goes right after
+                      // the stop before it, and the backend then drops the break (the meal or drink is the rest).
+                      <button
+                        type="button"
+                        onClick={() => onAddFood?.(previous)}
+                        disabled={busy}
+                        className="ml-auto rounded-lg bg-[#B96D4C] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#995436] disabled:opacity-60"
+                      >
+                        Chọn quán
+                      </button>
                     ) : null}
                   </div>
                 </div>

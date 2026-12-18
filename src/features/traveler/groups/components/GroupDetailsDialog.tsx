@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AuthStorage } from '@/features/auth/session/authSession';
-import { fetchChatMembers, type ChatMember } from '../services/travelGroupApi';
+import { fetchChatMembers, TravelGroupHttpError, type ChatMember } from '../services/travelGroupApi';
 import { fetchChatGroupMembers } from '../services/chatGroupMembersApi';
 import { getPendingChatGroupLeave, hasPendingGroupLeave, leaveChatGroup, leaveTravelGroup } from '../services/groupLeaveApi';
-import { dissolveMessengerGroup, removeMessengerGroupMember, renameMessengerGroup } from '../services/groupManagementApi';
+import { dissolveMessengerGroup, removeMessengerGroupAvatar, removeMessengerGroupMember, renameMessengerGroup, uploadGroupAvatarBase64 } from '../services/groupManagementApi';
+import { GroupAvatar, readAvatarFileAsBase64 } from './GroupAvatar';
 import { chatError, type Thread } from './useMessenger';
 import { useChatDialog } from './useChatDialog';
 
@@ -25,6 +26,8 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
   const [name, setName] = useState('');
   const [managementError, setManagementError] = useState<{ key: string; message: string } | null>(null);
   const [renamed, setRenamed] = useState<{ key: string; title: string } | null>(null);
+  const [avatarOverride, setAvatarOverride] = useState<{ key: string; url: string | null } | null>(null);
+  const [avatarError, setAvatarError] = useState<{ key: string; message: string } | null>(null);
   const [managementNotice, setManagementNotice] = useState<{ key: string; message: string } | null>(null);
   const lifecycle = useRef({ active: true });
   const [revision, setRevision] = useState(0);
@@ -52,10 +55,13 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
     : result?.key === key && result.revision === revision ? result : null;
   const closed = thread.isClosed === true || thread.group?.status === 'Closed';
   const title = renamed?.key === key ? renamed.title : thread.title;
+  const resolvedAvatarUrl = avatarOverride?.key === key ? avatarOverride.url : (thread.avatarUrl ?? thread.group?.avatarUrl ?? null);
   const owner = AuthStorage.getContext();
   const pendingChatLeave = chatGroup ? getPendingChatGroupLeave(id) : null;
   const ownMember = current && !current.loading && !current.error
     ? current.members.find(member => member.memberId === owner?.userId) : undefined;
+  const canEditAvatar = kind === 'group' && !closed && owner?.status === 'Active' && !!ownMember
+    && (!!chatGroup || owner.role === 'Traveler');
   const canManage = kind === 'group' && !closed && owner?.status === 'Active' && ownMember?.isHost === true
     && (!!chatGroup || owner.role === 'Traveler');
   const canInvite = canManage && !chatGroup && !!onInvite;
@@ -165,14 +171,65 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
       onClose();
     }
   }
+  async function handleAvatarChange(file: File | undefined) {
+    if (!file || leaving.current || !canEditAvatar) return;
+    leaving.current = true;
+    setSaving(true);
+    setAvatarError(null);
+    const requestLifecycle = lifecycle.current;
+    try {
+      const base64 = await readAvatarFileAsBase64(file);
+      const nextUrl = await uploadGroupAvatarBase64(chatGroup ? 'chat-groups' : 'travel-groups', id, base64);
+      if (requestLifecycle.active) {
+        setAvatarOverride({ key, url: nextUrl });
+        setManagementNotice({ key, message: 'Đã cập nhật ảnh đại diện nhóm.' });
+        onChanged?.();
+      }
+    } catch (error) {
+      if (requestLifecycle.active) {
+        setAvatarError({ key, message: error instanceof Error && error.message && !(error instanceof TravelGroupHttpError) ? error.message : chatError(error) });
+      }
+    } finally {
+      leaving.current = false;
+      if (lifecycle.current.active) setSaving(false);
+    }
+  }
+  async function handleRemoveAvatar() {
+    if (leaving.current || !canEditAvatar || !resolvedAvatarUrl) return;
+    leaving.current = true;
+    setSaving(true);
+    setAvatarError(null);
+    const requestLifecycle = lifecycle.current;
+    try {
+      await removeMessengerGroupAvatar(thread);
+      if (requestLifecycle.active) {
+        setAvatarOverride({ key, url: null });
+        setManagementNotice({ key, message: 'Đã xóa ảnh đại diện nhóm.' });
+        onChanged?.();
+      }
+    } catch (error) {
+      if (requestLifecycle.active) setAvatarError({ key, message: chatError(error) });
+    } finally {
+      leaving.current = false;
+      if (lifecycle.current.active) setSaving(false);
+    }
+  }
   return <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="group-details-title" aria-busy={saving} className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 text-brand-textPrimary">
     <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-xl">
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-brand-border p-4">
-        <div className="min-w-0"><h2 id="group-details-title" className="text-base font-bold">Thông tin nhóm</h2><p className="mt-1 break-words text-sm text-brand-textSecondary">{title}</p></div>
+        <div className="flex min-w-0 items-center gap-3"><GroupAvatar title={title} avatarUrl={resolvedAvatarUrl} sizeClass="size-12" textClass="text-base" /><div className="min-w-0"><h2 id="group-details-title" className="text-base font-bold">Thông tin nhóm</h2><p className="mt-1 break-words text-sm text-brand-textSecondary">{title}</p></div></div>
         <button type="button" className={`${button} shrink-0 disabled:opacity-50`} disabled={saving} onClick={() => { if (!leaving.current) onClose(); }} aria-label="Đóng thông tin nhóm">Đóng</button>
       </header>
       <div className="min-h-0 space-y-4 overflow-y-auto p-4">
         {closed && <p role="status" className="text-sm text-brand-textSecondary">Nhóm đã đóng. Lịch sử trò chuyện được giữ lại.</p>}
+        {canEditAvatar && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-border p-3">
+          <label className={`${button} cursor-pointer ${saving ? 'pointer-events-none opacity-50' : ''}`}>
+            <span>{resolvedAvatarUrl ? 'Đổi ảnh nhóm' : 'Chọn ảnh nhóm'}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={saving} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void handleAvatarChange(file); }} />
+          </label>
+          {resolvedAvatarUrl && <button type="button" className={button} disabled={saving} onClick={() => void handleRemoveAvatar()}>Xóa ảnh</button>}
+          {avatarError?.key === key && <p role="alert" className="w-full text-sm text-red-700">{avatarError.message}</p>}
+        </div>}
         {canInvite && <button type="button" className={`${button} w-full`} disabled={saving} onClick={() => { if (!leaving.current) onInvite?.(); }}>Mã mời / QR vào nhóm</button>}
         {canManage && <section ref={managementRef} tabIndex={-1} className="space-y-3 rounded-xl border border-brand-border p-3 focus-visible:outline-2 focus-visible:outline-brand-teal" aria-labelledby="group-management-title"
           aria-describedby={panel && panel.action !== 'rename' ? 'group-management-confirmation' : undefined}>

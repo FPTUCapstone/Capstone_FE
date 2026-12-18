@@ -83,7 +83,7 @@ describe('OperatorRegistrationForm', () => {
       businessAddress: '', contactPhone: '',
     }));
     expect(auth.sendEmailVerification).toHaveBeenCalledWith(auth.user, expect.objectContaining({
-      url: expect.stringContaining('/verify-email?flow=operator'),
+      url: expect.stringContaining('/verify-email?flow=operator&step=continue'),
     }));
     expect(api.registerOperator.mock.invocationCallOrder[0]).toBeLessThan(auth.sendEmailVerification.mock.invocationCallOrder[0]);
   });

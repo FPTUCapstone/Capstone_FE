@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { StatusBadge } from '../common/StatusBadge';
 import { AccessibleSelect } from '../common/AccessibleSelect';
-import { useProviderLocale } from '../common/ProviderLocaleContext';
 import { isHotelProviderCategory, useProviderCategory } from '../common/ProviderCategoryContext';
 import { ProviderBookingService } from '../../services/providerBookingService';
 import type { BookingRequestItem, BookingRequestStatus } from '../../types';
@@ -17,7 +16,6 @@ import {
   isDateInPast,
   formatRemainingSla,
 } from '../../utils/formatters';
-import { hotelProviderEn } from '../../resources/en';
 import { hotelProviderVi } from '../../resources/vi';
 import { WorkflowError } from '../../services/workflowClient';
 import { ROUTES } from '@/lib/routes';
@@ -26,6 +24,8 @@ const BOOKING_REQUESTS_TIMEOUT_MS = 20_000;
 
 const VALID_STATUSES: BookingRequestStatus[] = [
   'PendingConfirmation',
+  'AwaitingPayment',
+  'PaymentExpired',
   'Confirmed',
   'Rejected',
   'Cancelled',
@@ -37,9 +37,7 @@ const VALID_STATUSES: BookingRequestStatus[] = [
 export function ServiceBookingRequestsView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { locale } = useProviderLocale('en');
-  const isVi = locale === 'vi';
-  const res = isVi ? hotelProviderVi : hotelProviderEn;
+  const res = hotelProviderVi;
   const isHotelProvider = isHotelProviderCategory(useProviderCategory());
 
   const [now, setNow] = useState(() => Date.now());
@@ -168,9 +166,7 @@ export function ServiceBookingRequestsView() {
     e.preventDefault();
     if (startDate && endDate && startDate > endDate) {
       setErrorMessage(
-        isVi
-          ? 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.'
-          : 'The end date must be on or after the start date.'
+        'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.'
       );
       return;
     }
@@ -233,7 +229,7 @@ export function ServiceBookingRequestsView() {
     for (const item of requests) {
       if (item.status === 'PendingConfirmation') {
         pending += 1;
-        const sla = formatRemainingSla(item.responseDeadlineUtc, now, locale);
+        const sla = formatRemainingSla(item.responseDeadlineUtc, now);
         if (sla?.isUrgent) urgentPending += 1;
       } else if (item.status === 'Confirmed') {
         confirmed += 1;
@@ -245,11 +241,13 @@ export function ServiceBookingRequestsView() {
       }
     }
     return { pending, confirmed, readyOutcome, urgentPending };
-  }, [requests, now, locale]);
+  }, [requests, now]);
 
   const statusOptions = [
-    { value: 'All', label: isVi ? 'Tất cả trạng thái' : 'All Statuses' },
+    { value: 'All', label: 'Tất cả trạng thái' },
     { value: 'PendingConfirmation', label: res.statuses.pendingConfirmation, icon: 'schedule' },
+    { value: 'AwaitingPayment', label: res.statuses.awaitingPayment, icon: 'payments' },
+    { value: 'PaymentExpired', label: res.statuses.paymentExpired, icon: 'timer_off' },
     { value: 'Confirmed', label: res.statuses.confirmed, icon: 'check_circle' },
     { value: 'Completed', label: res.statuses.completed, icon: 'verified' },
     { value: 'NoShow', label: res.statuses.noShow, icon: 'person_off' },
@@ -259,7 +257,7 @@ export function ServiceBookingRequestsView() {
   ];
 
   const quickTabs: Array<{ value: BookingRequestStatus | 'All'; label: string }> = [
-    { value: 'All', label: isVi ? 'Tất cả' : 'All' },
+    { value: 'All', label: 'Tất cả' },
     { value: 'PendingConfirmation', label: res.statuses.pendingConfirmation },
     { value: 'Confirmed', label: res.statuses.confirmed },
     { value: 'Completed', label: res.statuses.completed },
@@ -281,8 +279,7 @@ export function ServiceBookingRequestsView() {
   const startItem = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, totalCount);
 
-  const ui = isVi
-    ? {
+  const ui = {
         pageTitle: 'Yêu cầu đặt dịch vụ',
         subtitle:
           'Tiếp nhận, kiểm tra khả năng phục vụ và xử lý các yêu cầu đặt dịch vụ từ du khách TripMate.',
@@ -314,46 +311,10 @@ export function ServiceBookingRequestsView() {
         errorTitle: 'Không thể tải danh sách yêu cầu',
         retryLabel: 'Thử lại',
         resetFiltersLabel: 'Đặt lại bộ lọc',
-        prevAria: 'Previous page',
-        nextAria: 'Next page',
+        prevAria: 'Trang trước',
+        nextAria: 'Trang sau',
         sortRightNote: 'Thứ tự: Chờ xác nhận → Ngày gần nhất',
         submittedPrefix: 'Gửi',
-      }
-    : {
-        pageTitle: hotelProviderEn.w103.pageTitle,
-        subtitle: hotelProviderEn.w103.subtitle,
-        refreshBtn: 'Refresh',
-        searchLabel: 'Search',
-        kpiPending: 'Pending Confirmation (page)',
-        kpiPendingHint: (urgent: number) =>
-          urgent > 0 ? `${urgent} urgent deadline(s)` : 'Respond within 24h SLA',
-        kpiConfirmed: 'Confirmed (page)',
-        kpiConfirmedHint: 'Scheduled for service delivery',
-        kpiOutcome: 'Ready for Outcome',
-        kpiOutcomeHint: 'Service date has passed',
-        kpiTotal: 'Matching Requests',
-        kpiTotalHint: (size: number) => `Showing up to ${size} per page`,
-        colCode: 'Request Code',
-        colService: 'Service & Option',
-        colSchedule: 'Schedule',
-        colTraveler: 'Traveler',
-        colStatus: 'Status',
-        colAction: 'Action',
-        qtyShort: 'Qty',
-        actionReview: 'Review',
-        actionOutcome: 'Record Outcome',
-        actionDetail: 'View Details',
-        readyOutcomeHint: 'Ready for outcome',
-        activeFilters: 'Active filters:',
-        clearAll: 'Clear all',
-        loadingText: 'Loading booking requests...',
-        errorTitle: 'Failed to load booking requests',
-        retryLabel: 'Retry',
-        resetFiltersLabel: 'Reset Filters',
-        prevAria: 'Previous page',
-        nextAria: 'Next page',
-        sortRightNote: 'Order: Pending first → Earliest date',
-        submittedPrefix: 'Sent',
       };
 
   const activeStatusLabel =
@@ -379,8 +340,8 @@ export function ServiceBookingRequestsView() {
             </span>
             <span>
               {isHotelProvider
-                ? isVi ? 'Quản lý lưu trú' : 'Manage Stays'
-                : isVi ? 'Quản lý lịch trống' : 'Manage Availability'}
+                ? 'Quản lý lưu trú'
+                : 'Quản lý lịch trống'}
             </span>
           </Link>
           <button
@@ -475,16 +436,14 @@ export function ServiceBookingRequestsView() {
             <span className="material-symbols-outlined text-[18px] text-[#B96D4C]" aria-hidden="true">
               notifications_active
             </span>
-            {isVi
-              ? `Có ${pendingCount} yêu cầu đang chờ bạn xác nhận. Hãy phản hồi sớm để giữ chỗ cho khách.`
-              : `${pendingCount} request(s) are waiting for your decision. Respond early to secure the booking.`}
+            {`Có ${pendingCount} yêu cầu đang chờ bạn xác nhận. Hãy phản hồi sớm để giữ chỗ cho khách.`}
           </span>
           <button
             type="button"
             onClick={() => handleQuickTab('PendingConfirmation')}
             className="min-h-9 cursor-pointer rounded-lg bg-[#B96D4C] px-3.5 text-xs font-bold text-white transition hover:bg-[#995436]"
           >
-            {isVi ? 'Xem yêu cầu chờ xác nhận' : 'Review pending requests'}
+            Xem yêu cầu chờ xác nhận
           </button>
         </div>
       )}
@@ -513,7 +472,7 @@ export function ServiceBookingRequestsView() {
                   {tab.value === 'PendingConfirmation' && pendingCount !== null && pendingCount > 0 && (
                     <span
                       className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#B96D4C] px-1.5 text-[10px] font-bold leading-5 text-white"
-                      aria-label={isVi ? `${pendingCount} yêu cầu chờ xác nhận` : `${pendingCount} pending requests`}
+                      aria-label={`${pendingCount} yêu cầu chờ xác nhận`}
                     >
                       {pendingCount}
                     </span>
@@ -745,7 +704,7 @@ export function ServiceBookingRequestsView() {
                     <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                       hotel
                     </span>
-                    <span>{isVi ? 'Quản lý thông tin lưu trú' : 'Manage your stay listing'}</span>
+                    <span>Quản lý thông tin lưu trú</span>
                   </Link>
                 ) : (
                 <>
@@ -756,7 +715,7 @@ export function ServiceBookingRequestsView() {
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     storefront
                   </span>
-                  <span>{isVi ? 'Tạo / Chỉnh sửa dịch vụ & ảnh' : 'Manage Services & Photos'}</span>
+                  <span>{'Tạo / Chỉnh sửa dịch vụ & ảnh'}</span>
                 </Link>
                 <Link
                   href={ROUTES.provider.availability}
@@ -765,7 +724,7 @@ export function ServiceBookingRequestsView() {
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     calendar_month
                   </span>
-                  <span>{isVi ? 'Mở lịch dịch vụ' : 'Publish Availability'}</span>
+                  <span>Mở lịch dịch vụ</span>
                 </Link>
                 </>
                 )}
@@ -780,7 +739,7 @@ export function ServiceBookingRequestsView() {
                 const isPendingRow = item.status === 'PendingConfirmation';
                 const outcomeReady = isOutcomeEligible(item);
                 const sla = isPendingRow
-                  ? formatRemainingSla(item.responseDeadlineUtc, now, locale)
+                  ? formatRemainingSla(item.responseDeadlineUtc, now)
                   : null;
                 const actionLabel = isPendingRow
                   ? ui.actionReview
@@ -808,7 +767,7 @@ export function ServiceBookingRequestsView() {
                           </p>
                         )}
                       </div>
-                      <StatusBadge status={item.status} locale={locale} size="sm" />
+                      <StatusBadge status={item.status} size="sm" />
                     </div>
 
                     <div className="mt-3 border-t border-[#EDF1EE] pt-3">
@@ -905,7 +864,7 @@ export function ServiceBookingRequestsView() {
                     const isPendingRow = item.status === 'PendingConfirmation';
                     const outcomeReady = isOutcomeEligible(item);
                     const sla = isPendingRow
-                      ? formatRemainingSla(item.responseDeadlineUtc, now, locale)
+                      ? formatRemainingSla(item.responseDeadlineUtc, now)
                       : null;
 
                     const optionDistinct =
@@ -999,7 +958,7 @@ export function ServiceBookingRequestsView() {
 
                         {/* 5. Status Badge + SLA / Outcome Cue */}
                         <td className="px-4 py-3.5 align-middle">
-                          <StatusBadge status={item.status} locale={locale} size="sm" />
+                          <StatusBadge status={item.status} size="sm" />
                           {sla && (
                             <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-[#995436]">
                               <span
@@ -1018,7 +977,7 @@ export function ServiceBookingRequestsView() {
                           )}
                           {item.status === 'Completed' && item.commissionAmount !== undefined && (
                             <div className="mt-1 font-mono text-[11px] text-[#5B6E69]">
-                              {isVi ? 'HH' : 'Comm'}: {formatVnd(item.commissionAmount)}
+                              {'HH'}: {formatVnd(item.commissionAmount)}
                             </div>
                           )}
                         </td>

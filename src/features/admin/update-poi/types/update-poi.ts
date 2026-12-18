@@ -36,6 +36,26 @@ export interface AdminPoiDetail {
   updatedAtUtc: string;
   commercialLinks: { hasProviderLink: boolean; commercialServiceCount: number };
   references: PoiReferences;
+  /** Public contact details; absent on older backends. */
+  phoneNumber?: string | null;
+  websiteUrl?: string | null;
+  googleMapsUrl?: string | null;
+  googlePlaceId?: string | null;
+  suggestedGoogleMapsUrl?: string | null;
+  /** Practical visiting tips (line breaks as \n); absent on older backends. */
+  visitTips?: string | null;
+}
+
+export interface UpdatePoiVisitTipsRequest {
+  visitTips: string | null;
+  expectedUpdatedAtUtc: string;
+}
+
+export interface UpdatePoiContactRequest {
+  googleMaps?: { url: string | null; placeId: string | null };
+  phoneNumber: string | null;
+  websiteUrl: string | null;
+  expectedUpdatedAtUtc: string;
 }
 
 export interface UpdatePoiRequest {

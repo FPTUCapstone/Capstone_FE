@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { FeedbackAlert } from "@/components/ui/FeedbackAlert";
 import { GoogleConsentModal } from "@/features/auth/google/GoogleConsentModal";
@@ -12,6 +13,7 @@ import { SignInField } from './SignInField';
 
 /** `returnUrl` is kept on "Tạo tài khoản" so a new Traveler returns to the same page (TM-245). */
 export function PublicSignInForm({ returnUrl }: { returnUrl?: string } = {}) {
+  const [showRegisterModal, setShowRegisterModal] = useState(false);
   const {
     email,
     password,
@@ -161,11 +163,58 @@ export function PublicSignInForm({ returnUrl }: { returnUrl?: string } = {}) {
 
       {/* Register redirect */}
       <p className="mt-6 text-center text-sm text-brand-textSecondary">
-        Chưa có tài khoản?
-        <Link href={withReturnUrl(ROUTES.register, returnUrl)} className="text-brand-teal font-bold hover:underline ml-1">
+        Chưa có tài khoản?{' '}
+        <button
+          type="button"
+          onClick={() => setShowRegisterModal(true)}
+          className="text-brand-teal font-bold hover:underline"
+        >
           Tạo tài khoản
-        </Link>
+        </button>
       </p>
+
+      {showRegisterModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setShowRegisterModal(false); }}
+        >
+          <div className="w-full max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="mb-1 text-lg font-bold text-[#1C2928]">Bạn muốn đăng ký với tư cách?</h2>
+            <p className="mb-5 text-sm text-[#5B6E69]">Chọn loại tài khoản phù hợp để bắt đầu.</p>
+            <div className="space-y-3">
+              <Link
+                href={withReturnUrl(ROUTES.register, returnUrl)}
+                onClick={() => setShowRegisterModal(false)}
+                className="flex items-center gap-4 w-full rounded-xl border-2 border-[#174B4A] bg-white px-4 py-3.5 text-left hover:bg-[#F7F5EF] transition"
+              >
+                <span className="material-symbols-outlined text-[28px] text-[#174B4A]" aria-hidden="true">luggage</span>
+                <div>
+                  <p className="font-bold text-[#1C2928]">Du khách</p>
+                  <p className="text-xs text-[#5B6E69]">Lập lịch trình, khám phá điểm đến</p>
+                </div>
+              </Link>
+              <Link
+                href={ROUTES.partner.register}
+                onClick={() => setShowRegisterModal(false)}
+                className="flex items-center gap-4 w-full rounded-xl border border-[#DCE2DD] bg-white px-4 py-3.5 text-left hover:bg-[#F7F5EF] transition"
+              >
+                <span className="material-symbols-outlined text-[28px] text-[#5B6E69]" aria-hidden="true">corporate_fare</span>
+                <div>
+                  <p className="font-bold text-[#1C2928]">Đơn vị tổ chức tour</p>
+                  <p className="text-xs text-[#5B6E69]">Đăng ký làm đối tác cung cấp dịch vụ</p>
+                </div>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowRegisterModal(false)}
+                className="w-full rounded-xl border border-[#DCE2DD] py-2.5 text-sm font-medium text-[#5B6E69] hover:bg-[#F7F5EF] transition"
+              >
+                Hủy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Admin/Staff entry point — separate session and security level; routes to /admin/login, not this form */}
       <div className="relative my-5">

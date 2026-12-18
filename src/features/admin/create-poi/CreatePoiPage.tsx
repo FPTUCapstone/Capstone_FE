@@ -319,7 +319,7 @@ export function CreatePoiPage() {
             <div role="status" className="mb-4 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
               <p className="font-semibold">Đã tạo địa điểm. Mã: #{created.id}</p>
               <p className="mt-1 text-xs text-emerald-800">
-                {created.name} has been registered with status: {created.status}.
+                  <Link className="underline" href={ROUTES.admin.editPoi(created.id) + '#guide'}>Bổ sung hướng dẫn cho {created.name}</Link>
               </p>
               <button
                 type="button"

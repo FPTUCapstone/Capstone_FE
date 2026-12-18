@@ -137,3 +137,35 @@ export async function getAuditLogDetail(
 
   return body;
 }
+
+export async function exportAuditLogs(
+  params: GetAuditLogsParams,
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string }> {
+  const queryParams = new URLSearchParams();
+  if (params.keyword?.trim()) queryParams.append('keyword', params.keyword.trim());
+  if (params.actionType) queryParams.append('actionType', params.actionType);
+  if (params.actorRole) queryParams.append('actorRole', params.actorRole);
+  if (params.affectedEntity) queryParams.append('affectedEntity', params.affectedEntity);
+  if (params.fromDateUtc) queryParams.append('fromDateUtc', params.fromDateUtc);
+  if (params.toDateUtc) queryParams.append('toDateUtc', params.toDateUtc);
+
+  const query = queryParams.toString();
+  const response = await fetch(`/api/admin/audit-logs/export${query ? `?${query}` : ''}`, {
+    method: 'GET',
+    cache: 'no-store',
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new AuditLogServiceError(getSafeErrorMessage(response.status), response.status);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  return {
+    blob,
+    filename: match?.[1] ?? 'audit-logs.csv',
+  };
+}

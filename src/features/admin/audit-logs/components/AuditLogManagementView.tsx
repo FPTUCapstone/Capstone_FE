@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GetAuditLogsParams, PaginatedList, AuditLogSummaryDto } from '../types/auditLogAdmin';
-import { getAuditLogs, AuditLogServiceError } from '../services/auditLogAdminService';
+import { getAuditLogs, exportAuditLogs, AuditLogServiceError } from '../services/auditLogAdminService';
 import { AuditLogFilterBar } from './AuditLogFilterBar';
 import { AuditLogTable } from './AuditLogTable';
 import { AuditLogPagination } from './AuditLogPagination';
@@ -26,6 +26,8 @@ export function AuditLogManagementView() {
   const [isValidationError, setIsValidationError] = useState<boolean>(false);
   const [reloadVersion, setReloadVersion] = useState<number>(0);
   const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [exportNotice, setExportNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -109,13 +111,58 @@ export function AuditLogManagementView() {
     }));
   };
 
+  const handleExport = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    setExportNotice(null);
+    try {
+      const { blob, filename } = await exportAuditLogs(filters);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setExportNotice({ tone: 'success', message: 'Audit log exported successfully.' });
+    } catch (err: unknown) {
+      if (err instanceof AuditLogServiceError && err.statusCode === 401) {
+        router.replace(`${ROUTES.admin.login}?returnUrl=${encodeURIComponent(ROUTES.admin.auditLogs)}`);
+        return;
+      }
+      setExportNotice({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Unable to export audit logs.',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5 pb-12 text-[#1C2928]">
-      <PageHeader
-        eyebrow="Bảo mật và tuân thủ"
-        title="Nhật ký kiểm tra"
-        description="Theo dõi các sự kiện vận hành, bảo mật và quản trị trong hệ thống."
-      />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <PageHeader
+          eyebrow="Bảo mật và tuân thủ"
+          title="Nhật ký kiểm tra"
+          description="Theo dõi các sự kiện vận hành, bảo mật và quản trị trong hệ thống."
+        />
+        {!isForbidden && (
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={handleExport}
+            className="rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A] disabled:opacity-50"
+          >
+            {isExporting ? 'Exporting…' : 'Export Audit Log'}
+          </button>
+        )}
+      </div>
+
+      {exportNotice && (
+        <FeedbackAlert tone={exportNotice.tone}>{exportNotice.message}</FeedbackAlert>
+      )}
 
       {/* Error Alert Display */}
       {error && (

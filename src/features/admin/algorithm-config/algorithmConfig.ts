@@ -15,6 +15,12 @@ export const CONFIG_MESSAGES = {
   unavailable: 'TripMate is temporarily unable to process your request. Please check your connection and try again.',
 };
 export const WEATHER_SEVERITIES = ['Moderate', 'Severe', 'Extreme'] as const;
+export const DEFAULT_ALGORITHM_PARAMETERS: AlgorithmParameters = {
+  bufferTimeMinutes: 15,
+  defaultTravelSpeedKmh: 30,
+  reroutingSearchRadiusKm: 5,
+  weatherAlertThresholdSeverity: 'Severe',
+};
 export function validateParameters(value: AlgorithmParameters): Partial<Record<keyof AlgorithmParameters, string>> {
   const errors: Partial<Record<keyof AlgorithmParameters, string>> = {};
   if (!Number.isInteger(value.bufferTimeMinutes) || value.bufferTimeMinutes < 5 || value.bufferTimeMinutes > 60) errors.bufferTimeMinutes = CONFIG_MESSAGES.invalid;

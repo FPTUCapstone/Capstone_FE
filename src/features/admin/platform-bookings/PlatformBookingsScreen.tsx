@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -76,7 +77,8 @@ function PlatformBookingsContent({ queryKey }: { queryKey: string }) {
                     { key: 'amount', label: 'Amount', align: 'right', pad: 'px-2' },
                     { key: 'bookingStatus', label: 'Booking status', pad: 'px-2' },
                     { key: 'payment', label: 'Payment', pad: 'px-2' },
-                    { key: 'bookedAt', label: 'Booked at', pad: 'pl-2 pr-3.5' },
+                    { key: 'bookedAt', label: 'Booked at', pad: 'px-2' },
+                    { key: 'actions', label: 'Details', pad: 'pl-2 pr-3.5' },
                   ].map((heading) => (
                     <th key={heading.key} scope="col" className={`${heading.pad} py-3 whitespace-nowrap${heading.align === 'right' ? ' text-right' : ''}`}>
                       {heading.label}
@@ -88,7 +90,12 @@ function PlatformBookingsContent({ queryKey }: { queryKey: string }) {
                 {data.items.map((booking) => (
                   <tr key={booking.bookingId} className="transition-colors hover:bg-[#F7F5EF]/70">
                     <td className="pl-3.5 pr-2 py-3 max-w-[165px]">
-                      <p className="font-mono text-[11.5px] font-bold text-[#1C2928] whitespace-nowrap">{booking.bookingCode}</p>
+                      <Link
+                        href={ROUTES.admin.bookingDetail(booking.bookingId)}
+                        className="font-mono text-[11.5px] font-bold text-[#103B39] hover:underline whitespace-nowrap"
+                      >
+                        {booking.bookingCode}
+                      </Link>
                       <p className="mt-0.5 truncate text-[11px] text-[#5B6E69]" title={booking.tour.title}>{booking.tour.title}</p>
                     </td>
                     <td className="px-2 py-3 max-w-[140px]">
@@ -105,7 +112,15 @@ function PlatformBookingsContent({ queryKey }: { queryKey: string }) {
                     </td>
                     <td className="px-2 py-3 whitespace-nowrap"><Badge value={booking.status} /></td>
                     <td className="px-2 py-3 whitespace-nowrap"><Badge value={booking.paymentStatus} /></td>
-                    <td className="pl-2 pr-3.5 py-3 whitespace-nowrap text-[11px] text-[#5B6E69]">{formatVietnamDateTime(booking.bookedAtUtc)}</td>
+                    <td className="px-2 py-3 whitespace-nowrap text-[11px] text-[#5B6E69]">{formatVietnamDateTime(booking.bookedAtUtc)}</td>
+                    <td className="pl-2 pr-3.5 py-3 whitespace-nowrap">
+                      <Link
+                        href={ROUTES.admin.bookingDetail(booking.bookingId)}
+                        className="inline-flex rounded-lg border border-[#DCE2DD] px-2.5 py-1 text-[11px] font-bold text-[#103B39] hover:bg-[#F7F5EF]"
+                      >
+                        View Details
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

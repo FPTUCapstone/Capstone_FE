@@ -1,4 +1,4 @@
-import type { AdminPoiDetail, UpdatePoiRequest, UpdatePoiResult } from '../types/update-poi';
+import type { AdminPoiDetail, UpdatePoiContactRequest, UpdatePoiRequest, UpdatePoiResult, UpdatePoiVisitTipsRequest } from '../types/update-poi';
 
 export type UpdatePoiErrorKind =
   | 'validation' | 'unauthenticated' | 'forbidden' | 'poiNotFound' | 'referenceNotFound'
@@ -126,6 +126,28 @@ function isDetail(value: unknown): value is AdminPoiDetail {
 
 export async function loadPoiDetail(id: string, signal?: AbortSignal): Promise<AdminPoiDetail> {
   const body = await call(`/api/admin/pois/${encodeURIComponent(id)}`, { signal });
+  if (!isDetail(body)) throw new UpdatePoiApiError('unconfirmed', 502);
+  return { ...body, photos: body.photos ?? [] };
+}
+
+/** Saves only the phone and website; returns the refreshed detail with its new version. */
+export async function submitPoiContact(id: string, request: UpdatePoiContactRequest): Promise<AdminPoiDetail> {
+  const body = await call(`/api/admin/pois/${encodeURIComponent(id)}/contact`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (!isDetail(body)) throw new UpdatePoiApiError('unconfirmed', 502);
+  return { ...body, photos: body.photos ?? [] };
+}
+
+/** Saves only the visiting tips; returns the refreshed detail with its new version. */
+export async function submitPoiVisitTips(id: string, request: UpdatePoiVisitTipsRequest): Promise<AdminPoiDetail> {
+  const body = await call(`/api/admin/pois/${encodeURIComponent(id)}/visit-tips`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
   if (!isDetail(body)) throw new UpdatePoiApiError('unconfirmed', 502);
   return { ...body, photos: body.photos ?? [] };
 }

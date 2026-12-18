@@ -273,6 +273,25 @@ describe('FavoritePoisPage', () => {
     expect(mockReplace).toHaveBeenCalledWith('/sign-in?returnUrl=%2Faccount%2Ffavorites');
   });
 
+  it('leads to planning and says where the saved places are', async () => {
+    vi.mocked(listFavoritePois).mockResolvedValueOnce(makePage([makeItem()]));
+
+    renderInsideShell();
+
+    const link = await screen.findByRole('link', { name: /lập lịch chuyến mới/i });
+    expect(link.getAttribute('href')).toBe('/plan');
+    expect(screen.getByText(/mở tab "Yêu thích"/)).toBeDefined();
+  });
+
+  it('offers no planning shortcut before any place is saved', async () => {
+    vi.mocked(listFavoritePois).mockResolvedValueOnce(makePage([]));
+
+    renderInsideShell();
+
+    await screen.findByText('Bạn chưa lưu địa điểm yêu thích nào');
+    expect(screen.queryByRole('link', { name: /lập lịch chuyến mới/i })).toBeNull();
+  });
+
   it('redirects to sign-in when the favorites API responds with 401', async () => {
     vi.mocked(listFavoritePois).mockRejectedValueOnce(new PoiFavoriteError('Unauthorized', 401));
 

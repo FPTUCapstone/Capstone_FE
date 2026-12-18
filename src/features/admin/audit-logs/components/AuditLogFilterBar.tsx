@@ -189,6 +189,7 @@ export function AuditLogFilterBar({ filters, onChange, onReset }: AuditLogFilter
             <option value="Administrator">{roleLabel('Administrator')}</option>
             <option value="Staff">{roleLabel('Staff')}</option>
             <option value="TourOperator">{roleLabel('TourOperator')}</option>
+            <option value="ServiceProvider">{roleLabel('ServiceProvider')}</option>
             <option value="Traveler">{roleLabel('Traveler')}</option>
           </select>
         </div>

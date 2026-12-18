@@ -1,0 +1,122 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../components/services/PaymentPolicyPanel', () => ({ PaymentPolicyPanel: ({ serviceId }: { serviceId: number }) => <div>Chính sách phòng {serviceId}</div> }));
+import { HotelRoomsManager, type HotelRoom } from '../components/services/HotelRoomsManager';
+
+const pois = [{ poiId: 367, name: 'Phố Cổ Riverside', address: null, category: 'Hotel', primaryImageUrl: null }];
+const room = (over: Partial<HotelRoom> = {}): HotelRoom => ({
+  id: 5, poiId: 367, poiName: 'Phố Cổ Riverside', name: 'Deluxe Ocean', category: 'Hotel', description: 'Hướng biển', priceAmount: 1200000, currencyCode: 'VND',
+  priceUnit: 'PerNight', priceIncludesTax: true, capacity: 4, availabilityStatus: 'Available', cancellationPolicySummary: 'Hủy miễn phí trước 48 giờ',
+  attributes: { roomType: 'Deluxe', beds: 2 }, ...over,
+});
+let calls: Array<{ url: string; method: string; body: Record<string, unknown> | undefined }>;
+let reply: { status?: number; body: unknown };
+beforeEach(() => {
+  calls = []; reply = { status: 201, body: room({ id: 9, name: 'Suite' }) };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    calls.push({ url: String(input), method: init?.method ?? 'GET', body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
+    return Response.json(reply.body, { status: reply.status ?? 200 });
+  });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+const set = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const submit = () => fireEvent.click(screen.getByRole('button', { name: /Tạo loại phòng|Lưu loại phòng/ }));
+
+describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
+  it('shows an empty state and the form when there is no room yet', () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
+    expect(screen.getByText('Chưa có loại phòng nào')).toBeDefined();
+    expect(screen.getByRole('form', { name: 'Thông tin loại phòng' })).toBeDefined();
+  });
+
+  it('lists rooms with the nightly price, the room count and availability', () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[room(), room({ id: 6, name: 'Suite', availabilityStatus: 'Unavailable', capacity: 1, priceAmount: 900000 })]} />);
+    const list = within(screen.getByRole('list', { name: 'Danh sách loại phòng' }));
+    expect(list.getByText('Deluxe Ocean')).toBeDefined();
+    expect(list.getByText(/1\.200\.000 ₫ \/ đêm/)).toBeDefined();
+    expect(list.getByText(/4 phòng/)).toBeDefined();
+    expect(list.getByText('Tạm ngưng bán')).toBeDefined();
+  });
+
+  it('creates a room priced per night with a room count, and lists it', async () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
+    set(/Tên loại phòng/, ' Suite ');
+    set(/Giá mỗi đêm/, '2500000');
+    set(/Số phòng/, '3');
+    set(/Hạng phòng/, 'Suite');
+    set(/Số giường/, '2');
+    submit();
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].url).toBe('/api/provider/commercial-services');
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].body).toEqual({
+      poiId: 367, name: 'Suite', description: null, priceAmount: 2500000, priceUnit: 'PerNight', capacity: 3, availabilityStatus: 'Available',
+      priceIncludesTax: false, refundableDepositAmount: null, coverImageUrl: null, fulfilmentLocationLabel: null, pickupOrArrivalInstructions: null,
+      cancellationPolicySummary: null, attributes: { roomType: 'Suite', beds: 2 },
+    });
+    expect(await screen.findByText(/Đã tạo loại phòng/)).toBeDefined();
+    expect(within(screen.getByRole('list', { name: 'Danh sách loại phòng' })).getByText('Suite')).toBeDefined();
+  });
+
+  it.each([
+    ['no name', { name: '', price: '1000000', rooms: '2' }],
+    ['no price', { name: 'A', price: '', rooms: '2' }],
+    ['a negative price', { name: 'A', price: '-1', rooms: '2' }],
+    ['a price over the maximum', { name: 'A', price: '1000000000', rooms: '2' }],
+    ['no room count', { name: 'A', price: '1000000', rooms: '' }],
+    ['zero rooms', { name: 'A', price: '1000000', rooms: '0' }],
+    ['more than 10,000 rooms', { name: 'A', price: '1000000', rooms: '10001' }],
+    ['a fractional room count', { name: 'A', price: '1000000', rooms: '2.5' }],
+  ])('blocks a room with %s before calling the server', (_name, values) => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
+    set(/Tên loại phòng/, values.name); set(/Giá mỗi đêm/, values.price); set(/Số phòng/, values.rooms);
+    submit();
+    expect(screen.getByRole('alert')).toBeDefined();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('edits a room with PUT, shows its payment policy and has no photo upload', async () => {
+    reply = { status: 200, body: room({ name: 'Deluxe Ocean 2', capacity: 6 }) };
+    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} />);
+    expect(screen.queryByText(/Chính sách phòng/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
+    expect(screen.getByText('Chính sách phòng 5')).toBeDefined();
+    expect((screen.getByLabelText(/Tên loại phòng/) as HTMLInputElement).value).toBe('Deluxe Ocean');
+    expect((screen.getByLabelText(/Giá mỗi đêm/) as HTMLInputElement).value).toBe('1200000');
+    expect((screen.getByLabelText(/Số phòng/) as HTMLInputElement).value).toBe('4');
+    expect(screen.queryByLabelText(/ảnh/i)).toBeNull();
+    set(/Tên loại phòng/, 'Deluxe Ocean 2'); set(/Số phòng/, '6');
+    submit();
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].url).toBe('/api/provider/commercial-services/5');
+    expect(calls[0].method).toBe('PUT');
+    expect(calls[0].body).toMatchObject({ name: 'Deluxe Ocean 2', capacity: 6, priceUnit: 'PerNight', cancellationPolicySummary: 'Hủy miễn phí trước 48 giờ' });
+    expect(await screen.findByText(/Đã cập nhật loại phòng/)).toBeDefined();
+  });
+
+  it('can switch a room to unavailable', async () => {
+    reply = { status: 200, body: room({ availabilityStatus: 'Unavailable' }) };
+    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
+    set(/Trạng thái bán/, 'Unavailable');
+    submit();
+    await waitFor(() => expect(calls[0].body).toMatchObject({ availabilityStatus: 'Unavailable' }));
+  });
+
+  it('shows the server message when saving fails and keeps the form', async () => {
+    reply = { status: 400, body: { title: 'Số phòng của loại phòng là bắt buộc.' } };
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
+    set(/Tên loại phòng/, 'A'); set(/Giá mỗi đêm/, '1000000'); set(/Số phòng/, '2');
+    submit();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Số phòng của loại phòng là bắt buộc/);
+    expect((screen.getByLabelText(/Tên loại phòng/) as HTMLInputElement).value).toBe('A');
+  });
+
+  it('asks the provider to link a facility first when none is linked', () => {
+    render(<HotelRoomsManager pois={[]} initialRooms={[]} />);
+    expect(screen.getByText(/chưa có cơ sở lưu trú liên kết/i)).toBeDefined();
+    expect((screen.getByRole('button', { name: 'Tạo loại phòng' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

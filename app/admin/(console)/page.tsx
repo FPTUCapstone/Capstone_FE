@@ -37,7 +37,9 @@ export const metadata: Metadata = {
   title: adminDashboardEn.metadataTitle,
 };
 
-export default async function AdminConsolePage() {
+export default async function AdminConsolePage({
+  searchParams,
+}: { searchParams?: Promise<{ tab?: string | string[] }> } = {}) {
   let session: ReturnType<typeof verifyAdminSessionFromCookies> = null;
   let token: string | undefined;
   try {
@@ -56,5 +58,11 @@ export default async function AdminConsolePage() {
     return redirect(ROUTES.admin.staffDashboard);
   }
 
-  return <AdminDashboard summary={token ? await loadSummary(token) : null} />;
+  const tab = (await searchParams)?.tab;
+  return (
+    <AdminDashboard
+      initialTab={tab === 'analytics' ? 'analytics' : 'overview'}
+      summary={token ? await loadSummary(token) : null}
+    />
+  );
 }

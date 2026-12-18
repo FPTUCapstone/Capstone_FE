@@ -45,3 +45,17 @@ describe('Administrator channel review', () => {
     expect(await screen.findByText('Không có kênh phù hợp.')).toBeTruthy();
   });
 });
+
+describe('Administrator channel review: who owns the channel (TM-231 acceptance)', () => {
+  it('shows the owner name returned by the backend', async () => {
+    vi.mocked(listChannels).mockResolvedValue({ items: [{ ...channel, operatorName: 'Khách sạn Sông Hàn' }], totalCount: 1, page: 1, pageSize: 20 } as never);
+    render(<AdminPaymentChannelsScreen />);
+    expect(await screen.findByText('Khách sạn Sông Hàn')).toBeDefined();
+  });
+  it('falls back to a partner label, not the Tour Operator one, when no name is known', async () => {
+    vi.mocked(listChannels).mockResolvedValue({ items: [channel], totalCount: 1, page: 1, pageSize: 20 } as never);
+    render(<AdminPaymentChannelsScreen />);
+    expect(await screen.findByText('Đối tác #23')).toBeDefined();
+    expect(screen.queryByText(/TO #23/)).toBeNull();
+  });
+});

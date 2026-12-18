@@ -15,6 +15,8 @@ import {
   type PagedCommercialServiceResponse,
   PRICE_UNIT_LABELS,
 } from './commercialServiceApi';
+import { TravelServiceCoverImage } from './TravelServiceCoverImage';
+import { myRequestsHref } from './myRequestsHref';
 import type { TravelServiceTab } from './TravelServicesTabs';
 
 interface TravelServicesQuickDrawerProps {
@@ -197,14 +199,7 @@ export function TravelServicesQuickDrawer({
         ? `/services?category=${activeTab}&${itineraryQuery}`
         : `/services?category=${activeTab}`;
 
-  const requestsHref =
-    activeTab === 'stays'
-      ? itineraryQuery
-        ? `/stays/requests?${itineraryQuery}`
-        : '/stays/requests'
-      : itineraryQuery
-        ? `/services/requests?${itineraryQuery}`
-        : '/services/requests';
+  const requestsHref = myRequestsHref(activeTab, itineraryId);
 
   const linkTargetProps = openLinksInNewTab
     ? { target: '_blank' as const, rel: 'noopener noreferrer' }
@@ -489,20 +484,13 @@ export function TravelServicesQuickDrawer({
                     >
                       <div className="flex items-start gap-3">
                         <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-[#DCE2DD]/60 bg-[#E8F0EA]">
-                          {service.coverImageUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={service.coverImageUrl}
-                              alt={service.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-[#174B4A]">
-                              <span className="material-symbols-outlined text-2xl" aria-hidden="true">
-                                {activeTab === 'Vehicle' ? 'two_wheeler' : 'restaurant'}
-                              </span>
-                            </div>
-                          )}
+                          <TravelServiceCoverImage
+                            imageUrl={service.coverImageUrl}
+                            alt={service.name}
+                            fallbackIcon={activeTab === 'Vehicle' ? 'two_wheeler' : 'restaurant'}
+                            iconClassName="text-2xl"
+                            emptyContainerClassName="flex h-full w-full items-center justify-center text-[#174B4A]"
+                          />
                         </div>
 
                         <div className="min-w-0 flex-1">

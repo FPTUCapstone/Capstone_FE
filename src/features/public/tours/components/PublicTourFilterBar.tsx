@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { TripMateSelect } from '@/components/ui/TripMateSelect';
 import type { TourCategoryDto, TourSearchState } from '../types/tour';
 import { localizeTourCategory, validateTourFilters } from '../utils/tourQuery';
 import { publicSearchCopy, searchValidationCopy, type SearchLocale } from '../resources/publicSearch';
@@ -273,20 +274,21 @@ export function PublicTourFilterBar({
           <label htmlFor="filter-category" className="block text-xs font-bold text-[#1D2D2B]">
             {copy.category}
           </label>
-          <select
+          <TripMateSelect
             id="filter-category"
-            aria-label={copy.category}
+            ariaLabel={copy.category}
+            variant="surface"
+            className="mt-1.5"
             value={draft.category ?? ''}
-            className={inputControl}
-            onChange={(event) => update('category', event.target.value)}
-          >
-            <option value="">{copy.allCategories}</option>
-            {categories.map((cat) => (
-              <option key={cat.categoryId} value={cat.code}>
-                {localizedCategoryName(cat, locale)}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => update('category', value)}
+            options={[
+              { value: '', label: copy.allCategories },
+              ...categories.map((cat) => ({
+                value: cat.code,
+                label: localizedCategoryName(cat, locale),
+              })),
+            ]}
+          />
         </div>
 
         {/* Minimum Rating */}
@@ -294,20 +296,22 @@ export function PublicTourFilterBar({
           <label htmlFor="filter-rating" className="block text-xs font-bold text-[#1D2D2B]">
             {copy.rating}
           </label>
-          <select
+          <TripMateSelect
             id="filter-rating"
-            aria-label={copy.rating}
-            aria-invalid={errorField === 'rating'}
-            aria-describedby={errorField === 'rating' ? 'uc24-error-rating' : undefined}
+            ariaLabel={copy.rating}
+            ariaInvalid={errorField === 'rating'}
+            ariaDescribedBy={errorField === 'rating' ? 'uc24-error-rating' : undefined}
+            variant="surface"
+            className="mt-1.5"
             value={draft.minimumRating ?? ''}
-            className={inputControl}
-            onChange={(event) => update('minimumRating', event.target.value)}
-          >
-            <option value="">{copy.allRatings}</option>
-            <option value="3">3.0+ ⭐</option>
-            <option value="4">4.0+ ⭐</option>
-            <option value="4.5">4.5+ ⭐</option>
-          </select>
+            onChange={(value) => update('minimumRating', value)}
+            options={[
+              { value: '', label: copy.allRatings },
+              { value: '3', label: '3.0+ ⭐' },
+              { value: '4', label: '4.0+ ⭐' },
+              { value: '4.5', label: '4.5+ ⭐' },
+            ]}
+          />
           {fieldError('rating')}
         </div>
 
@@ -316,22 +320,24 @@ export function PublicTourFilterBar({
           <label htmlFor="filter-sort" className="block text-xs font-bold text-[#1D2D2B]">
             {copy.sort}
           </label>
-          <select
+          <TripMateSelect
             id="filter-sort"
-            aria-label={copy.sort}
-            aria-invalid={errorField === 'sort'}
-            aria-describedby={errorField === 'sort' ? 'uc24-error-sort' : undefined}
+            ariaLabel={copy.sort}
+            ariaInvalid={errorField === 'sort'}
+            ariaDescribedBy={errorField === 'sort' ? 'uc24-error-sort' : undefined}
+            variant="surface"
+            className="mt-1.5"
             value={draft.sort ?? ''}
-            className={inputControl}
-            onChange={(event) => update('sort', event.target.value)}
-          >
-            <option value="">{copy.defaultSort}</option>
-            <option value="relevance">{copy.relevance}</option>
-            <option value="priceAsc">{copy.priceAsc}</option>
-            <option value="priceDesc">{copy.priceDesc}</option>
-            <option value="rating">{copy.ratingSort}</option>
-            <option value="departureDate">{copy.departure}</option>
-          </select>
+            onChange={(value) => update('sort', value)}
+            options={[
+              { value: '', label: copy.defaultSort },
+              { value: 'relevance', label: copy.relevance },
+              { value: 'priceAsc', label: copy.priceAsc },
+              { value: 'priceDesc', label: copy.priceDesc },
+              { value: 'rating', label: copy.ratingSort },
+              { value: 'departureDate', label: copy.departure },
+            ]}
+          />
           {fieldError('sort')}
         </div>
       </div>

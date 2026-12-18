@@ -87,8 +87,8 @@ describe('ItineraryTimeline (UC-11)', () => {
     expect(screen.getAllByText('Điểm tham quan').length).toBe(2);
     expect(screen.getByText('Ăn uống / Nghỉ ngơi')).toBeDefined();
 
-    // Mandatory badge
-    expect(screen.getByText('Bắt buộc')).toBeDefined();
+    // A place the traveler chose carries no pushy "Bắt buộc" badge; its reason line says it was chosen.
+    expect(screen.queryByText('Bắt buộc')).toBeNull();
 
     // Category chips
     expect(screen.getByText('Văn hóa & Di sản')).toBeDefined();
@@ -114,6 +114,25 @@ describe('ItineraryTimeline (UC-11)', () => {
     expect(screen.getByText('Nghỉ tự do — chưa chọn địa điểm')).toBeDefined();
     expect(screen.queryByText('Điểm dừng chân tránh nắng')).toBeNull();
     expect(screen.queryByText('Ăn uống / Nghỉ ngơi')).toBeNull();
+  });
+
+  it('names the planned lunch break instead of calling it a free rest', () => {
+    const lunchBreak = {
+      ...mockItems[1],
+      poiId: null,
+      poiName: null,
+      category: null,
+      costKind: undefined,
+      recommendationReason: 'Nghỉ ăn trưa',
+      friendlyExplanation: null,
+    };
+    render(<ItineraryTimeline items={[mockItems[0], lunchBreak]} />);
+    expect(screen.getByRole('heading', { name: 'Nghỉ ăn trưa' })).toBeDefined();
+    expect(screen.getByText('Nghỉ trưa — chưa chọn quán')).toBeDefined();
+    // The reason is already the title, so it is not repeated as the explanation.
+    expect(screen.getAllByText('Nghỉ ăn trưa').length).toBe(1);
+    expect(screen.queryByText('Nghỉ tự do — chưa chọn địa điểm')).toBeNull();
+    expect(screen.queryByText('Điểm dừng chân theo lộ trình')).toBeNull();
   });
 
   it('labels a named non-dining automatic rest without claiming it provides shelter', () => {
@@ -479,6 +498,95 @@ describe('ItineraryTimeline (UC-11)', () => {
       expect(screen.queryByText('🍜 Bữa trưa?')).toBeNull();
     });
 
+    describe('with a planned lunch break (UC-10 phase 1a)', () => {
+      const lunchBreak: ItineraryDetailItemDto = {
+        ...mockItems[1],
+        itemId: 40,
+        sequenceNo: 3,
+        poiId: null,
+        poiName: null,
+        category: null,
+        costKind: undefined,
+        estimatedCost: null,
+        recommendationReason: 'Nghỉ ăn trưa',
+        friendlyExplanation: null,
+        plannedArrival: '2026-10-20T11:45:00+07:00',
+        plannedDeparture: '2026-10-20T12:30:00+07:00',
+        stayDurationMinutes: 45,
+        travelDurationFromPreviousMinutes: 5,
+      };
+      const withLunchBreak = [
+        day[0],
+        day[1],
+        lunchBreak,
+        { ...day[2], sequenceNo: 4, plannedArrival: '2026-10-20T12:50:00+07:00', plannedDeparture: '2026-10-20T14:30:00+07:00' },
+      ];
+
+      it('offers choosing a restaurant on the lunch break instead of a second lunch card', () => {
+        const h = handlers();
+        render(<ItineraryTimeline items={withLunchBreak} tripStart="2026-10-20T08:00:00+07:00" tripEnd="2026-10-20T17:00:00+07:00" editable {...h} />);
+
+        expect(screen.queryByText('🍜 Bữa trưa?')).toBeNull();
+        const choose = screen.getAllByRole('button', { name: 'Chọn quán' });
+        expect(choose).toHaveLength(1);
+        fireEvent.click(choose[0]);
+        // The restaurant goes where the break is: right after the stop before it.
+        expect(h.onAddFood).toHaveBeenCalledWith(expect.objectContaining({ itemId: 22 }));
+      });
+
+      it('offers no restaurant choice on the lunch break to read-only viewers', () => {
+        render(<ItineraryTimeline items={withLunchBreak} {...handlers()} />);
+
+        expect(screen.queryByRole('button', { name: 'Chọn quán' })).toBeNull();
+        expect(screen.getByText('Nghỉ trưa — chưa chọn quán')).toBeDefined();
+      });
+    });
+
+    describe('with a free rest (no place)', () => {
+      const freeRest: ItineraryDetailItemDto = {
+        ...mockItems[1],
+        itemId: 41,
+        sequenceNo: 3,
+        poiId: null,
+        poiName: null,
+        category: null,
+        costKind: undefined,
+        estimatedCost: null,
+        recommendationReason: 'Nghỉ tự do',
+        friendlyExplanation: null,
+        plannedArrival: '2026-10-20T10:04:00+07:00',
+        plannedDeparture: '2026-10-20T10:34:00+07:00',
+        stayDurationMinutes: 30,
+        travelDurationFromPreviousMinutes: 0,
+      };
+      // A food stop later in the day hides the separate "Bữa trưa?" card, so only the rest offers a choice.
+      const afterRest = { ...day[2], sequenceNo: 4, costKind: 'AverageSpend' as const };
+      const withFreeRest = [day[0], day[1], freeRest, afterRest];
+
+      it('offers choosing a food or drink place that takes the free rest\'s place', () => {
+        const h = handlers();
+        render(<ItineraryTimeline items={withFreeRest} editable {...h} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Chọn quán' }));
+        // The place goes where the rest is: right after the stop before it, so the rest is dropped.
+        expect(h.onAddFood).toHaveBeenCalledWith(expect.objectContaining({ itemId: 22 }));
+      });
+
+      it('offers no place choice on the free rest to read-only viewers', () => {
+        render(<ItineraryTimeline items={withFreeRest} {...handlers()} />);
+
+        expect(screen.queryByRole('button', { name: 'Chọn quán' })).toBeNull();
+        expect(screen.getByText('Nghỉ tự do — chưa chọn địa điểm')).toBeDefined();
+      });
+
+      it('offers no place choice on a rest that already has a place', () => {
+        const namedRest = { ...freeRest, poiId: 999, poiName: 'Cafe', category: 'Rest Area' };
+        render(<ItineraryTimeline items={[day[0], day[1], namedRest, afterRest]} editable {...handlers()} />);
+
+        expect(screen.queryByRole('button', { name: 'Chọn quán' })).toBeNull();
+      });
+    });
+
     it('offers no "⋯" menu for a stop without a place', () => {
       const rest: ItineraryDetailItemDto = { ...mockItems[1], itemId: 30, sequenceNo: 4, poiId: null, poiName: null };
       render(<ItineraryTimeline items={[...day, rest]} editable {...handlers()} />);
@@ -748,5 +856,33 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
     expect(screen.queryByText('Quay về Chợ Cồn')).toBeNull();
     expect(screen.queryByText('đã tính thêm thời gian dự phòng')).toBeNull();
     expect(screen.getAllByTestId('leg-row')).toHaveLength(1);
+  });
+
+  it('renders compact POI thumbnail only when thumbnailUrl is present and hides cleanly on load error', () => {
+    const itemsWithPhoto: ItineraryDetailItemDto[] = [
+      {
+        ...stops[0],
+        category: 'Museum',
+        thumbnailUrl: 'https://cdn.example.com/cham-museum.jpg',
+      },
+      {
+        ...stops[1],
+        thumbnailUrl: null,
+      },
+    ];
+
+    render(<ItineraryTimeline items={itemsWithPhoto} />);
+
+    // English category is localized to Vietnamese.
+    expect(screen.getByText('Bảo tàng')).toBeDefined();
+
+    // Only the stop with thumbnailUrl renders an <img>.
+    const imgs = screen.getAllByRole('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0].getAttribute('src')).toBe('https://cdn.example.com/cham-museum.jpg');
+
+    // Broken image auto-hides with no placeholder box left behind.
+    fireEvent.error(imgs[0]);
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 });

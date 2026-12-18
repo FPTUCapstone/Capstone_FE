@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { canAccessTravelerActions } from '@/features/auth/routing/roleNavigation';
 import { useAuthContext } from '@/features/auth/session/useAuthContext';
 
-export type TravelServiceTab = 'stays' | 'Vehicle' | 'Restaurant';
+import { myRequestsHref, type MyRequestsTab } from './myRequestsHref';
+
+export type TravelServiceTab = MyRequestsTab;
 
 interface TravelServicesTabsProps {
   active: TravelServiceTab;
@@ -25,8 +27,7 @@ export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsPr
   const restaurantHref = itineraryId
     ? `/services?category=Restaurant&${itineraryQuery}`
     : '/services?category=Restaurant';
-  const requestsPath = active === 'stays' ? '/stays/requests' : '/services/requests';
-  const requestsHref = itineraryId ? `${requestsPath}?${itineraryQuery}` : requestsPath;
+  const requestsHref = myRequestsHref(active, itineraryId);
 
   const tabs: { key: TravelServiceTab; label: string; icon: string; href: string; desc: string }[] = [
     {
@@ -54,7 +55,7 @@ export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsPr
 
   return (
     <div className="border-b border-[#DCE2DD] bg-[#FBF9F4]">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <nav aria-label="Danh mục dịch vụ du lịch" className="flex flex-wrap items-center gap-2">
           {tabs.map((tab) => {
             const isActive = active === tab.key;

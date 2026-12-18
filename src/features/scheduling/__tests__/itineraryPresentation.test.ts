@@ -187,6 +187,7 @@ describe('stopDisplayName', () => {
   it('falls back to the stop number when the place has no name', () => {
     expect(stopDisplayName(item({ poiName: 'Chợ Hàn' }))).toBe('Chợ Hàn');
     expect(stopDisplayName(item({ poiName: null, sequenceNo: 4 }))).toBe('điểm dừng 4');
+    expect(stopDisplayName(item({ poiId: null, poiName: null, recommendationReason: 'Nghỉ ăn trưa' }))).toBe('Nghỉ ăn trưa');
   });
 });
 

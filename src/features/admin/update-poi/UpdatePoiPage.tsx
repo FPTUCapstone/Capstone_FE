@@ -10,10 +10,13 @@ import { VisitAttributesSection } from '@/features/admin/create-poi/components/V
 import { TagsSection } from '@/features/admin/create-poi/components/TagsSection';
 import { OpeningHoursSection } from '@/features/admin/create-poi/components/OpeningHoursSection';
 import { PoiPhotosSection, type PoiPhotoDraft } from './components/PoiPhotosSection';
+import { PoiContactSection } from './components/PoiContactSection';
+import { PoiVisitTipsSection } from './components/PoiVisitTipsSection';
 import { loadCatalogue, PoiApiError } from '@/features/admin/create-poi/services/poi-api';
 import type { PoiCatalogue, PoiFormData, ValidationErrors } from '@/features/admin/create-poi/types/poi';
 import { DeactivatePoiDialog } from '@/features/admin/catalogue/components/DeactivatePoiDialog';
 import type { PoiManagementItem } from '@/features/admin/catalogue/types/poi-management';
+import { PoiGuideEditor } from './PoiGuideEditor';
 import type { AdministrationRole } from '@/features/auth/session/authSession';
 import {
   DuplicatePoiConfirmDialog,
@@ -588,6 +591,39 @@ export function UpdatePoiPage({ poiId, role }: UpdatePoiPageProps) {
                 </div>
               </div>
             </form>
+            {!isInactive && <PoiGuideEditor key={poiId} id={String(poiId)} category={detail.categoryName}
+              admin={role === 'Administrator'} masterVersion={detail.updatedAtUtc} />}
+
+            {/* Outside the main form: Enter here must not submit the full-replace update. */}
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-8">
+                <PoiContactSection
+                  key={detail.id}
+                  poiId={poiId}
+                  detail={detail}
+                  disabled={formDisabled}
+                  onSaved={(saved) => {
+                    // Keep the main draft; only the version token and persisted values move forward.
+                    setDetail(saved);
+                    setSubmitFailure(null);
+                  }}
+                  onStale={() => setSubmitFailure(new UpdatePoiApiError('stale', 409))}
+                />
+              </div>
+              <div className="lg:col-span-8">
+                <PoiVisitTipsSection
+                  key={detail.id}
+                  poiId={poiId}
+                  detail={detail}
+                  disabled={formDisabled}
+                  onSaved={(saved) => {
+                    setDetail(saved);
+                    setSubmitFailure(null);
+                  }}
+                  onStale={() => setSubmitFailure(new UpdatePoiApiError('stale', 409))}
+                />
+              </div>
+            </div>
 
             {duplicatePrompt ? (
               <DuplicatePoiConfirmDialog

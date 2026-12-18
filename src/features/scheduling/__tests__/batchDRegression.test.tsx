@@ -253,14 +253,15 @@ describe('Batch D Regression Coverage', () => {
         expect(screen.getByText('Chuyến đi đang diễn ra')).toBeDefined();
       });
 
-      // Version badges
-      expect(screen.getAllByText('v1')).toHaveLength(3);
+      // Version badges on featured live/upcoming cards (compact draft/archive rows omit redundant version pills)
+      expect(screen.getAllByText('v1')).toHaveLength(1);
       expect(screen.getByText('v3')).toBeDefined();
 
-      // Status badges matching backend status contract
+      // Status badges and draft section heading matching backend status contract
       expect(screen.getByText('Đang hoạt động')).toBeDefined();
       expect(screen.getByText('Đã chốt')).toBeDefined();
-      expect(screen.getByText('Bản nháp')).toBeDefined();
+      expect(screen.getByText('Bản nháp gần đây (1)')).toBeDefined();
+      expect(screen.getByText('Kế hoạch bản nháp')).toBeDefined();
       expect(screen.getByText('Đã hết hạn')).toBeDefined();
 
       // Navigation session indicator
@@ -271,6 +272,8 @@ describe('Batch D Regression Coverage', () => {
       expect(detailLinks).toHaveLength(4);
       expect(detailLinks[0].getAttribute('href')).toBe('/itinerary/501');
       expect(detailLinks[1].getAttribute('href')).toBe('/itinerary/502');
+      expect(detailLinks[2].getAttribute('href')).toBe('/itinerary/503');
+      expect(detailLinks[3].getAttribute('href')).toBe('/itinerary/504');
     });
   });
 });

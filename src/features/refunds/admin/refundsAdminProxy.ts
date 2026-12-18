@@ -19,20 +19,32 @@ export function isValidRefundId(value: string): boolean {
 
 type SessionCheck = { ok: true; token: string } | { ok: false; response: Response };
 
-/** `allowStaff` true for the Screen 2 list (Staff or Administrator); false for every action a
- * Staff member may not take (Administrator only), same split as `payoutSettlementsProxy`. */
-async function requireSession(allowStaff: boolean): Promise<SessionCheck> {
+type AdminRole = 'Administrator' | 'Staff';
+
+/** Enforces that the signed admin session carries one of the allowed roles. */
+async function requireRoles(allowedRoles: readonly AdminRole[]): Promise<SessionCheck> {
   const store = await cookies();
   const token = store.get(ADMIN_ACCESS_TOKEN_COOKIE)?.value;
   const session = token ? verifyAdminSessionFromCookies(store) : null;
   if (!token || !session) {
     return { ok: false, response: clearAdminSession(jsonNoStore({ title: 'Administrator sign-in required.' }, 401)) };
   }
-  if (session.role !== 'Administrator' && !(allowStaff && session.role === 'Staff')) {
-    const title = allowStaff ? 'Staff or Administrator access is required.' : 'Administrator access is not allowed.';
+  if (!allowedRoles.includes(session.role as AdminRole)) {
+    const title =
+      allowedRoles.length === 1 && allowedRoles[0] === 'Staff'
+        ? 'Staff access is required.'
+        : allowedRoles.length === 1 && allowedRoles[0] === 'Administrator'
+          ? 'Administrator access is not allowed.'
+          : 'Staff or Administrator access is required.';
     return { ok: false, response: jsonNoStore({ title }, 403) };
   }
   return { ok: true, token };
+}
+
+/** `allowStaff` true for the Screen 2 list (Staff or Administrator); false for every action a
+ * Staff member may not take (Administrator only), same split as `payoutSettlementsProxy`. */
+async function requireSession(allowStaff: boolean): Promise<SessionCheck> {
+  return requireRoles(allowStaff ? ['Staff', 'Administrator'] : ['Administrator']);
 }
 
 function safeProblem(value: unknown, fallback: string): { title: string; errorCode?: string } {
@@ -101,13 +113,12 @@ export async function proxyAdminRefundDetail(request: Request, refundId: string)
   return forward(`/api/v1/admin/refunds/${refundId}`, session.token, { method: 'GET' });
 }
 
-/** Screen 2 `[Confirm Receipt]`: `POST /api/v1/admin/refunds/{refundId}/return-received`. Staff
- * or Administrator; no request body (UC-42 step 7 — Staff only confirms receipt, nothing to
- * supply). */
+/** Screen 2 `[Confirm Receipt]`: `POST /api/v1/admin/refunds/{refundId}/return-received`.
+ * Staff only (BR-168, matching BE `AdminRefundsController.ReturnReceived`); no request body. */
 export async function proxyAdminRefundReturnReceived(request: Request, refundId: string): Promise<Response> {
   if (!isValidRefundId(refundId)) return jsonNoStore({ title: 'A valid refund ID is required.' }, 400);
   if (!isSameOriginRequest(request)) return jsonNoStore({ title: 'Request origin is not allowed.' }, 403);
-  const session = await requireSession(true);
+  const session = await requireRoles(['Staff']);
   if (!session.ok) return session.response;
   return forward(`/api/v1/admin/refunds/${refundId}/return-received`, session.token, { method: 'POST' });
 }

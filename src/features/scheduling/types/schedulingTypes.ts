@@ -22,6 +22,8 @@ export interface ItineraryStopInput {
   poiId: number;
   /** Omitted → trip default; ignored on the last stop. */
   transportModeToNext?: LegTransportMode;
+  /** Custom stay in minutes (15–600); omitted uses the place's usual stay. */
+  stayMinutes?: number;
 }
 
 /** Why the traveler removed a stop (UC-10 feedback, D10). Only `NotInterested` counts as a dislike. */
@@ -52,6 +54,7 @@ export interface CreateSchedulingRequestPayload {
   mandatoryPoiIds?: number[];
   restPreference: RestPreference;
   startLocationName?: string | null;
+  lunchBreak?: boolean;
 }
 
 export interface SchedulingItemDto {
@@ -119,6 +122,11 @@ export interface SchedulingResponseDto {
   explanationPending?: boolean;
   initialLeg?: ItineraryBoundaryLegDto | null;
   returnLeg?: ItineraryBoundaryLegDto | null;
+  overflow?: ItineraryOverflowDto | null;
+  /** UC-10 multi-day trip linkage; absent or null for single-day itineraries. */
+  tripId?: number | null;
+  dayNo?: number | null;
+  dayCount?: number | null;
 }
 
 export interface SchedulingFormValues {
@@ -204,6 +212,16 @@ export interface ItineraryDetailItemDto {
   transportModeFromPrevious?: TransportMode | null;
   address?: string | null;
   isDurationCompressed?: boolean;
+  isStayCustom?: boolean;
+  addedByFill?: boolean;
+  thumbnailUrl?: string | null;
+}
+
+export interface ItineraryOverflowDto {
+  windowEndUtc: string;
+  plannedReturnUtc: string | null;
+  lateMinutes: number;
+  unplacedPoiIds: number[];
 }
 
 export interface ItineraryLocationDto {
@@ -265,6 +283,11 @@ export interface ItineraryDetailDto {
   provenance?: SchedulingProvenanceDto | null;
   initialLeg?: ItineraryBoundaryLegDto | null;
   returnLeg?: ItineraryBoundaryLegDto | null;
+  overflow?: ItineraryOverflowDto | null;
+  /** UC-10 multi-day trip linkage; absent or null for single-day itineraries. */
+  tripId?: number | null;
+  dayNo?: number | null;
+  dayCount?: number | null;
 }
 
 const isTransportMode = isOneOf(TRANSPORT_MODES);
@@ -289,6 +312,21 @@ function isValidBoundaryLeg(value: unknown): value is ItineraryBoundaryLegDto {
     value.durationMinutes >= 0 &&
     isOptional(value.distanceMeters, (d): d is number => isNumber(d) && d >= 0) &&
     isTransportMode(value.transportMode)
+  );
+}
+
+function isValidOverflow(value: unknown): value is ItineraryOverflowDto {
+  if (!isRecord(value)) return false;
+  return (
+    isString(value.windowEndUtc) &&
+    (value.plannedReturnUtc === null ||
+      value.plannedReturnUtc === undefined ||
+      isString(value.plannedReturnUtc)) &&
+    typeof value.lateMinutes === 'number' &&
+    Number.isInteger(value.lateMinutes) &&
+    value.lateMinutes >= 0 &&
+    Array.isArray(value.unplacedPoiIds) &&
+    value.unplacedPoiIds.every((id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0)
   );
 }
 
@@ -346,7 +384,11 @@ export function isValidItineraryDetailDto(data: unknown): data is ItineraryDetai
     !isOptional(candidate.budgetVnd, isNumber) ||
     !isOptional(candidate.provenance, isValidSchedulingProvenance) ||
     !isOptional(candidate.initialLeg, isValidBoundaryLeg) ||
-    !isOptional(candidate.returnLeg, isValidBoundaryLeg)
+    !isOptional(candidate.returnLeg, isValidBoundaryLeg) ||
+    !isOptional(candidate.overflow, isValidOverflow) ||
+    !isOptional(candidate.tripId, isPositiveSafeInt) ||
+    !isOptional(candidate.dayNo, isPositiveSafeInt) ||
+    !isOptional(candidate.dayCount, isPositiveSafeInt)
   ) {
     return false;
   }
@@ -381,7 +423,10 @@ export function isValidItineraryDetailDto(data: unknown): data is ItineraryDetai
       !isOptional(i.travelDistanceFromPreviousMeters, isNumber) ||
       !isOptional(i.transportModeFromPrevious, isTransportMode) ||
       !isOptional(i.address, isString) ||
-      !isOptional(i.isDurationCompressed, isBoolean)
+      !isOptional(i.isDurationCompressed, isBoolean) ||
+      !isOptional(i.isStayCustom, isBoolean) ||
+      !isOptional(i.addedByFill, isBoolean) ||
+      !isOptional(i.thumbnailUrl, isString)
     ) {
       return false;
     }
@@ -414,7 +459,11 @@ export function isValidSchedulingResponseDto(data: unknown): data is SchedulingR
   }
   if (
     !isOptional(candidate.initialLeg, isValidBoundaryLeg) ||
-    !isOptional(candidate.returnLeg, isValidBoundaryLeg)
+    !isOptional(candidate.returnLeg, isValidBoundaryLeg) ||
+    !isOptional(candidate.overflow, isValidOverflow) ||
+    !isOptional(candidate.tripId, isPositiveSafeInt) ||
+    !isOptional(candidate.dayNo, isPositiveSafeInt) ||
+    !isOptional(candidate.dayCount, isPositiveSafeInt)
   ) {
     return false;
   }
@@ -454,6 +503,8 @@ export const MIN_AVAILABLE_MINUTES = 60;
 /** Longest trip: planning is single-day only, at most 16 hours. */
 export const MAX_AVAILABLE_MINUTES = 16 * 60;
 
+const TIME_24H_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 /**
  * Validates the free "Thời lượng" input (hours + minutes). Returns the total in minutes,
  * or a Vietnamese error message.
@@ -480,6 +531,54 @@ export function parseAvailableDuration(
     return { minutes: null, error: 'Lịch trình tối đa 16 giờ trong một ngày.' };
   }
   return { minutes: total, error: null };
+}
+
+/** Computes available trip minutes from a `startTime` → `endTime` (`HH:mm`) window, allowing overnight wrap up to 16h. */
+export function calculateDurationFromRange(
+  startDate: string,
+  startTime: string,
+  endTime: string,
+):
+  | { minutes: number; dayOffset: 0 | 1; endDate: string | null; error: null }
+  | { minutes: null; dayOffset: null; endDate: null; error: string } {
+  if (!TIME_24H_REGEX.test(startTime)) {
+    return { minutes: null, dayOffset: null, endDate: null, error: 'Nhập giờ xuất phát hợp lệ (HH:mm, VD: 08:00).' };
+  }
+  if (!TIME_24H_REGEX.test(endTime)) {
+    return { minutes: null, dayOffset: null, endDate: null, error: 'Nhập giờ kết thúc hợp lệ (HH:mm, VD: 16:00).' };
+  }
+  const [startH, startM] = startTime.split(':').map(Number);
+  const [endH, endM] = endTime.split(':').map(Number);
+  const startTotal = startH * 60 + startM;
+  const endTotal = endH * 60 + endM;
+  const dayOffset: 0 | 1 = endTotal > startTotal ? 0 : 1;
+  const minutes = endTotal > startTotal ? endTotal - startTotal : 1440 - startTotal + endTotal;
+
+  if (minutes < MIN_AVAILABLE_MINUTES) {
+    return { minutes: null, dayOffset: null, endDate: null, error: 'Thời lượng tối thiểu là 1 giờ.' };
+  }
+  if (minutes > MAX_AVAILABLE_MINUTES) {
+    return { minutes: null, dayOffset: null, endDate: null, error: 'Lịch trình tối đa 16 giờ trong một ngày.' };
+  }
+  const endDate = calculateTripEnd(startDate, startTime, minutes)?.date ?? null;
+  return { minutes, dayOffset, endDate, error: null };
+}
+
+/** Shifts a valid `HH:mm` clock value forward by `deltaMinutes` modulo 24h. */
+export function shiftTimeByMinutes(time: string, deltaMinutes: number): string | null {
+  if (!TIME_24H_REGEX.test(time)) return null;
+  const [h, m] = time.split(':').map(Number);
+  const total = (((h * 60 + m + deltaMinutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** Formats trip duration in minutes cleanly in Vietnamese, e.g. `480` → `'8 giờ'`, `195` → `'3 giờ 15 phút'`. */
+export function formatTripDurationVi(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (m === 0) return `${h} giờ`;
+  if (h === 0) return `${m} phút`;
+  return `${h} giờ ${m} phút`;
 }
 
 /**
@@ -598,12 +697,13 @@ export interface TripadvisorRatingDto {
   hasRecentReviews?: boolean | null;
 }
 
-export type SuggestionKind = 'Food' | 'Replace';
+export type SuggestionKind = 'Food' | 'Replace' | 'Fill';
 
 export type SuggestionQuery =
   | { kind: 'Food'; afterItemId: number }
   /** `indoorOnly` (TM-234): reviewed indoor attractions of any category, the bad-weather alternative. */
-  | { kind: 'Replace'; replaceItemId: number; indoorOnly?: boolean };
+  | { kind: 'Replace'; replaceItemId: number; indoorOnly?: boolean }
+  | { kind: 'Fill' };
 
 export interface ItinerarySuggestionDto {
   poiId: number;
@@ -628,6 +728,8 @@ export interface ItinerarySuggestionDto {
   overflowMinutes: number | null;
   overflowVnd: number | null;
   tripadvisor: TripadvisorRatingDto | null;
+  insertIndex?: number | null;
+  stayDurationMinutes?: number | null;
 }
 
 export interface ItinerarySuggestionsDto {
@@ -635,6 +737,11 @@ export interface ItinerarySuggestionsDto {
   kind: SuggestionKind;
   searchRadiusKm: number;
   items: ItinerarySuggestionDto[];
+  spareMinutes?: number | null;
+  /** Fill only: the traveler's pace and how many sightseeing places it allows per day (food stops excluded). */
+  travelPace?: 'Relaxed' | 'Moderate' | 'Fast' | null;
+  paceStopCount?: number | null;
+  paceStopLimit?: number | null;
 }
 
 export function isValidTripadvisorRating(v: unknown): v is TripadvisorRatingDto {
@@ -672,7 +779,9 @@ function isValidSuggestion(v: unknown): boolean {
     isOptional(s.unfitPoiId, isNumber) &&
     isOptional(s.overflowMinutes, isNumber) &&
     isOptional(s.overflowVnd, isNumber) &&
-    isOptional(s.tripadvisor, isValidTripadvisorRating)
+    isOptional(s.tripadvisor, isValidTripadvisorRating) &&
+    isOptional(s.insertIndex, isNumber) &&
+    isOptional(s.stayDurationMinutes, isNumber)
   );
 }
 
@@ -681,10 +790,14 @@ export function isValidItinerarySuggestionsDto(v: unknown): v is ItinerarySugges
   const d = v as Partial<ItinerarySuggestionsDto>;
   return (
     isNumber(d.itineraryId) &&
-    (d.kind === 'Food' || d.kind === 'Replace') &&
+    (d.kind === 'Food' || d.kind === 'Replace' || d.kind === 'Fill') &&
     isNumber(d.searchRadiusKm) &&
     Array.isArray(d.items) &&
-    d.items.every(isValidSuggestion)
+    d.items.every(isValidSuggestion) &&
+    isOptional(d.spareMinutes, isNumber) &&
+    isOptional(d.travelPace, (pace) => pace === 'Relaxed' || pace === 'Moderate' || pace === 'Fast') &&
+    isOptional(d.paceStopCount, isNumber) &&
+    isOptional(d.paceStopLimit, isNumber)
   );
 }
 
@@ -836,4 +949,261 @@ export function parsePreTripCheckResponse(body: unknown): PreTripCheckDto | null
     })),
     tips: body.tips.map((tip) => ({ code: tip.code, severity: tip.severity, text: tip.text })),
   };
+}
+
+export type PlanOptionKind = 'ShorterVisits' | 'EndLater' | 'StartEarlier' | 'DropPlaces' | 'IncreaseBudget';
+
+export interface BlockedPlaceDto {
+  poiId: number;
+  poiName: string;
+  reason: string;
+  closesAt: string | null;
+}
+
+export interface PlanOptionDto {
+  kind: PlanOptionKind;
+  startAtUtc: string;
+  availableMinutes: number;
+  mandatoryPoiIds: number[];
+  allowShorterVisits: boolean;
+  budgetVnd: number | null;
+  endAtUtc: string;
+  droppedPoiIds: number[];
+}
+
+export interface PlanFeasibilityDto {
+  feasible: boolean;
+  requiredMinutes: number | null;
+  options: PlanOptionDto[];
+  blockedPlaces: BlockedPlaceDto[];
+}
+
+function normalizeOptionKind(value: unknown): PlanOptionKind | null {
+  if (typeof value === 'number') {
+    const ordered: readonly PlanOptionKind[] = ['ShorterVisits', 'EndLater', 'StartEarlier', 'DropPlaces', 'IncreaseBudget'];
+    return ordered[value] ?? null;
+  }
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  switch (normalized) {
+    case 'shortervisits':
+    case 'shorter_visits':
+      return 'ShorterVisits';
+    case 'endlater':
+    case 'end_later':
+      return 'EndLater';
+    case 'startearlier':
+    case 'start_earlier':
+      return 'StartEarlier';
+    case 'dropplaces':
+    case 'drop_places':
+      return 'DropPlaces';
+    case 'increasebudget':
+    case 'increase_budget':
+      return 'IncreaseBudget';
+    default:
+      return null;
+  }
+}
+
+export function parsePlanFeasibilityResponse(body: unknown): PlanFeasibilityDto | null {
+  if (!isRecord(body) || !isBoolean(body.feasible)) return null;
+  const blockedRaw = Array.isArray(body.blockedPlaces) ? body.blockedPlaces : [];
+  const optionsRaw = Array.isArray(body.options) ? body.options : [];
+  const blockedPlaces: BlockedPlaceDto[] = [];
+  for (const item of blockedRaw) {
+    if (!isRecord(item) || !isNumber(item.poiId)) continue;
+    blockedPlaces.push({
+      poiId: item.poiId,
+      poiName: isString(item.poiName) ? item.poiName.trim() : '',
+      reason: isString(item.reason) ? item.reason.trim() : '',
+      closesAt: isString(item.closesAt) ? item.closesAt.trim() : null,
+    });
+  }
+  const options: PlanOptionDto[] = [];
+  for (const opt of optionsRaw) {
+    if (!isRecord(opt)) continue;
+    const kind = normalizeOptionKind(opt.kind);
+    if (!kind) continue;
+    options.push({
+      kind,
+      startAtUtc: isString(opt.startAtUtc) ? opt.startAtUtc : '',
+      availableMinutes: isNumber(opt.availableMinutes) ? opt.availableMinutes : 0,
+      mandatoryPoiIds: Array.isArray(opt.mandatoryPoiIds) ? opt.mandatoryPoiIds.filter(isNumber) : [],
+      allowShorterVisits: opt.allowShorterVisits === true,
+      budgetVnd: isNumber(opt.budgetVnd) ? opt.budgetVnd : null,
+      endAtUtc: isString(opt.endAtUtc) ? opt.endAtUtc : '',
+      droppedPoiIds: Array.isArray(opt.droppedPoiIds) ? opt.droppedPoiIds.filter(isNumber) : [],
+    });
+  }
+  return {
+    feasible: body.feasible,
+    requiredMinutes: isNumber(body.requiredMinutes) ? body.requiredMinutes : null,
+    options,
+    blockedPlaces,
+  };
+}
+
+export function addDaysToVietnamDate(yyyyMmDd: string, days: number): string {
+  const date = new Date(`${yyyyMmDd}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return getVietnamTomorrowDateString();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+// ---------- UC-10 multi-day trips (2–4 days) ----------
+
+export const MIN_TRIP_DAYS = 2;
+export const MAX_TRIP_DAYS = 4;
+export const MAX_MANDATORY_POIS_PER_DAY = 6;
+export const MAX_TRIP_TITLE_LENGTH = 200;
+
+export interface TripDayHoursInput {
+  startTime?: string;
+  endTime?: string;
+}
+
+export interface CreateTripPayload {
+  title?: string | null;
+  startDate: string; // YYYY-MM-DD
+  days: TripDayHoursInput[];
+  timeZoneId: string;
+  startLatitude: number;
+  startLongitude: number;
+  startLocationName?: string | null;
+  explorationLatitude: number;
+  explorationLongitude: number;
+  searchRadiusKm: number;
+  endPoiId: number | null;
+  lodgingPoiId: number | null;
+  transportMode: TransportMode;
+  budgetVnd: number | null;
+  mandatoryPoiIds?: number[];
+  restPreference: RestPreference;
+  allowShorterVisits?: boolean;
+  lunchBreak?: boolean;
+}
+
+export interface TripPlaceDto {
+  poiId: number;
+  name: string;
+}
+
+export interface TripDayDto {
+  dayNo: number;
+  date: string; // YYYY-MM-DD
+  itineraryId: number;
+  schedulingRequestId: number;
+  status: string;
+  validFrom: string | null;
+  validTo: string | null;
+  lateMinutes: number;
+  totalEstimatedCost: number;
+  stopCount: number;
+}
+
+export interface TripResponseDto {
+  tripId: number;
+  title: string | null;
+  startDate: string; // YYYY-MM-DD
+  dayCount: number;
+  timeZoneId: string;
+  budgetVnd: number | null;
+  lodging: TripPlaceDto | null;
+  days: TripDayDto[];
+  unplacedPlaces: TripPlaceDto[];
+}
+
+const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function isPositiveSafeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+function isNonNegativeSafeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isValidTripPlace(value: unknown): value is TripPlaceDto {
+  return isRecord(value) && isPositiveSafeInt(value.poiId) && isString(value.name);
+}
+
+function isValidTripDay(value: unknown): value is TripDayDto {
+  if (!isRecord(value)) return false;
+  return (
+    isPositiveSafeInt(value.dayNo) &&
+    isString(value.date) &&
+    ISO_DATE_ONLY_REGEX.test(value.date) &&
+    isPositiveSafeInt(value.itineraryId) &&
+    isPositiveSafeInt(value.schedulingRequestId) &&
+    isString(value.status) &&
+    isOptional(value.validFrom, isString) &&
+    isOptional(value.validTo, isString) &&
+    isNonNegativeSafeInt(value.lateMinutes) &&
+    isNumber(value.totalEstimatedCost) &&
+    isNonNegativeSafeInt(value.stopCount)
+  );
+}
+
+export function isValidTripResponseDto(data: unknown): data is TripResponseDto {
+  if (!isRecord(data)) return false;
+  return (
+    isPositiveSafeInt(data.tripId) &&
+    isOptional(data.title, isString) &&
+    isString(data.startDate) &&
+    ISO_DATE_ONLY_REGEX.test(data.startDate) &&
+    isPositiveSafeInt(data.dayCount) &&
+    data.dayCount >= MIN_TRIP_DAYS &&
+    data.dayCount <= MAX_TRIP_DAYS &&
+    isString(data.timeZoneId) &&
+    isOptional(data.budgetVnd, isNumber) &&
+    isOptional(data.lodging, isValidTripPlace) &&
+    Array.isArray(data.days) &&
+    data.days.length > 0 &&
+    data.days.every(isValidTripDay) &&
+    Array.isArray(data.unplacedPlaces) &&
+    data.unplacedPlaces.every(isValidTripPlace)
+  );
+}
+
+/** Validates one day window of a multi-day trip: 1 to 16 hours, ending on the same calendar day. */
+export function validateTripDayWindow(
+  startTime: string,
+  endTime: string,
+): { minutes: number; error: null } | { minutes: null; error: string } {
+  if (!TIME_24H_REGEX.test(startTime)) {
+    return { minutes: null, error: 'Nhập giờ bắt đầu hợp lệ (HH:mm, VD: 08:00).' };
+  }
+  if (!TIME_24H_REGEX.test(endTime)) {
+    return { minutes: null, error: 'Nhập giờ kết thúc hợp lệ (HH:mm, VD: 20:00).' };
+  }
+  const [startH, startM] = startTime.split(':').map(Number);
+  const [endH, endM] = endTime.split(':').map(Number);
+  const startTotal = startH * 60 + startM;
+  const endTotal = endH * 60 + endM;
+  if (endTotal <= startTotal) {
+    return {
+      minutes: null,
+      error: 'Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.',
+    };
+  }
+  const minutes = endTotal - startTotal;
+  if (minutes < MIN_AVAILABLE_MINUTES) {
+    return { minutes: null, error: 'Mỗi ngày cần tối thiểu 1 giờ.' };
+  }
+  if (minutes > MAX_AVAILABLE_MINUTES) {
+    return { minutes: null, error: 'Mỗi ngày tối đa 16 giờ.' };
+  }
+  return { minutes, error: null };
+}
+
+/** Formats a `YYYY-MM-DD` start date + day count as `dd/MM – dd/MM` without local timezone drift. */
+export function formatTripDateSpanFromStart(startDate: string, dayCount: number): string | null {
+  if (!ISO_DATE_ONLY_REGEX.test(startDate) || !Number.isSafeInteger(dayCount) || dayCount < 1) {
+    return null;
+  }
+  const endDate = addDaysToVietnamDate(startDate, dayCount - 1);
+  if (!ISO_DATE_ONLY_REGEX.test(endDate)) return null;
+  const [, sm, sd] = startDate.split('-');
+  const [, em, ed] = endDate.split('-');
+  return dayCount === 1 ? `${sd}/${sm}` : `${sd}/${sm} – ${ed}/${em}`;
 }

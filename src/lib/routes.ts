@@ -30,6 +30,7 @@ export const ROUTES = {
     contract: '/partner/contract',
     dashboard: '/partner',
     profile: '/partner/profile',
+    security: '/partner/security',
     coupons: '/partner/coupons',
     bookings: '/partner/bookings',
     messages: '/partner/messages',
@@ -58,6 +59,8 @@ export const ROUTES = {
     bookingDetail: (id: string | number) => `/provider/bookings/${encodeURIComponent(id)}`,
     availability: '/provider/availability',
     statements: '/provider/statements',
+    paymentSettings: '/provider/payment-settings',
+    security: '/provider/security',
   },
   account: {
     refundAccount: '/account/refund-account',
@@ -77,6 +80,8 @@ export const ROUTES = {
   },
   admin: {
     operatorPaymentChannels: '/admin/operator-payment-channels',
+    /** TM-231 S6: Staff-only read-only list of service refunds a provider still owes. */
+    serviceRefunds: '/admin/service-bookings/refunds',
     contractTemplates: '/admin/contract-templates',
     contractTemplate: (id: string | number) => `/admin/contract-templates/${encodeURIComponent(id)}`,
     login: '/admin/login',
@@ -95,6 +100,7 @@ export const ROUTES = {
     editPoi: (id: string | number) => `/admin/catalogue/points-of-interest/${encodeURIComponent(String(id))}/edit`,
     activeTrips: '/admin/trips/active',
     bookings: '/admin/bookings',
+    bookingDetail: (id: string | number) => `/admin/bookings/${encodeURIComponent(id)}`,
     algorithmParameters: '/admin/settings/algorithm-parameters',
     activeTripDetails: (id: string) => `/admin/trips/active/${id}`,
     users: '/admin/users',

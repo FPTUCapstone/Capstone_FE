@@ -14,7 +14,7 @@ import { ROUTES } from '@/lib/routes';
 
 const PAGE_SIZE = 20;
 
-export function AddPoiToItinerary({ poiId, accessToken }: { poiId: number; accessToken?: string }) {
+export function AddPoiToItinerary({ poiId, accessToken, compact = false }: { poiId: number; accessToken?: string; compact?: boolean }) {
   const selectId = useId();
   const [opened, setOpened] = useState(false);
   const [itineraries, setItineraries] = useState<ItinerarySummaryDto[]>([]);
@@ -82,7 +82,11 @@ export function AddPoiToItinerary({ poiId, accessToken }: { poiId: number; acces
 
   if (savedId !== null) {
     return (
-      <p role="status" className="mt-4 text-sm text-brand-teal">
+      <p
+        role="status"
+        onClick={compact ? (event) => event.stopPropagation() : undefined}
+        className={compact ? 'text-xs font-medium text-[#006B5F]' : 'mt-4 text-sm text-brand-teal'}
+      >
         Đã thêm địa điểm.{' '}
         <Link href={ROUTES.itinerary(savedId)} className="font-bold underline">Xem lịch trình đã cập nhật</Link>
       </p>
@@ -90,45 +94,81 @@ export function AddPoiToItinerary({ poiId, accessToken }: { poiId: number; acces
   }
 
   if (!opened) {
+    if (compact) {
+      return (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            void loadPage(1);
+          }}
+          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#DCE2DD] bg-white px-2.5 text-xs font-semibold text-[#174B4A] transition-colors hover:border-[#174B4A]/40 hover:bg-[#F3F7F4] focus-visible:ring-2 focus-visible:ring-brand-teal"
+        >
+          <span aria-hidden="true">+</span>
+          Thêm vào lịch trình
+        </button>
+      );
+    }
     return <ActionButton type="button" className="mt-4" onClick={() => void loadPage(1)}>Thêm vào lịch trình</ActionButton>;
   }
 
   return (
-    <div className="mt-4 space-y-3">
-      {loading && <p role="status" className="text-sm">Đang tải lịch trình…</p>}
-      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+    <div
+      onClick={compact ? (event) => event.stopPropagation() : undefined}
+      className={compact ? 'order-last mt-2.5 w-full space-y-2 border-t border-[#ECEEEB] pt-2.5' : 'mt-4 space-y-3'}
+    >
+      {loading && <p role="status" className={compact ? 'text-xs text-[#5B6E69]' : 'text-sm'}>Đang tải lịch trình…</p>}
+      {error && <p role="alert" className={compact ? 'text-xs text-rose-700' : 'text-sm text-rose-700'}>{error}</p>}
       {page > 0 && !hasMore && itineraries.length === 0 && (
-        <p className="text-sm">Bạn chưa có lịch trình có thể chỉnh sửa.</p>
+        <p className={compact ? 'text-xs text-[#5B6E69]' : 'text-sm'}>Bạn chưa có lịch trình có thể chỉnh sửa.</p>
       )}
       {itineraries.length > 0 && (
-        <div className="space-y-2">
-          <label htmlFor={selectId} className="block text-sm font-semibold">Chọn lịch trình</label>
+        <div className="space-y-1.5">
+          <label htmlFor={selectId} className={compact ? 'block text-xs font-semibold text-[#1C2928]' : 'block text-sm font-semibold'}>Chọn lịch trình</label>
           <select
             id={selectId}
             value={selectedId}
             onChange={(event) => setSelectedId(event.target.value)}
             disabled={saving}
-            className="min-h-11 w-full rounded-xl border border-brand-border bg-white px-3 text-sm"
+            className={compact
+              ? 'h-9 w-full rounded-lg border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 text-xs font-medium text-[#1C2928]'
+              : 'min-h-11 w-full rounded-xl border border-brand-border bg-white px-3 text-sm'}
           >
             <option value="">Chọn một lịch trình</option>
-            {itineraries.map((trip) => (
-              <option key={trip.itineraryId} value={trip.itineraryId}>
-                {trip.title?.trim() || `Lịch trình #${trip.itineraryId}`}
-              </option>
-            ))}
+            {itineraries.map((trip) => {
+              const baseTitle = trip.title?.trim() || `Lịch trình #${trip.itineraryId}`;
+              const daySuffix =
+                trip.tripId != null && trip.dayNo != null && trip.dayCount != null
+                  ? ` (Ngày ${trip.dayNo}/${trip.dayCount})`
+                  : '';
+              return (
+                <option key={trip.itineraryId} value={trip.itineraryId}>
+                  {`${baseTitle}${daySuffix}`}
+                </option>
+              );
+            })}
           </select>
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {itineraries.length > 0 && (
-          <ActionButton type="button" onClick={() => void addPoi()} disabled={!selectedId} loading={saving}>
+          <ActionButton type="button" className={compact ? 'min-h-8 h-8 px-3 text-xs' : undefined} onClick={() => void addPoi()} disabled={!selectedId} loading={saving}>
             Lưu địa điểm
           </ActionButton>
         )}
         {(hasMore || (page === 0 && error)) && (
-          <ActionButton type="button" variant="outline" disabled={saving} loading={loading} onClick={() => void loadPage(page + 1)}>
+          <ActionButton type="button" className={compact ? 'min-h-8 h-8 px-3 text-xs' : undefined} variant="outline" disabled={saving} loading={loading} onClick={() => void loadPage(page + 1)}>
             {page === 0 ? 'Thử lại' : 'Tải thêm lịch trình'}
           </ActionButton>
+        )}
+        {compact && (
+          <button
+            type="button"
+            onClick={() => setOpened(false)}
+            className="ml-auto h-8 cursor-pointer rounded-lg px-2 text-xs font-semibold text-[#5B6E69] transition-colors hover:bg-[#F3F7F4] hover:text-[#1C2928]"
+          >
+            Đóng
+          </button>
         )}
       </div>
     </div>

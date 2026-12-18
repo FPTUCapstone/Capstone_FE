@@ -261,12 +261,13 @@ export function TrendDashboard() {
                 className="rounded-xl border border-[#DCE2DD] bg-white p-4 shadow-xs"
               >
                 <p className="text-xs font-medium text-[#5B6E69]">{kpi.label}</p>
-                <p className="mt-1 text-lg font-bold text-[#1C2928]">{kpi.value}</p>
+                <p className="mt-1 text-right text-lg font-bold tabular-nums text-[#1C2928]">{kpi.value}</p>
                 {kpi.trend && (
                   <p
-                    className={`mt-0.5 text-xs font-semibold ${kpi.trend.isPositive ? 'text-emerald-600' : 'text-red-500'}`}
+                    className={`mt-0.5 flex flex-wrap justify-between gap-x-2 text-xs font-semibold ${kpi.trend.isPositive ? 'text-emerald-600' : 'text-red-500'}`}
                   >
-                    {kpi.trend.value} so với tháng trước
+                    <span>So với tháng trước</span>
+                    <span className="ml-auto text-right tabular-nums">{kpi.trend.value}</span>
                   </p>
                 )}
               </div>

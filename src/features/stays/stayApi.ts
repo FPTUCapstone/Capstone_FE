@@ -1,6 +1,7 @@
 import { vietnameseText } from '@/lib/vietnameseText';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
+import { myRequestsHref } from '@/features/commercial-services/myRequestsHref';
 
 export interface StayFacility {
   poiId: number;
@@ -12,6 +13,27 @@ export interface StayFacility {
   published: boolean;
   acceptingRequests: boolean;
   imageUrl?: string | null;
+}
+
+export type ServiceOfferStatus = 'Open' | 'Accepted' | 'Expired' | 'Withdrawn';
+
+/** TM-231: a provider's priced answer to an inquiry. `status` is already the effective one (an overdue open offer reads Expired). */
+export interface ServiceOffer {
+  id: number;
+  stayInquiryId: number;
+  serviceId: number;
+  serviceName: string;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  quantity: number;
+  totalPrice: number;
+  note: string | null;
+  status: ServiceOfferStatus;
+  expiresAtUtc: string;
+  serviceBookingId: number | null;
+  paymentPolicy: 'PayAtVenue' | 'Full' | 'Deposit';
+  depositPercent: number | null;
+  amountDueOnline: number;
 }
 
 export interface StayInquiry {
@@ -28,7 +50,15 @@ export interface StayInquiry {
   status: 'Sent' | 'Replied' | 'Declined';
   reply: string | null;
   canUseStartPoint?: boolean;
+  offer?: ServiceOffer | null;
 }
+
+export const stayOfferStatus: Record<ServiceOfferStatus, string> = {
+  Open: 'Đang hiệu lực',
+  Accepted: 'Đã được chấp nhận',
+  Expired: 'Đã hết hạn',
+  Withdrawn: 'Đã rút',
+};
 
 export const stayStatus = {
   Sent: 'Đã gửi',
@@ -121,8 +151,74 @@ export function positiveId(value: unknown): number | null {
 }
 
 export function stayRequestsHref(itineraryId?: number, requestId?: number): string {
+  // The list lives on the shared "Yêu cầu của tôi" page; /stays/requests only serves one request's detail.
+  if (!requestId) return myRequestsHref('stays', itineraryId);
   const query = new URLSearchParams();
-  if (requestId) query.set('requestId', String(requestId));
+  query.set('requestId', String(requestId));
   if (itineraryId) query.set('itineraryId', String(itineraryId));
-  return query.size ? `/stays/requests?${query}` : '/stays/requests';
+  return `/stays/requests?${query}`;
+}
+
+export const OFFER_NOTE_MAX_LENGTH = 1000;
+export const OFFER_MAX_PRICE = 9_999_999_999;
+
+export interface StayOfferInput {
+  serviceId: number;
+  quantity: number;
+  totalPrice: number;
+  note?: string;
+}
+
+/** TM-231 S5: the hotel answers an inquiry with an offer; a new offer replaces the open one. */
+export function createStayOffer(inquiryId: number, input: StayOfferInput): Promise<ServiceOffer> {
+  const note = input.note?.trim();
+  return stayRequest<ServiceOffer>(`/api/provider/stays/inquiries/${inquiryId}/offers`, {
+    method: 'POST',
+    body: JSON.stringify({ serviceId: input.serviceId, quantity: input.quantity, totalPrice: input.totalPrice, ...(note ? { note } : {}) }),
+  });
+}
+
+export function withdrawStayOffer(offerId: number): Promise<ServiceOffer> {
+  return stayRequest<ServiceOffer>(`/api/provider/stays/offers/${offerId}/withdraw`, { method: 'POST' });
+}
+
+export interface StayOfferReceipt {
+  id: number;
+  requestCode: string;
+  status: string;
+}
+
+/** TM-231 SB-13: accepting turns the offer into a booking; repeating returns the same booking. */
+export function acceptStayOffer(offerId: number): Promise<StayOfferReceipt> {
+  return stayRequest<StayOfferReceipt>(`/traveler/service-offers/${offerId}/accept`, { method: 'POST' });
+}
+
+const OFFER_ERRORS: Record<string, string> = {
+  'ServiceOffer.ServiceMismatch': 'Dịch vụ phải là phòng đang mở bán của đúng cơ sở trong yêu cầu.',
+  'ServiceBooking.ChannelNotReady': 'Kênh thanh toán chưa sẵn sàng. Hãy kết nối kênh payOS và chờ được duyệt trước khi gửi báo giá thanh toán trực tuyến.',
+  'ServiceBooking.AmountTooSmall': 'Số tiền thanh toán trực tuyến tối thiểu là 2.000 VND.',
+  'ServiceOffer.NotOpen': 'Báo giá không còn hiệu lực.',
+  'ServiceOffer.Expired': 'Báo giá đã hết hạn.',
+  'Stay.Conflict': 'Liên hệ đã bị từ chối hoặc ngày nhận phòng đã qua nên không thể gửi báo giá.',
+  'Stay.InvalidInput': 'Kiểm tra giá (số nguyên VND), số phòng và ghi chú tối đa 1.000 ký tự.',
+  'Stay.NotFound': 'Không tìm thấy liên hệ hoặc báo giá.',
+  'Stay.Forbidden': 'Tài khoản không có quyền thực hiện thao tác này.',
+};
+
+const TRAVELER_OFFER_ERRORS: Record<string, string> = {
+  ...OFFER_ERRORS,
+  'ServiceBooking.ChannelNotReady': 'Cơ sở chưa sẵn sàng nhận thanh toán trực tuyến. Vui lòng liên hệ cơ sở.',
+  'ServiceOffer.NotOpen': 'Cơ sở đã rút hoặc thay báo giá này. Danh sách đã được làm mới.',
+  'Stay.Conflict': 'Báo giá vừa thay đổi. Danh sách đã được làm mới.',
+  MSG75: 'Phòng này không còn mở để đặt. Vui lòng liên hệ cơ sở.',
+};
+
+export function travelerOfferErrorText(error: unknown): string {
+  if (error instanceof StayRequestError) return (error.code && TRAVELER_OFFER_ERRORS[error.code]) || error.message;
+  return 'Không thể chấp nhận báo giá. Vui lòng thử lại.';
+}
+
+export function offerErrorText(error: unknown): string {
+  if (error instanceof StayRequestError) return (error.code && OFFER_ERRORS[error.code]) || error.message;
+  return 'Không thể xử lý báo giá. Vui lòng thử lại.';
 }

@@ -84,6 +84,7 @@ const mockItems: PoiSummary[] = [
     thumbnailUrl: 'https://example.com/mykhe.jpg',
     distanceKm: 2.5,
     isOpenNow: true,
+    todayOpeningHours: { dayOfWeek: 1, openTime: '08:00:00', closeTime: '22:00:00', isClosed: false },
   },
   {
     id: 102,
@@ -128,11 +129,14 @@ describe('PoiMapboxView', () => {
 
   it('displays graceful fallback when Mapbox token is missing', () => {
     delete process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+    const onUnavailable = vi.fn();
 
-    render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} />);
+    render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} onUnavailable={onUnavailable} />);
+    expect(onUnavailable).toHaveBeenCalledOnce();
 
     expect(screen.getByText('Bản đồ địa lý chưa khả dụng')).toBeTruthy();
     expect(screen.getByText(/Chưa cấu hình khóa bản đồ Mapbox/i)).toBeTruthy();
+    expect(screen.queryByText('Đang chọn trên bản đồ')).toBeNull();
   });
 
   it('renders selected POI floating preview card with correct information and detail link', () => {
@@ -142,12 +146,18 @@ describe('PoiMapboxView', () => {
     expect(screen.getByText('Bãi biển Mỹ Khê')).toBeTruthy();
     expect(screen.getByText('Võ Nguyên Giáp, Đà Nẵng')).toBeTruthy();
     expect(screen.getByText('★ 4.8')).toBeTruthy();
-    expect(screen.getByText('● Đang mở cửa')).toBeTruthy();
+    expect(screen.getByText('Đang mở cửa')).toBeTruthy();
     expect(screen.getByText('⌖ Cách 2.50 km')).toBeTruthy();
 
     const detailLinks = screen.getAllByRole('link', { name: /Xem chi tiết/i });
     expect(detailLinks.length).toBeGreaterThan(0);
     expect(detailLinks[0].getAttribute('href')).toBe('/pois/101');
+  });
+
+  it('uses page ranks for map markers', () => {
+    render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} rankOffset={20} />);
+    expect(markerElements[0].textContent).toContain('21');
+    expect(markerElements[1].textContent).toContain('22');
   });
 
   it('triggers onSelectPoi when a map marker is clicked', () => {
@@ -165,6 +175,38 @@ describe('PoiMapboxView', () => {
     render(<PoiMapboxView items={[]} selectedId={null} onSelectPoi={vi.fn()} />);
 
     expect(screen.getByText('Chưa có tọa độ hiển thị')).toBeTruthy();
+  });
+
+  it('updates pins without recreating the map when results change', () => {
+    const onSelectPoi = vi.fn();
+    const { rerender } = render(
+      <PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={onSelectPoi} />,
+    );
+    const moved = { ...mockItems[0], latitude: 15, longitude: 107 };
+    rerender(<PoiMapboxView items={[moved]} selectedId={101} onSelectPoi={onSelectPoi} />);
+
+    expect(mockMapRemove).not.toHaveBeenCalled();
+    expect(mockAddControl).toHaveBeenCalledTimes(1);
+    expect(mockMarkerRemove).toHaveBeenCalledTimes(1);
+    expect(mockMarkerSetLngLat).toHaveBeenLastCalledWith([107, 15]);
+    expect(mockFlyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [107, 15] }));
+  });
+
+  it('fits all pins on a new page and zooms only on a subsequent selection', () => {
+    const onSelectPoi = vi.fn();
+    const { rerender } = render(
+      <PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={onSelectPoi} />,
+    );
+    const page = mockItems.map((poi) => ({ ...poi, id: poi.id + 10 }));
+    mockFitBounds.mockClear();
+    mockFlyTo.mockClear();
+    rerender(<PoiMapboxView items={page} selectedId={111} onSelectPoi={onSelectPoi} />);
+    expect(mockFitBounds).toHaveBeenCalledTimes(1);
+    expect(mockFlyTo).not.toHaveBeenCalled();
+
+    rerender(<PoiMapboxView items={page} selectedId={112} onSelectPoi={onSelectPoi} />);
+    expect(mockFitBounds).toHaveBeenCalledTimes(1);
+    expect(mockFlyTo).toHaveBeenCalledTimes(1);
   });
 
   it('cleans up map and markers when unmounted', () => {

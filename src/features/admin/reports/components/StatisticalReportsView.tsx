@@ -829,7 +829,7 @@ export function StatisticalReportsView({
                     <p className="text-xs font-bold tracking-wide text-[#5B6E69] uppercase">
                       {metric.label}
                     </p>
-                    <p className="mt-2 font-mono text-xl font-extrabold text-[#1C2928] sm:text-2xl">
+                    <p className="mt-2 break-words text-right font-mono text-xl font-extrabold text-[#1C2928] sm:text-2xl">
                       {metric.formattedValue}
                     </p>
                     <p className="mt-1.5 text-xs text-[#667085]">{metric.contextNote}</p>
@@ -869,7 +869,7 @@ export function StatisticalReportsView({
                             style={{ width: `${Math.max(0, Math.min(100, point.sharePercent))}%` }}
                           />
                         </div>
-                        <span className="min-w-[15rem] shrink-0 text-right font-mono text-base font-bold text-[#1C2928] sm:text-lg">
+                        <span className="min-w-0 text-right sm:min-w-[15rem] font-mono text-base font-bold text-[#1C2928] sm:text-lg">
                           {point.formattedPrimaryValue} · {point.sharePercent}%
                         </span>
                       </div>
@@ -895,7 +895,7 @@ export function StatisticalReportsView({
                       <dt className="text-xs font-semibold text-[#5B6E69]">
                         {copy.results.confirmedGrossLabel}
                       </dt>
-                      <dd className="mt-1 font-mono text-sm font-bold text-[#1C2928]">
+                      <dd className="mt-1 break-words text-right font-mono text-sm font-bold text-[#1C2928]">
                         {formatVndCurrency(
                           generatedReport.revenueBreakdown.confirmedBookingsGrossVnd,
                         )}
@@ -905,7 +905,7 @@ export function StatisticalReportsView({
                       <dt className="text-xs font-semibold text-[#5B6E69]">
                         {copy.results.completedGrossLabel}
                       </dt>
-                      <dd className="mt-1 font-mono text-sm font-bold text-[#1C2928]">
+                      <dd className="mt-1 break-words text-right font-mono text-sm font-bold text-[#1C2928]">
                         {formatVndCurrency(
                           generatedReport.revenueBreakdown.completedBookingsGrossVnd,
                         )}
@@ -915,7 +915,7 @@ export function StatisticalReportsView({
                       <dt className="text-xs font-semibold text-[#5B6E69]">
                         {copy.results.recordedRefundsLabel}
                       </dt>
-                      <dd className="mt-1 font-mono text-sm font-bold text-rose-700">
+                      <dd className="mt-1 break-words text-right font-mono text-sm font-bold text-rose-700">
                         -{formatVndCurrency(generatedReport.revenueBreakdown.recordedRefundsVnd)}
                       </dd>
                     </div>
@@ -923,7 +923,7 @@ export function StatisticalReportsView({
                       <dt className="text-xs font-semibold text-[#71f8e4]">
                         {copy.results.netPlatformRevenueLabel}
                       </dt>
-                      <dd className="mt-1 font-mono text-sm font-extrabold text-white">
+                      <dd className="mt-1 break-words text-right font-mono text-sm font-extrabold text-white">
                         {formatVndCurrency(generatedReport.revenueBreakdown.netPlatformRevenueVnd)}
                       </dd>
                     </div>

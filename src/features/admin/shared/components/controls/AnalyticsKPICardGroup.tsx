@@ -32,15 +32,15 @@ export function AnalyticsKPICardGroup({
             </div>
 
             <div className="mt-3">
-              <div className="text-xl font-extrabold tracking-tight text-[#1C2928] sm:text-2xl">
+              <div className="break-words text-right text-xl font-extrabold tabular-nums tracking-tight text-[#1C2928] sm:text-2xl">
                 {card.value}
               </div>
 
-              <div className="mt-1 flex items-center justify-between text-xs text-[#5B6E69]">
+              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-[#5B6E69]">
                 <span className="truncate">{card.helperText}</span>
                 {card.trend && (
                   <span
-                    className={`inline-flex shrink-0 items-center font-bold font-mono text-[11px] ${
+                    className={`ml-auto inline-flex shrink-0 items-center font-bold font-mono text-[11px] ${
                       card.trend.isPositive ? 'text-[#1B5E3C]' : 'text-[#B96D4C]'
                     }`}
                   >

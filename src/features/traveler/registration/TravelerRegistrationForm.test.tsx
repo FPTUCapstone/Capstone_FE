@@ -250,14 +250,15 @@ describe('TravelerRegistrationForm', () => {
     );
   });
 
-  it('TM-245: keeps the plain verification link when there is no return target', async () => {
+  it('TM-252: marks the verification link as a continue step when there is no return target', async () => {
     render(<TravelerRegistrationForm />);
 
     completeForm('Traveler Name');
 
     await waitFor(() => expect(routerMocks.push).toHaveBeenCalledWith('/verify-account?email=traveler%40example.com'));
     const settings = authMocks.sendEmailVerification.mock.calls[0][1] as { url: string };
-    expect(new URL(settings.url).search).toBe('');
+    expect(new URL(settings.url).pathname).toBe('/verify-email');
+    expect(new URL(settings.url).search).toBe('?step=continue');
   });
 
   it('keeps the registered accounts recoverable when the first verification email fails', async () => {

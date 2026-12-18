@@ -3,6 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
+import { StayRequestList } from '@/features/stays/TravelerStays';
+
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import {
   getRoleDisplayLabel,
@@ -12,13 +15,20 @@ import { ROUTES } from '@/lib/routes';
 
 import {
   cancelTravelerServiceBooking,
+  completeMockServicePayment,
+  createTravelerServicePayment,
   formatVietnamDateTime,
   formatVnd,
   listTravelerServiceBookings,
+  resolveServiceCheckout,
   SERVICE_BOOKING_STATUS_LABELS,
+  SERVICE_REFUND_POLICY_NOTICE,
+  syncTravelerServicePayment,
   type CommercialCategory,
+  type ServicePaymentState,
   type TravelerServiceBookingItem,
 } from './commercialServiceApi';
+import { myRequestsHref, type MyRequestsTab } from './myRequestsHref';
 import { TravelServicesTabs } from './TravelServicesTabs';
 import { errorText } from '@/lib/vietnameseText';
 
@@ -34,7 +44,7 @@ function StatusPill({ status }: { status: string }) {
       </span>
     );
   }
-  if (status === 'PendingConfirmation') {
+  if (status === 'PendingConfirmation' || status === 'AwaitingPayment') {
     return (
       <span className="inline-flex rounded-full border border-[#FDE68A] bg-[#FEF3E2] px-2.5 py-1 text-[11px] font-bold text-[#92400E]">
         {label}
@@ -48,31 +58,201 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-export function TravelerServiceRequestsPage({ itineraryId }: { itineraryId?: number }) {
-  const session = useWebSession();
-  const [categoryFilter, setCategoryFilter] = useState<'all' | CommercialCategory>('all');
-  return <TravelerServiceRequestsContent
-    key={JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, categoryFilter])}
-    session={session}
-    itineraryId={itineraryId}
-    categoryFilter={categoryFilter}
-    setCategoryFilter={setCategoryFilter}
-  />;
+type Notice = { tone: 'ok' | 'warn'; text: string };
+
+const CANCELLED_BY_LABELS: Record<string, string> = {
+  Traveler: 'bạn',
+  Provider: 'nhà cung cấp',
+  System: 'hệ thống',
+};
+
+function paymentOutcomeNotice(state: ServicePaymentState): Notice {
+  if (state.refundStatus === 'Pending') {
+    return { tone: 'warn', text: 'Đã nhận tiền nhưng đặt chỗ không còn hiệu lực. Nhà cung cấp sẽ hoàn tiền cho bạn.' };
+  }
+  return state.paymentStatus === 'Paid' || state.paymentStatus === 'DepositPaid'
+    ? { tone: 'ok', text: 'Thanh toán thành công. Đặt chỗ của bạn đã được xác nhận.' }
+    : { tone: 'warn', text: 'Chưa nhận được xác nhận thanh toán. Nếu bạn đã chuyển tiền, hệ thống sẽ tự ghi nhận trong ít phút; hãy kiểm tra lại sau đó.' };
 }
 
-function TravelerServiceRequestsContent({ session: { status: sessionStatus, context }, itineraryId, categoryFilter, setCategoryFilter }: {
-  session: ReturnType<typeof useWebSession>; itineraryId?: number;
-  categoryFilter: 'all' | CommercialCategory;
-  setCategoryFilter: (category: 'all' | CommercialCategory) => void;
+/** A backend that predates `canCancel` only supports cancelling a pending request from here. */
+function canCancel(item: TravelerServiceBookingItem): boolean {
+  return item.canCancel ?? item.status === 'PendingConfirmation';
+}
+
+export type PaymentReturn = { result: 'return' | 'cancelled'; bookingId: number };
+
+const REQUEST_TABS: { key: MyRequestsTab; label: string; icon: string; browseLabel: string }[] = [
+  { key: 'stays', label: 'Lưu trú', icon: 'hotel', browseLabel: 'Tìm nơi ở' },
+  { key: 'Vehicle', label: 'Thuê xe', icon: 'two_wheeler', browseLabel: 'Tìm xe thuê' },
+  { key: 'Restaurant', label: 'Nhà hàng', icon: 'restaurant', browseLabel: 'Tìm nhà hàng' },
+];
+
+function browseHref(tab: MyRequestsTab, itineraryId?: number): string {
+  const query = new URLSearchParams();
+  if (tab !== 'stays') query.set('category', tab);
+  if (itineraryId) query.set('itineraryId', String(itineraryId));
+  const base = tab === 'stays' ? '/stays' : '/services';
+  return query.size ? `${base}?${query}` : base;
+}
+
+/** Shared "Yêu cầu của tôi" page: stay inquiries, vehicle rentals and restaurant bookings in one place. */
+export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn }: {
+  tab: MyRequestsTab; itineraryId?: number; paymentReturn?: PaymentReturn;
+}) {
+  const session = useWebSession();
+  const activeMeta = REQUEST_TABS.find((t) => t.key === tab) ?? REQUEST_TABS[0];
+  const listKey = (category: ServiceBookingCategory) =>
+    JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, category]);
+
+  return (
+    <div className="min-h-screen bg-[#F7F5EF]">
+      <TravelServicesTabs active={tab} itineraryId={itineraryId} />
+
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#1C2928]">Yêu cầu của tôi</h1>
+            <p className="mt-1 text-sm text-[#5B6E69]">
+              Theo dõi phản hồi của nhà cung cấp cho các yêu cầu Lưu trú, Thuê xe và Đặt bàn nhà hàng ở cùng một nơi.
+            </p>
+          </div>
+          <Link
+            href={browseHref(tab, itineraryId)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              add
+            </span>
+            {activeMeta.browseLabel}
+          </Link>
+        </div>
+
+        {itineraryId ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] px-3.5 py-2 text-xs text-[#174B4A]">
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              route
+            </span>
+            <span className="font-semibold">Chỉ hiển thị yêu cầu gắn với lịch trình #{itineraryId}.</span>
+            <Link href={myRequestsHref(tab)} className="font-bold underline-offset-2 hover:underline">
+              Xem tất cả yêu cầu
+            </Link>
+          </div>
+        ) : null}
+
+        <nav
+          aria-label="Loại yêu cầu"
+          className="mt-5 grid grid-cols-3 gap-1.5 rounded-2xl border border-[#DCE2DD] bg-white p-1.5 sm:inline-grid"
+        >
+          {REQUEST_TABS.map((item) => {
+            const isActive = item.key === tab;
+            return (
+              <Link
+                key={item.key}
+                href={myRequestsHref(item.key, itineraryId)}
+                aria-current={isActive ? 'page' : undefined}
+                scroll={false}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition ${
+                  isActive
+                    ? 'bg-[#174B4A] text-white shadow-2xs'
+                    : 'text-[#5B6E69] hover:bg-[#F7F5EF] hover:text-[#1C2928]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {item.icon}
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mt-6">
+          {tab === 'stays' ? (
+            <div className="space-y-8">
+              {/* Accepted hotel offers become service bookings: pay, cancel and refund live here (TM-231). */}
+              <CommercialRequestList
+                key={listKey('Hotel')}
+                session={session}
+                itineraryId={itineraryId}
+                category="Hotel"
+                paymentReturn={paymentReturn}
+                heading="Đặt phòng"
+                hideWhenEmpty
+              />
+              <StayRequestList itineraryId={itineraryId} embedded />
+            </div>
+          ) : (
+            <CommercialRequestList
+              key={listKey(tab)}
+              session={session}
+              itineraryId={itineraryId}
+              category={tab}
+              paymentReturn={paymentReturn}
+            />
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+type ServiceBookingCategory = CommercialCategory | 'Hotel';
+
+function requestsTabOf(category: ServiceBookingCategory): MyRequestsTab {
+  return category === 'Hotel' ? 'stays' : category;
+}
+
+function CommercialRequestList({ session: { status: sessionStatus, context }, itineraryId, category, paymentReturn, heading, hideWhenEmpty }: {
+  session: ReturnType<typeof useWebSession>;
+  itineraryId?: number;
+  category: ServiceBookingCategory;
+  paymentReturn?: PaymentReturn;
+  /** Optional section title, used when the list shares a tab with another list. */
+  heading?: string;
+  /** Render nothing when there is no booking (and nothing to report) instead of the empty state. */
+  hideWhenEmpty?: boolean;
 }) {
   const [items, setItems] = useState<TravelerServiceBookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
-  const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState('');
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<TravelerServiceBookingItem | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [paymentNotice, setPaymentNotice] = useState<Notice | null>(
+    paymentReturn?.result === 'cancelled'
+      ? { tone: 'warn', text: 'Bạn đã hủy thanh toán. Yêu cầu vẫn được giữ đến hạn thanh toán; bạn có thể bấm Thanh toán ngay để thử lại.' }
+      : null,
+  );
 
-  const requestContext = itineraryId ? `?itineraryId=${itineraryId}` : '';
+  // Back from the payOS checkout: ask the backend to confirm the payment once, then show the real outcome.
+  useEffect(() => {
+    if (paymentReturn?.result !== 'return' || sessionStatus !== 'authenticated' || context?.role !== 'Traveler') return;
+    let cancelled = false;
+    syncTravelerServicePayment(paymentReturn.bookingId)
+      .then((state) => {
+        if (cancelled) return;
+        setPaymentNotice(paymentOutcomeNotice(state));
+        setRevision((value) => value + 1);
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setPaymentNotice({ tone: 'warn', text: `Chưa kiểm tra được thanh toán: ${errorText(err, 'vui lòng tải lại trang sau ít phút.')}` });
+      });
+    return () => { cancelled = true; };
+  }, [paymentReturn?.result, paymentReturn?.bookingId, sessionStatus, context?.role]);
+
+  // Coming back from payOS with the browser's Back button restores this page as it was, still marked busy.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) { setBusyId(null); setRevision((value) => value + 1); }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   useEffect(() => {
     if (sessionStatus !== 'authenticated' || context?.role !== 'Traveler') return;
@@ -80,7 +260,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
     const controller = new AbortController();
 
     listTravelerServiceBookings({
-      category: categoryFilter === 'all' ? undefined : categoryFilter,
+      category,
       itineraryId,
       signal: controller.signal,
     })
@@ -88,6 +268,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
         if (controller.signal.aborted) return;
         setItems(list);
         setHasMore(list.length === 20);
+        setError('');
         setLoading(false);
       })
       .catch((err: Error) => {
@@ -98,7 +279,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
       });
 
     return () => controller.abort();
-  }, [sessionStatus, context?.role, categoryFilter, itineraryId]);
+  }, [sessionStatus, context?.role, category, itineraryId, revision]);
 
   async function loadMore() {
     if (loadingMore || !hasMore || items.length === 0) return;
@@ -106,7 +287,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
     try {
       const next = await listTravelerServiceBookings({
         beforeId: items.at(-1)?.id,
-        category: categoryFilter === 'all' ? undefined : categoryFilter,
+        category,
         itineraryId,
       });
       setItems((prev) => {
@@ -121,70 +302,91 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
     }
   }
 
-  async function handleCancel(item: TravelerServiceBookingItem) {
-    if (cancellingId !== null) return;
-    setCancellingId(item.id);
-    setError('');
+  /** Runs one action at a time; a failure reloads the list, since it usually means the booking moved on. */
+  async function runAction(item: TravelerServiceBookingItem, fallback: string, action: () => Promise<void>) {
+    if (busyId !== null) return;
+    setBusyId(item.id);
+    setActionError('');
+    setPaymentNotice(null);
     try {
-      await cancelTravelerServiceBooking(item.id);
-      setItems((prev) =>
-        prev.map((row) => (row.id === item.id ? { ...row, status: 'Cancelled' } : row))
-      );
+      await action();
     } catch (err) {
-      setError(errorText(err, 'Không thể hủy yêu cầu. Vui lòng tải lại.'));
-    } finally {
-      setCancellingId(null);
+      setActionError(errorText(err, fallback));
+      setRevision((value) => value + 1);
+      setBusyId(null);
     }
   }
 
+  function finishAction(notice: Notice) {
+    setPaymentNotice(notice);
+    setRevision((value) => value + 1);
+    setBusyId(null);
+  }
+
+  function handlePay(item: TravelerServiceBookingItem) {
+    return runAction(item, 'Không thể mở trang thanh toán. Vui lòng thử lại.', async () => {
+      const checkout = resolveServiceCheckout((await createTravelerServicePayment(item.id)).checkoutUrl);
+      if (!checkout) throw new Error('Liên kết thanh toán không hợp lệ. Vui lòng thử lại.');
+      if (checkout.kind === 'external') {
+        // Stays busy until the browser leaves; a payment is only confirmed by the backend, never by this page.
+        window.location.assign(checkout.url);
+        return;
+      }
+      finishAction(paymentOutcomeNotice(await completeMockServicePayment(item.id)));
+    });
+  }
+
+  function handleCheckPayment(item: TravelerServiceBookingItem) {
+    return runAction(item, 'Không thể kiểm tra thanh toán. Vui lòng thử lại.', async () => {
+      finishAction(paymentOutcomeNotice(await syncTravelerServicePayment(item.id)));
+    });
+  }
+
+  async function handleCancel(item: TravelerServiceBookingItem) {
+    await runAction(item, 'Không thể hủy yêu cầu. Vui lòng tải lại.', async () => {
+      const receipt = await cancelTravelerServiceBooking(item.id);
+      const refund = receipt.refundAmount ?? 0;
+      finishAction({
+        tone: 'ok',
+        text: refund > 0
+          ? `Đã hủy ${item.requestCode}. Nhà cung cấp sẽ hoàn ${formatVnd(refund)} cho bạn.`
+          : `Đã hủy ${item.requestCode}.`,
+      });
+    });
+    setCancelTarget(null);
+  }
+
+  // A secondary list (e.g. hotel bookings above stay inquiries) stays out of the way until it has something to show.
+  if (hideWhenEmpty && !paymentNotice && !actionError && !error && (sessionStatus !== 'authenticated' || context?.role !== 'Traveler' || loading || items.length === 0)) {
+    return null;
+  }
+
   return (
-    <div className="min-h-screen bg-[#F7F5EF]">
-      <TravelServicesTabs active={categoryFilter === 'Restaurant' ? 'Restaurant' : 'Vehicle'} itineraryId={itineraryId} />
-
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-extrabold text-[#1C2928]">Yêu cầu đặt dịch vụ của tôi</h1>
-            <p className="mt-1 text-sm text-[#5B6E69]">
-              Theo dõi trạng thái xác nhận từ nhà cung cấp cho các yêu cầu Thuê xe và Đặt bàn nhà hàng.
-            </p>
-          </div>
-          <Link
-            href={`/stays/requests${requestContext}`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] px-4 py-2 text-xs font-bold text-[#174B4A] hover:bg-[#DAE8DF]"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              hotel
-            </span>
-            Xem yêu cầu hỏi phòng Lưu trú
-          </Link>
-        </div>
-
-        <div className="mt-5 flex flex-wrap gap-2">
-          {(['all', 'Vehicle', 'Restaurant'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setCategoryFilter(tab)}
-              className={
-                categoryFilter === tab
-                  ? 'rounded-xl bg-[#174B4A] px-3.5 py-2 text-xs font-bold text-white'
-                  : 'rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2928] hover:border-[#174B4A]'
-              }
+    <>
+        <div className="space-y-4">
+          {heading ? <h2 className="text-lg font-extrabold text-[#1C2928]">{heading}</h2> : null}
+          {paymentNotice && (
+            <p
+              role="status"
+              className={`rounded-xl border px-4 py-3 text-sm font-semibold ${paymentNotice.tone === 'ok'
+                ? 'border-[#A7F3D0] bg-[#E6F7F0] text-[#065F46]'
+                : 'border-[#FDE68A] bg-[#FEF3E2] text-[#92400E]'}`}
             >
-              {tab === 'all' ? 'Tất cả' : tab === 'Vehicle' ? 'Thuê xe' : 'Nhà hàng'}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-6 space-y-4">
+              {paymentNotice.text}
+            </p>
+          )}
           {sessionStatus === 'unauthenticated' ? (
             <div className={`${SURFACE_CARD} p-8 text-center`}>
               <p className="text-sm font-bold text-[#1C2928]">
                 Vui lòng đăng nhập tài khoản Du khách để xem các yêu cầu dịch vụ của bạn.
               </p>
+              {paymentReturn ? (
+                <p className="mt-2 text-sm text-[#5B6E69]">
+                  Nếu bạn thanh toán từ ứng dụng TripMate, hãy quay lại ứng dụng để xem kết quả.
+                </p>
+              ) : null}
               <Link
-                href={`${ROUTES.signIn}?returnUrl=${encodeURIComponent(`/services/requests${requestContext}`)}`}
+                href={`${ROUTES.signIn}?returnUrl=${encodeURIComponent(myRequestsHref(requestsTabOf(category), itineraryId))}`}
                 className="mt-4 inline-flex rounded-xl bg-[#174B4A] px-5 py-2.5 text-sm font-bold text-white"
               >
                 Đăng nhập
@@ -212,8 +414,14 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
             })()
           ) : (
             <>
+              {actionError ? (
+                <div role="alert" className="mb-4 rounded-2xl border border-[#FECDD3] bg-[#FDECEF] p-4 text-sm font-semibold text-[#991B1B]">
+                  {actionError}
+                </div>
+              ) : null}
+
               {error ? (
-                <div className="rounded-2xl border border-[#FECDD3] bg-[#FDECEF] p-4 text-sm font-semibold text-[#991B1B]">
+                <div role="alert" className="rounded-2xl border border-[#FECDD3] bg-[#FDECEF] p-4 text-sm font-semibold text-[#991B1B]">
                   {error}
                 </div>
               ) : null}
@@ -233,16 +441,27 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                     receipt_long
                   </span>
                   <h2 className="mt-2 text-base font-bold text-[#1C2928]">
-                    Chưa có yêu cầu đặt dịch vụ nào
+                    {category === 'Vehicle' ? 'Chưa có yêu cầu thuê xe nào' : 'Chưa có yêu cầu đặt bàn nào'}
                   </h2>
                   <p className="mt-1 text-sm text-[#5B6E69]">
-                    Khám phá dịch vụ thuê xe hoặc nhà hàng để gửi yêu cầu giữ chỗ cho chuyến đi.
+                    {category === 'Vehicle'
+                      ? 'Chọn xe máy hoặc ô tô tự lái để gửi yêu cầu giữ xe cho chuyến đi.'
+                      : 'Chọn nhà hàng và khung giờ để gửi yêu cầu giữ bàn cho chuyến đi.'}
                   </p>
+                  <Link
+                    href={browseHref(requestsTabOf(category), itineraryId)}
+                    className="mt-4 inline-flex rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]"
+                  >
+                    {category === 'Vehicle' ? 'Tìm xe thuê' : 'Tìm nhà hàng'}
+                  </Link>
                 </div>
               ) : (
                 <>
                   {items.map((item) => {
                     const isVehicle = item.serviceCategory === 'Vehicle';
+                    const isHotel = item.serviceCategory === 'Hotel';
+                    const awaitingPayment = item.status === 'AwaitingPayment' && (item.amountDueOnline ?? 0) > 0;
+                    const prepaid = (item.amountDueOnline ?? 0) > 0;
                     return (
                       <article key={item.id} className={`${SURFACE_CARD} p-5`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -253,7 +472,7 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                               </span>
                               {item.serviceCategory ? (
                                 <span className="rounded-full bg-[#F2EFE6] px-2.5 py-0.5 text-[11px] font-bold text-[#3B4E4A]">
-                                  {isVehicle ? 'Thuê xe' : 'Nhà hàng'}
+                                  {isVehicle ? 'Thuê xe' : isHotel ? 'Lưu trú' : 'Nhà hàng'}
                                 </span>
                               ) : null}
                               {item.providerName ? (
@@ -281,13 +500,13 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                           </div>
                           <div>
                             <dt className="font-semibold text-[#1C2928]">
-                              {isVehicle ? 'Số lượng xe' : 'Số khách / suất'}
+                              {isVehicle ? 'Số lượng xe' : isHotel ? 'Số phòng' : 'Số khách / suất'}
                             </dt>
                             <dd>{item.quantity}</dd>
                           </div>
                           <div>
                             <dt className="font-semibold text-[#1C2928]">
-                              {item.actualAmount != null ? 'Chi phí thực tế' : 'Ước tính'}
+                              {item.actualAmount != null ? 'Chi phí thực tế' : prepaid ? 'Tổng tiền' : 'Ước tính'}
                             </dt>
                             <dd className="font-bold text-[#174B4A]">
                               {formatVnd(item.actualAmount ?? item.estimatedAmount)}
@@ -301,12 +520,44 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                           </p>
                         ) : null}
 
+                        {awaitingPayment ? (
+                          <p className="mt-2 text-xs font-medium text-[#92400E]">
+                            Cần thanh toán {formatVnd(item.amountDueOnline ?? 0)}
+                            {item.paymentDeadline ? ` trước ${formatVietnamDateTime(item.paymentDeadline)}` : ''} để giữ chỗ.
+                          </p>
+                        ) : null}
+
+                        {item.status === 'Confirmed' && (item.amountPaid ?? 0) > 0 ? (
+                          <p className="mt-2 text-xs font-medium text-[#065F46]">
+                            Đã thanh toán {formatVnd(item.amountPaid ?? 0)} qua payOS.
+                          </p>
+                        ) : null}
+
+                        {item.refundStatus === 'Pending' ? (
+                          <p className="mt-2 text-xs font-medium text-[#92400E]">
+                            Đối tác đang hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
+                          </p>
+                        ) : item.refundStatus === 'Completed' ? (
+                          <p className="mt-2 text-xs font-medium text-[#065F46]">
+                            Đã hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
+                            {item.refundReference ? ` Mã giao dịch: ${item.refundReference}.` : ''}
+                          </p>
+                        ) : null}
+
                         {item.rejectionReason ? (
                           <div className="mt-3 rounded-xl border border-[#FECDD3] bg-[#FDECEF] px-3 py-2 text-xs text-[#991B1B]">
                             <strong>Lý do từ chối:</strong> {item.rejectionReason}
                           </div>
                         ) : null}
 
+                        {item.status === 'Cancelled' && item.cancelledBy ? (
+                          <p className="mt-2 text-xs text-[#5B6E69]">
+                            Đã hủy bởi {CANCELLED_BY_LABELS[item.cancelledBy] ?? item.cancelledBy}.
+                            {item.cancellationReason ? ` Lý do: ${item.cancellationReason}` : ''}
+                          </p>
+                        ) : null}
+
+                        {item.itineraryId || canCancel(item) || awaitingPayment ? (
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF2F0] pt-3">
                           <div className="flex flex-wrap gap-2">
                             {item.itineraryId ? (
@@ -319,17 +570,40 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
                             ) : null}
                           </div>
 
-                          {item.status === 'PendingConfirmation' ? (
-                            <button
-                              type="button"
-                              disabled={cancellingId !== null}
-                              onClick={() => handleCancel(item)}
-                              className="rounded-xl border border-[#FECDD3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#991B1B] hover:bg-[#FDECEF] disabled:opacity-50"
-                            >
-                              {cancellingId === item.id ? 'Đang hủy...' : 'Hủy yêu cầu'}
-                            </button>
-                          ) : null}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {canCancel(item) ? (
+                              <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => setCancelTarget(item)}
+                                className="min-h-10 rounded-xl border border-[#FECDD3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#991B1B] hover:bg-[#FDECEF] disabled:opacity-50"
+                              >
+                                {item.status === 'Confirmed' ? 'Hủy đặt chỗ' : 'Hủy yêu cầu'}
+                              </button>
+                            ) : null}
+                            {awaitingPayment ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyId !== null}
+                                  onClick={() => void handleCheckPayment(item)}
+                                  className="min-h-10 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1C2928] hover:border-[#174B4A] disabled:opacity-50"
+                                >
+                                  Kiểm tra thanh toán
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId !== null}
+                                  onClick={() => void handlePay(item)}
+                                  className="min-h-10 rounded-xl bg-[#174B4A] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#103B39] disabled:opacity-50"
+                                >
+                                  {busyId === item.id ? 'Đang xử lý...' : 'Thanh toán ngay'}
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
                         </div>
+                        ) : null}
                       </article>
                     );
                   })}
@@ -351,7 +625,35 @@ function TravelerServiceRequestsContent({ session: { status: sessionStatus, cont
             </>
           )}
         </div>
-      </main>
-    </div>
+      {cancelTarget ? (
+        <ConfirmationDialog
+          title={`Hủy ${cancelTarget.requestCode} · ${cancelTarget.serviceName}?`}
+          pending={busyId === cancelTarget.id}
+          onCancel={() => setCancelTarget(null)}
+          onConfirm={() => void handleCancel(cancelTarget)}
+          confirmLabel="Xác nhận hủy"
+          cancelLabel="Giữ lại"
+          pendingLabel="Đang hủy..."
+          variant="danger"
+        >
+          {(cancelTarget.amountPaid ?? 0) > 0 ? (
+            <>
+              <p>
+                Bạn đã thanh toán {formatVnd(cancelTarget.amountPaid ?? 0)}. Hủy lúc này{' '}
+                <strong>
+                  {(cancelTarget.cancelRefundAmount ?? 0) > 0
+                    ? `bạn được hoàn ${formatVnd(cancelTarget.cancelRefundAmount ?? 0)}`
+                    : 'bạn không được hoàn tiền'}
+                </strong>
+                . Nhà cung cấp sẽ chuyển khoản hoàn cho bạn.
+              </p>
+              <p>{SERVICE_REFUND_POLICY_NOTICE}</p>
+            </>
+          ) : (
+            <p>Yêu cầu sẽ kết thúc và chỗ được trả lại cho nhà cung cấp. Bạn chưa thanh toán nên không có khoản hoàn.</p>
+          )}
+        </ConfirmationDialog>
+      ) : null}
+    </>
   );
 }

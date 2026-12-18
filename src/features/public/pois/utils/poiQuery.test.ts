@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPoiQuery, parsePoiSearchState, sanitizeProxyQuery } from './poiQuery';
+import { discoveryQuery, buildPoiQuery, parsePoiSearchState, sanitizeProxyQuery, toPublicUrlParams } from './poiQuery';
 
 describe('POI query helpers', () => {
+  it('round-trips the 40-item option and ignores arbitrary page sizes', () => {
+    const state = parsePoiSearchState(new URLSearchParams('pageSize=40'));
+    expect(buildPoiQuery(state).get('pageSize')).toBe('40');
+    expect(toPublicUrlParams(state).get('pageSize')).toBe('40');
+    expect(buildPoiQuery(parsePoiSearchState(new URLSearchParams('pageSize=999'))).get('pageSize')).toBe('20');
+  });
+
+  it('keeps styles only for personal feeds and excludes them from the public API', () => {
+    const state = parsePoiSearchState(new URLSearchParams('city=Huế&feed=personalized&style=photo&page=2'));
+    expect(toPublicUrlParams(state).get('style')).toBe('photo');
+    expect(discoveryQuery(state, {}, true).get('style')).toBe('photo');
+    expect(discoveryQuery(state, {}, false).has('style')).toBe(false);
+    expect(parsePoiSearchState(new URLSearchParams('feed=favorites&style=photo')).style).toBeUndefined();
+    expect(parsePoiSearchState(new URLSearchParams('feed=personalized&style=constructor')).style).toBeUndefined();
+  });
+
   it('keeps only supported upstream query parameters', () => {
     const input = new URLSearchParams({
       search: ' Sơn Trà ',
@@ -30,10 +46,35 @@ describe('POI query helpers', () => {
     expect(state).toEqual({
       search: 'Hội An',
       categoryId: null,
+      city: null,
       openNow: false,
-      sort: 'rating',
+      sort: 'popular',
       page: 1,
     });
+  });
+
+  it('reads the city filter and the popular sort, and trims the city', () => {
+    const state = parsePoiSearchState(new URLSearchParams({ city: '  Đà Nẵng ', sort: 'popular' }));
+
+    expect(state.city).toBe('Đà Nẵng');
+    expect(state.sort).toBe('popular');
+  });
+
+  it('forwards the city to the backend and keeps it in the public URL', () => {
+    const state = {
+      search: '',
+      categoryId: null,
+      city: 'Hội An',
+      openNow: false,
+      sort: 'popular' as const,
+      page: 2,
+    };
+
+    expect(buildPoiQuery(state).get('city')).toBe('Hội An');
+    expect(toPublicUrlParams(state).toString()).toBe('city=H%E1%BB%99i+An&page=2');
+    expect(sanitizeProxyQuery(new URLSearchParams({ city: 'Huế', token: 'x' })).toString()).toBe(
+      'city=Hu%E1%BA%BF',
+    );
   });
 
   it('does not send distance sorting without a complete origin', () => {
@@ -41,6 +82,7 @@ describe('POI query helpers', () => {
       {
         search: '',
         categoryId: null,
+        city: null,
         openNow: false,
         sort: 'distance',
         page: 1,
@@ -48,7 +90,7 @@ describe('POI query helpers', () => {
       { latitude: 16.0544 },
     );
 
-    expect(query.get('sort')).toBe('rating');
+    expect(query.get('sort')).toBe('popular');
     expect(query.has('originLatitude')).toBe(false);
     expect(query.has('originLongitude')).toBe(false);
   });
@@ -58,6 +100,7 @@ describe('POI query helpers', () => {
       {
         search: 'Biển',
         categoryId: 2,
+        city: null,
         openNow: true,
         sort: 'distance',
         page: 3,

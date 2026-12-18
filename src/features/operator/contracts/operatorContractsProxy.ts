@@ -30,7 +30,12 @@ export async function proxyOperatorContracts(request: Request, path: string[]): 
   const tourPdf = path.length === 1 && path[0] === 'traveler-pdf';
   const tourHistory = request.method === 'GET' && path[0] === 'traveler-versions'
     && (path.length === 1 || (path.length === 2 && /^[1-9]\d{0,18}$/.test(path[1])));
-  const kind = tourHistory ? (path.length === 1 ? 'get' : 'pdf') : tourPdf && request.method === 'GET' ? 'pdf'
+  const tourActivate = request.method === 'POST' && path[0] === 'traveler-versions'
+    && path.length === 3 && /^[1-9]\d{0,18}$/.test(path[1]) && path[2] === 'activate';
+  const tourDelete = request.method === 'DELETE' && path[0] === 'traveler-versions'
+    && path.length === 2 && /^[1-9]\d{0,18}$/.test(path[1]);
+  const kind = tourActivate ? 'activate' : tourDelete ? 'delete'
+    : tourHistory ? (path.length === 1 ? 'get' : 'pdf') : tourPdf && request.method === 'GET' ? 'pdf'
     : tourPdf && request.method === 'PUT' ? 'multipart' : operation(request.method, path);
   if (!kind) return json({}, 404);
   if (request.method !== 'GET' && !isSameOriginRequest(request)) return json({}, 403);
@@ -55,7 +60,12 @@ export async function proxyOperatorContracts(request: Request, path: string[]): 
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (body !== undefined) headers['Content-Type'] = contentType;
     const historyPath = path.length === 1 ? 'versions' : `versions/${path[1]}/pdf`;
-    const upstream = await fetchBackend(tourHistory ? `/api/v1/operator/traveler-contract/${historyPath}` : tourPdf ? '/api/v1/operator/traveler-contract' : `/api/v1/operator/contracts/${path.join('/')}`, { method: request.method, headers, body, signal: request.signal });
+    const upstreamPath = tourActivate ? `/api/v1/operator/traveler-contract/versions/${path[1]}/activate`
+      : tourDelete ? `/api/v1/operator/traveler-contract/versions/${path[1]}`
+      : tourHistory ? `/api/v1/operator/traveler-contract/${historyPath}`
+      : tourPdf ? '/api/v1/operator/traveler-contract'
+      : `/api/v1/operator/contracts/${path.join('/')}`;
+    const upstream = await fetchBackend(upstreamPath, { method: request.method, headers, body, signal: request.signal });
     if (upstream.ok && kind === 'pdf') {
       if (!(upstream.headers.get('content-type') ?? '').startsWith('application/pdf')) return json({}, 503);
       // Finish reading the private document before handing it to Next's response

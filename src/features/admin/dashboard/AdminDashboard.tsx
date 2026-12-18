@@ -89,8 +89,8 @@ function PlatformSummary({ summary }: { summary: AdminDashboardSummary | null })
           {cards.map(({ label, value, detail }) => (
             <div key={label} className="rounded-2xl border border-brand-border bg-brand-card p-5 shadow-xs">
               <dt className="text-sm font-semibold text-brand-textSecondary">{label}</dt>
-              <dd className="mt-2 text-3xl font-bold tabular-nums text-brand-teal">{number.format(value)}</dd>
-              <dd className="mt-1 text-xs text-brand-textSecondary">{detail}</dd>
+              <dd className="mt-2 text-right text-3xl font-bold tabular-nums text-brand-teal">{number.format(value)}</dd>
+              <dd className="mt-1 text-right text-xs tabular-nums text-brand-textSecondary">{detail}</dd>
             </div>
           ))}
         </dl>
@@ -103,14 +103,14 @@ function PlatformSummary({ summary }: { summary: AdminDashboardSummary | null })
   );
 }
 
-export function AdminDashboard({ summary }: { summary?: AdminDashboardSummary | null }) {
-  const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('tab') === 'analytics' ? 'analytics' : 'overview';
-    }
-    return 'overview';
-  });
+export function AdminDashboard({
+  summary,
+  initialTab = 'overview',
+}: {
+  summary?: AdminDashboardSummary | null;
+  initialTab?: DashboardTab;
+}) {
+  const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
 
   const [analyticsStatus, setAnalyticsStatus] = useState<AnalyticsStatus>('LOADING');
   const [analyticsData, setAnalyticsData] = useState<FullAdminAnalyticsDataset | undefined>();

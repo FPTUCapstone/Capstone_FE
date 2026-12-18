@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
+import { ROUTES } from '@/lib/routes';
 import { ModerationDialog } from '@/features/admin/tour-reviews/components/ModerationDialog';
 import { composeLockReason, lockReasonIssue } from '../lockReason';
 import { readOutstandingAmountVnd } from '../moderationProblem';
@@ -18,11 +19,14 @@ export function AccountModerationForm({
   locked,
   account,
   currentLock,
+  leaveAfterUnlock = false,
 }: {
   accountId: string;
   locked: boolean;
   account: LockAccountSummary;
   currentLock?: { reason: string | null; actor: string; at: string };
+  /** Set when the unlocked account is no longer visible to the signed-in role (BR-217). */
+  leaveAfterUnlock?: boolean;
 }) {
   const router = useRouter();
   const [reason, setReason] = useState('');
@@ -84,6 +88,10 @@ export function AccountModerationForm({
         setError(outstanding !== null
           ? copy.messages.MSG199(vndNumber.format(outstanding))
           : typeof problem?.title === 'string' ? problem.title : copy.updateFailed);
+        return;
+      }
+      if (leaveAfterUnlock) {
+        router.push(ROUTES.admin.users);
         return;
       }
       setReason('');

@@ -45,7 +45,7 @@ it('does not prefill bank data and splits VND remainders across actual members e
 it('closes dialogs with Escape or a backdrop click', async () => { await ready(); await action('Tạo bình chọn'); fireEvent.keyDown(document, { key: 'Escape' }); expect(screen.queryByRole('dialog')).toBeNull(); await action('Phát thông báo nhóm'); fireEvent.pointerDown(screen.getByRole('dialog')); expect(screen.queryByRole('dialog')).toBeNull(); });
 it('opens a real direct conversation under React Strict Mode without a disposed operation winning', async () => {
  render(<StrictMode><GroupChatHub /></StrictMode>); await screen.findByRole('button', {name:'Mở Nhóm DB 73'});
- fireEvent.click(screen.getByRole('button',{name:'Cuộc trò chuyện mới'})); fireEvent.change(screen.getByPlaceholderText('Nhập ít nhất 2 ký tự tên'),{target:{value:'Người nhận'}});
+ fireEvent.click(screen.getByRole('button',{name:'Cuộc trò chuyện mới'})); fireEvent.change(screen.getByPlaceholderText('Nhập số điện thoại (10–11 chữ số)'),{target:{value:'0987654321'}});
  fireEvent.click(await screen.findByRole('button',{name:/Người nhận DB/}));
  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull()); expect(screen.getByRole('heading',{name:'Người nhận DB'})).toBeDefined();
 });
@@ -65,7 +65,7 @@ it('skips fetching members when opening a closed group', async () => {
 });
 it('does not navigate or close a newer dialog when an abandoned start-DM completes late',async()=>{
  let finish!:(v:unknown)=>void;a.start.mockImplementation(()=>new Promise(r=>{finish=r;}));await ready();fireEvent.click(screen.getByRole('button',{name:'Cuộc trò chuyện mới'}));
- fireEvent.change(screen.getByPlaceholderText('Nhập ít nhất 2 ký tự tên'),{target:{value:'Người nhận'}});fireEvent.click(await screen.findByRole('button',{name:/Người nhận DB/}));
+ fireEvent.change(screen.getByPlaceholderText('Nhập số điện thoại (10–11 chữ số)'),{target:{value:'0987654321'}});fireEvent.click(await screen.findByRole('button',{name:/Người nhận DB/}));
  fireEvent.click(screen.getByRole('button',{name:'Đóng'}));await action('Tạo bình chọn');
  finish({conversationId:60,otherUserId:99,displayName:'Người nhận DB',avatarUrl:null,lastMessage:null,lastMessageAtUtc:null,unreadCount:0});
  await waitFor(()=>expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBe('create-poll-title'));

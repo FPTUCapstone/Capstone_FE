@@ -186,7 +186,8 @@ describe('ExploreToursPage', () => {
     const input = await screen.findByLabelText('Từ khóa');
     fireEvent.change(input, { target: { value: 'Huế' } });
     const calls = vi.mocked(searchTours).mock.calls.length;
-    fireEvent.change(screen.getByLabelText('Ngôn ngữ tìm kiếm'), { target: { value: 'en' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Ngôn ngữ tìm kiếm' }));
+    fireEvent.click(screen.getByRole('option', { name: 'English' }));
     expect((screen.getByLabelText('Keyword') as HTMLInputElement).value).toBe('Huế');
     expect(localStorage.getItem('tripmate.uc24.locale')).toBe('en');
     expect(searchTours).toHaveBeenCalledTimes(calls);
@@ -241,7 +242,8 @@ describe('ExploreToursPage', () => {
       }));
 
       const searches = vi.mocked(searchTours).mock.calls.length;
-      fireEvent.change(await screen.findByLabelText('Ngôn ngữ tìm kiếm'), { target: { value: 'en' } });
+      fireEvent.click(await screen.findByRole('combobox', { name: 'Ngôn ngữ tìm kiếm' }));
+      fireEvent.click(screen.getByRole('option', { name: 'English' }));
       expect((screen.getByLabelText('Keyword') as HTMLInputElement).value).toBe('Hue');
       expect(recommendations.getByText('Recommended tour')).toBeTruthy();
       expect(getTourRecommendations).toHaveBeenCalledTimes(1);

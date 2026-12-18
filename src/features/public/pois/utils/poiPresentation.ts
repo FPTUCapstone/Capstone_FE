@@ -1,3 +1,5 @@
+import type { PoiOpeningHour } from '../types/poi';
+
 export type PageItem = number | 'ellipsis';
 
 interface CoordinateInput {
@@ -61,4 +63,27 @@ export function buildPageItems(currentPage: number, totalPages: number): PageIte
 
 export function formatReviewCount(count: number): string {
   return new Intl.NumberFormat('vi-VN').format(count);
+}
+
+function clockText(value: string | null): string | null {
+  const match = value?.match(/^(\d{2}):(\d{2})/);
+  return match ? `${match[1]}:${match[2]}` : null;
+}
+
+/** "Hôm nay 08:00–22:00" / "Hôm nay đóng cửa"; null when the backend has no hours for today. */
+export function formatTodayHours(hours: PoiOpeningHour | null | undefined): string | null {
+  if (!hours) return null;
+  if (hours.isClosed) return 'Hôm nay đóng cửa';
+  const open = clockText(hours.openTime);
+  const close = clockText(hours.closeTime);
+  return open && close ? `Hôm nay ${open}–${close}` : null;
+}
+
+// Sample rows seeded for UAT carry a stock description ("... điểm tham quan mẫu dùng cho UAT TripMate ...").
+const PLACEHOLDER_DESCRIPTION = /\bUAT\b/i;
+
+/** True for an empty description or the UAT sample text, which must not be shown as real content. */
+export function isPlaceholderDescription(description: string | null | undefined): boolean {
+  const text = description?.trim() ?? '';
+  return text.length === 0 || PLACEHOLDER_DESCRIPTION.test(text);
 }

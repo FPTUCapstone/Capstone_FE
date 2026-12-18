@@ -8,6 +8,58 @@ export type PlatformBookingsSearch = { keyword: string; status: PlatformBookingS
 export type PlatformBooking = { bookingId: string; bookingCode: string; traveler: { userId: string; fullName: string; email: string | null }; tour: { tourId: string; title: string; operatorUserId: string; operatorName: string; scheduleId: string; startAtUtc: string }; quantity: number; subtotalAmount: number; discountAmount: number; totalAmount: number; status: PlatformBookingStatus; paymentStatus: PlatformPaymentStatus; bookedAtUtc: string };
 export type PlatformBookingsResponse = { pageNumber: number; pageSize: number; totalCount: number; totalPages: number; items: PlatformBooking[] };
 
+export type PlatformBookingParticipant = {
+  participantId: number;
+  fullName: string;
+  participantType: string;
+  email: string | null;
+  phoneNumber: string | null;
+};
+
+export type PlatformBookingTransaction = {
+  transactionId: number;
+  gateway: string;
+  installmentType: string;
+  amount: number;
+  currency: string;
+  status: string;
+  createdAtUtc: string;
+  succeededAtUtc: string | null;
+};
+
+export type PlatformBookingRefund = {
+  refundId: number;
+  source: string;
+  status: string;
+  amount: number;
+  reason: string | null;
+  requestedAtUtc: string;
+  processedAtUtc: string | null;
+};
+
+export type PlatformBookingDetail = {
+  bookingId: number;
+  bookingCode: string;
+  status: string;
+  paymentStatus: string;
+  paymentFlow: string;
+  quantity: number;
+  grossAmount: number;
+  discountAmount: number;
+  totalAmount: number;
+  paidAmount: number;
+  balanceAmount: number;
+  bookedAtUtc: string;
+  paymentExpiresAtUtc: string | null;
+  cancelledAtUtc: string | null;
+  cancelReason: string | null;
+  traveler: { userId: number; fullName: string; email: string | null; phoneNumber: string | null };
+  tour: { tourId: number; title: string; operatorUserId: number; operatorName: string; scheduleId: number; startAtUtc: string; endAtUtc: string };
+  participants: PlatformBookingParticipant[];
+  transactions: PlatformBookingTransaction[];
+  refunds: PlatformBookingRefund[];
+};
+
 const defaultSearch: PlatformBookingsSearch = { keyword: '', status: '', paymentStatus: '', bookedFrom: '', bookedTo: '', pageNumber: 1 };
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isId = (value: unknown): value is string => typeof value === 'string' && /^\d+$/.test(value);
@@ -61,3 +113,10 @@ export const defaultPlatformBookingsSearch = () => ({ ...defaultSearch });
 export const validBookedRange = (from: string, to: string) => isDate(from) && isDate(to) && (!from || !to || from <= to);
 export const formatVnd = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 export const formatVietnamDateTime = (value: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+
+export function parsePlatformBookingDetail(value: unknown): PlatformBookingDetail {
+  if (!isRecord(value) || typeof value.bookingCode !== 'string' || !isRecord(value.traveler) || !isRecord(value.tour) || !Array.isArray(value.participants) || !Array.isArray(value.transactions) || !Array.isArray(value.refunds)) {
+    throw new Error('Invalid platform booking detail response.');
+  }
+  return value as PlatformBookingDetail;
+}

@@ -7,7 +7,7 @@ import { AuthStorage } from "@/features/auth/session/authSession";
 import { operatorVi } from "@/features/operator/common/resources/vi";
 import LogoutDialog from "./LogoutDialog";
 
-export default function LogoutButton() {
+export default function LogoutButton({ className = "" }: { className?: string }) {
   const router = useRouter();
   const logoutInFlightRef = useRef(false);
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export default function LogoutButton() {
           setOpen(true);
         }}
         aria-label={operatorVi.logout.button}
-        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98]"
+        className={`inline-flex h-9 min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white px-3 text-xs font-semibold text-[#4A5D58] transition hover:border-[#174B4A]/40 hover:bg-[#F3F7F4] hover:text-[#103B39] active:scale-[0.98] ${className}`}
       >
         <span className="material-symbols-outlined text-base" aria-hidden="true">
           logout
