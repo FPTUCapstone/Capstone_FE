@@ -811,6 +811,20 @@ export function PublicNavigation({ isLanding = false, locale }: PublicNavigation
                   </div>
                 </Link>
 
+                <Link
+                  href={ROUTES.services}
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="flex items-center gap-3.5 p-3 rounded-xl text-sm font-bold text-[#1C2928] hover:bg-[#EFECE4] transition btn-press"
+                >
+                  <span className="material-symbols-outlined text-xl text-[#174B4A]">storefront</span>
+                  <div>
+                    <div>{strings.links.services}</div>
+                    <div className="text-[10px] font-normal text-[#5B6E69]">
+                      {drawerStrings.servicesDesc}
+                    </div>
+                  </div>
+                </Link>
+
                 <a
                   href={isLanding ? '#destinations' : `${ROUTES.home}#destinations`}
                   onClick={() => setIsDrawerOpen(false)}

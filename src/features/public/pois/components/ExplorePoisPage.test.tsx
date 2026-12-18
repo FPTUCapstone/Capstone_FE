@@ -763,4 +763,45 @@ describe('ExplorePoisPage', () => {
       if (origScrollHeight) Object.defineProperty(document.documentElement, 'scrollHeight', origScrollHeight);
     }
   });
+
+  it('preserves nearby feed and distance sort when switching city', async () => {
+    currentSearch = 'feed=nearby&sort=distance';
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Hội An/ }));
+    expect(push).toHaveBeenCalledWith('/pois?feed=nearby&city=H%E1%BB%99i+An&sort=distance');
+  });
+
+  it('keeps loaded city heading while new city results are still loading', async () => {
+    currentSearch = 'city=%C4%90%C3%A0+N%E1%BA%B5ng';
+    let resolveNext!: (value: typeof mockData) => void;
+    vi.mocked(fetchPois)
+      .mockResolvedValueOnce({ ...mockData, totalCount: 2440 })
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveNext = resolve; }));
+
+    const view = render(<ExplorePoisPage />);
+    await screen.findByRole('heading', { name: '2.440 địa điểm tại Đà Nẵng' });
+
+    currentSearch = 'city=H%E1%BB%99i+An';
+    view.rerender(<ExplorePoisPage />);
+
+    expect(screen.getByRole('heading', { name: '2.440 địa điểm tại Đà Nẵng' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '2.440 địa điểm tại Hội An' })).toBeNull();
+
+    resolveNext({ ...mockData, totalCount: 229 });
+    await screen.findByRole('heading', { name: '229 địa điểm tại Hội An' });
+  });
+
+  it('elevates toolbar above support chat FAB and exposes dialog semantics when mobile filter sheet opens', async () => {
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+
+    const toolbar = screen.getByRole('region', { name: 'Tìm kiếm và lọc địa điểm' });
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Bộ lọc' }));
+
+    expect(toolbar.className).toContain('z-[55]');
+    const dialog = screen.getByRole('dialog', { name: 'Bộ lọc địa điểm' });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+  });
 });

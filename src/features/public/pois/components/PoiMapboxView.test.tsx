@@ -149,11 +149,14 @@ describe('PoiMapboxView', () => {
     expect(screen.getByText('Đang mở cửa')).toBeTruthy();
     expect(screen.getByText('⌖ Cách 2.50 km')).toBeTruthy();
 
+    const preview = screen.getByRole('article');
+    expect(preview.className).toContain('z-50');
+
     const detailLinks = screen.getAllByRole('link', { name: /Xem chi tiết/i });
     expect(detailLinks.length).toBeGreaterThan(0);
     expect(detailLinks[0].getAttribute('href')).toBe('/pois/101');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ẩn xem trước' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ẩn xem trước' })[0]);
     expect(screen.queryByRole('article')).toBeNull();
 
     fireEvent.click(markerElements[0]);
@@ -190,7 +193,7 @@ describe('PoiMapboxView', () => {
     expect(markerEl.style.zIndex).toBe('40');
     expect(markerEl.querySelector('[data-poi-tooltip]')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Xem chi tiết/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Xem chi tiết/i })[0]);
     expect(onOpenDetail).toHaveBeenCalledWith(mockItems[0]);
   });
 
@@ -211,8 +214,15 @@ describe('PoiMapboxView', () => {
     expect(handleSelect).toHaveBeenCalledWith(102);
   });
 
-  it('handles empty items without error and displays empty coordinates message', () => {
+  it('handles empty items without error and displays empty filter message', () => {
     render(<PoiMapboxView items={[]} selectedId={null} onSelectPoi={vi.fn()} />);
+
+    expect(screen.getByText('Không có địa điểm để hiển thị')).toBeTruthy();
+  });
+
+  it('displays missing coordinates message when items lack valid GPS coordinates', () => {
+    const noCoords = [{ ...mockItems[0], latitude: 0, longitude: 0 }];
+    render(<PoiMapboxView items={noCoords} selectedId={101} onSelectPoi={vi.fn()} />);
 
     expect(screen.getByText('Chưa có tọa độ hiển thị')).toBeTruthy();
   });

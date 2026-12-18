@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { TripMateSelect } from '@/components/ui/TripMateSelect';
 import { useWebSession } from '@/features/auth/session/useWebSession';
+import { withReturnUrl } from '@/features/auth/routing/returnUrl';
 import {
   POI_CATEGORY_PREVIEW_ENABLED,
   POI_CATEGORY_PREVIEW_FIXTURES,
@@ -111,7 +112,14 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
   const loginRequired = savedOnly && !token && sessionStatus !== 'restoring';
   const owner = token ? String(sessionContext?.userId) : 'public';
   const scope = owner + ':' + (savedOnly ? 'favorites' : personalized ? 'personalized' : 'public');
-  const [result, setResult] = useState<{ scope: string; page: PagedPois; fallback: boolean } | null>(null);
+  const [result, setResult] = useState<{
+    scope: string;
+    page: PagedPois;
+    fallback: boolean;
+    filters: PoiSearchState;
+    feed: PoiFeed;
+    area: boolean;
+  } | null>(null);
   const data = result?.scope === scope && !loginRequired ? result.page : null;
   const fallback = Boolean(data && result?.fallback);
   const nearbyRequested = useRef(false);
@@ -237,7 +245,21 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
         serverPage.current = undefined;
         if (pageCache.current.size >= 5) pageCache.current.delete(pageCache.current.keys().next().value!);
         if (!degraded && nextData !== cached?.value) pageCache.current.set(key, { value: nextData, expires: Date.now() + 30000 });
-        setResult({ scope, page: nextData, fallback: degraded });
+        const resolvedFeed: PoiFeed = savedOnly
+          ? 'favorites'
+          : filters.sort === 'distance' && Number.isFinite(searchOrigin.latitude) && Number.isFinite(searchOrigin.longitude)
+            ? 'nearby'
+            : personalized && !degraded && (nextData.hasPreferences !== false || filters.feed === 'personalized')
+              ? 'personalized'
+              : 'popular';
+        setResult({
+          scope,
+          page: nextData,
+          fallback: degraded,
+          filters,
+          feed: resolvedFeed,
+          area: Boolean(area),
+        });
         setValidationMessage(null);
         setError(null);
         if (returnTo.current) {
@@ -273,7 +295,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
       });
 
     return () => controller.abort();
-  }, [filters, searchOrigin, requestVersion, queryKey, savedOnly, personalized, token, scope, sessionStatus]);
+  }, [filters, searchOrigin, requestVersion, queryKey, savedOnly, personalized, token, scope, sessionStatus, area]);
 
   useEffect(() => {
     if (!pagination.current || !data || loading || error || fallback || data.page >= data.totalPages ||
@@ -362,7 +384,11 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
   function updateFilters(patch: Partial<PoiSearchState>) {
     if (patch.city !== undefined) {
       if (!savedOnly && patch.city !== filters.city) {
-        patch = { ...patch, feed: undefined, style: undefined, sort: 'popular' };
+        if (patch.city === null && filters.feed === 'personalized') {
+          patch = { ...patch, feed: undefined, style: undefined };
+        } else {
+          patch = { ...patch, style: undefined };
+        }
       }
       manualCity.current = true;
       setArea(null);
@@ -388,8 +414,12 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
       toolbar.current?.scrollIntoView?.({ block: 'start' });
       return;
     }
+    if (feed === 'personalized' && filters.search) {
+      setLocationMessage('Đang tìm kiếm theo độ liên quan; địa điểm phù hợp sở thích được ưu tiên trong cùng nhóm.');
+    } else if (feed === 'favorites') {
+      setLocationMessage(null);
+    }
     if (feed === 'nearby') setArea(null);
-    if (feed === 'favorites') setLocationMessage(null);
     updateFilters({ feed, style: undefined, sort: feed === 'nearby' ? 'distance' : 'popular' });
   }
 
@@ -572,9 +602,11 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
           onKeyDown={event => { if (event.key === 'Escape') setPanelOpen(false); }}
           className={compact
             ? panelOpen
-              ? 'sticky top-0 z-40 w-full border-b border-[#DCE2DD] bg-white py-2.5 shadow-[0_8px_24px_rgba(16,59,57,.07)]'
+              ? 'sticky top-0 z-[55] w-full border-b border-[#DCE2DD] bg-white py-2.5 shadow-[0_8px_24px_rgba(16,59,57,.07)]'
               : 'sticky top-0 z-30 w-full border-b border-[#DCE2DD] bg-white/95 py-2.5 shadow-[0_8px_24px_rgba(16,59,57,.07)] backdrop-blur-md'
-            : 'sticky top-0 z-30 mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8'}
+            : panelOpen
+              ? 'sticky top-0 z-[55] mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8'
+              : 'sticky top-0 z-30 mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8'}
         >
           <div className={compact
             ? 'mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8'
@@ -648,7 +680,13 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                 />
               ) : null}
 
-              <div id="poi-controls" data-lenis-prevent className={panelOpen
+              <div
+                id="poi-controls"
+                data-lenis-prevent
+                role={panelOpen ? 'dialog' : undefined}
+                aria-modal={panelOpen ? true : undefined}
+                aria-label={panelOpen ? 'Bộ lọc địa điểm' : undefined}
+                className={panelOpen
                 ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[84dvh] flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE2DD] bg-white shadow-[0_-16px_48px_rgba(16,59,57,.22)] lg:static lg:z-auto lg:mt-2.5 lg:block lg:max-h-none lg:w-full lg:overflow-visible lg:rounded-none lg:border-t lg:border-[#ECEEEB] lg:bg-transparent lg:pt-3 lg:shadow-none'
                 : compact ? 'hidden' : 'hidden lg:contents'}>
               <div className="flex flex-col border-b border-[#ECEEEB] px-4 pb-2.5 pt-2.5 lg:hidden">
@@ -943,7 +981,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                 <div>
                   <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[#103B39]">Kết quả khám phá</p>
                   <h2 ref={resultsHeadingRef} tabIndex={-1} className="mt-0.5 scroll-mt-[var(--poi-offset,11rem)] text-lg font-black text-[#1C2928] outline-none sm:text-xl" aria-live="polite">
-                    {loginRequired ? 'Địa điểm yêu thích' : data ? resultHeading(data, filters, currentFeed, Boolean(area)) : error ? 'Chưa tải được kết quả' : 'Đang tải kết quả'}
+                    {loginRequired ? 'Địa điểm yêu thích' : data && result ? resultHeading(data, result.filters, result.feed, result.area) : error ? 'Chưa tải được kết quả' : 'Đang tải kết quả'}
                   </h2>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -954,7 +992,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
 
               {loginRequired && (
                 <p className="rounded-xl bg-white p-5 text-sm">
-                  <Link className="font-bold text-[#006B5F] underline" href={ROUTES.signIn}>Đăng nhập</Link> để xem địa điểm đã lưu.
+                  <Link className="font-bold text-[#006B5F] underline" href={withReturnUrl(ROUTES.signIn, queryKey ? `/pois?${queryKey}` : ROUTES.pois)}>Đăng nhập</Link> để xem địa điểm đã lưu.
                 </p>
               )}
               {fallback && (

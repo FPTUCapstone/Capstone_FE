@@ -22,6 +22,16 @@ describe('shared POI favorites', () => {
     expect(mocks.push).toHaveBeenCalledWith('/sign-in');
     expect(mocks.set).not.toHaveBeenCalled();
   });
+  it('preserves returnUrl when guests toggle favorite on /pois', () => {
+    window.history.replaceState({}, '', '/pois?city=H%E1%BB%99i+An');
+    try {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button'));
+      expect(mocks.push).toHaveBeenCalledWith('/sign-in?returnUrl=%2Fpois%3Fcity%3DH%25E1%25BB%2599i%2BAn');
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
   it('renders saved rows without a batch request and reports a successful removal', async () => {
     const onSaved = vi.fn();
     mocks.set.mockResolvedValue({ isFavorite: false });
