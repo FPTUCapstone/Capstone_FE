@@ -457,28 +457,62 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(createSpy).not.toHaveBeenCalled();
     });
 
-    it('appends new POI picked for exploration without replacing existing primary and promotes on ☆', async () => {
+    it('"Đổi" replaces the main place instead of adding a second one', async () => {
       render(<CreateSchedulingRequestForm />);
       await chooseStartAndArea();
       expect(screen.getByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeDefined();
 
       await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
 
-      // §3a: Existing primary POI (Cham Museum) stays primary, My Khe is appended.
-      expect(screen.getByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeDefined();
-      expect(screen.getByRole('button', { name: `Bỏ ${MY_KHE.name}` })).toBeDefined();
-      expect(screen.getByText('Điểm khám phá chính')).toBeDefined();
-
-      fireEvent.click(screen.getByRole('button', { name: `Đặt ${MY_KHE.name} làm điểm chính` }));
       expect(
-        screen.getByRole('button', { name: `Đặt ${CHAM_MUSEUM.name} làm điểm chính` }),
+        screen.getByRole('button', { name: new RegExp(`^Khu vực khám phá: ${MY_KHE.name}`) }),
       ).toBeDefined();
+      expect(screen.getByRole('button', { name: `Bỏ ${MY_KHE.name}` })).toBeDefined();
+      expect(screen.queryByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeNull();
+      expect(screen.getByText('Điểm khám phá chính')).toBeDefined();
+    });
+
+    it('"Đổi" to a place already on the list makes it the main one and keeps both', async () => {
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      openOptionalSection();
+      await pickPlace(/Thêm địa điểm muốn ghé/, MY_KHE.name);
+
+      await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
+
+      expect(
+        screen.getByRole('button', { name: new RegExp(`^Khu vực khám phá: ${MY_KHE.name}`) }),
+      ).toBeDefined();
+      expect(screen.getAllByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` }).length).toBeGreaterThan(0);
+      expect(screen.getByText('2 / 6')).toBeDefined();
+    });
+
+    it('clears the starting point and the exploration area with ×', async () => {
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Bỏ điểm xuất phát' }));
+      expect(screen.getByTestId('start-point-label').textContent).toBe('Chưa chọn điểm xuất phát');
+      fireEvent.click(screen.getByRole('button', { name: 'Bỏ khu vực khám phá' }));
+      expect(screen.queryByRole('button', { name: `Bỏ ${CHAM_MUSEUM.name}` })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Bỏ khu vực khám phá' })).toBeNull();
+    });
+
+    it('marks the fields that are missing with a red border', async () => {
+      render(<CreateSchedulingRequestForm />);
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+
+      expect(await screen.findByText('Vui lòng chọn điểm xuất phát.')).toBeDefined();
+      expect(document.getElementById('start-point-picker')?.className).toContain('border-[#E02D4D]');
+      expect(document.getElementById('exploration-picker')?.className).toContain('border-[#E02D4D]');
     });
 
     it('auto-binds catalog POI chosen for exploration and promotes next POI when primary chip is removed', async () => {
       render(<CreateSchedulingRequestForm />);
       await chooseStartAndArea();
-      await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
+      openOptionalSection();
+      await pickPlace(/Thêm địa điểm muốn ghé/, MY_KHE.name);
+      fireEvent.click(screen.getByRole('button', { name: /3\. Tùy chọn thêm/i }));
 
       // Cham Museum is primary; removing it promotes My Khe as primary
       expect(screen.getAllByText(CHAM_MUSEUM.name).length).toBeGreaterThanOrEqual(2);
@@ -492,7 +526,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       ).toBeDefined();
     });
 
-    it('keeps primary and existing 6 POIs intact when Search picks a 7th POI', async () => {
+    it('"Đổi" also works when the list already has 6 places', async () => {
       const favs = [1, 2, 3, 4, 5, 6].map((idx) => ({
         id: 40000 + idx,
         name: `Điểm Yêu Thích ${idx}`,
@@ -524,11 +558,12 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
 
       await pickPlace(/^Khu vực khám phá:/, MY_KHE.name);
 
-      expect(screen.getByText('Tối đa 6 điểm')).toBeDefined();
       expect(
-        screen.getByRole('button', { name: new RegExp(`^Khu vực khám phá: ${favs[0].name}`) }),
+        screen.getByRole('button', { name: new RegExp(`^Khu vực khám phá: ${MY_KHE.name}`) }),
       ).toBeDefined();
-      expect(screen.queryByRole('button', { name: `Bỏ ${MY_KHE.name}` })).toBeNull();
+      expect(screen.getByRole('button', { name: `Bỏ ${MY_KHE.name}` })).toBeDefined();
+      expect(screen.queryByRole('button', { name: `Bỏ ${favs[0].name}` })).toBeNull();
+      expect(screen.getByRole('button', { name: `Bỏ ${favs[5].name}` })).toBeDefined();
     });
 
     it('keeps distant POIs when radius slider decreases and fills form from Favorites tab', async () => {
@@ -649,6 +684,92 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       fireEvent.click(screen.getByTestId('infeasible-tomorrow-button'));
       await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
       expect(createSpy.mock.calls[1][0].startAt).toContain('T08:00:00+07:00');
+    });
+
+    it('dropping the only place clears the area and does not create again', async () => {
+      const createSpy = vi.spyOn(schedulingApi, 'createSchedulingRequest').mockRejectedValueOnce({
+        status: 422,
+        code: 'planning.constraints_infeasible',
+        message: 'Địa điểm đã đóng cửa.',
+      });
+      vi.spyOn(schedulingApi, 'previewSchedulingRequest').mockResolvedValueOnce({
+        feasible: false, requiredMinutes: null, blockedPlaces: [], options: [],
+      });
+
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Bỏ điểm này' }));
+
+      expect(await screen.findByText(/Hãy chọn khu vực khám phá khác/)).toBeDefined();
+      expect(screen.getByRole('button', { name: /^Khu vực khám phá: Chọn khu vực/ })).toBeDefined();
+      expect(createSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows how long to wait on 429 and counts down on the button', async () => {
+      vi.spyOn(schedulingApi, 'createSchedulingRequest').mockRejectedValueOnce({
+        status: 429,
+        code: 'planning.generation_cooldown',
+        message: 'Bạn vừa tạo lịch trình liên tiếp. Vui lòng chờ 12 giây rồi thử lại.',
+        retryAfterSeconds: 12,
+      });
+
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+
+      expect(await screen.findByText(/Vui lòng chờ 12 giây/)).toBeDefined();
+      expect(screen.getByRole('button', { name: /Thử lại sau \d+ giây/ }).hasAttribute('disabled')).toBe(true);
+    });
+
+    it('asks before creating a plan that is back hours late, and creates it when the traveler insists', async () => {
+      const createSpy = vi.spyOn(schedulingApi, 'createSchedulingRequest').mockResolvedValue(mockSuccessResponse);
+      const previewSpy = vi.spyOn(schedulingApi, 'previewSchedulingRequest').mockResolvedValue({
+        feasible: false, requiredMinutes: 600, blockedPlaces: [], options: [],
+      });
+
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      setTimeRange('08:00', '10:00');
+      fireEvent.click(screen.getByRole('button', { name: /^Đi bộ/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+
+      expect(await screen.findByText('Lịch này sẽ về trễ khoảng 8 giờ')).toBeDefined();
+      expect(createSpy).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Vẫn tạo lịch' }));
+
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+      expect(previewSpy).toHaveBeenCalledTimes(1);
+      expect(createSpy.mock.calls[0][0].transportMode).toBe('Walking');
+    });
+
+    it('switches to a motorbike from the late question', async () => {
+      const createSpy = vi.spyOn(schedulingApi, 'createSchedulingRequest').mockResolvedValue(mockSuccessResponse);
+      vi.spyOn(schedulingApi, 'previewSchedulingRequest').mockResolvedValue({
+        feasible: false, requiredMinutes: 600, blockedPlaces: [], options: [],
+      });
+
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      setTimeRange('08:00', '12:00');
+      fireEvent.click(screen.getByRole('button', { name: /^Đi bộ/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Đổi sang xe máy/ }));
+
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+      expect(createSpy.mock.calls[0][0].transportMode).toBe('Motorbike');
+    });
+
+    it('does not ask the server first for a comfortable plan', async () => {
+      vi.spyOn(schedulingApi, 'createSchedulingRequest').mockResolvedValue(mockSuccessResponse);
+      const previewSpy = vi.spyOn(schedulingApi, 'previewSchedulingRequest');
+
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+
+      await waitFor(() => expect(schedulingApi.createSchedulingRequest).toHaveBeenCalledTimes(1));
+      expect(previewSpy).not.toHaveBeenCalled();
     });
 
     it('opens generated draft normally when backend returns 201 for an over-time plan', async () => {

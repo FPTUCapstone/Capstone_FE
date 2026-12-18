@@ -5,6 +5,8 @@
 
 import { formatVnd } from '@/lib/priceLabel';
 
+import { formatVietnamTime } from '../types/schedulingTypes';
+
 import type {
   ItinerarySuggestionDto,
   SchedulingProvenanceDto,
@@ -136,6 +138,54 @@ export function stopDisplayName(
     Partial<Pick<ItineraryDetailItemDto, 'poiId' | 'recommendationReason'>>,
 ): string {
   return item.poiName ?? (isLunchBreak(item) ? LUNCH_BREAK_LABEL : `điểm dừng ${item.sequenceNo}`);
+}
+
+/**
+ * The time planned between two stops on top of the drive (QA 2026-12-18, BUG-02): the buffer, and any wait until
+ * the next place opens. 0 when a time is missing or the plan has no spare minutes there.
+ */
+export function legBufferMinutes(
+  leavesAt: string | null | undefined,
+  arrivesAt: string | null | undefined,
+  travelMinutes: number,
+): number {
+  if (!leavesAt || !arrivesAt) return 0;
+  const minutes = Math.round((Date.parse(arrivesAt) - Date.parse(leavesAt)) / 60_000) - travelMinutes;
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+}
+
+/** The largest buffer the plan adds to one leg by default; anything longer also holds a wait. */
+const USUAL_LEG_BUFFER_MINUTES = 15;
+
+export function legBufferLabel(minutes: number): string | null {
+  if (minutes <= 0) return null;
+  return `${formatMinutes(minutes)} dự phòng${minutes > USUAL_LEG_BUFFER_MINUTES ? ' và chờ' : ''}`;
+}
+
+type CountableItem = { kind?: string; itemKind?: string };
+
+const kindOf = (item: CountableItem) => item.kind ?? item.itemKind;
+
+/** Places the traveler visits. Rests, the start and the end are never counted as places (BUG-20). */
+export function countVisits(items: readonly CountableItem[]): number {
+  return items.filter((item) => kindOf(item) === 'Visit').length;
+}
+
+/** "3 điểm tham quan · 1 chặng nghỉ", the one way the number of stops is written. */
+export function stopCountLabel(items: readonly CountableItem[]): string {
+  const rests = items.filter((item) => kindOf(item) === 'Rest').length;
+  return `${countVisits(items)} điểm tham quan${rests > 0 ? ` · ${rests} chặng nghỉ` : ''}`;
+}
+
+/** "…, Đà Nẵng, 550000, Việt Nam" → "…, Đà Nẵng, Việt Nam" (BUG-13). House numbers keep their digits. */
+export function withoutPostcode(address: string): string {
+  return address.replace(/,?\s+\d{5,6}(?=\s*(?:,|$))/g, '');
+}
+
+/** 17:00 or later in Vietnam: the trip needs no sunscreen advice (BUG-12). */
+export function startsInTheEvening(startIso: string | null | undefined): boolean {
+  if (!startIso) return false;
+  return Number(formatVietnamTime(startIso).slice(0, 2)) >= 17;
 }
 
 export interface ItineraryCostSplit {

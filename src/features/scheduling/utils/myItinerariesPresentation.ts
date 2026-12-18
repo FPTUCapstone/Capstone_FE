@@ -1,3 +1,5 @@
+import { formatVnd } from '@/lib/priceLabel';
+
 import type { ItinerarySummaryDto } from '../services/schedulingApi';
 import {
   formatVietnamDayLabel,
@@ -131,6 +133,12 @@ export function formatTripDisplayTitle(
   }
 
   return 'Lịch trình chưa đặt tên';
+}
+
+/** "Dự kiến 350.000 VNĐ" on a trip card (BUG-22); null when the API sends no cost. */
+export function formatTripCost(cost: number | null | undefined): string | null {
+  if (cost === null || cost === undefined) return null;
+  return cost > 0 ? `Dự kiến ${formatVnd(cost)}` : 'Miễn phí';
 }
 
 /**

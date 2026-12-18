@@ -558,6 +558,10 @@ export function calculateDurationFromRange(
     return { minutes: null, dayOffset: null, endDate: null, error: 'Thời lượng tối thiểu là 1 giờ.' };
   }
   if (minutes > MAX_AVAILABLE_MINUTES) {
+    // 08:00 → 00:30 runs past midnight and is too long; 10:00 → 09:00 is nobody's 23-hour day, the times are swapped.
+    if (dayOffset === 1 && endH >= 6) {
+      return { minutes: null, dayOffset: null, endDate: null, error: 'Giờ kết thúc phải sau giờ xuất phát.' };
+    }
     return { minutes: null, dayOffset: null, endDate: null, error: 'Lịch trình tối đa 16 giờ trong một ngày.' };
   }
   const endDate = calculateTripEnd(startDate, startTime, minutes)?.date ?? null;

@@ -32,6 +32,7 @@ export function InfeasibleScheduleDialog({
   message,
   feasibility,
   selectedMandatoryPois,
+  explorationPoiId,
   tomorrowWindowLabel,
   isNextDayOfSelected,
   onDropPois,
@@ -41,6 +42,7 @@ export function InfeasibleScheduleDialog({
   message: string;
   feasibility: PlanFeasibilityDto | null;
   selectedMandatoryPois: readonly SelectablePoi[];
+  explorationPoiId?: number;
   tomorrowWindowLabel: string;
   isNextDayOfSelected: boolean;
   onDropPois: (dropIds: ReadonlySet<number>) => void;
@@ -74,8 +76,16 @@ export function InfeasibleScheduleDialog({
   const dropNames = [...dropIds]
     .map((id) => poiNameById.get(id))
     .filter((name): name is string => Boolean(name));
-  const dropTitle =
-    dropNames.length === 1
+  // Nothing is left to plan around, so the traveler picks another area first (QA 2026-12-18, BUG-07).
+  const clearsArea =
+    explorationPoiId !== undefined &&
+    dropIds.has(explorationPoiId) &&
+    selectedMandatoryPois.every((poi) => dropIds.has(poi.id));
+  const dropTitle = clearsArea
+    ? dropIds.size === 1
+      ? 'Bỏ điểm này'
+      : 'Bỏ các điểm này'
+    : dropNames.length === 1
       ? `Bỏ ${dropNames[0]} & tạo lại`
       : `Bỏ ${dropIds.size} điểm bị vướng & tạo lại`;
 

@@ -116,6 +116,8 @@ export function useMultiDayTripSubmit({ onSuccessTrip }: UseMultiDayTripSubmitOp
   return {
     isSubmittingTrip,
     rateLimitRemainingSeconds,
+    /** The one-day request shares the same limit and countdown. */
+    startRateLimitCountdown: setRateLimitRemainingSeconds,
     submitTrip,
     resetTripAttempt,
   };

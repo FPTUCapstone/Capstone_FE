@@ -39,6 +39,7 @@ import {
   vietnamDayKey,
 } from '../types/schedulingTypes';
 import { mergeExplanations } from '../utils/explanationRefresh';
+import { formatTripDisplayTitle } from '../utils/myItinerariesPresentation';
 import { handOffEdit, LastItineraryEdit, takeEditHandoff } from '../utils/itineraryEditHandoff';
 import { useExplanationRefresh } from './useExplanationRefresh';
 import { useItineraryWeatherTips } from './useItineraryWeatherTips';
@@ -47,13 +48,16 @@ import { useTripOverview } from './useTripOverview';
 import { PreTripCheckBanner } from './PreTripCheckBanner';
 import { TripNavigationHeader } from './TripNavigationHeader';
 import {
+  countVisits,
   describePlaceUsedOnAnotherDay,
   describeProvenance,
   describeStopInfeasible,
   diffArrivalMinutes,
   formatMinutes,
   formatPoiCategoryVi,
+  startsInTheEvening,
   stopDisplayName,
+  withoutPostcode,
 } from '../utils/itineraryPresentation';
 import { fetchPoiDetail } from '@/features/public/pois/services/poiApi';
 import {
@@ -293,14 +297,24 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   // ADR-002 (G3): where the schedule came from; null for itineraries saved before provenance existed.
   const scheduleSource = describeProvenance(itinerary?.provenance);
 
+  const displayTitle = itinerary
+    ? formatTripDisplayTitle({
+        title: itinerary.title,
+        validFrom: itinerary.validFrom ?? null,
+        previewStopNames: itinerary.items.flatMap((item) =>
+          item.kind === 'Visit' && item.poiName ? [item.poiName] : [],
+        ),
+      })
+    : '';
+
   const destinationLabel = useMemo(() => {
     if (itinerary?.startLocation?.address) {
-      const parts = itinerary.startLocation.address.split(',').map((s) => s.trim());
+      const parts = withoutPostcode(itinerary.startLocation.address).split(',').map((s) => s.trim());
       return parts.slice(-2).join(', ');
     }
     const firstVisit = itinerary?.items.find((i) => i.kind === 'Visit' && i.poiName);
     if (firstVisit?.address) {
-      const parts = firstVisit.address.split(',').map((s) => s.trim());
+      const parts = withoutPostcode(firstVisit.address).split(',').map((s) => s.trim());
       return parts.slice(-2).join(', ');
     }
     return 'Đà Nẵng & Miền Trung';
@@ -320,14 +334,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     itinerary.items.forEach((item) => {
       const key = vietnamDayKey(item.plannedArrival);
       if (!key) return;
+      const visits = item.kind === 'Visit' ? 1 : 0;
       const existing = map.get(key);
       if (existing) {
-        existing.count += 1;
+        existing.count += visits;
       } else {
         map.set(key, {
           key,
           label: formatVietnamDayLabel(item.plannedArrival),
-          count: 1,
+          count: visits,
         });
       }
     });
@@ -1158,7 +1173,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
 
                     {/* Itinerary Title */}
                     <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-                      {itinerary.title || 'Lịch trình khám phá'}
+                      {displayTitle}
                     </h1>
 
                     {/* Destination & Date/Time Range Sub-meta */}
@@ -1298,7 +1313,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               )}
 
               {/* Summary Stats Cards */}
-              <ItinerarySummaryCards itinerary={itinerary} />
+              <ItinerarySummaryCards itinerary={itinerary} trip={trip} />
 
               {overflow && !fillDismissed && fillSuggestions.length > 0 && (
                 <div
@@ -1525,7 +1540,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                   >
                     <span>Tất cả</span>
                     <span className={`text-[11px] font-normal ${activeDayKey === null ? 'text-white/80' : 'text-[#5B6E69]'}`}>
-                      ({itinerary.items.length} điểm)
+                      ({countVisits(itinerary.items)} điểm)
                     </span>
                   </button>
                   {uniqueDays.map((d, idx) => (
@@ -1596,16 +1611,9 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white p-4 shadow-2xs"
                     aria-label="Bản đồ lộ trình"
                   >
-                    <div className="mb-3 flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-[#1C2928]">
-                        Bản đồ lộ trình
-                      </h3>
-                      {mapModel && mapModel.markers.length > 0 && (
-                        <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#174B4A]">
-                          {mapModel.markers.length} điểm mốc
-                        </span>
-                      )}
-                    </div>
+                    <h3 className="mb-3 text-sm font-bold text-[#1C2928]">
+                      Bản đồ lộ trình
+                    </h3>
 
                     {!mapboxToken ? (
                       /* State 1: Missing Mapbox Access Token */
@@ -1720,7 +1728,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                                   </h4>
                                   {selectedItem.address && (
                                     <p className="mt-0.5 truncate text-[11px] text-[#5B6E69]">
-                                      {selectedItem.address}
+                                      {withoutPostcode(selectedItem.address)}
                                     </p>
                                   )}
                                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#5B6E69]">
@@ -1858,7 +1866,11 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       })()}
                       <li className="flex items-start gap-1.5">
                         <span className="font-bold text-[#174B4A]">•</span>
-                        <span>Chuẩn bị nước uống, kem chống nắng và điện thoại đầy pin để chụp ảnh.</span>
+                        <span>
+                          {startsInTheEvening(itinerary.validFrom)
+                            ? 'Chuẩn bị nước uống và điện thoại đầy pin để chụp ảnh.'
+                            : 'Chuẩn bị nước uống, kem chống nắng và điện thoại đầy pin để chụp ảnh.'}
+                        </span>
                       </li>
                       <li className="flex items-start gap-1.5">
                         <span className="font-bold text-[#174B4A]">•</span>
@@ -2046,6 +2058,11 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
               });
             }}
           >
+            {itinerary.status !== 'Draft' && (
+              <p className="font-semibold text-amber-900">
+                Lịch trình này đã được chấp nhận. Tạo lại thì lịch trở về bản nháp và bạn cần chấp nhận lại.
+              </p>
+            )}
             <p>
               {hasAddedRestaurant
                 ? 'Các quán ăn bạn đã thêm sẽ không được giữ lại vì lịch trình được tạo lại từ yêu cầu ban đầu.'

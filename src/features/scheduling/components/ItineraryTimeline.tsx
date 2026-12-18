@@ -17,11 +17,14 @@ import {
   arrivalShiftLabel,
   formatPoiCategoryVi,
   isLunchBreak,
+  legBufferMinutes,
   LUNCH_BREAK_LABEL,
   lunchCardAfterIndex,
   MOTORBIKE_ESTIMATE_NOTE,
+  stopCountLabel,
   stopDisplayName,
   stopExplanation,
+  withoutPostcode,
 } from '../utils/itineraryPresentation';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { isSameLocation, legIdBetweenItems, legIdFromStart, legIdToEnd } from '../utils/mapGeometry';
@@ -150,10 +153,10 @@ export function ItineraryTimeline({
     canAddFood && !hasLunchBreak ? lunchCardAfterIndex(items, tripStart, tripEnd) : null;
   const lastItem = items[items.length - 1];
 
-  const startName = startLocation?.name?.trim() || null;
+  const startName = withoutPostcode(startLocation?.name?.trim() ?? '') || null;
   const startLabel = startName ?? 'Điểm xuất phát';
   const endsAtStart = isSameLocation(startLocation, endLocation);
-  const endName = endLocation?.name?.trim() || null;
+  const endName = withoutPostcode(endLocation?.name?.trim() ?? '') || null;
   const endLabel = endsAtStart
     ? startName
       ? `Quay về ${startName}`
@@ -194,7 +197,7 @@ export function ItineraryTimeline({
     <div className="relative space-y-5">
       <div className="flex flex-col gap-2 border-b border-[#DCE2DD] pb-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-bold text-[#1C2928] sm:text-lg">
-          Lộ trình tham quan chi tiết ({items.length} điểm dừng)
+          Lộ trình tham quan chi tiết ({stopCountLabel(items)})
         </h2>
         {editable && onRescheduleStays && visitCount > 0 && (
           <button
@@ -238,6 +241,7 @@ export function ItineraryTimeline({
                 fromName={startLabel}
                 toName={stopDisplayName(items[0])}
                 minutes={initialLeg.durationMinutes}
+                bufferMinutes={legBufferMinutes(tripStart, items[0].plannedArrival, initialLeg.durationMinutes)}
                 meters={initialLeg.distanceMeters}
                 mode={initialLeg.transportMode}
                 showWalkHint={false}
@@ -250,7 +254,6 @@ export function ItineraryTimeline({
                 selected={startLegId !== null && selectedLegId === startLegId}
               />
             )}
-            {returnLeg === null && <BoundaryBufferNote />}
           </div>
         )}
 
@@ -330,6 +333,11 @@ export function ItineraryTimeline({
                     }
                     selected={previous !== null && selectedLegId === legIdBetweenItems(previous.itemId, item.itemId)}
                     minutes={item.travelDurationFromPreviousMinutes}
+                    bufferMinutes={legBufferMinutes(
+                      previous?.plannedDeparture,
+                      item.plannedArrival,
+                      item.travelDurationFromPreviousMinutes,
+                    )}
                     meters={item.travelDistanceFromPreviousMeters}
                     mode={legMode(item)}
                     disabled={busy}
@@ -599,6 +607,7 @@ export function ItineraryTimeline({
                 fromName={stopDisplayName(lastItem)}
                 toName={endLabel}
                 minutes={returnLeg.durationMinutes}
+                bufferMinutes={legBufferMinutes(lastItem.plannedDeparture, tripEnd, returnLeg.durationMinutes)}
                 meters={returnLeg.distanceMeters}
                 mode={returnLeg.transportMode}
                 showWalkHint={false}
@@ -619,7 +628,6 @@ export function ItineraryTimeline({
               className="pt-1"
               showTopConnector={returnLeg.durationMinutes === 0}
             />
-            <BoundaryBufferNote className="mt-1" />
           </div>
         )}
       </div>
@@ -681,13 +689,5 @@ function BoundaryAnchorRow({
         <span className="truncate text-sm font-semibold text-[#1C2928]">{label}</span>
       </div>
     </div>
-  );
-}
-
-function BoundaryBufferNote({ className = '' }: { className?: string }) {
-  return (
-    <p className={`pl-11 text-[11px] text-[#5B6E69] sm:pl-12 ${className}`.trim()}>
-      đã tính thêm thời gian dự phòng
-    </p>
   );
 }

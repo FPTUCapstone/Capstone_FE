@@ -7,6 +7,7 @@ import {
   regenerateItinerary,
   NO_ALTERNATIVE_CODE,
   NO_ALTERNATIVE_MESSAGE,
+  REGENERATION_INFEASIBLE_MESSAGE,
   GENERATION_TIMEOUT_CODE,
   GENERATION_TIMEOUT_MESSAGE,
   adjustItineraryItems,
@@ -77,6 +78,22 @@ describe('UC-10 Scheduling API Service', () => {
   });
 
   describe('createSchedulingRequest', () => {
+    it('says how long to wait when the traveler creates again too soon (QA 2026-12-18, BUG-06)', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        json: async () => ({ errorCode: 'planning.generation_cooldown', retryAfterSeconds: 12 }),
+      });
+
+      await expect(
+        createSchedulingRequest(samplePayload, { accessToken: 't', idempotencyKey: 'k' }),
+      ).rejects.toMatchObject({
+        status: 429,
+        retryAfterSeconds: 12,
+        message: 'Bạn vừa tạo lịch trình liên tiếp. Vui lòng chờ 12 giây rồi thử lại.',
+      });
+    });
+
     it('calls BE endpoint with correct payload and headers when available', async () => {
       const mockResponse = {
         schedulingRequestId: 123,
@@ -645,6 +662,23 @@ describe('UC-10 Scheduling API Service', () => {
         status: 422,
         code: NO_ALTERNATIVE_CODE,
         message: NO_ALTERNATIVE_MESSAGE,
+      });
+    });
+
+    it('never shows the English reason when a late plan cannot be regenerated (QA 2026-12-18)', async () => {
+      const answer = (title: string) => ({
+        status: 422,
+        ok: false,
+        json: async () => ({ title, errorCode: 'itinerary.constraints_infeasible' }),
+      });
+      global.fetch = vi.fn()
+        .mockResolvedValueOnce(answer('The mandatory locations cannot fit.'))
+        .mockResolvedValueOnce(answer('Các địa điểm đã chọn không vừa. Vướng nhất: Chợ đêm Sơn Trà.'));
+      const regenerate = () => regenerateItinerary(789, { accessToken: 't', idempotencyKey: 'k' });
+
+      await expect(regenerate()).rejects.toMatchObject({ message: REGENERATION_INFEASIBLE_MESSAGE });
+      await expect(regenerate()).rejects.toMatchObject({
+        message: 'Các địa điểm đã chọn không vừa. Vướng nhất: Chợ đêm Sơn Trà.',
       });
     });
 
