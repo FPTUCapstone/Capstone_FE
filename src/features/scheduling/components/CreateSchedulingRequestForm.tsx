@@ -41,9 +41,16 @@ import {
   type TripResponseDto,
   validateTripDayWindow,
 } from '../types/schedulingTypes';
-import { radiusWarning } from '../utils/itineraryPresentation';
-import { calculateDistanceKm, SPEED_KMH } from '../utils/schedulingGeometry';
+import { radiusWarning, stopCountLabel } from '../utils/itineraryPresentation';
+import { calculateDistanceKm } from '../utils/schedulingGeometry';
+import {
+  estimateTravelFeasibility,
+  mayBeVeryLate,
+  type VeryLatePlan,
+  veryLatePlanOf,
+} from '../utils/travelFeasibility';
 import { InfeasibleScheduleDialog } from './InfeasibleScheduleDialog';
+import { LatePlanConfirmDialog } from './LatePlanConfirmDialog';
 import { LazyRadiusMap } from './maps/LazyMaps';
 import { PickedPlace, PlacePickerDialog, type PlacePickerTab } from './PlacePickerDialog';
 import { TripDayHoursEditor, type TripDayHoursEntry } from './TripDayHoursEditor';
@@ -61,6 +68,7 @@ import {
   promotePrimaryPoi,
   remainingSlotsOf,
   removeMandatoryPoi,
+  replacePrimaryPoi,
   toPickedPlace,
   trimMandatoryPoisToLimit,
 } from '../utils/planningPoiSelection';
@@ -291,6 +299,7 @@ export function CreateSchedulingRequestForm({
     tomorrowWindowLabel: string;
     isNextDayOfSelected: boolean;
   } | null>(null);
+  const [latePlanDialog, setLatePlanDialog] = useState<VeryLatePlan | null>(null);
 
   // Time & duration
   const [startDate, setStartDate] = useState(() =>
@@ -542,9 +551,8 @@ export function CreateSchedulingRequestForm({
 
   // Submission & Optimization state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { isSubmittingTrip, rateLimitRemainingSeconds, submitTrip } = useMultiDayTripSubmit({
-    onSuccessTrip,
-  });
+  const { isSubmittingTrip, rateLimitRemainingSeconds, startRateLimitCountdown, submitTrip } =
+    useMultiDayTripSubmit({ onSuccessTrip });
   const isFormSubmitting = isSubmitting || isSubmittingTrip;
   const [optimizationPhase, setOptimizationPhase] = useState<string | null>(null);
   const [generatedItinerary, setGeneratedItinerary] = useState<SchedulingResponseDto | null>(null);
@@ -626,6 +634,11 @@ export function CreateSchedulingRequestForm({
           }
           break;
         }
+        if (target === 'exploration') {
+          setPoiSelection((prev) => replacePrimaryPoi(prev, poi, maxMandatoryPois));
+          setValidationErrors((prev) => ({ ...prev, exploration: '' }));
+          break;
+        }
         if (
           poiSelection.mandatoryPois.length >= maxMandatoryPois &&
           !poiSelection.mandatoryPois.some((item) => item.id === poi.id)
@@ -634,9 +647,6 @@ export function CreateSchedulingRequestForm({
           break;
         }
         setPoiSelection((prev) => addSinglePoi(prev, poi, true, maxMandatoryPois));
-        if (target === 'exploration') {
-          setValidationErrors((prev) => ({ ...prev, exploration: '' }));
-        }
         break;
       }
       case 'lodging':
@@ -668,42 +678,24 @@ export function CreateSchedulingRequestForm({
     }
   };
 
-  const travelFeasibility = (() => {
-    if (isMultiDay) return null;
-    if (!startPoint || !explorationPoi || !timeRange.minutes || timeRange.minutes <= 0) {
-      return null;
-    }
-    const speed = SPEED_KMH[transportMode] ?? 35;
-    const outboundKm = calculateDistanceKm(
-      startPoint.latitude,
-      startPoint.longitude,
-      explorationPoi.latitude,
-      explorationPoi.longitude,
-    );
-    let inboundKm = outboundKm;
-    if (!returnToStart && endPoi) {
-      inboundKm = calculateDistanceKm(
-        explorationPoi.latitude,
-        explorationPoi.longitude,
-        endPoi.latitude,
-        endPoi.longitude,
-      );
-    }
-    const totalTransitKm = outboundKm + inboundKm;
-    const transitMinutes = Math.round((totalTransitKm / speed) * 60);
-    const transitHours = Math.round((transitMinutes / 60) * 10) / 10;
-    const isWarning = transitMinutes > 0.5 * timeRange.minutes;
-    const suggestedHours = Math.max(6, Math.ceil((transitMinutes * 2) / 60));
+  const travelFeasibility =
+    isMultiDay || !startPoint || !explorationPoi || !timeRange.minutes
+      ? null
+      : estimateTravelFeasibility({
+          start: startPoint,
+          end: returnToStart ? null : endPoi,
+          places: [explorationPoi, ...mandatoryPois],
+          transportMode,
+          availableMinutes: timeRange.minutes,
+          multiDayEnabled,
+        });
 
-    return {
-      totalTransitKm,
-      transitMinutes,
-      transitHours,
-      isWarning,
-      suggestedHours,
-      message: `Thời gian di chuyển 2 chiều (~${transitHours}h) chiếm hơn một nửa chuyến đi. Bạn nên tăng thời lượng lên từ ${suggestedHours} giờ để có thời gian trải nghiệm trọn vẹn.`,
-    };
-  })();
+  // A few metres apart is the same place for a trip that starts and ends there (QA 2026-12-18, BUG-18).
+  const endsWhereItStarts =
+    !returnToStart &&
+    startPoint !== null &&
+    endPoi !== null &&
+    calculateDistanceKm(startPoint.latitude, startPoint.longitude, endPoi.latitude, endPoi.longitude) < 0.3;
 
 
   // Review 2 (D9): the radius circle is drawn around the exploration area (or the start).
@@ -834,9 +826,13 @@ export function CreateSchedulingRequestForm({
     startTime?: string;
     endTime?: string;
     poiSelection?: PlanningPoiSelectionState;
+    transportMode?: TransportMode;
+    /** The traveler has already said yes to a plan that is back late. */
+    acceptLate?: boolean;
   }) => {
     setFeedback(null);
     setInfeasibleDialog(null);
+    setLatePlanDialog(null);
 
     if (!overrides && !validate()) {
       setFeedback({
@@ -930,7 +926,7 @@ export function CreateSchedulingRequestForm({
       endPoiId: returnToStart ? null : endPoi?.poi?.id ?? null,
       returnToStart,
       availableMinutes: effectiveRange.minutes,
-      transportMode,
+      transportMode: overrides?.transportMode ?? transportMode,
       searchRadiusKm,
       budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
       mandatoryPoiIds: effectiveMandatoryPois.map((poi) => poi.id),
@@ -939,6 +935,31 @@ export function CreateSchedulingRequestForm({
         startPoint.label.trim().slice(0, MAX_START_LOCATION_NAME_LENGTH) || null,
       lunchBreak,
     };
+
+    // BUG-01 (QA 2026-12-18): a plan that is hours late is still created, but only after the traveler has agreed.
+    const estimate = estimateTravelFeasibility({
+      start: startPoint,
+      end: returnToStart ? null : endPoi,
+      places: [effectiveExplorationPoi, ...effectiveMandatoryPois],
+      transportMode: payload.transportMode,
+      availableMinutes: payload.availableMinutes,
+      multiDayEnabled,
+    });
+    if (
+      !overrides?.acceptLate &&
+      effectiveMandatoryPois.length > 0 &&
+      mayBeVeryLate(estimate?.transitMinutes ?? 0, effectiveMandatoryPois.length, payload.availableMinutes)
+    ) {
+      setOptimizationPhase('Đang kiểm tra thời gian của các điểm đã chọn...');
+      const late = veryLatePlanOf(await previewSchedulingRequest(payload), payload.availableMinutes);
+      if (late) {
+        setLatePlanDialog(late);
+        setIsSubmitting(false);
+        setOptimizationPhase(null);
+        return;
+      }
+      setOptimizationPhase('Đang gửi yêu cầu tới máy chủ TripMate...');
+    }
 
     // Stable idempotency key lifecycle across retries for the same payload
     const fingerprint = JSON.stringify(payload);
@@ -970,7 +991,12 @@ export function CreateSchedulingRequestForm({
         onSuccess(result.data);
       }
     } catch (err: unknown) {
-      const apiErr = err as { code?: string; message?: string; status?: number };
+      const apiErr = err as {
+        code?: string;
+        message?: string;
+        status?: number;
+        retryAfterSeconds?: number;
+      };
       const is422 = apiErr.status === 422 || apiErr.code === 'planning.constraints_infeasible';
 
       if (is422) {
@@ -991,9 +1017,11 @@ export function CreateSchedulingRequestForm({
           isNextDayOfSelected: tomorrowSpec.isNextDayOfSelected,
         });
       } else {
+        const isRateLimited = apiErr.status === 429;
+        if (isRateLimited && apiErr.retryAfterSeconds) startRateLimitCountdown(apiErr.retryAfterSeconds);
         setFeedback({
           tone: 'error',
-          title: 'Không thể tạo lịch trình tối ưu',
+          title: isRateLimited ? 'Vui lòng chờ trước khi tạo tiếp' : 'Không thể tạo lịch trình tối ưu',
           message:
             apiErr.message ||
             'Ràng buộc không khả thi hoặc hệ thống đang bận. Vui lòng thử lại sau.',
@@ -1010,6 +1038,17 @@ export function CreateSchedulingRequestForm({
     const nextPoiSelection = dropMandatoryIds(poiSelection, dropIds);
     setPoiSelection(nextPoiSelection);
     setInfeasibleDialog(null);
+    if (!nextPoiSelection.explorationPoi) {
+      setFeedback({ tone: 'info', message: 'Đã bỏ điểm này. Hãy chọn khu vực khám phá khác.' });
+      focusField('exploration-picker');
+      return;
+    }
+    void executeSubmit({ poiSelection: nextPoiSelection });
+  };
+
+  const handleDropLatePois = (dropIds: ReadonlySet<number>) => {
+    const nextPoiSelection = dropMandatoryIds(poiSelection, dropIds);
+    setPoiSelection(nextPoiSelection);
     void executeSubmit({ poiSelection: nextPoiSelection });
   };
 
@@ -1077,7 +1116,7 @@ export function CreateSchedulingRequestForm({
                 {generatedItinerary.title}
               </h3>
               <p className="mt-0.5 text-xs text-[#5B6E69] sm:text-sm">
-                <strong>{generatedItinerary.items.length}</strong> điểm dừng • Thời lượng:{' '}
+                <strong>{stopCountLabel(generatedItinerary.items)}</strong> • Thời lượng:{' '}
                 <strong>{Math.round(generatedItinerary.totalDurationMinutes / 60)} giờ</strong> • Chi phí dự kiến:{' '}
                 <strong>{generatedItinerary.totalEstimatedCost.toLocaleString('vi-VN')} VNĐ</strong>
               </p>
@@ -1202,27 +1241,44 @@ export function CreateSchedulingRequestForm({
                         Chưa tải được khách sạn. Vui lòng chọn điểm xuất phát.
                       </p>
                     )}
-                    <button
-                      id="start-point-picker"
-                      type="button"
-                      onClick={() => openPicker('start')}
-                      disabled={isFormSubmitting}
-                      className={`mt-1.5 flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition hover:border-[#174B4A] disabled:opacity-60 ${
-                        hotelStartLabel && startPoint?.label === hotelStartLabel
-                          ? 'border-[#B96D4C] bg-[#FDF2EC]'
-                          : 'border-[#DCE2DD] bg-[#F7F5EF]/50'
-                      }`}
-                    >
-                      <span
-                        className={`truncate ${startPoint ? 'font-semibold text-[#1C2928]' : 'text-[#5B6E69]'}`}
-                        data-testid="start-point-label"
+                    <div className="relative mt-1.5">
+                      <button
+                        id="start-point-picker"
+                        type="button"
+                        onClick={() => openPicker('start')}
+                        disabled={isFormSubmitting}
+                        className={`flex w-full items-center justify-between gap-3 rounded-xl border py-2.5 pl-3.5 text-left text-sm transition hover:border-[#174B4A] disabled:opacity-60 ${
+                          startPoint ? 'pr-11' : 'pr-3.5'
+                        } ${
+                          validationErrors.startPoint
+                            ? 'border-[#E02D4D] bg-[#FDECEF]/40'
+                            : hotelStartLabel && startPoint?.label === hotelStartLabel
+                              ? 'border-[#B96D4C] bg-[#FDF2EC]'
+                              : 'border-[#DCE2DD] bg-[#F7F5EF]/50'
+                        }`}
                       >
-                        {startPoint ? startPoint.label : 'Chưa chọn điểm xuất phát'}
-                      </span>
-                      <span className="shrink-0 text-xs font-bold text-[#174B4A]">
-                        Chọn điểm xuất phát
-                      </span>
-                    </button>
+                        <span
+                          className={`truncate ${startPoint ? 'font-semibold text-[#1C2928]' : 'text-[#5B6E69]'}`}
+                          data-testid="start-point-label"
+                        >
+                          {startPoint ? startPoint.label : 'Chưa chọn điểm xuất phát'}
+                        </span>
+                        <span className="shrink-0 text-xs font-bold text-[#174B4A]">
+                          Chọn điểm xuất phát
+                        </span>
+                      </button>
+                      {startPoint && (
+                        <ClearPlaceButton
+                          label="Bỏ điểm xuất phát"
+                          disabled={isFormSubmitting}
+                          onClear={() => {
+                            setStartPoint(null);
+                            setHotelStartLabel(null);
+                            setSelectedStayPoiId(null);
+                          }}
+                        />
+                      )}
+                    </div>
                     {validationErrors.startPoint && (
                       <p className="mt-1.5 text-xs text-[#E02D4D]">{validationErrors.startPoint}</p>
                     )}
@@ -1247,6 +1303,13 @@ export function CreateSchedulingRequestForm({
                       helper="Chọn khu vực hoặc điểm tham quan bạn muốn khám phá xung quanh."
                       disabled={isFormSubmitting}
                       onOpen={() => openPicker('exploration')}
+                      onClear={() =>
+                        setPoiSelection((prev) =>
+                          prev.explorationPoi?.poi
+                            ? removeMandatoryPoi(prev, prev.explorationPoi.poi.id)
+                            : { ...prev, explorationPoi: null },
+                        )
+                      }
                       error={validationErrors.exploration}
                     />
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -1284,6 +1347,24 @@ export function CreateSchedulingRequestForm({
                         onOpen={() => openPicker('end')}
                         error={validationErrors.endPoi}
                       />
+                      {endsWhereItStarts && (
+                        <div
+                          role="status"
+                          className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D97706]/30 bg-[#FEF3E2] px-3 py-2 text-xs text-[#92400E]"
+                        >
+                          <span>Điểm kết thúc trùng với điểm xuất phát.</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReturnToStart(true);
+                              setEndPoi(null);
+                            }}
+                            className="font-bold underline underline-offset-2"
+                          >
+                            Bật &quot;Quay về điểm xuất phát&quot;
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1916,7 +1997,7 @@ export function CreateSchedulingRequestForm({
                   {isMultiDay
                     ? `${dayCount} ngày (${formatTripDateSpanFromStart(startDate, dayCount) ?? formatDisplayDate(startDate)})`
                     : timeRange.minutes !== null
-                      ? `${formatTripDurationVi(timeRange.minutes)} (${formatDisplayDate(startDate)} • ${startTime}–${endTime})`
+                      ? `${formatTripDurationVi(timeRange.minutes)} (${formatDisplayDate(startDate)} • ${startTime}–${endTime}${timeRange.dayOffset === 1 ? ' (+1 ngày)' : ''})`
                       : `${formatDisplayDate(startDate)} • Chưa hợp lệ`}
                 </span>
                 {isMultiDay && lodging && (
@@ -1974,10 +2055,10 @@ export function CreateSchedulingRequestForm({
                     <ActionButton
                       type="submit"
                       variant="teal"
-                      disabled={isMultiDay && rateLimitRemainingSeconds > 0}
+                      disabled={rateLimitRemainingSeconds > 0}
                       className="w-full py-3.5 text-sm font-bold shadow-[0_4px_12px_0_rgba(23,75,74,0.24)]"
                     >
-                      {isMultiDay && rateLimitRemainingSeconds > 0
+                      {rateLimitRemainingSeconds > 0
                         ? `Thử lại sau ${rateLimitRemainingSeconds} giây`
                         : isMultiDay
                           ? `Tạo lịch trình ${dayCount} ngày`
@@ -2044,8 +2125,16 @@ export function CreateSchedulingRequestForm({
               ? 100
               : null
           }
-          plannedStartTime={TIME_24H_PATTERN.test(startTime) ? startTime : null}
-          plannedEndTime={TIME_24H_PATTERN.test(endTime) ? endTime : null}
+          chosenPoiIds={
+            pickerTarget === 'exploration' || pickerTarget === 'mandatory'
+              ? mandatoryPois.map((poi) => poi.id)
+              : undefined
+          }
+          plannedDays={
+            isMultiDay
+              ? normalizeTripDayHours(tripDayHours, dayCount)
+              : [{ startTime, endTime }]
+          }
           onSelect={handlePicked}
           onConfirmFavorites={handleConfirmFavorites}
           onClose={() => {
@@ -2061,6 +2150,7 @@ export function CreateSchedulingRequestForm({
           message={infeasibleDialog.message}
           feasibility={infeasibleDialog.feasibility}
           selectedMandatoryPois={mandatoryPois}
+          explorationPoiId={explorationPoi?.poi?.id}
           tomorrowWindowLabel={infeasibleDialog.tomorrowWindowLabel}
           isNextDayOfSelected={infeasibleDialog.isNextDayOfSelected}
           onDropPois={handleDropInfeasiblePois}
@@ -2069,6 +2159,24 @@ export function CreateSchedulingRequestForm({
             setInfeasibleDialog(null);
             focusField('scheduling-feedback');
           }}
+        />
+      )}
+
+      {latePlanDialog && (
+        <LatePlanConfirmDialog
+          plan={latePlanDialog}
+          endTime={endTime}
+          dropNames={mandatoryPois
+            .filter((poi) => latePlanDialog.droppedPoiIds.includes(poi.id))
+            .map((poi) => poi.name)}
+          transportMode={transportMode}
+          onCreateAnyway={() => void executeSubmit({ acceptLate: true })}
+          onDrop={() => handleDropLatePois(new Set(latePlanDialog.droppedPoiIds))}
+          onSwitchToMotorbike={() => {
+            chooseTransportMode('Motorbike');
+            void executeSubmit({ transportMode: 'Motorbike' });
+          }}
+          onClose={() => setLatePlanDialog(null)}
         />
       )}
 
@@ -2200,6 +2308,29 @@ function MapPlaceholderIllustration() {
   );
 }
 
+/** Sits on top of the field: a button cannot contain another one. */
+function ClearPlaceButton({
+  label,
+  disabled,
+  onClear,
+}: {
+  label: string;
+  disabled: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClear}
+      disabled={disabled}
+      aria-label={label}
+      className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-base leading-none text-[#5B6E69] transition hover:bg-black/10 hover:text-[#1C2928] disabled:opacity-50"
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+  );
+}
+
 function PlaceField({
   id,
   label,
@@ -2207,6 +2338,7 @@ function PlaceField({
   helper,
   disabled,
   onOpen,
+  onClear,
   error,
 }: {
   id: string;
@@ -2215,26 +2347,35 @@ function PlaceField({
   helper: string;
   disabled: boolean;
   onOpen: () => void;
+  onClear?: () => void;
   error?: string;
 }) {
+  const clearable = value !== null && onClear !== undefined;
   return (
     <div>
       <p className="text-xs font-bold text-[#1C2928] sm:text-sm">{label}</p>
-      <button
-        id={id}
-        type="button"
-        onClick={onOpen}
-        disabled={disabled}
-        aria-label={`${label}: ${value ?? helper}`}
-        className="mt-1.5 flex w-full items-center justify-between gap-3 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2.5 text-left text-sm transition hover:border-[#174B4A] disabled:cursor-not-allowed disabled:bg-[#F7F5EF]"
-      >
-        <span className={`truncate ${value ? 'font-semibold text-[#1C2928]' : 'text-[#5B6E69]'}`}>
-          {value ?? helper}
-        </span>
-        <span className="shrink-0 text-xs font-bold text-[#174B4A]">
-          {value ? 'Đổi' : 'Chọn'}
-        </span>
-      </button>
+      <div className="relative mt-1.5">
+        <button
+          id={id}
+          type="button"
+          onClick={onOpen}
+          disabled={disabled}
+          aria-label={`${label}: ${value ?? helper}`}
+          className={`flex w-full items-center justify-between gap-3 rounded-xl border py-2.5 pl-3.5 text-left text-sm transition hover:border-[#174B4A] disabled:cursor-not-allowed disabled:bg-[#F7F5EF] ${
+            clearable ? 'pr-11' : 'pr-3.5'
+          } ${error ? 'border-[#E02D4D] bg-[#FDECEF]/40' : 'border-[#DCE2DD] bg-white'}`}
+        >
+          <span className={`truncate ${value ? 'font-semibold text-[#1C2928]' : 'text-[#5B6E69]'}`}>
+            {value ?? helper}
+          </span>
+          <span className="shrink-0 text-xs font-bold text-[#174B4A]">
+            {value ? 'Đổi' : 'Chọn'}
+          </span>
+        </button>
+        {clearable && (
+          <ClearPlaceButton label={`Bỏ ${label.toLowerCase()}`} disabled={disabled} onClear={onClear} />
+        )}
+      </div>
       {error && <p className="mt-1.5 text-xs text-[#E02D4D]">{error}</p>}
     </div>
   );

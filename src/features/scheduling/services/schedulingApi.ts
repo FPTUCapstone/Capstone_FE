@@ -327,6 +327,8 @@ export async function createSchedulingRequest(
     } satisfies SchedulingApiError;
   }
 
+  if (res.status === 429) throw generationRateLimitError(res, body, errorCode, fieldErrors);
+
   if (errorCode === GENERATION_TIMEOUT_CODE) {
     throw {
       code: GENERATION_TIMEOUT_CODE,
@@ -675,6 +677,9 @@ async function mutateItinerary(
   if (code === NO_ALTERNATIVE_CODE) {
     throw new ItineraryHttpError(response.status, NO_ALTERNATIVE_MESSAGE, code);
   }
+  if (code === REGENERATION_INFEASIBLE_CODE) {
+    throw new ItineraryHttpError(response.status, detail ?? REGENERATION_INFEASIBLE_MESSAGE, code);
+  }
   if (code === REGENERATION_TIMEOUT_CODE) {
     throw new ItineraryHttpError(response.status, GENERATION_TIMEOUT_MESSAGE, code);
   }
@@ -702,6 +707,11 @@ export const GENERATION_TIMEOUT_MESSAGE =
 export const NO_ALTERNATIVE_CODE = 'itinerary.no_alternative';
 export const NO_ALTERNATIVE_MESSAGE =
   'Không có địa điểm nào khác phù hợp với thời gian, khu vực và ngân sách của chuyến này. Lịch trình hiện tại đã là phương án tốt nhất.';
+
+/** Regenerating cannot hold the chosen places at all, not even late; the API says which one is in the way. */
+export const REGENERATION_INFEASIBLE_CODE = 'itinerary.constraints_infeasible';
+export const REGENERATION_INFEASIBLE_MESSAGE =
+  'Không tạo lại được vì các địa điểm đã chọn không vừa với thời gian, giờ mở cửa và ngân sách của chuyến. Hãy bỏ bớt điểm rồi thử lại. Lịch trình hiện tại vẫn được giữ nguyên.';
 
 export function acceptItinerary(
   itineraryId: number,
@@ -955,6 +965,10 @@ export interface ItinerarySummaryDto {
   tripId?: number | null;
   dayNo?: number | null;
   dayCount?: number | null;
+  /** Cost per person; the whole trip on a grouped row. Absent on an older API. */
+  totalEstimatedCost?: number | null;
+  /** Minutes past the time the traveler asked for; the latest day on a grouped row. */
+  lateMinutes?: number | null;
 }
 
 export interface ItinerarySummaryPageDto {
@@ -1043,6 +1057,25 @@ function parseRetryAfterSeconds(
     return body.retryAfterSeconds;
   }
   return undefined;
+}
+
+/** Creating again too soon, for a day and for a trip alike (QA 2026-12-18, BUG-06). */
+function generationRateLimitError(
+  res: Response,
+  body: Record<string, unknown>,
+  errorCode: string | undefined,
+  errors: Record<string, string> | undefined,
+): SchedulingApiError {
+  const retryAfterSeconds = parseRetryAfterSeconds(res.headers, body);
+  return {
+    code: errorCode || 'planning.generation_rate_limited',
+    message: retryAfterSeconds
+      ? `Bạn vừa tạo lịch trình liên tiếp. Vui lòng chờ ${retryAfterSeconds} giây rồi thử lại.`
+      : 'Bạn thao tác quá nhanh. Vui lòng chờ giây lát rồi thử lại.',
+    status: 429,
+    retryAfterSeconds,
+    errors,
+  };
 }
 
 /**
@@ -1211,18 +1244,7 @@ export async function createTrip(
     } satisfies SchedulingApiError;
   }
 
-  if (res.status === 429) {
-    const retryAfterSeconds = parseRetryAfterSeconds(res.headers, body);
-    throw {
-      code: errorCode || 'planning.generation_rate_limited',
-      message: retryAfterSeconds
-        ? `Bạn vừa tạo lịch trình liên tiếp. Vui lòng chờ ${retryAfterSeconds} giây rồi thử lại.`
-        : 'Bạn thao tác quá nhanh. Vui lòng chờ giây lát rồi thử lại.',
-      status: 429,
-      retryAfterSeconds,
-      errors: fieldErrors,
-    } satisfies SchedulingApiError;
-  }
+  if (res.status === 429) throw generationRateLimitError(res, body, errorCode, fieldErrors);
 
   if (res.status === 503) {
     if (errorCode === 'planning.routing_provider_unavailable') {

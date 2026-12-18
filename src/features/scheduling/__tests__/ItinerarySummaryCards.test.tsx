@@ -105,3 +105,29 @@ describe('ItinerarySummaryCards budget (D11-7, §3.1 budgetVnd)', () => {
     expect(screen.getByText('Tổng')).toBeDefined();
   });
 });
+
+describe('ItinerarySummaryCards on a day of a trip (QA 2026-12-18, BUG-15 and BUG-20)', () => {
+  const day = (dayNo: number, totalEstimatedCost: number) => ({
+    dayNo, date: `2026-12-2${dayNo}`, itineraryId: dayNo, schedulingRequestId: dayNo, status: 'Draft',
+    validFrom: null, validTo: null, lateMinutes: 0, totalEstimatedCost, stopCount: 3,
+  });
+  const trip = {
+    tripId: 7, title: null, startDate: '2026-12-21', dayCount: 2, timeZoneId: 'Asia/Ho_Chi_Minh',
+    budgetVnd: 2_000_000, lodging: null, days: [day(1, 100_000), day(2, 0)], unplacedPlaces: [],
+  };
+
+  it('compares the whole trip with the trip budget, not the day with its share', () => {
+    render(<ItinerarySummaryCards itinerary={{ ...itinerary, tripId: 7, budgetVnd: 1_050_000 }} trip={trip} />);
+
+    expect(screen.getByTestId('cost-split').textContent).not.toContain('1.050.000');
+    expect(screen.getByTestId('trip-cost').textContent).toBe('Cả chuyến: 100.000 VNĐ / 2.000.000 VNĐ');
+  });
+
+  it('counts places only and names the rests apart', () => {
+    const rest = item({ itemId: 4, poiId: null, poiName: null, kind: 'Rest' });
+    render(<ItinerarySummaryCards itinerary={{ ...itinerary, items: [...itinerary.items, rest] }} />);
+
+    expect(screen.getByText('3 điểm')).toBeDefined();
+    expect(screen.getByText('Thêm 1 chặng nghỉ')).toBeDefined();
+  });
+});

@@ -13,6 +13,11 @@ import {
   lunchCardAfterIndex,
   stopDisplayName,
   stopExplanation,
+  legBufferLabel,
+  legBufferMinutes,
+  startsInTheEvening,
+  stopCountLabel,
+  withoutPostcode,
 } from '../utils/itineraryPresentation';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { ItineraryDetailItemDto } from '../types/schedulingTypes';
@@ -236,5 +241,35 @@ describe('stopExplanation (UC-10)', () => {
   it('trims the sentence it returns', () => {
     expect(stopExplanation({ friendlyExplanation: '  Câu của AI  ' })).toBe('Câu của AI');
     expect(stopExplanation({ recommendationReason: '  Lý do mẫu ' })).toBe('Lý do mẫu');
+  });
+});
+
+describe('QA 2026-12-18 display rules', () => {
+  it('reads the buffer of a leg from the planned times (BUG-02)', () => {
+    expect(legBufferMinutes('2026-12-21T10:00:00Z', '2026-12-21T10:24:00Z', 9)).toBe(15);
+    expect(legBufferMinutes('2026-12-21T10:00:00Z', '2026-12-21T10:09:00Z', 9)).toBe(0);
+    expect(legBufferMinutes(null, '2026-12-21T10:09:00Z', 9)).toBe(0);
+    expect(legBufferLabel(0)).toBeNull();
+    expect(legBufferLabel(5)).toBe('5 phút dự phòng');
+    expect(legBufferLabel(47)).toBe('47 phút dự phòng và chờ');
+  });
+
+  it('counts places apart from rests (BUG-20)', () => {
+    expect(stopCountLabel([{ kind: 'Visit' }, { kind: 'Rest' }, { kind: 'Visit' }])).toBe(
+      '2 điểm tham quan · 1 chặng nghỉ',
+    );
+    expect(stopCountLabel([{ itemKind: 'Visit' }])).toBe('1 điểm tham quan');
+  });
+
+  it('drops the postcode of an address but keeps house numbers (BUG-13)', () => {
+    expect(withoutPostcode('1 Bạch Đằng, Đà Nẵng, 550000, Việt Nam')).toBe('1 Bạch Đằng, Đà Nẵng, Việt Nam');
+    expect(withoutPostcode('Đào Tấn, Đà Nẵng 50500')).toBe('Đào Tấn, Đà Nẵng');
+    expect(withoutPostcode('12345 Hoàng Sa, Đà Nẵng')).toBe('12345 Hoàng Sa, Đà Nẵng');
+  });
+
+  it('knows an evening start in Vietnam time (BUG-12)', () => {
+    expect(startsInTheEvening('2026-12-21T10:00:00Z')).toBe(true);
+    expect(startsInTheEvening('2026-12-21T09:59:00Z')).toBe(false);
+    expect(startsInTheEvening(null)).toBe(false);
   });
 });

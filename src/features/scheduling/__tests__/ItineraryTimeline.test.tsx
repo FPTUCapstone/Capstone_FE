@@ -215,7 +215,7 @@ describe('ItineraryTimeline (UC-11)', () => {
       render(<ItineraryTimeline items={legItems} />);
 
       const legs = screen.getAllByTestId('leg-row');
-      expect(legs[0].textContent).toContain('9,4 km · khoảng 22 phút · 🛵 Xe máy');
+      expect(legs[0].textContent).toMatch(/^9,4 km · khoảng 22 phút \+ .+ dự phòng và chờ · 🛵 Xe máy/);
       expect(legs[1].textContent).toContain('600 m · khoảng 4 phút · 🛵 Xe máy');
       expect(legs[2].textContent).toContain('31 km · khoảng 1 giờ 10 phút · 🚗 Ô tô/taxi');
     });
@@ -706,7 +706,7 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
   const endSameLoc = { latitude: 16.068, longitude: 108.214, address: null, name: 'Chợ Cồn' };
   const endDistinctLoc = { latitude: 16.07, longitude: 108.25, address: 'Phước Mỹ', name: 'Bãi biển Mỹ Khê' };
 
-  it('renders Start anchor, Approach/Return read-only pills, End anchor, and a single buffer note below End', () => {
+  it('renders Start anchor, Approach/Return read-only pills, End anchor, and the buffer of each leg', () => {
     const onSelectLeg = vi.fn();
     render(
       <ItineraryTimeline
@@ -726,7 +726,7 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
     );
 
     // Stop count excludes boundary anchors
-    expect(screen.getByText('Lộ trình tham quan chi tiết (2 điểm dừng)')).toBeDefined();
+    expect(screen.getByText('Lộ trình tham quan chi tiết (2 điểm tham quan)')).toBeDefined();
 
     // Start anchor & End anchor
     expect(screen.getByText('Chợ Cồn')).toBeDefined();
@@ -737,16 +737,13 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
     // Pills: Approach (4,5 km · 11m) + inter-stop (3 km · 10m) + Return (800 m · 12m)
     const legRows = screen.getAllByTestId('leg-row');
     expect(legRows).toHaveLength(3);
-    expect(legRows[0].textContent).toContain('4,5 km · khoảng 11 phút · 🛵 Xe máy');
-    expect(legRows[2].textContent).toContain('800 m · khoảng 12 phút · 🛵 Xe máy');
+    expect(legRows[0].textContent).toContain('4,5 km · khoảng 11 phút + 10 phút dự phòng · 🛵 Xe máy');
+    expect(legRows[2].textContent).toContain('800 m · khoảng 12 phút + 15 phút dự phòng · 🛵 Xe máy');
 
     // Read-only boundary legs: NO [Đổi] button and NO walk hint even when <1000m
     expect(within(legRows[0]).queryByRole('button', { name: /Đổi phương tiện/i })).toBeNull();
     expect(within(legRows[2]).queryByRole('button', { name: /Đổi phương tiện/i })).toBeNull();
     expect(legRows[2].textContent).not.toContain('có thể đi bộ');
-
-    // Single buffer note below End anchor (rendered ONCE)
-    expect(screen.getAllByText('đã tính thêm thời gian dự phòng')).toHaveLength(1);
 
     // Motorbike note shows because boundary leg uses Motorbike (inter-stop leg is Car)
     expect(screen.getByText(MOTORBIKE_ESTIMATE_NOTE)).toBeDefined();
@@ -800,7 +797,6 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
     expect(screen.getByText('Quay về Chợ Cồn')).toBeDefined();
     // Only the inter-stop leg between item 11 and item 12 is rendered
     expect(screen.getAllByTestId('leg-row')).toHaveLength(1);
-    expect(screen.getAllByText('đã tính thêm thời gian dự phòng')).toHaveLength(1);
   });
 
   it('shows generic copy when the start has no name and the trip returns to it', () => {
@@ -821,7 +817,7 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
     expect(screen.getByText('Quay về điểm xuất phát')).toBeDefined();
   });
 
-  it('shows the single buffer note under the approach leg when there is no return leg', () => {
+  it('shows the approach leg alone when there is no return leg', () => {
     render(
       <ItineraryTimeline
         items={stops}
@@ -836,7 +832,6 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
 
     expect(screen.getByText('Chợ Cồn')).toBeDefined();
     expect(screen.queryByText('Quay về Chợ Cồn')).toBeNull();
-    expect(screen.getAllByText('đã tính thêm thời gian dự phòng')).toHaveLength(1);
   });
 
   it('hides boundary anchors and pills completely when initialLeg and returnLeg are null (legacy/manual)', () => {
@@ -854,7 +849,6 @@ describe('ItineraryTimeline boundary anchors and legs (ADR-0007)', () => {
 
     expect(screen.queryByText('Chợ Cồn')).toBeNull();
     expect(screen.queryByText('Quay về Chợ Cồn')).toBeNull();
-    expect(screen.queryByText('đã tính thêm thời gian dự phòng')).toBeNull();
     expect(screen.getAllByTestId('leg-row')).toHaveLength(1);
   });
 

@@ -129,6 +129,40 @@ export function buildPoiHoursBadge(
     : { label: rangeLabel, tone: 'open' };
 }
 
+/** The hours the trip visits places, one entry per day. */
+export interface PlannedDayHours {
+  startTime: string;
+  endTime: string;
+}
+
+/** Judges a place against every day of the trip: it suits the trip when it suits one day. */
+export function buildTripHoursBadge(
+  poi: SelectablePoi,
+  days: readonly PlannedDayHours[],
+  now: Date = new Date(),
+): PoiHoursBadgeInfo | null {
+  const badges = (days.length > 0 ? days : [null]).map((day) =>
+    buildPoiHoursBadge(poi, day?.startTime, day?.endTime, now),
+  );
+  return (
+    badges.find((badge) => badge?.tone === 'open') ??
+    badges.find((badge) => badge?.tone === 'amber') ??
+    badges[0]
+  );
+}
+
+/** "08:00–17:00" when every day has the same hours. */
+function plannedHoursLabel(days: readonly PlannedDayHours[]): string | null {
+  if (days.length === 0) return null;
+  const labels = new Set(days.map((day) => `${day.startTime}–${day.endTime}`));
+  return labels.size === 1 ? [...labels][0] : 'theo từng ngày';
+}
+
+function priceLabel(cost: number | null): string {
+  if (cost === null) return 'Chưa có giá';
+  return cost === 0 ? 'Miễn phí' : `${cost.toLocaleString('vi-VN')}đ`;
+}
+
 const HOURS_DOT_CLASSES: Record<PoiHoursTone, { text: string; dot: string }> = {
   open: { text: 'text-[#174B4A]', dot: 'bg-[#0E7A56]' },
   amber: { text: 'text-amber-700', dot: 'bg-amber-500' },
@@ -216,9 +250,10 @@ interface PlacePickerDialogProps {
   /** Leave restaurants out (must-see places, Review 2 D2). */
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
-  /** Optional trip departure/end times ("HH:mm") to evaluate hours badges against the trip schedule. */
-  plannedStartTime?: string | null;
-  plannedEndTime?: string | null;
+  /** The trip's hours per day; entries that are not "HH:mm" are ignored. */
+  plannedDays?: readonly PlannedDayHours[];
+  /** Places already on the list: marked, and not pickable again except as a new main place. */
+  chosenPoiIds?: readonly number[];
   onSelect: (place: PickedPlace) => void;
   onConfirmFavorites?: (pois: SelectablePoi[]) => void;
   onClose: () => void;
@@ -246,12 +281,17 @@ export function PlacePickerDialog({
   radiusKm,
   excludeFoodAndDrink = false,
   excludeAccommodation = false,
-  plannedStartTime = null,
-  plannedEndTime = null,
+  plannedDays = [],
+  chosenPoiIds = [],
   onSelect,
   onConfirmFavorites,
   onClose,
 }: PlacePickerDialogProps) {
+  const validDays = plannedDays.filter(
+    (day) => parseHmMinutes(day.startTime) !== null && parseHmMinutes(day.endTime) !== null,
+  );
+  const tripHoursLabel = plannedHoursLabel(validDays);
+  const hoursBadgeOf = (poi: SelectablePoi) => buildTripHoursBadge(poi, validDays);
   const effectiveAllowStays = allowStays || staysOnly;
   const effectiveAllowFavorites = !staysOnly && allowFavorites;
   const effectiveStayActionLabel =
@@ -776,7 +816,7 @@ export function PlacePickerDialog({
                 </p>
               ) : (
                 <>
-                  {favorites.some((p) => buildPoiHoursBadge(p, plannedStartTime, plannedEndTime) !== null) && (
+                  {favorites.some((p) => hoursBadgeOf(p) !== null) && (
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF1EE] pb-2">
                       <div className="flex items-center gap-1.5">
                         <button
@@ -802,16 +842,16 @@ export function PlacePickerDialog({
                           Mở hợp giờ đi (
                           {
                             favorites.filter((p) => {
-                              const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                              const b = hoursBadgeOf(p);
                               return b === null || b.tone === 'open';
                             }).length
                           }
                           )
                         </button>
                       </div>
-                      {plannedStartTime && plannedEndTime && (
+                      {tripHoursLabel && (
                         <span className="text-[11px] text-[#5B6E69]">
-                          Lịch: <strong className="text-[#174B4A]">{plannedStartTime}–{plannedEndTime}</strong>
+                          Lịch: <strong className="text-[#174B4A]">{tripHoursLabel}</strong>
                         </span>
                       )}
                     </div>
@@ -820,7 +860,7 @@ export function PlacePickerDialog({
                     {favorites
                       .filter((p) => {
                         if (!onlyOpenFilter) return true;
-                        const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                        const b = hoursBadgeOf(p);
                         return b === null || b.tone === 'open';
                       })
                       .map((poi) => {
@@ -832,7 +872,7 @@ export function PlacePickerDialog({
                         const distKm = near
                           ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
                           : null;
-                        const hoursBadge = buildPoiHoursBadge(poi, plannedStartTime, plannedEndTime);
+                        const hoursBadge = hoursBadgeOf(poi);
                         const isClosed = hoursBadge?.tone === 'closed';
                         return (
                           <li key={poi.id}>
@@ -1204,9 +1244,9 @@ export function PlacePickerDialog({
                 ))}
               </div>
             )}
-            {(places.some((p) => buildPoiHoursBadge(p, plannedStartTime, plannedEndTime) !== null) ||
+            {(places.some((p) => hoursBadgeOf(p) !== null) ||
               (radiusKm && near) ||
-              (plannedStartTime && plannedEndTime)) && (
+              tripHoursLabel !== null) && (
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-[#EEF1EE] py-2">
                 <div className="flex items-center gap-1.5">
                   <button
@@ -1220,7 +1260,7 @@ export function PlacePickerDialog({
                   >
                     Tất cả ({places.length})
                   </button>
-                  {places.some((p) => buildPoiHoursBadge(p, plannedStartTime, plannedEndTime) !== null) && (
+                  {places.some((p) => hoursBadgeOf(p) !== null) && (
                     <button
                       type="button"
                       onClick={() => setOnlyOpenFilter(true)}
@@ -1233,7 +1273,7 @@ export function PlacePickerDialog({
                       Mở hợp giờ đi (
                       {
                         places.filter((p) => {
-                          const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                          const b = hoursBadgeOf(p);
                           return b === null || b.tone === 'open';
                         }).length
                       }
@@ -1242,10 +1282,10 @@ export function PlacePickerDialog({
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-[#5B6E69]">
-                  {radiusKm && near ? <span>Bán kính {Math.round(radiusKm)} km</span> : null}
-                  {plannedStartTime && plannedEndTime ? (
+                  {radiusKm && near ? <span>Tìm trong {Math.round(radiusKm)} km quanh điểm xuất phát</span> : null}
+                  {tripHoursLabel ? (
                     <span>
-                      Lịch: <strong className="text-[#174B4A]">{plannedStartTime}–{plannedEndTime}</strong>
+                      Lịch: <strong className="text-[#174B4A]">{tripHoursLabel}</strong>
                     </span>
                   ) : null}
                 </div>
@@ -1302,7 +1342,7 @@ export function PlacePickerDialog({
                     ) : (() => {
                       const filteredPlaces = onlyOpenFilter
                         ? places.filter((p) => {
-                            const b = buildPoiHoursBadge(p, plannedStartTime, plannedEndTime);
+                            const b = hoursBadgeOf(p);
                             return b === null || b.tone === 'open';
                           })
                         : places;
@@ -1315,26 +1355,36 @@ export function PlacePickerDialog({
                             const distKm = near
                               ? calculateDistanceKm(near.latitude, near.longitude, poi.latitude, poi.longitude)
                               : null;
-                            const hoursBadge = buildPoiHoursBadge(poi, plannedStartTime, plannedEndTime);
+                            const hoursBadge = hoursBadgeOf(poi);
                             const isClosed = hoursBadge?.tone === 'closed';
+                            const isMain = isExploration && poi.id === primaryPoiId;
+                            const isChosen = chosenPoiIds.includes(poi.id);
                             return (
                               <li key={poi.id}>
                                 <button
                                   type="button"
+                                  disabled={isMain || (isChosen && !isExploration)}
                                   onClick={() => onSelect({
                                     label: poi.name,
                                     latitude: poi.latitude,
                                     longitude: poi.longitude,
                                     poi,
                                   })}
-                                  className={`flex w-full items-start gap-3 rounded-[10px] px-2 py-3 text-left transition hover:bg-[#F6F8F6] ${
+                                  className={`flex w-full items-start gap-3 rounded-[10px] px-2 py-3 text-left transition hover:bg-[#F6F8F6] disabled:cursor-not-allowed disabled:bg-[#F7F5EF] ${
                                     isClosed ? 'opacity-65 hover:opacity-90' : ''
                                   }`}
                                 >
                                   <PoiCategoryTile categoryName={poi.categoryName} dimmed={isClosed} />
                                   <span className="min-w-0 flex-1">
                                     <span className="flex items-baseline justify-between gap-2.5">
-                                      <span className="truncate text-sm font-semibold text-[#1C2928]">{poi.name}</span>
+                                      <span className="min-w-0 truncate text-sm font-semibold text-[#1C2928]">
+                                        {poi.name}
+                                        {(isMain || isChosen) && (
+                                          <span className="ml-1.5 inline-flex items-center rounded-md bg-[#E8F0EA] px-1.5 py-0.5 align-middle text-[10.5px] font-bold text-[#174B4A]">
+                                            {isMain ? '★ Điểm chính' : 'Đã chọn'}
+                                          </span>
+                                        )}
+                                      </span>
                                       <PoiHoursBadge badge={hoursBadge} />
                                     </span>
                                     <span className="mt-1 flex items-center justify-between gap-2 text-xs text-[#5B6E69]">
@@ -1348,6 +1398,11 @@ export function PlacePickerDialog({
                                           poi.address ?? 'Điểm tham quan'
                                         )}
                                       </span>
+                                      {poi.estimatedVisitCost !== undefined && (
+                                        <span className="ml-auto shrink-0 whitespace-nowrap font-semibold text-[#174B4A]">
+                                          {priceLabel(poi.estimatedVisitCost)}
+                                        </span>
+                                      )}
                                       {distKm !== null && (
                                         <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-[#5B6E69]">
                                           {distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(1).replace('.', ',')} km`}

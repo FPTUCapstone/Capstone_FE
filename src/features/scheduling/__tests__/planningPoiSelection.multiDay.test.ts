@@ -5,8 +5,10 @@ import {
   addSinglePoi,
   appendMandatoryFavorites,
   applyExplorationFavorites,
+  dropMandatoryIds,
   maxFavoritesForExplorationOf,
   remainingSlotsOf,
+  replacePrimaryPoi,
   toPickedPlace,
   trimMandatoryPoisToLimit,
   type PlanningPoiSelectionState,
@@ -85,5 +87,30 @@ describe('planningPoiSelection — multi-day dynamic POI cap', () => {
     const result = trimMandatoryPoisToLimit(state, 6);
     expect(result.removedCount).toBe(0);
     expect(result.state).toBe(state);
+  });
+});
+
+describe('planningPoiSelection — QA 2026-12-18', () => {
+  const state = (ids: number[], primary: number): PlanningPoiSelectionState => ({
+    explorationPoi: toPickedPlace(poi(primary)),
+    mandatoryPois: ids.map(poi),
+    searchOriginIds: ids,
+  });
+
+  it('"Đổi" puts the new place in the seat of the main one, also at 6/6 (BUG-05)', () => {
+    const next = replacePrimaryPoi(state([1, 2, 3, 4, 5, 6], 1), poi(9));
+    expect(next.explorationPoi?.poi?.id).toBe(9);
+    expect(next.mandatoryPois.map((item) => item.id)).toEqual([9, 2, 3, 4, 5, 6]);
+  });
+
+  it('"Đổi" to a listed place makes it the main one without a duplicate (BUG-05)', () => {
+    const next = replacePrimaryPoi(state([1, 2], 1), poi(2));
+    expect(next.explorationPoi?.poi?.id).toBe(2);
+    expect(next.mandatoryPois.map((item) => item.id)).toEqual([1, 2]);
+  });
+
+  it('dropping the only place empties the area; otherwise the next place leads (BUG-07)', () => {
+    expect(dropMandatoryIds(state([1], 1), new Set([1])).explorationPoi).toBeNull();
+    expect(dropMandatoryIds(state([1, 2], 1), new Set([1])).explorationPoi?.poi?.id).toBe(2);
   });
 });

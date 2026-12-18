@@ -87,7 +87,7 @@ describe('MyItinerariesPage (/itineraries)', () => {
     expect(list).toHaveBeenCalledWith(1, 20, { accessToken: 'traveler-token', groupTrips: true });
     expect(screen.getByText('Đang diễn ra trên app')).toBeDefined();
     expect(screen.getByText('Được chia sẻ')).toBeDefined();
-    expect(screen.getByText(/5 điểm dừng/)).toBeDefined();
+    expect(screen.getByText(/5 điểm tham quan/)).toBeDefined();
     expect(screen.getByText('Mới tạo')).toBeDefined();
     expect(screen.getByText('Phố cổ Hội An – Chùa Cầu')).toBeDefined();
     expect(
@@ -100,6 +100,26 @@ describe('MyItinerariesPage (/itineraries)', () => {
     ).toBe('/itinerary/101');
     expect(screen.queryByRole('button', { name: /Xem thêm/ })).toBeNull();
     expect(container.querySelectorAll('main .material-symbols-outlined')).toHaveLength(0);
+  });
+
+  it('shows the cost and how late a trip is on its card (QA 2026-12-18, BUG-22)', async () => {
+    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValueOnce({
+      items: [
+        trip({ itineraryId: 111, totalEstimatedCost: 350000, lateMinutes: 80 }),
+        trip({ itineraryId: 112, status: 'Draft', totalEstimatedCost: 0, lateMinutes: 0 }),
+        trip({ itineraryId: 113, status: 'Draft' }),
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 3,
+    });
+
+    render(<MyItinerariesPage />);
+
+    expect(await screen.findByText(/Dự kiến 350\.000 VNĐ/)).toBeDefined();
+    expect(screen.getAllByText(/Dự kiến|Miễn phí/)).toHaveLength(2);
+    expect(screen.getByText('Trễ 1 giờ 20 phút')).toBeDefined();
+    expect(screen.getAllByText(/^Trễ/)).toHaveLength(1);
   });
 
   it('separates confirmed upcoming trips from recent drafts in priority mode', async () => {

@@ -74,7 +74,9 @@ export function TripadvisorReviews({ poiId, canTranslate = false, heading }: Tri
   }
 
   const { data } = state;
-  if (data.source === null) return null;
+  if (data.source === null) {
+    return heading ? null : <p className="text-xs text-slate-500">Chưa có đánh giá nào cho địa điểm này.</p>;
+  }
   const hasForeignReview = data.reviews.some((review) => review.language !== 'vi');
 
   return frame(
