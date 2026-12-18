@@ -1019,6 +1019,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                       rankOffset={showRank ? rankOffset : undefined}
                       selectedId={effectiveSelectedId}
                       onSelectPoi={selectMarker}
+                      onOpenDetail={setDetailPoi}
                       hoveredId={hoveredId}
                       onHover={setHoveredId}
                       favorites={favorites}
@@ -1031,9 +1032,6 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                     />
                   )
                 ) : null}
-                <p className="mt-2.5 text-center text-xs leading-relaxed text-[#66767d]">
-                  Bản đồ hiển thị tọa độ địa lý thực tế của các địa điểm trên trang hiện tại qua Mapbox.
-                </p>
                 {data ? (
                   <div className="mt-4 lg:hidden">
                     <PoiPagination page={data.page} totalPages={data.totalPages} onPageChange={(page) => updateFilters({ page })} />

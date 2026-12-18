@@ -340,7 +340,7 @@ export function PoiDetailDrawer({ poi, now = null, favorites, itinerary, onClose
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">Đặc trưng</h3>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {detail.tags.map((tag) => (
-                      <span key={tag.id} className="rounded-full bg-[#F1F5F2] px-2.5 py-1 text-xs font-medium text-[#35474F]">
+                      <span key={tag.id} className="rounded-full border border-[#CFE0D6] bg-[#EFF6F2] px-2.5 py-1 text-xs font-semibold text-[#174B4A]">
                         {tag.name}
                       </span>
                     ))}

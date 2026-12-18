@@ -312,7 +312,7 @@ describe('ExplorePoisPage', () => {
   });
 
   it('only prefetches the next page near pagination and reuses it on navigation', async () => {
-    let intersect!: () => void;
+    let intersect: (() => void) | undefined;
     vi.stubGlobal('IntersectionObserver', class {
       constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
         intersect = () => callback([{ isIntersecting: true }]);
@@ -327,7 +327,8 @@ describe('ExplorePoisPage', () => {
       const view = render(<ExplorePoisPage />);
       await screen.findAllByText('Bãi biển Mỹ Khê');
       expect(fetchPois).toHaveBeenCalledTimes(1);
-      intersect();
+      await waitFor(() => expect(intersect).toBeTypeOf('function'));
+      intersect!();
       await waitFor(() => expect(fetchPois).toHaveBeenCalledTimes(2));
       expect(vi.mocked(fetchPois).mock.calls[1][0].get('page')).toBe('2');
       currentSearch = 'page=2';
@@ -631,11 +632,13 @@ describe('ExplorePoisPage', () => {
     expect(screen.getByTestId('poi-rank-21').textContent).toBe('21');
   });
 
-  it('shows the review count with the stars and an honest reason for the ranking', async () => {
+  it('shows the review count with the stars without repeating the popularity summary line', async () => {
     render(<ExplorePoisPage />);
     await screen.findAllByText('Bãi biển Mỹ Khê');
 
-    expect(screen.getByText('Nổi bật tại Đà Nẵng: ★ 4.7 từ 320 đánh giá')).toBeTruthy();
+    expect(screen.getByText('4.7')).toBeTruthy();
+    expect(screen.getByText('(320)')).toBeTruthy();
+    expect(screen.queryByText('Nổi bật tại Đà Nẵng: ★ 4.7 từ 320 đánh giá')).toBeNull();
   });
 
   it('ranks matches inside the only list with the same filters and no duplicate picks', async () => {

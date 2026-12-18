@@ -24,6 +24,7 @@ export interface PoiMapboxViewProps {
   onHover?: (id: number | null) => void;
   onSearchArea?: (latitude: number, longitude: number, radiusKm: number) => void;
   onSelectPoi: (id: number) => void;
+  onOpenDetail?: (poi: PoiSummary) => void;
 }
 
 function isValidCoordinate(lat: number, lng: number): boolean {
@@ -50,88 +51,24 @@ function checkWebGLSupported(): boolean {
   return true;
 }
 
-function buildMarkerContent(poi: PoiSummary, isSelected: boolean, rank?: number): HTMLElement {
-  const categoryLabel = getPoiCategoryLabel(poi.categoryName);
-  const container = document.createElement('div');
-  container.className = 'poi-marker-container group relative flex items-center justify-center';
-
-  // Hover Tooltip Annotation Badge
-  const tooltipWrapper = document.createElement('div');
-  tooltipWrapper.className =
-    'pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-3 z-50 w-max max-w-[260px] opacity-0 -translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto shadow-2xl';
-
-  const tooltipCard = document.createElement('div');
-  tooltipCard.className =
-    'rounded-xl border border-[#DCE2DD] bg-white/98 p-3 shadow-xl backdrop-blur-xs text-left';
-
-  // Category, Rating, Status Row
-  const headerRow = document.createElement('div');
-  headerRow.className = 'flex items-center gap-1.5 text-[10px] font-bold';
-
-  const categoryBadge = document.createElement('span');
-  categoryBadge.className = 'rounded-md bg-[#103B39] px-2 py-0.5 text-white';
-  categoryBadge.textContent = categoryLabel;
-  headerRow.appendChild(categoryBadge);
-
-  if (poi.averageRating !== null) {
-    const ratingBadge = document.createElement('span');
-    ratingBadge.className = 'text-[#e65100] font-black';
-    ratingBadge.textContent = `★ ${poi.averageRating.toFixed(1)}`;
-    headerRow.appendChild(ratingBadge);
-  }
-
-  const statusBadge = document.createElement('span');
-  statusBadge.className = poi.isOpenNow ? 'text-[#103B39]' : 'text-[#68767c]';
-  statusBadge.textContent = getPoiOpeningDisplay(poi, null).label;
-  headerRow.appendChild(statusBadge);
-
-  tooltipCard.appendChild(headerRow);
-
-  // Safe POI Name text node
-  const nameEl = document.createElement('p');
-  nameEl.className = 'mt-1.5 text-xs font-black text-[#1C2928] leading-tight line-clamp-1';
-  nameEl.textContent = poi.name;
-  tooltipCard.appendChild(nameEl);
-
-  // Safe Address text node (if present)
-  if (poi.address && poi.address.trim()) {
-    const addressEl = document.createElement('p');
-    addressEl.className = 'mt-0.5 text-[11px] text-[#55666e] line-clamp-1';
-    addressEl.textContent = poi.address;
-    tooltipCard.appendChild(addressEl);
-  }
-
-  // Action Cue Row
-  const footerRow = document.createElement('div');
-  footerRow.className =
-    'mt-1.5 flex items-center justify-between text-[10px] text-[#103B39] font-extrabold border-t border-[#e8eff1] pt-1.5';
-
-  const footerText = document.createElement('span');
-  footerText.textContent = 'Nhấp để xem chi tiết';
-  const footerArrow = document.createElement('span');
-  footerArrow.textContent = '→';
-
-  footerRow.appendChild(footerText);
-  footerRow.appendChild(footerArrow);
-  tooltipCard.appendChild(footerRow);
-
-  tooltipWrapper.appendChild(tooltipCard);
-
-  // Tooltip triangle pointer
-  const arrowPointer = document.createElement('div');
-  arrowPointer.className =
-    'mx-auto h-0 w-0 border-x-5 border-t-5 border-x-transparent border-t-[#cfe1de]';
-  tooltipWrapper.appendChild(arrowPointer);
-
-  container.appendChild(tooltipWrapper);
-
-  // Nested Pin Body (SVG constructed via DOM APIs without untrusted markup)
-  const pinBody = document.createElement('div');
-  pinBody.className = `flex items-center justify-center rounded-full border-2 border-white shadow-lg transition-all duration-200 cursor-pointer ${
-    isSelected
+function pinBodyClass(active: boolean): string {
+  return `poi-pin-body flex items-center justify-center rounded-full border-2 border-white shadow-lg transition-all duration-200 cursor-pointer ${
+    active
       ? 'bg-[#e65100] scale-125 z-30 w-10 h-10 ring-4 ring-[#e65100]/30'
       : 'bg-[#103B39] hover:scale-115 z-10 w-8 h-8 hover:bg-[#174B4A]'
   }`;
+}
+
+function buildMarkerContent(
+  isActive: boolean,
+  rank: number | undefined,
+): { container: HTMLDivElement; pinBody: HTMLDivElement } {
+  const container = document.createElement('div');
+  container.className = 'poi-marker-container relative flex items-center justify-center';
+
+  // Nested Pin Body (SVG constructed via DOM APIs without untrusted markup)
+  const pinBody = document.createElement('div');
+  pinBody.className = pinBodyClass(isActive);
 
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -155,19 +92,29 @@ function buildMarkerContent(poi: PoiSummary, isSelected: boolean, rank?: number)
 
   container.appendChild(pinBody);
 
-  return container;
+  return { container, pinBody };
 }
 
-export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hoveredId, onHover, onSearchArea, rankOffset, onUnavailable, now = null }: PoiMapboxViewProps) {
+interface MarkerRecord {
+  marker: mapboxgl.Marker;
+  pinBody: HTMLDivElement;
+  poi: PoiSummary;
+  rank: number | undefined;
+}
+
+export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, favorites, hoveredId, onHover, onSearchArea, rankOffset, onUnavailable, now = null }: PoiMapboxViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
-  const markersRef = useRef<Map<number, mapboxgl.Marker>>(new Map());
+  const markersRef = useRef<Map<number, MarkerRecord>>(new Map());
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [dismissedId, setDismissedId] = useState<number | null>(null);
+  const [movedItems, setMovedItems] = useState<PoiSummary[] | null>(null);
   const hoverRef = useRef(onHover);
   const selectRef = useRef(onSelectPoi);
   const initialItems = useRef(items);
   const restoredViewport = useRef(false);
   const skipInitialSelection = useRef(false);
+  const programmaticMoveRef = useRef(false);
   useEffect(() => { selectRef.current = onSelectPoi; }, [onSelectPoi]);
   useEffect(() => { hoverRef.current = onHover; }, [onHover]);
 
@@ -194,6 +141,9 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
     () => items.filter((poi) => isValidCoordinate(poi.latitude, poi.longitude)),
     [items]
   );
+  const validItemsRef = useRef(validItems);
+  useEffect(() => { validItemsRef.current = validItems; }, [validItems]);
+  const mapMoved = movedItems === validItems;
 
   const effectiveSelectedId = items.some(({ id }) => id === selectedId)
     ? selectedId
@@ -241,6 +191,11 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
             center: [center.lng, center.lat], zoom: map.getZoom(),
           }));
         } catch { /* Storage may be unavailable. */ }
+        if (programmaticMoveRef.current) {
+          programmaticMoveRef.current = false;
+        } else if (!disposed) {
+          setMovedItems(validItemsRef.current);
+        }
       });
 
       // Add navigation controls (zoom in/out, compass)
@@ -298,7 +253,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
         resizeObserver?.disconnect();
         clearTimeout(t1);
         clearTimeout(t2);
-        markers.forEach((marker) => marker.remove());
+        markers.forEach((record) => record.marker.remove());
         markers.clear();
         map.remove();
         mapRef.current = null;
@@ -312,33 +267,38 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
     }
   }, [staticError, token]);
 
-  // Synchronize Markers whenever validItems, effectiveSelectedId or mapLoaded changes
+  // Synchronize marker instances only when validItems, rankOffset, or mapLoaded change (keeps tooltip DOM stable on hover)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
 
-    // Clear old markers that are no longer in validItems
     const currentValidIds = new Set(validItems.map((poi) => poi.id));
-    markersRef.current.forEach((marker, id) => {
+    markersRef.current.forEach((record, id) => {
       if (!currentValidIds.has(id)) {
-        marker.remove();
+        record.marker.remove();
         markersRef.current.delete(id);
       }
     });
 
-    // Create or update markers with nested structure to prevent CSS transform jitter
     validItems.forEach((poi) => {
       const rank = rankOffset === undefined ? undefined : rankOffset + items.findIndex((item) => item.id === poi.id) + 1;
       const isSelected = poi.id === effectiveSelectedId;
+      const isActive = isSelected || hoveredId === poi.id;
       const existing = markersRef.current.get(poi.id);
 
       if (existing) {
-        existing.setLngLat([poi.longitude, poi.latitude]);
-        const rootEl = existing.getElement();
-        if (rootEl) {
-          rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-          rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
-          rootEl.replaceChildren(buildMarkerContent(poi, isSelected || hoveredId === poi.id, rank));
+        existing.marker.setLngLat([poi.longitude, poi.latitude]);
+        if (existing.poi !== poi || existing.rank !== rank) {
+          const rootEl = existing.marker.getElement();
+          const { container, pinBody } = buildMarkerContent(isActive, rank);
+          if (rootEl) {
+            rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
+            rootEl.title = poi.name;
+            rootEl.replaceChildren(container);
+          }
+          existing.pinBody = pinBody;
+          existing.poi = poi;
+          existing.rank = rank;
         }
       } else {
         const rootEl = document.createElement('div');
@@ -346,20 +306,25 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
         rootEl.setAttribute('role', 'button');
         rootEl.setAttribute('tabindex', '0');
         rootEl.setAttribute('aria-label', `${poi.name} - ${getPoiCategoryLabel(poi.categoryName)}`);
+        rootEl.title = poi.name;
         rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
         rootEl.setAttribute('data-poi-id', String(poi.id));
-        rootEl.appendChild(buildMarkerContent(poi, isSelected || hoveredId === poi.id, rank));
+        rootEl.style.zIndex = hoveredId === poi.id ? '40' : isSelected ? '30' : '10';
+        const { container, pinBody } = buildMarkerContent(isActive, rank);
+        rootEl.appendChild(container);
 
         rootEl.addEventListener('mouseenter', () => hoverRef.current?.(poi.id));
         rootEl.addEventListener('mouseleave', () => hoverRef.current?.(null));
         rootEl.addEventListener('keydown', (event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
+            setDismissedId(null);
             selectRef.current(poi.id);
           }
         });
         rootEl.addEventListener('click', (e) => {
           e.stopPropagation();
+          setDismissedId(null);
           selectRef.current(poi.id);
         });
 
@@ -367,10 +332,26 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
           .setLngLat([poi.longitude, poi.latitude])
           .addTo(map);
 
-        markersRef.current.set(poi.id, marker);
+        markersRef.current.set(poi.id, { marker, pinBody, poi, rank });
       }
     });
-  }, [validItems, effectiveSelectedId, hoveredId, mapLoaded, rankOffset, items]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [validItems, mapLoaded, rankOffset, items]);
+
+  // Update only pin highlight classes and z-index on hover/selection so hover tooltips never reset or flicker
+  useEffect(() => {
+    if (!mapLoaded) return;
+    markersRef.current.forEach((record, id) => {
+      const isSelected = id === effectiveSelectedId;
+      const isHovered = id === hoveredId;
+      const rootEl = record.marker.getElement();
+      if (rootEl) {
+        rootEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        rootEl.style.zIndex = isHovered ? '40' : isSelected ? '30' : '10';
+      }
+      record.pinBody.className = pinBodyClass(isSelected || isHovered);
+    });
+  }, [effectiveSelectedId, hoveredId, mapLoaded, validItems]);
 
   // Group nearby screen positions so overlapping pins remain usable at low zoom.
   useEffect(() => {
@@ -380,7 +361,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
     const clusters: mapboxgl.Marker[] = [];
     function refreshClusters() {
       clusters.splice(0).forEach((marker) => marker.remove());
-      markers.forEach((marker) => { marker.getElement().style.display = ''; });
+      markers.forEach((record) => { record.marker.getElement().style.display = ''; });
       if (!map || typeof map.project !== 'function' || map.getZoom() >= 15) return;
       const groups = new Map<string, PoiSummary[]>();
       validItems.forEach((poi) => {
@@ -391,17 +372,19 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
       groups.forEach((group) => {
         if (group.length < 2 || group.some((poi) => poi.id === effectiveSelectedId)) return;
         group.forEach((poi) => {
-          const marker = markers.get(poi.id);
-          if (marker) marker.getElement().style.display = 'none';
+          const record = markers.get(poi.id);
+          if (record) record.marker.getElement().style.display = 'none';
         });
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-brand-teal font-bold text-white shadow-lg';
+        button.style.zIndex = '15';
         button.textContent = String(group.length);
         button.setAttribute('aria-label', `${group.length} địa điểm, phóng to`);
         const first = group[0];
         button.addEventListener('click', (event) => {
           event.stopPropagation();
+          programmaticMoveRef.current = true;
           map.easeTo({ center: [first.longitude, first.latitude], zoom: Math.min(16, map.getZoom() + 2) });
         });
         clusters.push(new mapboxgl.Marker({ element: button }).setLngLat([first.longitude, first.latitude]).addTo(map));
@@ -412,7 +395,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
     return () => {
       map.off('moveend', refreshClusters);
       clusters.forEach((marker) => marker.remove());
-      markers.forEach((marker) => { marker.getElement().style.display = ''; });
+      markers.forEach((record) => { record.marker.getElement().style.display = ''; });
     };
   }, [validItems, effectiveSelectedId, mapLoaded]);
 
@@ -431,6 +414,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
     if (framedItems.current !== validItems) {
       framedItems.current = validItems;
       if (validItems.length === 1) {
+        programmaticMoveRef.current = true;
         map.flyTo({
           center: [validItems[0].longitude, validItems[0].latitude],
           zoom: 14,
@@ -440,6 +424,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
         try {
           const bounds = new mapboxgl.LngLatBounds();
           validItems.forEach((poi) => bounds.extend([poi.longitude, poi.latitude]));
+          programmaticMoveRef.current = true;
           map.fitBounds(bounds, { padding: 60, maxZoom: 15, duration: 1000 });
         } catch {
           // Fallback gracefully
@@ -454,6 +439,7 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
     }
     const target = validItems.find((p) => p.id === effectiveSelectedId);
     if (target) {
+      programmaticMoveRef.current = true;
       map.flyTo({
         center: [target.longitude, target.latitude],
         zoom: Math.max(map.getZoom(), 13),
@@ -493,13 +479,10 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
         className="!absolute !inset-0 !h-full !w-full"
       />
 
-      {/* Map Header Status Badge */}
-      {!mapError && <div className="absolute left-4 top-4 z-20 max-w-[calc(100%-4rem)] rounded-lg border border-[#DCE2DD] bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#174B4A] shadow-sm backdrop-blur">
-        Bản đồ địa lý tương tác (Mapbox)
-      </div>}
-
-      {onSearchArea && !mapError && mapLoaded ? (
-        <button type="button" className="absolute right-4 top-16 z-20 min-h-11 rounded-xl bg-brand-teal px-3 text-sm font-bold text-white shadow"
+      {onSearchArea && !mapError && mapLoaded && mapMoved ? (
+        <button
+          type="button"
+          className="absolute left-1/2 top-3 z-20 inline-flex h-9 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE2DD] bg-white/95 px-3.5 text-xs font-bold text-[#103B39] shadow-md backdrop-blur-xs transition hover:bg-[#E8F0EA]"
           onClick={() => {
             const map = mapRef.current;
             if (!map) return;
@@ -509,8 +492,15 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
             const north = bounds.getNorth();
             const south = bounds.getSouth();
             const radiusKm = Math.max(1, Math.min(100, Math.ceil((north - south) * 55.6)));
+            setMovedItems(null);
             onSearchArea(center.lat, center.lng, radiusKm);
-          }}>Tìm trong khu vực này</button>
+          }}
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-3.5 w-3.5" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" />
+          </svg>
+          <span>Tìm trong khu vực này</span>
+        </button>
       ) : null}
       {/* Empty Coordinates State */}
       {validItems.length === 0 && !mapError ? (
@@ -524,13 +514,13 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
         </div>
       ) : null}
 
-      {/* Selected POI Floating Preview Card */}
-      {selectedPoi && !mapError ? (
+      {/* Compact Selected POI Floating Preview */}
+      {selectedPoi && !mapError && dismissedId !== selectedPoi.id ? (
         <article
-          className="absolute bottom-4 left-4 right-4 z-20 rounded-xl border border-[#DCE2DD] bg-white/98 p-3.5 shadow-[0_14px_40px_rgba(16,59,57,.18)] backdrop-blur-xs transition-all duration-300 sm:p-4"
+          className="absolute bottom-3 left-3 right-3 z-20 rounded-xl border border-[#DCE2DD] bg-white/96 p-2.5 shadow-[0_10px_28px_rgba(16,59,57,.16)] backdrop-blur-xs transition-all duration-200"
           aria-label={`Chi tiết xem trước: ${selectedPoi.name}`}
         >
-          <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <PoiImage
               src={selectedPoi.thumbnailUrl}
               alt={selectedPoi.name}
@@ -538,26 +528,26 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
                 ? selectedPoi.categoryName
                 : getPoiCategoryLabel(selectedPoi.categoryName)}
               compact
-              className="h-[72px] w-[72px] shrink-0 rounded-xl sm:h-[82px] sm:w-[82px]"
+              className="h-14 w-14 shrink-0 rounded-lg sm:h-16 sm:w-16"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-[#E8F0EA] px-2 py-0.5 text-[10px] font-black uppercase tracking-[.06em] text-[#103B39]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded bg-[#E8F0EA] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[.05em] text-[#103B39]">
                   Đang chọn trên bản đồ
                 </span>
                 {selectedPoi.averageRating !== null ? (
-                  <span className="rounded-md bg-[#FEF3C7] px-1.5 py-0.5 text-xs font-extrabold text-[#B45309]">
+                  <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-extrabold text-[#B45309]">
                     ★ {selectedPoi.averageRating.toFixed(1)}
                   </span>
                 ) : null}
               </div>
-              <h2 className="mt-1 line-clamp-1 text-base font-black leading-tight text-[#1C2928]">
+              <h2 className="mt-0.5 line-clamp-1 text-sm font-black leading-tight text-[#1C2928]">
                 {selectedPoi.name}
               </h2>
-              <p className="mt-0.5 line-clamp-1 text-xs text-[#5B6E69]">
+              <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5B6E69]">
                 {selectedPoi.address ?? 'Địa chỉ đang cập nhật'}
               </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6E69]">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#5B6E69]">
                 <span className="font-semibold text-[#30434c]">{getPoiCategoryLabel(selectedPoi.categoryName)}</span>
                 <span className={`font-bold ${selectedPoi.isOpenNow ? 'text-[#174B4A]' : 'text-[#68767c]'}`}>
                   {getPoiOpeningDisplay(selectedPoi, now).label}
@@ -569,21 +559,33 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, favorites, hover
                 ) : null}
               </div>
             </div>
-            {favorites ? <PoiQuickFavorite id={selectedPoi.id} favorites={favorites} variant="surface" /> : null}
-            <Link
-              href={`/pois/${selectedPoi.id}`}
-              className="hidden min-h-10 shrink-0 items-center rounded-lg bg-[#174B4A] px-3.5 text-sm font-bold text-white transition hover:bg-[#103B39] sm:inline-flex"
-            >
-              Xem chi tiết →
-            </Link>
-          </div>
-          <div className="mt-3 flex sm:hidden">
-            <Link
-              href={`/pois/${selectedPoi.id}`}
-              className="flex min-h-10 w-full items-center justify-center rounded-lg bg-[#103B39] px-4 text-sm font-bold text-white"
-            >
-              Xem chi tiết địa điểm →
-            </Link>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {favorites ? <PoiQuickFavorite id={selectedPoi.id} favorites={favorites} variant="surface" /> : null}
+              {onOpenDetail ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenDetail(selectedPoi)}
+                  className="inline-flex h-9 cursor-pointer items-center rounded-lg bg-[#174B4A] px-3 text-xs font-bold text-white transition hover:bg-[#103B39]"
+                >
+                  Xem chi tiết →
+                </button>
+              ) : (
+                <Link
+                  href={`/pois/${selectedPoi.id}`}
+                  className="inline-flex h-9 items-center rounded-lg bg-[#174B4A] px-3 text-xs font-bold text-white transition hover:bg-[#103B39]"
+                >
+                  Xem chi tiết →
+                </Link>
+              )}
+              <button
+                type="button"
+                aria-label="Ẩn xem trước"
+                onClick={() => setDismissedId(selectedPoi.id)}
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-base leading-none text-[#5B6E69] transition hover:bg-[#F3F7F4] hover:text-[#103B39]"
+              >
+                ×
+              </button>
+            </div>
           </div>
         </article>
       ) : null}

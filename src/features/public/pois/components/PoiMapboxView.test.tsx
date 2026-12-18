@@ -123,7 +123,7 @@ describe('PoiMapboxView', () => {
     render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} />);
 
     expect(screen.getByTestId('mapbox-gl-container')).toBeTruthy();
-    expect(screen.getByText('Bản đồ địa lý tương tác (Mapbox)')).toBeTruthy();
+    expect(screen.queryByText('Bản đồ địa lý tương tác (Mapbox)')).toBeNull();
     expect(mockScrollZoomEnable).toHaveBeenCalled();
   });
 
@@ -136,10 +136,10 @@ describe('PoiMapboxView', () => {
 
     expect(screen.getByText('Bản đồ địa lý chưa khả dụng')).toBeTruthy();
     expect(screen.getByText(/Chưa cấu hình khóa bản đồ Mapbox/i)).toBeTruthy();
-    expect(screen.queryByText('Đang chọn trên bản đồ')).toBeNull();
+    expect(screen.queryByRole('article')).toBeNull();
   });
 
-  it('renders selected POI floating preview card with correct information and detail link', () => {
+  it('renders compact selected POI preview card with detail link and dismiss button', () => {
     render(<PoiMapboxView items={mockItems} selectedId={101} onSelectPoi={vi.fn()} />);
 
     expect(screen.getByText('Đang chọn trên bản đồ')).toBeTruthy();
@@ -152,6 +152,46 @@ describe('PoiMapboxView', () => {
     const detailLinks = screen.getAllByRole('link', { name: /Xem chi tiết/i });
     expect(detailLinks.length).toBeGreaterThan(0);
     expect(detailLinks[0].getAttribute('href')).toBe('/pois/101');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn xem trước' }));
+    expect(screen.queryByRole('article')).toBeNull();
+
+    fireEvent.click(markerElements[0]);
+    expect(screen.getByRole('article')).toBeTruthy();
+  });
+
+  it('keeps marker DOM stable on hover and elevates z-index without rendering a floating hover tooltip', () => {
+    const onSelectPoi = vi.fn();
+    const onOpenDetail = vi.fn();
+    const { rerender } = render(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        hoveredId={null}
+        onSelectPoi={onSelectPoi}
+        onOpenDetail={onOpenDetail}
+      />,
+    );
+
+    const markerEl = markerElements[1];
+    const initialChild = markerEl.firstChild;
+
+    rerender(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        hoveredId={102}
+        onSelectPoi={onSelectPoi}
+        onOpenDetail={onOpenDetail}
+      />,
+    );
+
+    expect(markerEl.firstChild).toBe(initialChild);
+    expect(markerEl.style.zIndex).toBe('40');
+    expect(markerEl.querySelector('[data-poi-tooltip]')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Xem chi tiết/i }));
+    expect(onOpenDetail).toHaveBeenCalledWith(mockItems[0]);
   });
 
   it('uses page ranks for map markers', () => {
@@ -239,19 +279,24 @@ describe('PoiMapboxView', () => {
       },
     ];
 
-    render(<PoiMapboxView items={maliciousItems} selectedId={999} onSelectPoi={vi.fn()} />);
+    const { container } = render(<PoiMapboxView items={maliciousItems} selectedId={999} onSelectPoi={vi.fn()} />);
 
     expect(markerElements.length).toBe(1);
     const markerEl = markerElements[0];
 
-    // Assert no injected executable DOM nodes
+    // Assert no injected executable DOM nodes in markers or preview card
     expect(markerEl.querySelector('img[src="x"]')).toBeNull();
     expect(markerEl.querySelector('script')).toBeNull();
     expect(markerEl.querySelector('svg[onload]')).toBeNull();
+    expect(container.querySelector('img[src="x"]')).toBeNull();
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('svg[onload]')).toBeNull();
 
-    // Assert malicious payload strings are preserved safely as textContent
-    expect(markerEl.textContent).toContain('<img src="x" onerror="window.__xssInjected=true">Tên Độc Hại');
-    expect(markerEl.textContent).toContain('<script>window.__scriptInjected=true</script>Danh Mục Độc');
-    expect(markerEl.textContent).toContain('"><svg onload="window.__svgInjected=true">Địa Chỉ Độc');
+    // Assert malicious payload strings are preserved safely as plain text / attributes
+    const previewCard = screen.getByRole('article');
+    expect(previewCard.textContent).toContain('<img src="x" onerror="window.__xssInjected=true">Tên Độc Hại');
+    expect(previewCard.textContent).toContain('<script>window.__scriptInjected=true</script>Danh Mục Độc');
+    expect(previewCard.textContent).toContain('"><svg onload="window.__svgInjected=true">Địa Chỉ Độc');
+    expect(markerEl.getAttribute('aria-label')).toContain('<img src="x" onerror="window.__xssInjected=true">Tên Độc Hại');
   });
 });
