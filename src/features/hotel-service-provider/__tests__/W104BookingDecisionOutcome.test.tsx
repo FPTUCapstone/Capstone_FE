@@ -21,6 +21,31 @@ const renderView = () => render(<ToastProvider><BookingDecisionOutcomeView id="9
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking }); });
 
 describe('UC79–80 request decisions and outcomes', () => {
+  it('allows a no-show before checkout without offering completion or a charge', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
+      ...testBooking, status: 'Confirmed', noShowAvailableAtUtc: '2020-01-02T05:00:00Z',
+      outcomeAvailableAtUtc: '2099-01-01T17:00:00Z',
+    });
+    renderView();
+    await screen.findByRole('button', { name: /Đánh dấu Khách vắng mặt/i });
+    expect(screen.queryByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i })).toBeNull();
+    expect(screen.queryByLabelText(/Tổng số tiền thực tế đã thu/i)).toBeNull();
+  });
+
+  it.each([
+    { outcomeAvailableAtUtc: undefined },
+    { autoCompleteAtUtc: undefined },
+    { autoCompleteAtUtc: 'invalid' },
+  ])('requests a reload instead of relying on a past pickup for an incomplete window %o', async fields => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
+      ...testBooking, status: 'Confirmed', ...fields,
+    });
+    renderView();
+    await screen.findByText(/Chưa mở ghi nhận kết quả/i);
+    expect(screen.getByText(/tải lại chi tiết đơn/i)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i })).toBeNull();
+  });
+
   it('leaves navigation alone when a pending decision finishes after the view closes', async () => {
     let complete!: (booking: typeof testBooking) => void;
     vi.mocked(ProviderBookingService.submitDecision).mockReturnValue(new Promise(resolve => { complete = resolve; }));

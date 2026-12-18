@@ -13,9 +13,9 @@ import {
   formatTime,
   formatDateTime,
   formatVnd,
-  isDateInPast,
   formatRemainingSla,
 } from '../../utils/formatters';
+import { outcomeWindow } from '../../utils/outcomeWindow';
 import { hotelProviderVi } from '../../resources/vi';
 import { WorkflowError } from '../../services/workflowClient';
 import { ROUTES } from '@/lib/routes';
@@ -211,15 +211,6 @@ export function ServiceBookingRequestsView() {
     setReloadToken((n) => n + 1);
   };
 
-  const isOutcomeEligible = (item: BookingRequestItem): boolean => {
-    if (item.status !== 'Confirmed') return false;
-    const windowEnded = !!item.autoCompleteAtUtc && now >= Date.parse(item.autoCompleteAtUtc);
-    if (windowEnded) return false;
-    return item.outcomeAvailableAtUtc
-      ? now >= Date.parse(item.outcomeAvailableAtUtc)
-      : isDateInPast(item.requestedDate);
-  };
-
   const kpiStats = useMemo(() => {
     let pending = 0;
     let confirmed = 0;
@@ -233,11 +224,7 @@ export function ServiceBookingRequestsView() {
         if (sla?.isUrgent) urgentPending += 1;
       } else if (item.status === 'Confirmed') {
         confirmed += 1;
-        const windowEnded = !!item.autoCompleteAtUtc && now >= Date.parse(item.autoCompleteAtUtc);
-        const passed = item.outcomeAvailableAtUtc
-          ? now >= Date.parse(item.outcomeAvailableAtUtc)
-          : isDateInPast(item.requestedDate);
-        if (!windowEnded && passed) readyOutcome += 1;
+        if (outcomeWindow(item, now).canComplete) readyOutcome += 1;
       }
     }
     return { pending, confirmed, readyOutcome, urgentPending };
@@ -737,7 +724,7 @@ export function ServiceBookingRequestsView() {
             <div className="grid gap-3 p-4 lg:hidden">
               {requests.map((item) => {
                 const isPendingRow = item.status === 'PendingConfirmation';
-                const outcomeReady = isOutcomeEligible(item);
+                const outcomeReady = outcomeWindow(item, now).canComplete;
                 const sla = isPendingRow
                   ? formatRemainingSla(item.responseDeadlineUtc, now)
                   : null;
@@ -862,7 +849,7 @@ export function ServiceBookingRequestsView() {
                 <tbody className="divide-y divide-[#EDF1EE] text-[13px] text-[#1C2928]">
                   {requests.map((item) => {
                     const isPendingRow = item.status === 'PendingConfirmation';
-                    const outcomeReady = isOutcomeEligible(item);
+                    const outcomeReady = outcomeWindow(item, now).canComplete;
                     const sla = isPendingRow
                       ? formatRemainingSla(item.responseDeadlineUtc, now)
                       : null;

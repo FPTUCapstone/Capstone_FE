@@ -22,6 +22,18 @@ function respond(data: unknown) {
 }
 
 describe('TM-231 provider booking model', () => {
+  it('keeps the no-show time separate from the completion window on lists and details', async () => {
+    const timing = {
+      outcomeAvailableAtUtc: wire.outcomeAvailableAtUtc, autoCompleteAtUtc: wire.autoCompleteAtUtc,
+      noShowAvailableAtUtc: '2026-12-21T05:00:00Z', serviceCategory: 'Hotel', useStage: 'Ready',
+    };
+    const item = { ...wire, ...timing, status: 'Confirmed' };
+    respond({ items: [item], totalCount: 1, pageNumber: 1, pageSize: 20 });
+    expect((await ProviderBookingService.fetchBookingRequests({})).items[0]).toMatchObject(timing);
+    respond(item);
+    expect(await ProviderBookingService.getBookingRequestById('9')).toMatchObject(timing);
+  });
+
   it('parses the payment, cancellation and refund fields of a detail', async () => {
     respond({
       ...wire, status: 'Cancelled', paymentStatus: 'Paid', amountPaid: 2400000, cancelledBy: 'Provider',
