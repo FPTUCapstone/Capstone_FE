@@ -112,6 +112,8 @@ export interface DecisionPayload {
   decision: 'Confirmed' | 'Rejected';
   reason?: string;
   rowVersion: string;
+  /** Another start the provider can serve, sent with a rejection (ISO, UTC). */
+  suggestedStartsAt?: string;
 }
 export interface OutcomePayload {
   outcome: 'Completed' | 'NoShow';

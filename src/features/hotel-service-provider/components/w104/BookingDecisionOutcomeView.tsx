@@ -1,5 +1,6 @@
 'use client';
 import { ServiceOps } from '@/features/commercial-services/ServiceOps';
+import { ServiceChanges } from '@/features/commercial-services/ServiceChanges';
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -128,6 +129,9 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
   const activeViewId = useRef<string | null>(null);
 
   const [booking, setBooking] = useState<BookingRequestItem | null>(null);
+  const [suggestedLocal, setSuggestedLocal] = useState('');
+  // Bumped after an accepted change so the booking (time, count, price) is read again.
+  const [reload, setReload] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -175,9 +179,12 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         }
         setIsLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
-        setErrorMessage(res.messages.MSG127);
+        // Another provider's booking answers 404/403: say so instead of a connection error (and show nothing of it).
+        setErrorMessage(err instanceof WorkflowError && [403, 404].includes(err.status)
+          ? 'Không tìm thấy yêu cầu đặt dịch vụ hoặc bạn không có quyền xem yêu cầu này.'
+          : res.messages.MSG127);
         setIsLoading(false);
       });
 
@@ -185,7 +192,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       active = false;
       activeViewId.current = null;
     };
-  }, [id, res.messages.MSG127]);
+  }, [id, res.messages.MSG127, reload]);
 
   async function handleCopyText(value: string, label: string) {
     try {
@@ -268,9 +275,16 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       setRejectionError(res.messages.MSG123);
       return;
     }
+    // Vietnam wall-clock time typed by the provider, sent as UTC; the backend re-checks availability.
+    const suggested = suggestedLocal ? new Date(`${suggestedLocal.slice(0, 16)}:00+07:00`) : null;
+    if (suggested && (Number.isNaN(suggested.getTime()) || suggested.getTime() <= now)) {
+      setRejectionError('Giờ đề xuất phải ở tương lai.');
+      return;
+    }
     void submit(
       'decision',
-      { decision: 'Rejected', reason: rejectionReason.trim(), rowVersion: booking.rowVersion },
+      { decision: 'Rejected', reason: rejectionReason.trim(), rowVersion: booking.rowVersion,
+        ...(suggested ? { suggestedStartsAt: suggested.toISOString() } : {}) },
       res.messages.MSG204
     );
   };
@@ -403,6 +417,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         refundReasonLabel: 'Nguyên nhân',
         refundReasonCancelled: 'Yêu cầu đã hủy',
         refundReasonPayment: 'Thanh toán muộn hoặc trùng',
+        refundReasonOverpaid: 'Khách trả trước nhiều hơn hóa đơn thực tế',
         refundReferenceLabel: 'Mã giao dịch chuyển khoản hoàn tiền',
         refundReferenceHint: 'Bạn chuyển khoản hoàn tiền cho du khách, rồi nhập mã giao dịch (tối đa 100 ký tự).',
         refundReferenceRequired: 'Vui lòng nhập mã giao dịch (1–100 ký tự).',
@@ -697,7 +712,8 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
             </section>
           )}
 
-          {['Confirmed','Completed'].includes(booking.status) && booking.useStage && <ServiceOps role="provider" id={Number(booking.id)} onChange={next => setBooking({ ...booking, rowVersion: next.version, useStage: next.state.stage })}/>}
+          {['Confirmed','Completed','NoShow'].includes(booking.status) && booking.useStage && <ServiceOps role="provider" id={Number(booking.id)} onChange={next => setBooking({ ...booking, rowVersion: next.version, useStage: next.state.stage })}/>}
+          {booking.status === 'Confirmed' && booking.useStage && <ServiceChanges role="provider" id={Number(booking.id)} onChanged={() => setReload(v => v + 1)}/>}
           {/* TM-231 S4: refund owed to the traveler, paid by the provider and confirmed with a transfer reference */}
           {refundStatus !== 'None' && (
             <section aria-labelledby="w104-refund-title" className="rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-6 shadow-xs">
@@ -725,7 +741,9 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                     <div>
                       <dt className="mb-0.5 text-[11.5px] font-semibold text-[#5B6E69]">{pay.refundReasonLabel}</dt>
                       <dd className="text-sm font-bold text-[#1C2928]">
-                        {booking.status === 'Cancelled' ? pay.refundReasonCancelled : pay.refundReasonPayment}
+                        {booking.status === 'Cancelled' ? pay.refundReasonCancelled
+                          : booking.status === 'Completed' && booking.serviceCategory === 'Restaurant' ? pay.refundReasonOverpaid
+                          : pay.refundReasonPayment}
                       </dd>
                     </div>
                   </dl>
@@ -1264,6 +1282,24 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 </p>
               )}
             </div>
+            {booking?.status === 'PendingConfirmation' && booking.serviceCategory !== 'Hotel' && (
+              <div>
+                <label htmlFor="w104-suggested-start" className="mb-1 block text-xs font-bold text-[#1C2928]">
+                  Đề xuất giờ khác cho khách (không bắt buộc, giờ Việt Nam)
+                </label>
+                <input
+                  id="w104-suggested-start"
+                  type="datetime-local"
+                  disabled={isSubmitting}
+                  value={suggestedLocal}
+                  onChange={(event) => { setSuggestedLocal(event.target.value); setRejectionError(''); }}
+                  className="min-h-11 w-full rounded-xl border border-[#DCE2DD] px-3 text-xs text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20"
+                />
+                <p className="mt-1 text-[11px] text-[#5B6E69]">
+                  Giờ này phải còn chỗ cho cùng số khách và thời lượng. Khách có 24 giờ để đồng ý; khi đồng ý, đơn mới được xác nhận theo giá hiện tại.
+                </p>
+              </div>
+            )}
           </div>
         }
       />

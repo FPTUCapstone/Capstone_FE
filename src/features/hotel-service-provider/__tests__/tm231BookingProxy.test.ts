@@ -23,7 +23,7 @@ function backend(response: Response, role = 'ServiceProvider') {
   mocks.fetchBackend.mockImplementation(async (path: string) => (path.endsWith('/auth/web/refresh') ? session(role) : response.clone()));
 }
 
-function post(operation: 'cancel' | 'refund-confirmation', body: unknown, { key = KEY, id = '9' } = {}) {
+function post(operation: 'cancel' | 'refund-confirmation' | 'decision', body: unknown, { key = KEY, id = '9' } = {}) {
   return proxyProviderWorkflow(new Request(`${origin}/api/provider/service-booking-requests/${id}/${operation}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', origin, ...(key ? { 'Idempotency-Key': key } : {}) },
@@ -48,6 +48,18 @@ describe('TM-231 provider cancel and refund proxy', () => {
     expect(init.method).toBe('POST');
     expect(init.headers['Idempotency-Key']).toBe(KEY);
     expect(JSON.parse(init.body)).toEqual({ reason: 'Hết phòng', rowVersion: VERSION });
+  });
+
+  it('forwards a suggested time with a rejection only, normalised to UTC', async () => {
+    backend(Response.json({ id: 9, status: 'Rejected' }));
+    await post('decision', { decision: 'Rejected', reason: ' Hết bàn ', rowVersion: VERSION, suggestedStartsAt: '2026-12-25T20:30:00+07:00' });
+    expect(JSON.parse(forwarded()![1].body)).toEqual({ decision: 'Rejected', reason: 'Hết bàn', rowVersion: VERSION, suggestedStartsAt: '2026-12-25T13:30:00.000Z' });
+
+    vi.resetAllMocks();
+    mocks.sameOrigin.mockReturnValue(true);
+    backend(Response.json({ id: 9, status: 'Confirmed' }));
+    await post('decision', { decision: 'Confirmed', rowVersion: VERSION, suggestedStartsAt: '2026-12-25T13:30:00Z' });
+    expect(JSON.parse(forwarded()![1].body)).toEqual({ decision: 'Confirmed', rowVersion: VERSION });
   });
 
   it('forwards a trimmed refund reference', async () => {

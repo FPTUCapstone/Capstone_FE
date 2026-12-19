@@ -53,6 +53,13 @@ const RESTAURANT_QUICK_NOTES = [
   'Bàn gần cửa sổ / yên tĩnh',
 ];
 
+// The table is held for the chosen time (the backend defaults to 2 hours when none is sent).
+const RESTAURANT_DURATIONS: { label: string; minutes: number }[] = [
+  { label: '1 giờ 30', minutes: 90 },
+  { label: '2 giờ', minutes: 120 },
+  { label: '3 giờ', minutes: 180 },
+];
+
 const VEHICLE_QUICK_NOTES = [
   'Thêm mũ bảo hiểm',
   'Cần áo mưa',
@@ -155,6 +162,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
   const [selectedDateKey, setSelectedDateKey] = useState('');
   const [selectedSlot, setSelectedSlot] = useState<CommercialServiceSlot | null>(null);
   const [returnLocal, setReturnLocal] = useState('');
+  const [diningMinutes, setDiningMinutes] = useState(120);
   const [quantity, setQuantity] = useState(1);
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -306,7 +314,11 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
         {
           serviceId: detail.id,
           startsAt: selectedSlot.startsAt,
-          endsAt: isVehicle ? returnIso : null,
+          endsAt: isVehicle
+            ? returnIso
+            : isRestaurant
+            ? new Date(Date.parse(selectedSlot.startsAt) + diningMinutes * 60_000).toISOString()
+            : null,
           quantity,
           contactName: contactName.trim(),
           contactPhone: contactPhone.trim(),
@@ -764,6 +776,34 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                               </>
                             )}
                           </div>
+                        ) : null}
+
+                        {isRestaurant && selectedSlot ? (
+                          <fieldset className="space-y-2 border-t border-[#EFF2F0] pt-4">
+                            <legend className="text-xs font-bold text-[#1C2928]">Thời gian dùng bữa dự kiến</legend>
+                            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Thời gian dùng bữa dự kiến">
+                              {RESTAURANT_DURATIONS.map((option) => (
+                                <button
+                                  key={option.minutes}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={diningMinutes === option.minutes}
+                                  onClick={() => setDiningMinutes(option.minutes)}
+                                  className={`min-h-10 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                                    diningMinutes === option.minutes
+                                      ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                      : 'border-[#BFC9C3] bg-white text-[#1C2928] hover:bg-[#F1F5F3]'
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="text-[11px] leading-relaxed text-[#5B6E69]">
+                              Nhà hàng giữ bàn trong khoảng thời gian này. Nếu đến muộn, bàn được giữ thêm 15 phút sau giờ hẹn.
+                              Ghi chú như phòng riêng, bàn cửa sổ là yêu cầu ưu tiên, cần nhà hàng xác nhận.
+                            </p>
+                          </fieldset>
                         ) : null}
 
                         {/* Quantity stepper */}

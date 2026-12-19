@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('./commercialServiceApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./commercialServiceApi')>()),
+  commercialServiceRequest: vi.fn(),
+}));
+vi.mock('@/features/hotel-service-provider/services/workflowClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/hotel-service-provider/services/workflowClient')>()),
+  workflowRequest: vi.fn(),
+}));
+import { commercialServiceRequest } from './commercialServiceApi';
+import { workflowRequest } from '@/features/hotel-service-provider/services/workflowClient';
+import { fromVietnamLocal, ServiceChanges, toVietnamLocal } from './ServiceChanges';
+
+const change = (over = {}) => ({ id: 1, by: 'traveler', at: '2026-12-20T01:00:00Z', expiresAt: '2026-12-21T01:00:00Z', status: 'Pending',
+  start: '2026-12-25T07:00:00Z', end: '2026-12-28T05:00:00Z', quantity: 2, serviceId: 2, serviceName: 'Phòng đôi', amount: 4800000,
+  oldStart: '2026-12-25T07:00:00Z', oldEnd: '2026-12-27T05:00:00Z', oldQuantity: 2, oldServiceId: 2, oldAmount: 3200000,
+  note: 'Ở thêm 1 đêm', refund: 0, due: 0, ...over });
+const view = (over = {}) => ({ id: 7, version: 'v1', category: 'Hotel', startsAt: '2026-12-25T07:00:00Z', endsAt: '2026-12-27T05:00:00Z',
+  quantity: 2, serviceId: 2, serviceName: 'Phòng đôi', totalPrice: 3200000, netPrepaid: 0, mode: 'any', changes: [], options: [], ...over });
+
+beforeEach(() => vi.resetAllMocks());
+afterEach(() => cleanup());
+
+describe('Change requests', () => {
+  it('converts Vietnam wall-clock values', () => {
+    expect(toVietnamLocal('2026-12-25T07:00:00Z')).toBe('2026-12-25T14:00');
+    expect(fromVietnamLocal('2026-12-28', '12:00')).toBe('2026-12-28T05:00:00.000Z');
+  });
+
+  it('lets the traveler propose an extension for a hotel stay with check-in and check-out dates', async () => {
+    vi.mocked(commercialServiceRequest).mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view({ changes: [{ change: change(), actions: ['withdraw'] }], mode: null }));
+    render(<ServiceChanges role="traveler" id={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đề xuất thay đổi' }));
+    fireEvent.change(screen.getByLabelText('Ngày trả phòng'), { target: { value: '2026-12-28' } });
+    fireEvent.change(screen.getByLabelText('Ghi chú cho bên còn lại'), { target: { value: 'Ở thêm 1 đêm' } });
+    expect(screen.queryByLabelText(/Giá mới do đối tác báo/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất' }));
+    await waitFor(() => expect(commercialServiceRequest).toHaveBeenCalledTimes(2));
+    const [path, init] = vi.mocked(commercialServiceRequest).mock.calls[1];
+    expect(path).toBe('/traveler/service-ops/7/changes');
+    expect(JSON.parse(String(init?.body))).toMatchObject({ version: 'v1', startsAt: '2026-12-25T07:00:00.000Z',
+      endsAt: '2026-12-28T05:00:00.000Z', quantity: 2, amount: null, note: 'Ở thêm 1 đêm' });
+    expect(await screen.findByText(/đơn hiện tại được giữ nguyên/)).toBeDefined();
+    expect(screen.getByText(/Chờ trả lời/)).toBeDefined();
+  });
+
+  it('shows the provider old and new terms with the difference before accepting', async () => {
+    vi.mocked(workflowRequest).mockResolvedValueOnce(view({ changes: [{ change: change(), actions: ['accept', 'reject'] }], mode: null }))
+      .mockResolvedValueOnce(view({ changes: [{ change: change({ status: 'Accepted', due: 1600000 }), actions: [] }], mode: null, totalPrice: 4800000 }));
+    const changed = vi.fn();
+    render(<ServiceChanges role="provider" id={7} onChanged={changed} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đồng ý thay đổi' }));
+    const dialog = screen.getByRole('dialog', { name: 'Xác nhận trả lời đề xuất' });
+    expect(dialog.textContent).toContain('+1.600.000');
+    expect(dialog.textContent).toContain('thanh toán tại chỗ');
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    const [path, init] = vi.mocked(workflowRequest).mock.calls[1];
+    expect(path).toBe('/api/provider/service-ops/7/changes/1');
+    expect(JSON.parse(String(init?.body))).toEqual({ version: 'v1', decision: 'accept', reason: null });
+    expect((await screen.findAllByText(/Đã áp dụng/)).length).toBeGreaterThan(0);
+  });
+
+  it('only allows changing the end once the service started', async () => {
+    vi.mocked(workflowRequest).mockResolvedValue(view({ mode: 'extend' }));
+    render(<ServiceChanges role="provider" id={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đề xuất gia hạn' }));
+    expect((screen.getByLabelText('Ngày nhận phòng') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Số phòng') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Ngày trả phòng') as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('renders nothing for a booking that cannot change and has no history', async () => {
+    vi.mocked(commercialServiceRequest).mockResolvedValue(view({ mode: null }));
+    const { container } = render(<ServiceChanges role="traveler" id={7} />);
+    await waitFor(() => expect(commercialServiceRequest).toHaveBeenCalled());
+    expect(container.querySelector('section')).toBeNull();
+  });
+});

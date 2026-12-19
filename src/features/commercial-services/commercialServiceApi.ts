@@ -126,6 +126,11 @@ export interface TravelerServiceBookingItem {
   refundReference?: string | null;
   refundVersion?: string;
   hasServiceUse?: boolean;
+  /** Another start the provider suggested with its rejection, open until `suggestionValidUntilUtc`. */
+  suggestedStartAtUtc?: string | null;
+  suggestionValidUntilUtc?: string | null;
+  /** Price of the suggested time at the current price list; the traveler confirms this exact amount. */
+  suggestedAmount?: number | null;
   refundReported?: number;
   refundSettled?: number;
   refundDisputedAt?: string | null;
@@ -595,6 +600,17 @@ export function resolveServiceCheckout(checkoutUrl: string): { kind: 'external';
   } catch {
     return null;
   }
+}
+
+/** Accepting creates a new booking at the suggested time (already accepted by the provider); declining closes it. */
+export function answerServiceSuggestion(
+  bookingId: number, answer: 'accept' | 'decline', key: string, expectedAmount?: number | null
+): Promise<CommercialServiceSubmission> {
+  return commercialServiceRequest<CommercialServiceSubmission>(
+    `/traveler/service-booking-requests/${bookingId}/suggestion/${answer}`
+      + (answer === 'accept' && expectedAmount != null ? `?expectedAmount=${expectedAmount}` : ''),
+    { method: 'POST', headers: { 'Idempotency-Key': key } }
+  );
 }
 
 export function cancelTravelerServiceBooking(

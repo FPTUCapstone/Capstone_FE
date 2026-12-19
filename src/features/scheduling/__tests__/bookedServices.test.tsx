@@ -20,7 +20,10 @@ describe('UC79 confirmed services on Web itinerary', () => {
     expect(screen.getByText('Riverside Hotel')).toBeDefined();
     expect(screen.getByText('Deluxe')).toBeDefined();
     expect(screen.getByText(/14:00/)).toBeDefined();
-    expect(screen.getByText(/Thanh toán trực tiếp/i)).toBeDefined();
+    // Prepaid bookings exist: the itinerary no longer claims every service is paid at the venue; it links to the slip.
+    expect(screen.queryByText(/Thanh toán trực tiếp/i)).toBeNull();
+    expect(screen.getByText(/số tiền đã trả, còn phải trả/)).toBeDefined();
+    expect(screen.getByRole('link', { name: /Xem phiếu xác nhận SR-/ }).getAttribute('href')).toMatch(/^\/services\/requests\?booking=\d+$/);
   });
   it('omits the section when the backend supplies no booked services', () => {
     const { container } = render(<BookedServices services={[]} />);
