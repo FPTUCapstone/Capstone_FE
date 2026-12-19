@@ -65,6 +65,41 @@ function FeaturedActionImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
+type CardActionRow =
+  | { kind: 'single'; action: ChatAction }
+  | {
+      kind: 'paired';
+      select: Extract<ChatAction, { type: 'selectContext' }>;
+      navigate: Extract<ChatAction, { type: 'navigate' }>;
+    };
+
+function expectedNavigateUrl(action: Extract<ChatAction, { type: 'selectContext' }>): string | null {
+  const { kind, id } = action.context;
+  if (kind === 'tour') return `/tours/${id}`;
+  if (kind === 'itinerary') return `/itinerary/${id}`;
+  if (kind === 'refund') return `/bookings/${id}/refund`;
+  return null;
+}
+
+function pairCardActions(actions: ChatAction[]): CardActionRow[] {
+  const rows: CardActionRow[] = [];
+  for (let i = 0; i < actions.length; i += 1) {
+    const current = actions[i];
+    const next = actions[i + 1];
+    if (
+      current.type === 'selectContext' &&
+      next?.type === 'navigate' &&
+      expectedNavigateUrl(current) === next.url
+    ) {
+      rows.push({ kind: 'paired', select: current, navigate: next });
+      i += 1;
+      continue;
+    }
+    rows.push({ kind: 'single', action: current });
+  }
+  return rows;
+}
+
 function SupportChatActionsList({
   actions,
   pending,
@@ -85,22 +120,42 @@ function SupportChatActionsList({
   const pillNavActions = imageActions.length > 0
     ? actions.filter((a) => a.type === 'navigate' && !a.imageUrl && !a.description)
     : [];
-  const cardActions = actions.filter((a) => !pillNavActions.includes(a));
+  const cardRows = pairCardActions(actions.filter((a) => !pillNavActions.includes(a)));
 
   return (
     <>
-      {cardActions.length ? <ul className="mt-3 space-y-2" aria-label="Thao tác gợi ý">
-        {cardActions.map((action, actionIndex) => <li key={actionIndex}>
-          {action.type === 'navigate' ? (
-            action.imageUrl ? (
+      {cardRows.length ? <ul className="mt-3 space-y-2" aria-label="Thao tác gợi ý">
+        {cardRows.map((row, actionIndex) => <li key={actionIndex}>
+          {row.kind === 'paired' ? (
+            <div className="flex min-h-11 items-center gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-2 transition hover:border-[#174B4A] hover:bg-white">
+              <button type="button" onClick={() => onSelectContext(row.select)}
+                disabled={pending || unauthorized || (!allowItinerary && row.select.context.kind === 'itinerary')}
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A] disabled:opacity-60">
+                {row.select.imageUrl || row.navigate.imageUrl ? (
+                  <ActionImageThumbnail src={(row.select.imageUrl ?? row.navigate.imageUrl)!} alt={row.select.label} />
+                ) : null}
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[13px] font-semibold text-[#1C2928] [overflow-wrap:anywhere]">{row.select.label}</span>
+                  {row.select.description || row.navigate.description ? (
+                    <span className="mt-0.5 block break-words text-xs text-[#5B6E69] [overflow-wrap:anywhere]">{row.select.description ?? row.navigate.description}</span>
+                  ) : null}
+                </span>
+              </button>
+              <Link href={row.navigate.url} prefetch={false} onClick={onNavigate} aria-label={row.navigate.label}
+                className="shrink-0 rounded-lg bg-[#E8F0EA] px-2.5 py-1.5 text-[11.5px] font-bold text-[#174B4A] transition hover:bg-[#DCE9E0] focus-visible:ring-2 focus-visible:ring-[#174B4A]">
+                Xem →
+              </Link>
+            </div>
+          ) : row.action.type === 'navigate' ? (
+            row.action.imageUrl ? (
               isSingleFeatured ? (
-                <Link href={action.url} prefetch={false} onClick={onNavigate}
+                <Link href={row.action.url} prefetch={false} onClick={onNavigate}
                   className="block overflow-hidden rounded-2xl border border-[#DCE2DD] bg-[#F7F5EF] transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A]">
-                  <FeaturedActionImage src={action.imageUrl} alt={action.label} />
+                  <FeaturedActionImage src={row.action.imageUrl} alt={row.action.label} />
                   <span className="flex items-center justify-between gap-2.5 px-3 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block break-words text-[13.5px] font-bold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
-                      {action.description ? <span className="mt-0.5 block break-words text-[11.5px] text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
+                      <span className="block break-words text-[13.5px] font-bold text-[#1C2928] [overflow-wrap:anywhere]">{row.action.label}</span>
+                      {row.action.description ? <span className="mt-0.5 block break-words text-[11.5px] text-[#5B6E69] [overflow-wrap:anywhere]">{row.action.description}</span> : null}
                     </span>
                     <span className="shrink-0 rounded-lg bg-[#E8F0EA] px-2.5 py-1 text-[11.5px] font-bold text-[#174B4A]">
                       Xem →
@@ -108,40 +163,43 @@ function SupportChatActionsList({
                   </span>
                 </Link>
               ) : (
-                <Link href={action.url} prefetch={false} onClick={onNavigate}
+                <Link href={row.action.url} prefetch={false} onClick={onNavigate}
                   className="flex min-h-11 items-center gap-2.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-2 transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A]">
-                  <ActionImageThumbnail src={action.imageUrl} alt={action.label} />
+                  <ActionImageThumbnail src={row.action.imageUrl} alt={row.action.label} />
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-[13px] font-bold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
-                    {action.description ? <span className="mt-0.5 block break-words text-[11.5px] text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
+                    <span className="block break-words text-[13px] font-bold text-[#1C2928] [overflow-wrap:anywhere]">{row.action.label}</span>
+                    {row.action.description ? <span className="mt-0.5 block break-words text-[11.5px] text-[#5B6E69] [overflow-wrap:anywhere]">{row.action.description}</span> : null}
                   </span>
-                  <span className="shrink-0 rounded-lg bg-[#E8F0EA] px-2 py-1 text-[11px] font-bold text-[#174B4A]">
+                  <span className="shrink-0 rounded-lg bg-[#E8F0EA] px-2 py-1 text-[11.5px] font-bold text-[#174B4A]">
                     Xem →
                   </span>
                 </Link>
               )
             ) : (
-              <Link href={action.url} prefetch={false} onClick={onNavigate}
+              <Link href={row.action.url} prefetch={false} onClick={onNavigate}
                 className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3 py-2.5 transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A]">
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words text-[13px] font-semibold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
-                  {action.description ? <span className="mt-0.5 block break-words text-xs text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
+                  <span className="block break-words text-[13px] font-semibold text-[#1C2928] [overflow-wrap:anywhere]">{row.action.label}</span>
+                  {row.action.description ? <span className="mt-0.5 block break-words text-xs text-[#5B6E69] [overflow-wrap:anywhere]">{row.action.description}</span> : null}
                 </span>
                 <span className="material-symbols-outlined shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">arrow_forward</span>
               </Link>
             )
-          ) : (
-            <button type="button" onClick={() => onSelectContext(action)}
-              disabled={pending || unauthorized || (!allowItinerary && action.context.kind === 'itinerary')}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-2.5 text-left transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A] disabled:opacity-60">
-              {action.imageUrl ? <ActionImageThumbnail src={action.imageUrl} alt={action.label} /> : null}
-              <span className="min-w-0 flex-1">
-                <span className="block break-words text-[13px] font-semibold text-[#1C2928] [overflow-wrap:anywhere]">{action.label}</span>
-                {action.description ? <span className="mt-0.5 block break-words text-xs text-[#5B6E69] [overflow-wrap:anywhere]">{action.description}</span> : null}
-              </span>
-              <span className="material-symbols-outlined shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">chat_bubble_outline</span>
-            </button>
-          )}
+          ) : (() => {
+            const selectAction = row.action;
+            return (
+              <button type="button" onClick={() => onSelectContext(selectAction)}
+                disabled={pending || unauthorized || (!allowItinerary && selectAction.context.kind === 'itinerary')}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-2.5 text-left transition hover:border-[#174B4A] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#174B4A] disabled:opacity-60">
+                {selectAction.imageUrl ? <ActionImageThumbnail src={selectAction.imageUrl} alt={selectAction.label} /> : null}
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[13px] font-semibold text-[#1C2928] [overflow-wrap:anywhere]">{selectAction.label}</span>
+                  {selectAction.description ? <span className="mt-0.5 block break-words text-xs text-[#5B6E69] [overflow-wrap:anywhere]">{selectAction.description}</span> : null}
+                </span>
+                <span className="material-symbols-outlined shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">chat_bubble_outline</span>
+              </button>
+            );
+          })()}
         </li>)}
       </ul> : null}
       {pillNavActions.length ? (

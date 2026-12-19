@@ -104,7 +104,11 @@ describe('server-created support actions', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ answer: 'Help', sources: [], actions }))));
     await expect(sendSupportMessage({ message: 'Hi', history: [] }, 'token')).rejects.toMatchObject({ status: 503 });
   });
-  it.each(['/tours/12', '/account/trips', '/pois/15', '/itinerary/9007199254740993', '/bookings/12/refund', '/bookings/12/ticket', '/bookings/12/pay'])('accepts known internal action route %s', async (url) => {
+  it.each([
+    '/tours/12', '/account/trips', '/pois/15', '/itinerary/9007199254740993',
+    '/bookings/12/refund', '/bookings/12/ticket', '/bookings/12/pay',
+    '/plan', '/account/profile', '/account/preferences', '/account/security',
+  ])('accepts known internal action route %s', async (url) => {
     const actions = [{ type: 'navigate', label: 'Open', url }];
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ answer: 'Help', sources: [], actions }))));
     await expect(sendSupportMessage({ message: 'Hi', history: [] }, 'token')).resolves.toMatchObject({ actions });

@@ -3,8 +3,9 @@ const inlineHeading = /^([^:]{3,90}):\s+(.+)$/;
 
 /** Plain-text paragraphs and lists. Provider text never becomes HTML or executable links. */
 export function SupportChatAnswer({ text }: { text: string }) {
+  const normalized = text.replace(/([^\n])\s+•\s+/g, '$1\n• ');
   return <div className="space-y-4 text-[15px] leading-[1.65] [overflow-wrap:anywhere]">
-    {text.split(/\n\s*\n/).filter(block => block.trim()).map((block, index) => {
+    {normalized.split(/\n\s*\n/).filter(block => block.trim()).map((block, index) => {
       const lines = block.trim().split('\n').map(line => line.trim()).filter(Boolean);
       const hasHeading = lines.length > 1 && !bullet.test(lines[0]) && lines.slice(1).every(line => bullet.test(line));
       const items = hasHeading ? lines.slice(1) : lines;

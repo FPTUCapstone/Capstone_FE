@@ -480,3 +480,33 @@ it('renders distinct right-aligned user bubble, left-aligned AI bubble with avat
   expect(userArticle?.className).toContain('justify-end');
   expect(aiArticle?.className).not.toContain('justify-end');
 });
+
+it('pairs adjacent selectContext and matching navigate actions into one unified card', async () => {
+  vi.mocked(sendSupportMessage).mockResolvedValueOnce({
+    answer: 'Danh sách lịch trình của bạn:',
+    sources: [],
+    actions: [
+      {
+        type: 'selectContext',
+        label: 'Lịch trình 19/12/2026',
+        description: '4 điểm · Nháp',
+        context: { kind: 'itinerary', id: '42' },
+        prompt: 'Xem lịch trình này',
+      },
+      {
+        type: 'navigate',
+        label: 'Mở Lịch trình 19/12/2026',
+        url: '/itinerary/42',
+      },
+      { type: 'navigate', label: 'Xem tất cả lịch trình', url: '/itineraries' },
+    ],
+  });
+  render(<SupportChat />); openChat();
+  send('Xem lịch trình của tôi');
+  const list = await screen.findByRole('list', { name: 'Thao tác gợi ý' });
+  expect(list.querySelectorAll('li')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: /Lịch trình 19\/12\/2026/ })).toBeDefined();
+  const link = screen.getByRole('link', { name: 'Mở Lịch trình 19/12/2026' });
+  expect(link.getAttribute('href')).toBe('/itinerary/42');
+  expect(link.textContent).toBe('Xem →');
+});
