@@ -14,7 +14,6 @@ import { PoiGuide } from './PoiGuide';
 import { PoiNearby } from './PoiNearby';
 import { PoiRelated } from './PoiRelated';
 import { PoiActions } from './PoiActions';
-import { googleMapsDestination } from '@/lib/poiGoogleMaps';
 import { PoiSummary } from './PoiSummary';
 import { PoiDetailMapboxView } from './PoiDetailMapboxView';
 import { PoiFavoriteButton } from './PoiFavoriteButton';
@@ -73,6 +72,7 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
   const [loading, setLoading] = useState(validId && !initialDetail);
   const [requestVersion, setRequestVersion] = useState(0);
   const [copyMessage, setCopyMessage] = useState('Sao chép tọa độ');
+  const [directionsSignal, setDirectionsSignal] = useState(0);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -115,6 +115,11 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
     copyTimerRef.current = window.setTimeout(() => setCopyMessage('Sao chép tọa độ'), 1600);
   }
 
+  function startDirections() {
+    document.getElementById('poi-location')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setDirectionsSignal((value) => value + 1);
+  }
+
   function goBack() {
     if (window.history.length > 1) router.back();
     else router.push('/pois');
@@ -155,7 +160,7 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
   const neutralCost = estimate === 0 || [68, 75, 78, 79, 82].includes(detail.categoryId);
   const hasGuide = Boolean(detail.guide?.sections.length);
   const locationCard = (
-    <section className="rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="location-heading">
+    <section id="poi-location" className="scroll-mt-24 rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="location-heading">
       <h2 id="location-heading" className="text-xl font-black">Vị trí và tọa độ</h2>
       <p className="mt-3 text-sm leading-relaxed text-[#46575f]">{detail.address ?? 'Địa chỉ đang được cập nhật'}</p>
       <div className="mt-4">
@@ -164,14 +169,11 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
           longitude={detail.longitude}
           name={detail.name}
           address={detail.address}
+          directionsStartSignal={directionsSignal}
         />
       </div>
       <p className="mt-3 break-all rounded-xl bg-white px-3 py-2 font-mono text-xs text-[#526169]">{detail.latitude.toFixed(6)}, {detail.longitude.toFixed(6)}</p>
       <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
-        <a href={googleMapsDestination(detail)} target="_blank" rel="noopener noreferrer"
-          className="inline-flex min-h-11 flex-[1_1_12rem] items-center justify-center gap-2 rounded-xl bg-primary px-3 text-white">
-          Mở Google Maps <span aria-hidden="true">↗</span>
-        </a>
         <button type="button" onClick={copyCoordinates}
           className="min-h-11 flex-[1_1_12rem] rounded-xl border border-[#a9c9c3] bg-white px-3 text-primary">{copyMessage}</button>
       </div>
@@ -216,7 +218,7 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
             </div>
             <PoiSummary detail={detail} />
           </div>
-          <PoiActions detail={detail} />
+          <PoiActions detail={detail} onDirections={startDirections} />
         </section>
         <PoiGallery detail={detail} />
 
