@@ -26,4 +26,10 @@ describe('SupportChatAnswer', () => {
     expect(screen.getByText('Dưới 10 ngày — hoàn 0%.')).toBeDefined();
     expect(screen.getByText('Cần xác nhận trước khi hủy.')).toBeDefined();
   });
+
+  it('splits inline bullet items onto a structured list', () => {
+    render(<SupportChatAnswer text={'Lịch khởi hành: • Ngày 04/01/2027 còn 20 chỗ • Ngày 18/01/2027 còn 20 chỗ'} />);
+    expect(screen.getByRole('list')).toBeDefined();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
 });
