@@ -24,9 +24,9 @@ import {
   formatTime,
   formatDateTime,
   formatVnd,
-  isDateInPast,
   formatRemainingSla,
 } from '../../utils/formatters';
+import { outcomeWindow } from '../../utils/outcomeWindow';
 import { hotelProviderVi } from '../../resources/vi';
 import { ROUTES } from '@/lib/routes';
 
@@ -343,8 +343,10 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         outcomeEndedNotice:
           'Thời hạn tự ghi nhận kết quả đã kết thúc. TripMate sẽ tự động hoàn tất yêu cầu theo giá trị ước tính. Tải lại trang để xem trạng thái mới nhất.',
         outcomeLockedTitle: 'Chưa mở ghi nhận kết quả',
-        outcomeLockedBody: (d: string) =>
-          `Chức năng ghi nhận kết quả dịch vụ sẽ mở sau khi ngày sử dụng (${d}) kết thúc theo giờ Việt Nam.`,
+        outcomeLockedBody: (opens: string | undefined, record: boolean) =>
+          opens && Number.isFinite(Date.parse(opens))
+            ? `Có thể ghi nhận ${record ? 'khách vắng mặt' : 'hoàn thành dịch vụ'} từ ${formatDateTime(opens)} (giờ Việt Nam).`
+            : 'Chưa có thời điểm ghi nhận kết quả. Vui lòng tải lại chi tiết đơn.',
         outcomeEligiblePrompt:
           'Ngày sử dụng dịch vụ đã qua. Vui lòng ghi nhận kết quả thực tế và tổng số tiền đã thu từ khách.',
         actualAmountLabel: 'Tổng số tiền thực tế đã thu (₫)',
@@ -452,8 +454,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
   const isPending =
     booking.status === 'PendingConfirmation' &&
     (!booking.responseDeadlineUtc || Date.parse(booking.responseDeadlineUtc) > now);
-  const beforeUse = !booking.useStage || ['Ready','Delivery'].includes(booking.useStage);
-  const isConfirmed = beforeUse && booking.status === 'Confirmed';
+  const { beforeUse, showSection, opensAt, expired, canComplete, canReportNoShow } = outcomeWindow(booking, now);
   const isTerminal = ['Completed', 'NoShow', 'Rejected', 'Cancelled', 'Expired', 'PaymentExpired'].includes(
     booking.status
   );
@@ -470,17 +471,12 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       : amountPaid > 0 && refundStatus === 'Pending'
       ? pay.statusReceivedPendingRefund
       : pay.statusUnpaid;
-  const outcomeWindowEnded =
-    !!booking.autoCompleteAtUtc && now >= Date.parse(booking.autoCompleteAtUtc);
-  const stayDatePassed = booking.outcomeAvailableAtUtc
-    ? now >= Date.parse(booking.outcomeAvailableAtUtc)
-    : isDateInPast(booking.requestedDate);
 
   const parsedActualAmount = Number(actualAmountInput) || 0;
   const previewCommission = Math.floor(parsedActualAmount / 10);
   const estimatedCommission = Math.floor((booking.estimatedAmount || 0) / 10);
   const sla = isPending ? formatRemainingSla(booking.responseDeadlineUtc, now) : null;
-  const steps = getLifecycleSteps(booking.status, stayDatePassed, prepaid);
+  const steps = getLifecycleSteps(booking.status, canComplete || expired, prepaid);
 
   return (
     <div className="space-y-5">
@@ -1012,7 +1008,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
           )}
 
           {/* SECTION C: Record Service Outcome (Confirmed State) */}
-          {isConfirmed && (
+          {showSection && (
             <section className="rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-6 shadow-xs">
               <h2 className="mb-3 flex items-center gap-2 border-b border-[#EDF1EE] pb-3 text-sm font-extrabold text-[#1C2928]">
                 <span className="material-symbols-outlined text-[19px] text-[#174B4A]" aria-hidden="true">
@@ -1021,14 +1017,14 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 <span>{res.w104.sectionOutcomeTitle}</span>
               </h2>
 
-              {outcomeWindowEnded && !booking.useStage ? (
+              {expired ? (
                 <div
                   role="status"
                   className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs leading-relaxed text-[#475569]"
                 >
                   {ui.outcomeEndedNotice}
                 </div>
-              ) : !stayDatePassed ? (
+              ) : !canComplete && !canReportNoShow ? (
                 <div className="flex items-start gap-2.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs text-[#64748B]">
                   <span
                     className="material-symbols-outlined shrink-0 text-[20px] text-[#64748B]"
@@ -1039,17 +1035,17 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                   <div>
                     <h3 className="mb-0.5 font-bold text-[#1C2928]">{ui.outcomeLockedTitle}</h3>
                     <p className="leading-relaxed">
-                      {ui.outcomeLockedBody(formatDate(booking.requestedDate))}
+                      {ui.outcomeLockedBody(opensAt, !!booking.useStage)}
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <p className="text-xs leading-relaxed text-[#5B6E69]">
-                    {booking.useStage ? 'Chỉ ghi nhận vắng mặt nếu khách chưa nhận dịch vụ.' : prepaid ? pay.outcomePrepaidPrompt : ui.outcomeEligiblePrompt}
+                    {!canComplete ? 'Chỉ ghi nhận vắng mặt nếu khách chưa nhận dịch vụ.' : prepaid ? pay.outcomePrepaidPrompt : ui.outcomeEligiblePrompt}
                   </p>
 
-                  {!booking.useStage && !prepaid && (
+                  {canComplete && !prepaid && (
                   <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-4">
                     <div>
                       <label
@@ -1101,7 +1097,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                   )}
 
                   <div className="space-y-2.5">
-                    {!booking.useStage && <button
+                    {canComplete && <button
                       type="button"
                       onClick={() => {
                         if (!prepaid && !isActualAmountValid) {
@@ -1118,7 +1114,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                       <span>{ui.markCompletedBtn}</span>
                     </button>}
 
-                    <button
+                    {canReportNoShow && <button
                       type="button"
                       onClick={() => setIsNoShowModalOpen(true)}
                       className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-white px-5 py-2.5 text-xs font-bold text-[#5B21B6] transition hover:bg-[#F1EBFE] cursor-pointer"
@@ -1127,7 +1123,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                         person_off
                       </span>
                       <span>{ui.markNoShowBtn}</span>
-                    </button>
+                    </button>}
                   </div>
                 </div>
               )}
@@ -1274,7 +1270,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
 
       {/* Confirmation Dialog: Mark Completed (CR-05) */}
       <ConfirmationDialog
-        isOpen={isCompletedModalOpen}
+        isOpen={isCompletedModalOpen && canComplete}
         onClose={() => setIsCompletedModalOpen(false)}
         onConfirm={handleRecordCompleted}
         title={res.w104.outcomeSection.completedDialogTitle}
@@ -1294,7 +1290,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
 
       {/* Confirmation Dialog: Mark No-show (CR-05) */}
       <ConfirmationDialog
-        isOpen={isNoShowModalOpen}
+        isOpen={isNoShowModalOpen && canReportNoShow}
         onClose={() => setIsNoShowModalOpen(false)}
         onConfirm={() => {
           void handleRecordNoShow();

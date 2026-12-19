@@ -10,6 +10,29 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), useSearchPar
 vi.mock('../services/providerBookingService', () => ({ ProviderBookingService: { fetchBookingRequests: vi.fn() } }));
 beforeEach(() => { search.value = ''; vi.clearAllMocks(); vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({ items: [testBooking], totalCount: 41, page: 1, pageSize: 20 }); });
 describe('UC78 applied request filters', () => {
+  it.each([
+    { outcomeAvailableAtUtc: undefined },
+    { outcomeAvailableAtUtc: '2099-01-01T17:00:00Z' },
+    { useStage: 'Active' },
+    { useStage: 'Ready', serviceCategory: 'Restaurant' },
+  ])('does not offer completion based on a past pickup date %o', async fields => {
+    vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({
+      items: [{ ...testBooking, status: 'Confirmed', ...fields }], totalCount: 1, page: 1, pageSize: 20,
+    });
+    render(<ServiceBookingRequestsView />);
+    await screen.findAllByText('SR-9');
+    expect(screen.queryByText(/^Ghi nhận KQ$/)).toBeNull();
+    expect(screen.getAllByText('Sẵn sàng ghi nhận KQ')).toHaveLength(1);
+  });
+
+  it('offers completion for a legacy booking inside the server window', async () => {
+    vi.mocked(ProviderBookingService.fetchBookingRequests).mockResolvedValue({
+      items: [{ ...testBooking, status: 'Confirmed' }], totalCount: 1, page: 1, pageSize: 20,
+    });
+    render(<ServiceBookingRequestsView />);
+    expect((await screen.findAllByText(/^Ghi nhận KQ$/)).length).toBeGreaterThan(0);
+  });
+
   it('waits for Search and preserves applied filters when paging', async () => {
     render(<ServiceBookingRequestsView />);
     await screen.findAllByText('SR-9');

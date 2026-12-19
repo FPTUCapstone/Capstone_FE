@@ -51,6 +51,7 @@ function booking(value: unknown): BookingRequestItem {
     outcomeRecordedAt: typeof data.outcomeAtUtc === 'string' ? data.outcomeAtUtc : undefined,
     responseDeadlineUtc: typeof data.responseDeadlineUtc === 'string' ? data.responseDeadlineUtc : undefined,
     outcomeAvailableAtUtc: typeof data.outcomeAvailableAtUtc === 'string' ? data.outcomeAvailableAtUtc : undefined,
+    noShowAvailableAtUtc: text(data.noShowAvailableAtUtc),
     autoCompleteAtUtc: typeof data.autoCompleteAtUtc === 'string' ? data.autoCompleteAtUtc : undefined,
     paymentPolicy: oneOf(data.paymentPolicy, PAYMENT_POLICIES, 'PayAtVenue'),
     amountDueOnline: money(data.amountDueOnline),
@@ -64,6 +65,7 @@ function booking(value: unknown): BookingRequestItem {
     refundAmount: money(data.refundAmount),
     refundReference: text(data.refundReference),
     useStage: text(data.useStage),
+    serviceCategory: text(data.serviceCategory),
     refundReported: money(data.refundReported),
     refundDisputedAt: text(data.refundDisputedAt),
   };
