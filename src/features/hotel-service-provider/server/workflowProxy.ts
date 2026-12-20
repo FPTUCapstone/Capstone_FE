@@ -601,7 +601,8 @@ export async function serviceChanges(request: Request, id: string, changeId?: st
           || (data.amount != null && (typeof data.amount !== 'number' || !Number.isFinite(data.amount) || data.amount < 0)))
           return failure(400);
         body = JSON.stringify({ version: data.version, startsAt: data.startsAt, endsAt: data.endsAt ?? null,
-          quantity: data.quantity, serviceId: data.serviceId ?? null, amount: data.amount ?? null, note });
+          quantity: data.quantity, ...(typeof data.expectedTerms === 'string' ? { expectedTerms: data.expectedTerms } : {}),
+          ...(data.guests != null ? { guests: data.guests } : {}), serviceId: data.serviceId ?? null, amount: data.amount ?? null, note });
       }
     }
     const res = await fetchBackend('/api/v1/provider/service-ops/' + id + '/changes' + (changeId ? '/' + changeId : ''), {

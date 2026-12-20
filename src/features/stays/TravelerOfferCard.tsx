@@ -1,5 +1,6 @@
 'use client';
 
+import { ReturnTerms } from '../commercial-services/ReturnTerms';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -28,7 +29,8 @@ export function TravelerOfferCard({ offer, facilityName, onChanged }: {
     setBusy(true);
     setError('');
     try {
-      await acceptStayOffer(offer.id);
+      if (offer.returnTerms?.code) await acceptStayOffer(offer.id, offer.returnTerms.code);
+      else await acceptStayOffer(offer.id);
     } catch (reason) {
       setError(travelerOfferErrorText(reason));
     } finally {
@@ -55,6 +57,7 @@ export function TravelerOfferCard({ offer, facilityName, onChanged }: {
         {offer.note && <div className="sm:col-span-2"><dt className="font-semibold text-[#5B6E69]">Ghi chú</dt><dd className="whitespace-pre-wrap text-[#1C2928]">{offer.note}</dd></div>}
       </dl>
       {error && <p role="alert" className="text-xs font-semibold text-[#991B1B]">{error}</p>}
+      {offer.status === 'Open' && <ReturnTerms terms={offer.returnTerms} quantity={offer.quantity}/>}
       {offer.status === 'Open' && (
         <button type="button" onClick={() => { setError(''); setConfirming(true); }}
           className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]">
@@ -77,6 +80,7 @@ export function TravelerOfferCard({ offer, facilityName, onChanged }: {
           cancelLabel="Xem lại"
           pendingLabel="Đang chấp nhận..."
         >
+          <ReturnTerms terms={offer.returnTerms} quantity={offer.quantity}/>
           <p>{offer.quantity} phòng {offer.serviceName}, tổng {formatVnd(offer.totalPrice)}.</p>
           <p>
             {prepaid

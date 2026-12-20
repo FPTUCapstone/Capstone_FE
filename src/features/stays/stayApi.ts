@@ -34,6 +34,7 @@ export interface ServiceOffer {
   paymentPolicy: 'PayAtVenue' | 'Full' | 'Deposit';
   depositPercent: number | null;
   amountDueOnline: number;
+  returnTerms?: import('../commercial-services/ReturnTerms').Terms;
 }
 
 export interface StayInquiry {
@@ -189,8 +190,8 @@ export interface StayOfferReceipt {
 }
 
 /** TM-231 SB-13: accepting turns the offer into a booking; repeating returns the same booking. */
-export function acceptStayOffer(offerId: number): Promise<StayOfferReceipt> {
-  return stayRequest<StayOfferReceipt>(`/traveler/service-offers/${offerId}/accept`, { method: 'POST' });
+export function acceptStayOffer(offerId: number, terms?: string): Promise<StayOfferReceipt> {
+  return stayRequest<StayOfferReceipt>(`/traveler/service-offers/${offerId}/accept` + (terms ? '?terms=' + encodeURIComponent(terms) : ''), { method: 'POST' });
 }
 
 const OFFER_ERRORS: Record<string, string> = {

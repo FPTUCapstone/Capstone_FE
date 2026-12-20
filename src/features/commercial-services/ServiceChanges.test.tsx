@@ -24,6 +24,35 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(() => cleanup());
 
 describe('Change requests', () => {
+  it('lets a traveler propose only the guest count and keeps rooms unchanged', async () => {
+    vi.mocked(commercialServiceRequest).mockResolvedValueOnce(view({ guests: 3 }))
+      .mockResolvedValueOnce(view({ guests: 3, changes: [{ change: change({ oldGuests: 3, guests: 4 }), actions: ['withdraw'] }], mode: null }));
+    render(<ServiceChanges role="traveler" id={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đề xuất thay đổi' }));
+    const guests = screen.getByLabelText('Số khách lưu trú') as HTMLInputElement;
+    expect(guests.value).toBe('3');
+    const send = screen.getByRole('button', { name: 'Gửi đề xuất' }) as HTMLButtonElement;
+    for (const value of ['', '0', '1.5', '51']) {
+      fireEvent.change(guests, { target: { value } });
+      expect(send.disabled).toBe(true);
+    }
+    fireEvent.change(guests, { target: { value: '4' } });
+    fireEvent.click(send);
+    expect(await screen.findByText('Số khách')).toBeTruthy();
+    expect(JSON.parse(String(vi.mocked(commercialServiceRequest).mock.calls[1][1]?.body))).toMatchObject({
+      guests: 4, quantity: 2, serviceId: 2, amount: null,
+    });
+    expect(screen.getByText(/2 phòng · 3 khách/)).toBeTruthy();
+  });
+
+  it('shows the old and proposed guest counts when the provider confirms a change', async () => {
+    vi.mocked(workflowRequest).mockResolvedValue(view({ guests: 2, mode: null,
+      changes: [{ change: change({ oldGuests: 2, guests: 3 }), actions: ['accept', 'reject'] }] }));
+    render(<ServiceChanges role="provider" id={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đồng ý thay đổi' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Số khách2 → 3');
+  });
+
   it('converts Vietnam wall-clock values', () => {
     expect(toVietnamLocal('2026-12-25T07:00:00Z')).toBe('2026-12-25T14:00');
     expect(fromVietnamLocal('2026-12-28', '12:00')).toBe('2026-12-28T05:00:00.000Z');

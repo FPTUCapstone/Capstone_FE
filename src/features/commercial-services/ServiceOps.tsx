@@ -1,5 +1,6 @@
 'use client';
 
+import { ReturnTerms, type LatePolicy } from './ReturnTerms';
 import { useEffect, useState } from 'react';
 import { CommercialServiceApiError, commercialServiceRequest, formatVnd, formatVietnamDateTime } from './commercialServiceApi';
 import { WorkflowError, workflowRequest } from '@/features/hotel-service-provider/services/workflowClient';
@@ -8,8 +9,8 @@ type Entry = { action: string; at: string; role: string; note: string; amount: n
 export type BillLine = { name: string; kind: 'item' | 'surcharge' | 'discount' | 'damage'; quantity: number; unitPrice: number };
 export type UseState = { stage: string; vehicle: boolean; security: number; balance: number; deduction: number;
   delivery?: string; issue?: string; entries: Entry[]; restaurant?: boolean; bill?: number; lines?: BillLine[] | null;
-  due?: number; reported?: boolean; collected?: number; outstanding?: number; added?: number };
-type Row = { id: number; name: string; version: string; state: UseState; actions: string[]; status?: string;
+  due?: number; reported?: boolean; collected?: number; outstanding?: number; added?: number; guests?: number | null; latePolicy?: LatePolicy | null; lateFee?: number };
+type Row = { lateFeePreview?: number; endsAt?: string | null; id: number; name: string; version: string; state: UseState; actions: string[]; status?: string;
   totalPrice?: number; amountPaid?: number; refundAmount?: number; refundSettled?: number };
 type Role = 'traveler' | 'provider' | 'admin';
 const actors: Record<string, string> = { traveler: 'Khách', provider: 'Đối tác', admin: 'Nhân viên', system: 'TripMate' };
@@ -131,7 +132,6 @@ function UseCard({ row, role, reload, update }: { row: Row; role: Role; reload: 
   const [error, warn] = useState('');
   const s = row.state;
   const restaurant = !!s.restaurant;
-  // A stay has no security deposit; its check-out amount is extra charges on top of the room price.
   const stay = !s.vehicle && !restaurant;
   const bill = s.bill ?? 0;
   const due = s.due ?? 0;
@@ -161,13 +161,15 @@ function UseCard({ row, role, reload, update }: { row: Row; role: Role; reload: 
     || action === 'collect' || action === 'collected');
   const fixed = action === 'start' ? s.balance + s.security : action === 'repay' ? s.security - s.deduction
     : action === 'collect' || action === 'collected' ? due : null;
-  const limit = action === 'assess' ? (restaurant || stay ? bill : s.deduction) : s.security;
+  const limit = action === 'assess' ? (restaurant || stay ? bill : Math.max(bill, s.deduction)) : s.security;
   const value = itemised ? total : fixed ?? Number(amount);
   const optional = ['deliver','withdraw','agree','receive','received','collect'].includes(action);
   const needsBasis = ['assess','collected','uphold','overturn'].includes(action) || (role === 'admin' && action === 'unpaid')
     || (action === 'finish' && value > 0) || (action === 'bill' && value !== row.totalPrice);
   const minNote = optional ? 0 : needsBasis ? 15 : 5;
-  const invalid = busy || note.trim().length < minNote || !Number.isFinite(value) || value < 0
+  const duplicateLateFee = action === 'finish' && itemised && !!s.latePolicy && lines.some(line =>
+    lineTotal(line) > 0 && /(?:trả(?:\s+(?:phòng|xe))?|phí)\s+(?:trễ|muộn)|late[\s-]*(?:check[\s-]*out|return|fee)/iu.test(line.name));
+  const invalid = busy || duplicateLateFee || note.trim().length < minNote || !Number.isFinite(value) || value < 0
     || (itemised && ((action === 'bill' && lines.length === 0) || lines.some(line => !line.name.trim() || line.quantity <= 0 || line.unitPrice < 0)))
     || (money && fixed === null && (amount === '' || value > limit));
   const submit = async () => {
@@ -186,8 +188,14 @@ function UseCard({ row, role, reload, update }: { row: Row; role: Role; reload: 
     {s.delivery && <p>{s.stage==='Delivery'?'Đề xuất':'Giao xe tại'} · {s.delivery}</p>}
     {restaurant ? <p>Dự kiến trả tại nhà hàng {formatVnd(s.balance)}</p>
       : <p>Phí dịch vụ tại chỗ {formatVnd(s.balance)} · Bảo đảm {formatVnd(s.security)} · Tổng thu khi nhận {formatVnd(s.balance + s.security)}</p>}
-    {s.security > 0 && ['Condition','Repay','Refund','Closed','Resolved'].includes(s.stage) &&
-      <p>Khấu trừ {formatVnd(s.deduction)} · Hoàn bảo đảm {formatVnd(s.security - s.deduction)}</p>}
+    {stay && s.guests != null && <p>{s.guests} khách lưu trú</p>}
+    {s.latePolicy && <ReturnTerms terms={{ securityPerUnit: 0, policy: s.latePolicy }} quantity={1} vehicle={s.vehicle}/>}
+    {s.latePolicy && row.endsAt && <p>Hạn trả {formatVietnamDateTime(row.endsAt)}
+      {s.stage === 'Active' && <> · Tạm tính trả trễ {formatVnd(row.lateFeePreview ?? 0)}. Phí được chốt theo giờ hệ thống khi lập biên bản trả. Không nhập lại vào phụ thu.</>}
+    </p>}
+    {!!s.lateFee && <p data-late-fee>Phí trả trễ tự động {formatVnd(s.lateFee)} · Đã tính trong bảng kê trước điều chỉnh.</p>}
+    {s.security > 0 && ['Condition','Payment','Repay','Refund','Closed','Resolved'].includes(s.stage) &&
+      <p>{s.stage === 'Condition' && 'Dự kiến · '}Khấu trừ {formatVnd(s.deduction)} · Hoàn bảo đảm {formatVnd(s.security - s.deduction)}</p>}
     {!!s.lines?.length && <Lines lines={s.lines}/>}
     <Money row={row}/>
     {s.stage==='Ready' && <p>{restaurant
@@ -210,6 +218,7 @@ function UseCard({ row, role, reload, update }: { row: Row; role: Role; reload: 
       {itemised && (action === 'finish' && stay
         ? <p>Không có phụ thu thì xóa hết các dòng và lập biên bản với tổng 0.</p> : null)}
       {itemised && <LineEditor lines={lines} onChange={setLines}/>}
+      {duplicateLateFee && <p role="alert">Hệ thống đã tính phí trả trễ. Hãy xóa dòng phí nhập thêm để tránh thu hai lần.</p>}
       {!optional && <label className="block">{action==='request'?'Địa chỉ giao xe, không phụ thu. Nếu bị từ chối, nhận tại điểm ban đầu.':
         action==='start'?(s.vehicle?'Biển số, số km, xăng, hiện trạng xe và chứng từ thu':'Phòng, hiện trạng và chứng từ thu'):
         action==='repay'?'Mã giao dịch hoặc biên nhận đã hoàn':
@@ -226,7 +235,7 @@ function UseCard({ row, role, reload, update }: { row: Row; role: Role; reload: 
         <textarea className="block w-full rounded border p-2" maxLength={600} value={note} onChange={e=>describe(e.target.value)}/></label>}
       {money && (fixed !== null
         ? <p>Số tiền: <strong>{formatVnd(fixed)}</strong></p>
-        : <label className="block">{action==='assess'&&(restaurant||stay)?'Số tiền chốt, tối đa':'Khấu trừ tối đa'} {formatVnd(limit)}
+        : <label className="block">{action==='assess'&&(restaurant||stay||bill>0)?'Số tiền chốt, tối đa':'Khấu trừ tối đa'} {formatVnd(limit)}
           <input type="number" step="0.01" min={0} max={limit} className="block w-full rounded border p-2" value={amount} onChange={e=>enter(e.target.value)}/></label>)}
       {error && <p role="alert">{error}</p>}
       <button type="button" data-save className="rounded bg-teal-900 px-3 py-2 text-white disabled:opacity-40" disabled={invalid} onClick={submit}>Xác nhận ghi nhận</button>
