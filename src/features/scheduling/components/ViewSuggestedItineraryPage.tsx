@@ -113,6 +113,7 @@ type PendingConfirmation =
   | { kind: 'remove-mandatory'; item: ItineraryDetailItemDto }
   | { kind: 'replace-mandatory'; item: ItineraryDetailItemDto; indoorOnly?: boolean }
   | { kind: 'regenerate' }
+  | { kind: 'edit-accepted'; run: () => void }
   | {
       kind: 'accept-trip-overtime';
       overtimeDays: Array<{ dayNo: number; lateMinutes: number }>;
@@ -584,6 +585,10 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
             itineraryId: successor.itineraryId,
             arrivalShifts: diffArrivalMinutes(before.items, successor.items),
             undo: edit.undoTo ? { stops: edit.undoTo, until: Date.now() + UNDO_VISIBLE_MS } : null,
+            reopened:
+              successor.status === 'Draft' &&
+              (before.status === 'Active' ||
+                Boolean(lastEdit?.reopened && lastEdit.itineraryId === before.itineraryId)),
           }
         : null;
       setEditingOrder(false);
@@ -648,6 +653,15 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     }
   };
 
+  /** QA U01: saving an accepted trip turns it back into a draft, so ask first. */
+  const confirmIfAccepted = (run: () => void) => {
+    if (itinerary?.status === 'Active') {
+      setPendingConfirm({ kind: 'edit-accepted', run });
+      return;
+    }
+    run();
+  };
+
   /** Review 2 (§3.4): every stop edit sends the full stops list and can be undone. */
   const applyStops = (
     stops: ItineraryStopInput[],
@@ -656,10 +670,13 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   ) => {
     if (!itinerary) return;
     const itineraryId = itinerary.itineraryId;
-    void applyMutation(() => updateItineraryStops(itineraryId, stops), {
-      undoTo: currentStops(itinerary.items),
-      extraNames,
-      onSaved,
+    const undoTo = currentStops(itinerary.items);
+    confirmIfAccepted(() => {
+      void applyMutation(() => updateItineraryStops(itineraryId, stops), {
+        undoTo,
+        extraNames,
+        onSaved,
+      });
     });
   };
 
@@ -768,10 +785,13 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     const stops = removeStop(previousStops, poiId);
     const ownPlace = Boolean(removalFor?.isMandatory);
     // Only a removal sends removedStops: Undo and every other edit keep sending the plain stops list.
-    void applyMutation(
-      () => updateItineraryStops(itineraryId, stops, { removedStops: [{ poiId, reason }] }),
-      { undoTo: previousStops, onSaved: ownPlace ? reopenFillFor(itinerary) : undefined },
-    );
+    const onSaved = ownPlace ? reopenFillFor(itinerary) : undefined;
+    confirmIfAccepted(() => {
+      void applyMutation(
+        () => updateItineraryStops(itineraryId, stops, { removedStops: [{ poiId, reason }] }),
+        { undoTo: previousStops, onSaved },
+      );
+    });
   };
 
   const hasAddedRestaurant = Boolean(
@@ -790,6 +810,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
   );
 
   const isDraft = itinerary?.status === 'Draft';
+  const showReopenedNotice = Boolean(isDraft && editMatches && lastEdit?.reopened);
   const hasOtherDraftDays = Boolean(
     trip &&
       itinerary &&
@@ -2017,6 +2038,28 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
           );
         }
 
+        if (pendingConfirm.kind === 'edit-accepted') {
+          const { run } = pendingConfirm;
+          return (
+            <ConfirmationDialog
+              title="Sửa lịch đã chốt?"
+              cancelLabel="Hủy"
+              confirmLabel="Lưu thay đổi"
+              pendingLabel="Đang lưu..."
+              pending={mutationPending}
+              onCancel={() => setPendingConfirm(null)}
+              onConfirm={() => {
+                setPendingConfirm(null);
+                run();
+              }}
+            >
+              <p className="font-semibold text-amber-900">
+                Lịch trình này đã được chấp nhận. Lưu thay đổi thì lịch trở về bản nháp và bạn cần chấp nhận lại.
+              </p>
+            </ConfirmationDialog>
+          );
+        }
+
         if (pendingConfirm.kind === 'accept-trip-overtime') {
           return (
             <ConfirmationDialog
@@ -2117,20 +2160,38 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
         />
       )}
 
-      {undoStops && itinerary && (
+      {(undoStops || showReopenedNotice) && itinerary && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-[#1C2928] px-4 py-3 text-sm text-white shadow-lg"
+          className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 rounded-xl bg-[#1C2928] px-4 py-3 text-sm text-white shadow-lg"
         >
-          <span>Đã cập nhật lịch trình.</span>
-          <button
-            type="button"
-            onClick={undoLastEdit}
-            disabled={mutationPending}
-            className="rounded-lg px-2 py-1 font-bold text-[#E8F0EA] hover:bg-white/10 disabled:opacity-60"
-          >
-            Hoàn tác
-          </button>
+          <span>
+            {showReopenedNotice
+              ? 'Đã lưu. Lịch đang là bản nháp, hãy chấp nhận lại.'
+              : 'Đã cập nhật lịch trình.'}
+          </span>
+          <span className="ml-auto flex items-center gap-2">
+            {undoStops && (
+              <button
+                type="button"
+                onClick={undoLastEdit}
+                disabled={mutationPending}
+                className="rounded-lg px-2 py-1 font-bold text-[#E8F0EA] hover:bg-white/10 disabled:opacity-60"
+              >
+                Hoàn tác
+              </button>
+            )}
+            {showReopenedNotice && showAcceptPrimary && (
+              <button
+                type="button"
+                onClick={handleAcceptClick}
+                disabled={mutationPending || isWaitingForFreshTrip}
+                className="rounded-lg bg-[#C86D4B] px-3 py-1.5 font-semibold text-white hover:bg-[#B25C3C] disabled:opacity-60"
+              >
+                {acceptButtonLabel}
+              </button>
+            )}
+          </span>
         </div>
       )}
 
