@@ -13,6 +13,8 @@ export interface LastItineraryEdit {
   arrivalShifts: ReadonlyMap<number, number>;
   /** Stops to restore, until the given epoch milliseconds. */
   undo: { stops: ItineraryStopInput[]; until: number } | null;
+  /** An accepted trip went back to draft with this edit (or an earlier one) and still waits to be accepted. */
+  reopened?: boolean;
 }
 
 interface EditHandoff {
