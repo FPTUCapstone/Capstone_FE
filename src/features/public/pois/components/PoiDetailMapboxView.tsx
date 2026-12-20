@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import { errorText } from '@/lib/vietnameseText';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { PoiDirectionsPanel, type PoiRouteOnMap } from './PoiDirectionsPanel';
+import { PoiDirectionsPanel, type PoiNavigationAccess, type PoiRouteOnMap } from './PoiDirectionsPanel';
+import type { PedestrianZone } from '../utils/pedestrianZones';
 
 const ROUTE_SOURCE = 'poi-route';
 const ROUTE_LAYER = 'poi-route-line';
@@ -16,6 +17,11 @@ export interface PoiDetailMapboxViewProps {
   address?: string | null;
   /** Increments each time the page-level "Chỉ đường" button is pressed. */
   directionsStartSignal?: number;
+  /** Who may start live guidance from the route preview. */
+  navigation?: PoiNavigationAccess;
+  /** Preview the route on load when location access was already granted. */
+  autoPreview?: boolean;
+  pedestrianZone?: PedestrianZone | null;
 }
 
 function isValidCoordinate(lat: number, lng: number): boolean {
@@ -48,6 +54,9 @@ export function PoiDetailMapboxView({
   name,
   address,
   directionsStartSignal = 0,
+  navigation,
+  autoPreview = false,
+  pedestrianZone = null,
 }: PoiDetailMapboxViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
@@ -245,6 +254,9 @@ export function PoiDetailMapboxView({
         token={token ?? ''}
         onRouteChange={setRouteOnMap}
         startSignal={directionsStartSignal}
+        navigation={navigation}
+        autoPreview={autoPreview}
+        pedestrianZone={pedestrianZone}
       />
     )}
     </>

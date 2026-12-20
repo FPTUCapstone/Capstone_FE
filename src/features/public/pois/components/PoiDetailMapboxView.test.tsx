@@ -156,7 +156,7 @@ describe('PoiDetailMapboxView', () => {
         ...navigator,
         geolocation: { getCurrentPosition: vi.fn((ok: PositionCallback) => ok(origin as GeolocationPosition)) },
       });
-      fetchPoiRoute.mockResolvedValue({ ok: true, route: { line, distanceMeters: 2600, durationSeconds: 420 } });
+      fetchPoiRoute.mockResolvedValue({ ok: true, route: { line, distanceMeters: 2600, durationSeconds: 420, steps: [] } });
     });
 
     const renderMap = (signal?: number) => (
@@ -166,20 +166,38 @@ describe('PoiDetailMapboxView', () => {
     it('offers directions under a working map', () => {
       render(renderMap());
 
-      expect(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' })).toBeTruthy();
+    });
+
+    it('passes guidance access and the walking-street zone down to the directions panel', () => {
+      const onStart = vi.fn();
+      render(
+        <PoiDetailMapboxView
+          latitude={15.877}
+          longitude={108.3277}
+          name="Chùa Cầu"
+          navigation={{ kind: 'start', onStart }}
+          pedestrianZone={{ id: 'hoi-an-old-town', name: 'Phố cổ Hội An', polygon: [], restrictedMinutes: [] }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu dẫn đường' }));
+
+      expect(onStart).toHaveBeenCalledWith('motorbike');
+      expect(screen.getByText(/Phố cổ Hội An hạn chế xe máy và ô tô/)).toBeTruthy();
     });
 
     it('hides directions when the map cannot be shown', () => {
       delete process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
       render(renderMap());
 
-      expect(screen.queryByRole('button', { name: 'Chỉ đường từ vị trí của tôi' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Xem tuyến từ vị trí của tôi' })).toBeNull();
     });
 
     it('draws the route, marks the traveler and fits both in view', async () => {
       render(renderMap());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
 
       await waitFor(() => expect(mockAddSource).toHaveBeenCalled());
       expect(fetchPoiRoute.mock.calls[0][1]).toEqual([108.2435, 16.0597]);
@@ -194,7 +212,7 @@ describe('PoiDetailMapboxView', () => {
 
     it('redraws in place when the mode changes', async () => {
       render(renderMap());
-      fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
       await waitFor(() => expect(mockAddSource).toHaveBeenCalledTimes(1));
 
       fireEvent.click(screen.getByRole('radio', { name: 'Ô tô' }));
@@ -205,7 +223,7 @@ describe('PoiDetailMapboxView', () => {
 
     it('removes the route and the traveler marker when cleared', async () => {
       render(renderMap());
-      fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
       await screen.findByRole('button', { name: 'Xóa tuyến' });
       const removedBefore = mockMarkerRemove.mock.calls.length;
 
