@@ -1,7 +1,24 @@
 'use client';
 
 import type { SelectablePoi } from '../services/placeSearchApi';
-import type { BlockedPlaceDto, PlanFeasibilityDto } from '../types/schedulingTypes';
+import {
+  TRIPMATE_TIME_ZONE,
+  type BlockedPlaceDto,
+  type PlanFeasibilityDto,
+  type PlanOptionDto,
+} from '../types/schedulingTypes';
+
+/** Choosing another day cannot solve these. */
+const NOT_ABOUT_THE_DAY = new Set(['ExceedsBudget', 'OutsideRadius', 'Unreachable', 'Inactive']);
+
+function vietnamClock(instant: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: TRIPMATE_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(instant));
+}
 
 function reasonLabel(item: BlockedPlaceDto): string {
   switch (item.reason) {
@@ -37,6 +54,8 @@ export function InfeasibleScheduleDialog({
   isNextDayOfSelected,
   onDropPois,
   onScheduleTomorrow,
+  onStartEarlier,
+  onRaiseBudget,
   onClose,
 }: {
   message: string;
@@ -47,6 +66,8 @@ export function InfeasibleScheduleDialog({
   isNextDayOfSelected: boolean;
   onDropPois: (dropIds: ReadonlySet<number>) => void;
   onScheduleTomorrow: () => void;
+  onStartEarlier?: (option: PlanOptionDto) => void;
+  onRaiseBudget?: (budgetVnd: number) => void;
   onClose: () => void;
 }) {
   const poiNameById = new Map<number, string>();
@@ -90,6 +111,11 @@ export function InfeasibleScheduleDialog({
       : `Bỏ ${dropIds.size} điểm bị vướng & tạo lại`;
 
   const blockedPlaces = feasibility?.blockedPlaces ?? [];
+  const earlier = feasibility?.options.find((opt) => opt.kind === 'StartEarlier' && opt.startAtUtc);
+  const raisedBudget = feasibility?.options.find((opt) => opt.kind === 'IncreaseBudget')?.budgetVnd ?? null;
+  const anotherDayCannotHelp =
+    raisedBudget !== null ||
+    (blockedPlaces.length > 0 && blockedPlaces.every((place) => NOT_ABOUT_THE_DAY.has(place.reason)));
 
   return (
     <div
@@ -176,21 +202,45 @@ export function InfeasibleScheduleDialog({
             </button>
           )}
 
-          <button
-            type="button"
-            data-testid="infeasible-tomorrow-button"
-            onClick={onScheduleTomorrow}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
-          >
-            <span className="material-symbols-outlined text-[17px] text-[#174B4A]" aria-hidden="true">
-              calendar_today
-            </span>
-            <span>
-              {isNextDayOfSelected
-                ? `Tạo lịch cho ngày kế tiếp (${tomorrowWindowLabel})`
-                : `Tạo lịch trình cho ngày mai (${tomorrowWindowLabel})`}
-            </span>
-          </button>
+          {raisedBudget !== null && onRaiseBudget && (
+            <button
+              type="button"
+              data-testid="infeasible-budget-button"
+              onClick={() => onRaiseBudget(raisedBudget)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+            >
+              Tăng ngân sách lên {raisedBudget.toLocaleString('vi-VN')}đ &amp; tạo lại
+            </button>
+          )}
+
+          {earlier && onStartEarlier && (
+            <button
+              type="button"
+              data-testid="infeasible-start-earlier-button"
+              onClick={() => onStartEarlier(earlier)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+            >
+              Bắt đầu sớm hơn ({vietnamClock(earlier.startAtUtc)}) &amp; tạo lại
+            </button>
+          )}
+
+          {!anotherDayCannotHelp && (
+            <button
+              type="button"
+              data-testid="infeasible-tomorrow-button"
+              onClick={onScheduleTomorrow}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+            >
+              <span className="material-symbols-outlined text-[17px] text-[#174B4A]" aria-hidden="true">
+                calendar_today
+              </span>
+              <span>
+                {isNextDayOfSelected
+                  ? `Tạo lịch cho ngày kế tiếp (${tomorrowWindowLabel})`
+                  : `Tạo lịch trình cho ngày mai (${tomorrowWindowLabel})`}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

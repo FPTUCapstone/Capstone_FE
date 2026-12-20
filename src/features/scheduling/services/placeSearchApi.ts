@@ -22,6 +22,8 @@ export interface SelectablePoi extends GeoPoint {
   name: string;
   categoryName: string;
   address: string | null;
+  /** How long a visit usually takes; undefined when the place did not come from the search. */
+  averageVisitDurationMinutes?: number;
   /** Ticket price in VND: 0 is free, null is unknown, undefined when the place did not come from the search. */
   estimatedVisitCost?: number | null;
   /** Opening time for today (Vietnam time), e.g. "08:00:00". Null when unknown. */
@@ -130,6 +132,8 @@ export async function searchSelectablePoisPage(
       address: typeof item.address === 'string' ? withoutPostcode(item.address) : null,
       latitude: item.latitude,
       longitude: item.longitude,
+      averageVisitDurationMinutes:
+        typeof item.averageVisitDurationMinutes === 'number' ? item.averageVisitDurationMinutes : undefined,
       estimatedVisitCost: typeof item.estimatedVisitCost === 'number' ? item.estimatedVisitCost : null,
       todayOpenTime: typeof item.todayOpenTime === 'string' ? item.todayOpenTime : null,
       todayCloseTime: typeof item.todayCloseTime === 'string' ? item.todayCloseTime : null,

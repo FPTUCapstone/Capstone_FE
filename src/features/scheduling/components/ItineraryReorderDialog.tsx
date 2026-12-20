@@ -102,7 +102,7 @@ export function ItineraryReorderDialog({
               Sắp xếp lại các điểm tham quan
             </h2>
             <p className="mt-0.5 text-xs text-[#5B6E69]">
-              Kéo thả hoặc dùng nút lên/xuống để đổi thứ tự. Điểm nghỉ được hệ thống giữ nguyên.
+              Kéo thả hoặc dùng nút lên/xuống để đổi thứ tự. Sau khi lưu, giờ đến và các điểm nghỉ sẽ được tính lại.
             </p>
           </div>
           <button

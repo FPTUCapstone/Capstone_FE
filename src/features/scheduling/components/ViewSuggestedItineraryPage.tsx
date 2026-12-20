@@ -1235,7 +1235,12 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     )}
 
                     <Link
-                      href={ROUTES.plan}
+                      // Only the owner can read the input back; someone else starts from their own form.
+                      href={
+                        itinerary.canManage && itinerary.schedulingRequestId
+                          ? `${ROUTES.plan}?fromRequest=${itinerary.schedulingRequestId}`
+                          : ROUTES.plan
+                      }
                       className={
                         showAcceptPrimary
                           ? 'inline-flex items-center rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25'

@@ -57,6 +57,21 @@ const sampleItems: ItineraryDetailItemDto[] = [
 ];
 
 describe('ItineraryReorderDialog', () => {
+  it('says rest times are worked out again (QA 2026-12-19, U03)', () => {
+    render(
+      <ItineraryReorderDialog
+        items={sampleItems}
+        busy={false}
+        error={null}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/giờ đến và các điểm nghỉ sẽ được tính lại/i)).toBeDefined();
+    expect(screen.queryByText(/được hệ thống giữ nguyên/)).toBeNull();
+  });
+
   afterEach(() => {
     cleanup();
   });

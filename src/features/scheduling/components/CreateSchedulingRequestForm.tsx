@@ -33,6 +33,7 @@ import {
   MAX_TRIP_TITLE_LENGTH,
   parseAvailableDuration,
   type PlanFeasibilityDto,
+  type PlanOptionDto,
   RestPreference,
   SchedulingResponseDto,
   shiftTimeByMinutes,
@@ -46,6 +47,7 @@ import { calculateDistanceKm } from '../utils/schedulingGeometry';
 import {
   estimateTravelFeasibility,
   mayBeVeryLate,
+  noPlaceCanFit,
   type VeryLatePlan,
   veryLatePlanOf,
 } from '../utils/travelFeasibility';
@@ -271,6 +273,7 @@ export function CreateSchedulingRequestForm({
           address: detail.address,
           latitude: detail.latitude,
           longitude: detail.longitude,
+          averageVisitDurationMinutes: detail.averageVisitDurationMinutes,
           todayOpenTime: todayHour?.openTime ?? null,
           todayCloseTime: todayHour?.closeTime ?? null,
           isClosedToday: todayHour?.isClosed ?? null,
@@ -510,12 +513,31 @@ export function CreateSchedulingRequestForm({
     if (poiSelection.mandatoryPois.length > nextLimit) {
       const trimmed = trimMandatoryPoisToLimit(poiSelection, nextLimit);
       setPoiSelection(trimmed.state);
+      const removed = poiSelection.mandatoryPois.filter(
+        (poi) => !trimmed.state.mandatoryPois.some((kept) => kept.id === poi.id),
+      );
       setFeedback({
         tone: 'info',
+        source: 'day-limit',
         title: 'Đã điều chỉnh danh sách điểm muốn ghé',
-        message: `Đã bỏ bớt ${trimmed.removedCount} điểm để phù hợp giới hạn tối đa ${nextLimit} điểm cho chuyến ${nextDayCount} ngày.`,
+        message: `Đã bỏ: ${removed.map((poi) => poi.name).join(', ')}. Giới hạn tối đa ${nextLimit} điểm cho chuyến ${nextDayCount} ngày.`,
+        undo: { dayCount: prevDayCount, removed },
       });
+    } else {
+      setFeedback((current) => (current?.source === 'day-limit' ? null : current));
     }
+  };
+
+  const undoDayLimit = (undo: { dayCount: TripDayCount; removed: SelectablePoi[] }) => {
+    setDayCount(undo.dayCount);
+    setPoiSelection((prev) => ({
+      ...prev,
+      mandatoryPois: [
+        ...prev.mandatoryPois,
+        ...undo.removed.filter((poi) => !prev.mandatoryPois.some((kept) => kept.id === poi.id)),
+      ],
+    }));
+    setFeedback(null);
   };
 
   const handleChangeTripDayHours = (dayIndex: number, nextEntry: TripDayHoursEntry) => {
@@ -560,6 +582,10 @@ export function CreateSchedulingRequestForm({
     tone: 'success' | 'warning' | 'error' | 'info';
     title?: string;
     message: string;
+    /** Set on notices that a later action makes out of date. */
+    source?: 'location' | 'day-limit';
+    /** Puts back the day count and the places a shorter trip left out. */
+    undo?: { dayCount: TripDayCount; removed: SelectablePoi[] };
   } | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
@@ -581,9 +607,12 @@ export function CreateSchedulingRequestForm({
       setSelectedStayPoiId(null);
       setStartPoint({ label: 'Vị trí hiện tại', ...location });
       setValidationErrors((prev) => ({ ...prev, startPoint: '' }));
+      // The warning of an earlier attempt is no longer true (QA 2026-12-19, F08).
+      setFeedback((current) => (current?.source === 'location' ? null : current));
     } catch (error) {
       setFeedback({
         tone: 'warning',
+        source: 'location',
         message: error instanceof PlaceSearchError
           ? error.message
           : 'Không lấy được vị trí hiện tại. Hãy chọn một địa điểm.',
@@ -827,6 +856,7 @@ export function CreateSchedulingRequestForm({
     endTime?: string;
     poiSelection?: PlanningPoiSelectionState;
     transportMode?: TransportMode;
+    budgetVnd?: number;
     /** The traveler has already said yes to a plan that is back late. */
     acceptLate?: boolean;
   }) => {
@@ -928,7 +958,7 @@ export function CreateSchedulingRequestForm({
       availableMinutes: effectiveRange.minutes,
       transportMode: overrides?.transportMode ?? transportMode,
       searchRadiusKm,
-      budgetVnd: budgetVnd === '' ? null : Number(budgetVnd),
+      budgetVnd: overrides?.budgetVnd ?? (budgetVnd === '' ? null : Number(budgetVnd)),
       mandatoryPoiIds: effectiveMandatoryPois.map((poi) => poi.id),
       restPreference,
       startLocationName:
@@ -948,10 +978,25 @@ export function CreateSchedulingRequestForm({
     if (
       !overrides?.acceptLate &&
       effectiveMandatoryPois.length > 0 &&
-      mayBeVeryLate(estimate?.transitMinutes ?? 0, effectiveMandatoryPois.length, payload.availableMinutes)
+      mayBeVeryLate(estimate?.transitMinutes ?? 0, effectiveMandatoryPois, payload.availableMinutes)
     ) {
       setOptimizationPhase('Đang kiểm tra thời gian của các điểm đã chọn...');
-      const late = veryLatePlanOf(await previewSchedulingRequest(payload), payload.availableMinutes);
+      const feasibility = await previewSchedulingRequest(payload);
+      // Creating would be refused: say why now, with the ways out (QA 2026-12-19, F02).
+      const chosenIds = effectiveMandatoryPois.map((poi) => poi.id);
+      if (noPlaceCanFit(feasibility, chosenIds)) {
+        const tomorrowSpec = computeTomorrowSchedule();
+        setInfeasibleDialog({
+          message: 'Không điểm nào đã chọn kịp tham quan trong khung giờ này.',
+          feasibility,
+          tomorrowWindowLabel: tomorrowSpec.windowLabel,
+          isNextDayOfSelected: tomorrowSpec.isNextDayOfSelected,
+        });
+        setIsSubmitting(false);
+        setOptimizationPhase(null);
+        return;
+      }
+      const late = veryLatePlanOf(feasibility, payload.availableMinutes, chosenIds);
       if (late) {
         setLatePlanDialog(late);
         setIsSubmitting(false);
@@ -1066,6 +1111,31 @@ export function CreateSchedulingRequestForm({
     });
   };
 
+  const handleStartEarlier = (option: PlanOptionDto) => {
+    const startAt = new Date(option.startAtUtc);
+    const nextDate = getVietnamCalendarDate(startAt);
+    const nextStart = new Intl.DateTimeFormat('en-GB', {
+      timeZone: TRIPMATE_TIME_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(startAt);
+    const nextEnd = shiftTimeByMinutes(nextStart, option.availableMinutes) ?? endTime;
+    setStartDate(nextDate);
+    setStartTime(nextStart);
+    setEndTime(nextEnd);
+    setValidationErrors((prev) => ({ ...prev, startDate: '', startTime: '', endTime: '' }));
+    setInfeasibleDialog(null);
+    void executeSubmit({ startDate: nextDate, startTime: nextStart, endTime: nextEnd });
+  };
+
+  const handleRaiseBudget = (nextBudget: number) => {
+    setBudgetVnd(nextBudget);
+    setValidationErrors((prev) => ({ ...prev, budgetVnd: '' }));
+    setInfeasibleDialog(null);
+    void executeSubmit({ budgetVnd: nextBudget });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void executeSubmit();
@@ -1100,6 +1170,15 @@ export function CreateSchedulingRequestForm({
             title={feedback.title}
           >
             {feedback.message}
+            {feedback.undo && (
+              <button
+                type="button"
+                onClick={() => undoDayLimit(feedback.undo!)}
+                className="ml-2 font-bold underline underline-offset-2"
+              >
+                Hoàn tác
+              </button>
+            )}
           </FeedbackAlert>
         </div>
       )}
@@ -2155,6 +2234,8 @@ export function CreateSchedulingRequestForm({
           isNextDayOfSelected={infeasibleDialog.isNextDayOfSelected}
           onDropPois={handleDropInfeasiblePois}
           onScheduleTomorrow={handleScheduleTomorrow}
+          onStartEarlier={handleStartEarlier}
+          onRaiseBudget={handleRaiseBudget}
           onClose={() => {
             setInfeasibleDialog(null);
             focusField('scheduling-feedback');
