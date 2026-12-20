@@ -75,6 +75,8 @@ async function coverLoadedConversations<T>(head: ConversationCursorPage<T>, mini
 export function useMessenger(userId: number, role: AuthRole, readable = true, autoSelectFirst = true) {
   const readableRef = useRef(readable);
   useEffect(() => { readableRef.current = readable; }, [readable]);
+  const [actionRevision, refreshActions] = useState(0);
+  const [friendshipRevision, refreshFriendships] = useState(0);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [selected, setSelected] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -305,10 +307,20 @@ export function useMessenger(userId: number, role: AuthRole, readable = true, au
         if (active.current && !locks.current.has(active.current.key)) void readHistory(active.current, epoch.current);
       }, 200);
     };
-    const unsubscribe = subscribeToChatChanges(userId, update);
-    const poll = setInterval(update, 15000);
-    window.addEventListener('focus', update); document.addEventListener('visibilitychange', update);
-    return () => { alive.current = false; lifecycle.current++; sessionLifecycle.current++; listLifecycle.current++; clearTimeout(continuation.current); clearTimeout(timer); clearInterval(poll); unsubscribe(); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
+    const invalidate = (change?: 'friendship' | 'actions' | 'reconcile') => {
+      if (!alive.current || document.visibilityState === 'hidden') return;
+      if (!change || change === 'reconcile' || change === 'friendship') refreshFriendships(value => value + 1);
+      if (!change || change === 'reconcile' || change === 'actions') refreshActions(value => value + 1);
+      if (change !== 'friendship') update();
+    };
+    const unsubscribe = subscribeToChatChanges(userId, change => {
+      if (change) invalidate(change);
+      else update();
+    });
+    const reconcile = () => invalidate();
+    const poll = setInterval(reconcile, 15000);
+    window.addEventListener('focus', reconcile); document.addEventListener('visibilitychange', reconcile);
+    return () => { alive.current = false; lifecycle.current++; sessionLifecycle.current++; listLifecycle.current++; clearTimeout(continuation.current); clearTimeout(timer); clearInterval(poll); unsubscribe(); window.removeEventListener('focus', reconcile); document.removeEventListener('visibilitychange', reconcile); };
   }, [readHistory, refreshLists, role, userId]);
 
   const perform = async <T,>(thread: Thread, operation: () => Promise<T>): Promise<T> => {
@@ -412,7 +424,7 @@ export function useMessenger(userId: number, role: AuthRole, readable = true, au
     setSelected(null); setMessages([]); setMembers([]); setHasOlder(false);
     setLoadingMessages(false); setLoadingOlder(false);
   };
-  return { threads, selected, select, forgetThread, messages, members, loading, loadingMessages, loadingOlder, hasOlder, loadOlder, listError,
+  return { actionRevision, refreshActions: () => refreshActions(value => value + 1), friendshipRevision, refreshFriendships: () => refreshFriendships(value => value + 1), threads, selected, select, forgetThread, messages, members, loading, loadingMessages, loadingOlder, hasOlder, loadOlder, listError,
     refresh: () => refreshLists(), loadMoreThreads: () => refreshLists(cursors), hasMoreThreads: cursors.group !== null || cursors.direct !== null || cursors.chatGroup !== null,
     error: selected ? errors[selected.key] : null, busy: selected ? !!pending[selected.key] : false, blocked: selected ? !!blocked[selected.key] : false,
     needsSignIn: (selected ? errorStatuses[selected.key] : undefined) === 401 || listStatus === 401,

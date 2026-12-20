@@ -14,11 +14,14 @@ export default async function ServiceDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ itineraryId?: string }>;
+  searchParams: Promise<{ itineraryId?: string; q?: string; page?: string }>;
 }) {
   const { id } = await params;
   const serviceId = positiveId(id);
   if (!serviceId) notFound();
-  const itineraryId = positiveId((await searchParams).itineraryId) ?? undefined;
-  return <CommercialServiceDetailBooking serviceId={serviceId} itineraryId={itineraryId} />;
+  const filters = await searchParams;
+  const itineraryId = positiveId(filters.itineraryId) ?? undefined;
+  return <CommercialServiceDetailBooking serviceId={serviceId} itineraryId={itineraryId}
+    initialQuery={typeof filters.q === 'string' ? filters.q.trim() : ''}
+    initialPage={positiveId(filters.page) ?? 1} />;
 }

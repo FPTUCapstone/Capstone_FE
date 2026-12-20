@@ -159,6 +159,8 @@ export interface BookingTripDetail extends BookingTripItem {
   tour: TripTourInfo;
   schedule: TripScheduleInfo;
   participants: TripParticipantCounts;
+  /** Saved booking snapshot, omitted when no reliable historical timeline is available. */
+  stops?: TripStop[];
   /** Only for a Cancelled booking. */
   cancellation?: TripCancellationInfo;
   /** Only for a Cancelled booking that has a refund. */

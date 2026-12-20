@@ -22,6 +22,7 @@ import type {
 } from '../types/booking';
 import { DEMO_COUPON_CODES } from '../data/bookingDemoFixtures';
 import { errorText } from '@/lib/vietnameseText';
+import { isBookableSchedule, scheduleAvailabilityText } from '@/features/public/tours/utils/scheduleAvailability';
 
 interface TourBookingViewProps {
   tour: TourDetailDto;
@@ -33,6 +34,8 @@ interface TourBookingViewProps {
   userContext: WebAuthContext | null;
   /** Loaded from the Traveler profile; it is intentionally separate from the auth session. */
   profilePhone?: string | null;
+  onSelectionChange?: (scheduleId: string, adults: number, children: number, infants: number) => void;
+  partyResetNotice?: boolean;
 }
 
 type RequiredField = 'leadName' | 'leadPhone' | 'leadEmail' | 'agreedTerms';
@@ -89,11 +92,6 @@ function formatDatetime(isoString: string): string {
   }
 }
 
-/** Capacity left and, for real data, the server's `bookable` decision (registration still open). */
-function isBookableSchedule(schedule: TourScheduleDto): boolean {
-  return schedule.status === 'Available' && schedule.remainingSlots > 0 && schedule.bookable !== false;
-}
-
 export function TourBookingView({
   tour,
   initialScheduleId,
@@ -103,6 +101,8 @@ export function TourBookingView({
   isDemo = false,
   userContext,
   profilePhone,
+  onSelectionChange,
+  partyResetNotice,
 }: TourBookingViewProps) {
   const router = useRouter();
   const phoneInputId = useId();
@@ -134,6 +134,7 @@ export function TourBookingView({
     () => initialChildCount ?? (isDemo && initialAdultCount === undefined ? 1 : 0),
   );
   const [infantCount, setInfantCount] = useState<number>(() => initialInfantCount ?? 0);
+  const [showPartyResetNotice, setShowPartyResetNotice] = useState(partyResetNotice ?? false);
 
   // Lead Traveler Info (prefill from userContext or demo)
   const [leadName, setLeadName] = useState<string>(
@@ -166,8 +167,7 @@ export function TourBookingView({
   const [previewVersion, setPreviewVersion] = useState<string | null>(null);
   const [acceptedContractToken, setAcceptedContractToken] = useState<string | null>(null);
   const [quoteRevision, setQuoteRevision] = useState(0);
-  const [quoteLoading, setQuoteLoading] = useState<boolean>(false);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteFailure, setQuoteFailure] = useState<{ signature: string; message: string } | null>(null);
   const bookingAttemptRef = useRef<{ signature: string; key: string } | null>(null);
 
   // Additional participant info (everyone except the lead traveler)
@@ -204,7 +204,9 @@ export function TourBookingView({
   const [submissionError, setSubmissionError] = useState<string | null>(null);
 
   // Remaining capacity still comes from the already-loaded tour detail for the selector/counter UI.
-  const remainingSlots = quoteState?.quote.remainingSlots ?? selectedSchedule?.remainingSlots ?? 0;
+  const remainingSlots = quoteState?.quote.tourScheduleId === selectedSchedule?.scheduleId
+    ? quoteState?.quote.remainingSlots ?? 0
+    : selectedSchedule?.remainingSlots ?? 0;
   const totalTravelers = adultCount + childCount + infantCount;
   const isOverCapacity = totalTravelers > remainingSlots;
   const quoteSignature = selectedSchedule
@@ -219,6 +221,8 @@ export function TourBookingView({
     !isOverCapacity;
   const effectiveQuote =
     isQuoteInputValid && quoteState?.signature === quoteSignature ? quoteState.quote : null;
+  const quoteError = isQuoteInputValid && quoteFailure?.signature === quoteSignature ? quoteFailure.message : null;
+  const quoteLoading = isQuoteInputValid && !effectiveQuote && !quoteError;
 
   // Monetary amounts are valid only once the server has produced a quote.
   const findLine = (type: ParticipantType) =>
@@ -255,7 +259,6 @@ export function TourBookingView({
     const reqSignature = quoteSignature;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
-      setQuoteLoading(true);
       quoteBooking(
         {
           tourScheduleId: selectedSchedule.scheduleId,
@@ -267,8 +270,9 @@ export function TourBookingView({
         { allowDemo: isDemo, signal: controller.signal },
       )
         .then((result) => {
+          if (controller.signal.aborted) return;
           setQuoteState({ signature: reqSignature, quote: result });
-          setQuoteError(null);
+          setQuoteFailure(null);
           if (appliedVoucherCode && !result.appliedVoucher) {
             setCouponError('Mã ưu đãi không hợp lệ hoặc đã hết lượt áp dụng.');
           } else {
@@ -276,11 +280,10 @@ export function TourBookingView({
           }
         })
         .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === 'AbortError') return;
+          if (controller.signal.aborted) return;
           setQuoteState(null);
-          setQuoteError(errorText(err, 'Không thể tải báo giá từ máy chủ.'));
-        })
-        .finally(() => setQuoteLoading(false));
+          setQuoteFailure({ signature: reqSignature, message: errorText(err, 'Không thể tải báo giá từ máy chủ.') });
+        });
     }, 300);
 
     return () => {
@@ -301,6 +304,14 @@ export function TourBookingView({
     quoteSignature,
     quoteRevision,
   ]);
+
+  const updateParty = (adults: number, children: number, infants: number) => {
+    setShowPartyResetNotice(false);
+    setAdultCount(adults);
+    setChildCount(children);
+    setInfantCount(infants);
+    if (selectedSchedule) onSelectionChange?.(selectedSchedule.scheduleId, adults, children, infants);
+  };
 
   // Coupon handling — "Apply" only stages the code; the next quote tells us if it was accepted.
   const handleApplyCoupon = (e: React.FormEvent) => {
@@ -643,7 +654,10 @@ export function TourBookingView({
                       key={schedule.scheduleId}
                       type="button"
                       disabled={!isAvailable}
-                      onClick={() => setSelectedSchedule(schedule)}
+                      onClick={() => {
+                        setSelectedSchedule(schedule);
+                        onSelectionChange?.(schedule.scheduleId, adultCount, childCount, infantCount);
+                      }}
                       className={`w-full text-left rounded-xl p-3.5 border transition flex items-center justify-between text-xs ${
                         isSelected
                           ? 'border-[#103B39] bg-teal-50/40 ring-1 ring-[#103B39]'
@@ -673,7 +687,7 @@ export function TourBookingView({
                           {formatCurrency(schedule.price, schedule.currency)}
                         </span>
                         <p className={`text-[11px] mt-0.5 ${schedule.remainingSlots > 5 ? 'text-slate-500' : 'text-amber-600 font-semibold'}`}>
-                          {isAvailable ? `Còn ${schedule.remainingSlots} chỗ` : 'Đã hết chỗ'}
+                          {scheduleAvailabilityText(schedule)}
                         </p>
                       </div>
                     </button>
@@ -710,7 +724,7 @@ export function TourBookingView({
                     <button
                       type="button"
                       disabled={adultCount <= 1}
-                      onClick={() => setAdultCount((prev) => Math.max(1, prev - 1))}
+                      onClick={() => updateParty(Math.max(1, adultCount - 1), childCount, infantCount)}
                       className="h-8 w-8 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition flex items-center justify-center cursor-pointer"
                       aria-label="Giảm 1 người lớn"
                     >
@@ -722,7 +736,7 @@ export function TourBookingView({
                     <button
                       type="button"
                       disabled={totalTravelers >= remainingSlots}
-                      onClick={() => setAdultCount((prev) => prev + 1)}
+                      onClick={() => updateParty(adultCount + 1, childCount, infantCount)}
                       className="h-8 w-8 rounded-lg bg-[#103B39] font-bold text-white hover:bg-[#174B4A] disabled:opacity-40 transition flex items-center justify-center cursor-pointer"
                       aria-label="Tăng 1 người lớn"
                     >
@@ -750,7 +764,7 @@ export function TourBookingView({
                     <button
                       type="button"
                       disabled={childCount <= 0}
-                      onClick={() => setChildCount((prev) => Math.max(0, prev - 1))}
+                      onClick={() => updateParty(adultCount, Math.max(0, childCount - 1), infantCount)}
                       className="h-8 w-8 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition flex items-center justify-center cursor-pointer"
                       aria-label="Giảm 1 trẻ em"
                     >
@@ -762,7 +776,7 @@ export function TourBookingView({
                     <button
                       type="button"
                       disabled={totalTravelers >= remainingSlots}
-                      onClick={() => setChildCount((prev) => prev + 1)}
+                      onClick={() => updateParty(adultCount, childCount + 1, infantCount)}
                       className="h-8 w-8 rounded-lg bg-[#103B39] font-bold text-white hover:bg-[#174B4A] disabled:opacity-40 transition flex items-center justify-center cursor-pointer"
                       aria-label="Tăng 1 trẻ em"
                     >
@@ -794,7 +808,7 @@ export function TourBookingView({
                     <button
                       type="button"
                       disabled={infantCount <= 0}
-                      onClick={() => setInfantCount((prev) => Math.max(0, prev - 1))}
+                      onClick={() => updateParty(adultCount, childCount, Math.max(0, infantCount - 1))}
                       className="h-8 w-8 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition flex items-center justify-center cursor-pointer"
                       aria-label="Giảm 1 em bé"
                     >
@@ -806,7 +820,7 @@ export function TourBookingView({
                     <button
                       type="button"
                       disabled={totalTravelers >= remainingSlots}
-                      onClick={() => setInfantCount((prev) => prev + 1)}
+                      onClick={() => updateParty(adultCount, childCount, infantCount + 1)}
                       className="h-8 w-8 rounded-lg bg-[#103B39] font-bold text-white hover:bg-[#174B4A] disabled:opacity-40 transition flex items-center justify-center cursor-pointer"
                       aria-label="Tăng 1 em bé"
                     >
@@ -816,6 +830,9 @@ export function TourBookingView({
                 </div>
               </div>
 
+              {showPartyResetNotice && (
+                <p role="status" className="text-xs text-amber-700">Số khách đã lưu vượt quá số chỗ hiện có nên đã được đặt lại. Vui lòng kiểm tra số khách.</p>
+              )}
               {isOverCapacity && (
                 <p className="mt-3 text-xs text-red-600 font-semibold">
                   Tổng số khách vượt quá số chỗ trống còn lại ({remainingSlots} chỗ).
@@ -1105,7 +1122,7 @@ export function TourBookingView({
                   </select>
                   <button
                     type="submit"
-                    disabled={!selectedCouponCode || quoteLoading}
+                    disabled={!selectedCouponCode}
                     className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
                   >
                     Áp dụng
@@ -1140,7 +1157,7 @@ export function TourBookingView({
                     </div>
                   ))
                 ) : (
-                  <p className="text-slate-500">Đang tải báo giá từ máy chủ…</p>
+                  <p className="text-slate-500">{quoteLoading ? 'Đang tải báo giá từ máy chủ…' : quoteError ? 'Báo giá không khả dụng.' : 'Không thể báo giá cho lịch khởi hành này.'}</p>
                 )}
 
                 {appliedVoucherLabel && (discountAmount ?? 0) > 0 && (

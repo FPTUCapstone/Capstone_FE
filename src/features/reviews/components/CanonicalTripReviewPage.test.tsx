@@ -36,6 +36,42 @@ const existingReview = {
 
 describe('CanonicalTripReviewPage', () => {
   afterEach(cleanup);
+  it('can cancel same-document history traversal with an unsaved review', async () => {
+    const historyEvents = new EventTarget();
+    vi.stubGlobal('navigation', historyEvents);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      render(<CanonicalTripReviewPage reference={reference} />);
+      await screen.findByText('Hoi An');
+      fireEvent.change(screen.getByLabelText('Tiêu đề đánh giá'), { target: { value: 'Nháp' } });
+      const back = Object.assign(new Event('navigate', { cancelable: true }), {
+        navigationType: 'traverse', destination: { sameDocument: true }, hashChange: false,
+      });
+      expect(historyEvents.dispatchEvent(back)).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    } finally {
+      confirm.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+  it('guards unsaved changes on cancel and reload, including rating alone', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      render(<CanonicalTripReviewPage reference={reference} />);
+      await screen.findByText('Hoi An');
+      const reload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(reload()).toBe(true);
+      const star = screen.getByRole('radio', { name: '5 sao' });
+      fireEvent.click(star);
+      expect(reload()).toBe(false);
+      expect(fireEvent.click(screen.getByRole('link', { name: 'Hủy' }))).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(star.getAttribute('aria-checked')).toBe('true');
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getReviewContext.mockResolvedValue(emptyContext);

@@ -123,12 +123,16 @@ function SectionBadge({ label }: { label: string }) {
 }
 
 export function TravelPreferencesForm({
-  options,
+  options: catalog,
   initialPreferences,
   onSaved,
   onAccessProblem,
   onNavigate,
 }: TravelPreferencesFormProps) {
+  const options = useMemo(() => ({
+    ...catalog,
+    interests: catalog.interests.filter((item, i, all) => all.findIndex(other => other.key === item.key) === i),
+  }), [catalog]);
   const [baseline, setBaseline] = useState<TravelPreferences>(initialPreferences);
   const [draft, setDraft] = useState<TravelPreferences>(initialPreferences);
   const [fieldErrors, setFieldErrors] = useState<PreferenceFieldErrors>({});
@@ -585,7 +589,7 @@ export function TravelPreferencesForm({
                 value={interestSearch}
                 onChange={(event) => setInterestSearch(event.target.value)}
                 aria-label="Tìm kiếm sở thích"
-                placeholder="Tìm nhanh sở thích... (vd: Hải sản, Biển, Cà phê)"
+                placeholder="Tìm nhanh sở thích..."
                 className="w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] py-2.5 pr-9 pl-9 text-xs text-[#1C2928] placeholder:text-[#7A8C87] focus:border-[#174B4A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20"
               />
               {interestSearch ? (

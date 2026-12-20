@@ -5,14 +5,15 @@ import { CreatePollModal } from '../components/CreatePollModal';
 import { BroadcastModal } from '../components/BroadcastModal';
 afterEach(cleanup);
 const expense = { title: 'Dinner', totalAmount: 1001, perPersonAmount: 333, payerName: 'Host', payerBankName: 'ACB', payerBankAccount: '00123456', participantNames: [], paidUserIds: [42] };
-it('blocks letter typing and alphabetic pastes in money and account inputs without silently changing the amount', () => {
+it('retains invalid money input for validation and blocks alphabetic account pastes', () => {
   render(<CreateExpenseModal currentUserName="Host" memberCount={3} onClose={vi.fn()} onSubmit={vi.fn()} />);
   const amount = screen.getByRole('textbox', { name: 'Tổng số tiền (VND)' }) as HTMLInputElement;
   expect(amount.inputMode).toBe('numeric');
   fireEvent.change(amount, { target: { value: '1000' } });
-  expect(fireEvent.keyDown(amount, { key: 'e' })).toBe(false);
+  expect(fireEvent.keyDown(amount, { key: 'e' })).toBe(true);
   expect(fireEvent.keyDown(amount, { key: 'v', ctrlKey: true })).toBe(true);
-  fireEvent.change(amount, { target: { value: '1e3' } }); expect(amount.value).toBe('1000');
+  fireEvent.change(amount, { target: { value: '1e3' } }); expect(amount.value).toBe('1e3');
+  expect(screen.getByRole('alert').textContent).toContain('VND nguyên dương');
   fireEvent.change(amount, { target: { value: '600.000' } }); expect(amount.value).toBe('600.000');
   const account = screen.getByRole('textbox', { name: 'Số tài khoản' }) as HTMLInputElement;
   fireEvent.change(account, { target: { value: '00123456' } });

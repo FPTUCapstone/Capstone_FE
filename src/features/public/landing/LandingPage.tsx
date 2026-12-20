@@ -160,7 +160,7 @@ function LandingContent({ content, androidDownloadUrl }: LandingPageProps) {
         <button
           type="button"
           onClick={scrollToTop}
-          className="fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full bg-[#103B39] text-white shadow-xl hover:bg-[#174B4A] flex items-center justify-center transition-all duration-300 hover:scale-105 cursor-pointer animate-in fade-in zoom-in-75 border border-white/20"
+          className="fixed bottom-24 right-4 z-40 w-12 h-12 rounded-full bg-[#103B39] text-white shadow-xl hover:bg-[#174B4A] flex items-center justify-center transition-all duration-300 hover:scale-105 cursor-pointer animate-in fade-in zoom-in-75 border border-white/20"
           aria-label="Cuộn lên đầu trang"
         >
           <span className="material-symbols-outlined text-2xl">arrow_upward</span>

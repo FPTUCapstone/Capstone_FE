@@ -387,7 +387,7 @@ function SupportChatPanel({ accessToken, allowItinerary, avoidMessenger }: { acc
   const starterPrompts = allowItinerary ? TRAVELER_STARTER_PROMPTS : OPERATOR_STARTER_PROMPTS;
 
   return (
-    <div data-support-position="right" data-messenger-active={avoidMessenger} className={`pointer-events-none fixed bottom-4 right-4 max-w-[calc(100vw-2rem)] font-sans text-[#1C2928] ${open ? 'z-[60]' : 'z-[45]'}`}>
+    <div data-support-position="right" data-messenger-active={avoidMessenger} className={`pointer-events-none fixed bottom-4 right-4 max-w-[calc(100vw-2rem)] font-sans text-[#1C2928] ${open ? 'z-[60]' : 'z-[45] [body:has([data-compare-tray])_&]:bottom-36'}`}>
       {open ? (
         <section id={id} aria-label="Cuộc trò chuyện hỗ trợ" onKeyDown={(event) => {
           if (event.key === 'Escape') { event.stopPropagation(); close(); }

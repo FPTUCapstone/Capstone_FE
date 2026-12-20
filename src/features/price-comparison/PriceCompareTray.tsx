@@ -18,6 +18,7 @@ export function PriceCompareTray({ count, max = MAX_COMPARE, noun, onOpen, onCle
 
   return (
     <div
+      data-compare-tray=""
       role="region"
       aria-label="So sánh giá"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE2DD] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(16,59,57,.10)] backdrop-blur-sm"
