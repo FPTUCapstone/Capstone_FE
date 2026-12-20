@@ -80,14 +80,24 @@ const mockDetail = {
 
 describe('PoiDetailPage', () => {
   it.each([
-    ['https://www.google.com/maps?cid=987', null, 'https://www.google.com/maps?cid=987'],
-    ['https://maps.app.goo.gl/Abcd', 'ChIJ123', 'https://maps.app.goo.gl/Abcd'],
-    [null, 'ChIJ_test', 'https://www.google.com/maps/search/?api=1&query=16.00389%2C108.26417&query_place_id=ChIJ_test'],
-    ['https://www.google.com.evil.test/maps', null, 'https://www.google.com/maps/search/?api=1&query=16.00389%2C108.26417'],
-  ])('opens a safe Google Maps destination for %s and %s', (googleMapsUrl, googlePlaceId, target) => {
-    render(<PoiDetailPage id="42" initialDetail={{ ...mockDetail, googleMapsUrl, googlePlaceId }} />);
-    expect(screen.getByRole('link', { name: 'Mở Google Maps' }).getAttribute('href')).toBe(target);
-    expect(screen.getByRole('link', { name: 'Chỉ đường' }).getAttribute('href')).toContain('/maps/dir/');
+    ['https://www.google.com/maps?cid=987', null],
+    [null, 'ChIJ_test'],
+    [null, null],
+  ])('links to no Google Maps page even when the POI stores %s / %s', (googleMapsUrl, googlePlaceId) => {
+    const { container } = render(<PoiDetailPage id="42" initialDetail={{ ...mockDetail, googleMapsUrl, googlePlaceId }} />);
+    expect(screen.queryByRole('link', { name: /Google Maps/i })).toBeNull();
+    expect(Array.from(container.querySelectorAll('a')).some((a) => /google\.[^/]+\/maps|maps\.app\.goo\.gl/.test(a.href))).toBe(false);
+  });
+
+  it('scrolls to the Mapbox location card when "Chỉ đường" is pressed', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<PoiDetailPage id="42" initialDetail={mockDetail} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường' }));
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('poi-location'));
   });
 
   it('keeps location and TripMate feedback in the main column when a guide is absent', async () => {
@@ -142,7 +152,7 @@ describe('PoiDetailPage', () => {
     const open = await screen.findByRole('button', { name: 'Xem tất cả 6 ảnh' });
     expect(screen.queryByRole('list', { name: 'Nguồn ảnh' })).toBeNull();
     expect(screen.getByLabelText('TripMate 4,5 trên 5 sao')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Chỉ đường' }).getAttribute('href')).toContain('16.00389');
+    expect(screen.getByRole('button', { name: 'Chỉ đường' })).toBeTruthy();
     fireEvent.click(open);
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
