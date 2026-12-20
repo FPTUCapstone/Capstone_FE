@@ -224,6 +224,7 @@ describe('Messaging UX upgrades', () => {
     expect(screen.getByRole('group', { name: 'Chọn biểu tượng cảm xúc' })).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm tiện ích' }));
+    expect(screen.queryByRole('button', { name: /Chia sẻ và xem vị trí nhóm/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Chia sẻ vị trí trực tiếp/ }));
     await waitFor(() => {
       expect(mocks.shareConversationLocation).toHaveBeenCalledWith(
