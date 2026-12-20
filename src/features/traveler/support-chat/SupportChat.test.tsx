@@ -515,3 +515,25 @@ it('pairs adjacent selectContext and matching navigate actions into one unified 
   expect(link.getAttribute('href')).toBe('/itinerary/42');
   expect(link.textContent).toBe('Xem →');
 });
+
+it('always greets the user first when opening chat and after resetting the conversation without polluting history', async () => {
+  render(<SupportChat />);
+  openChat();
+
+  const greetingText = 'Xin chào! Mình là trợ lý AI của TripMate. Mình có thể giúp gì cho bạn hôm nay?';
+  const greetingArticle = screen.getByText(greetingText).closest('article');
+  expect(greetingArticle).not.toBeNull();
+  expect(greetingArticle?.className).not.toContain('justify-end');
+  expect(screen.getByRole('button', { name: /Địa điểm đẹp ở Đà Nẵng/ })).toBeDefined();
+  expect(screen.queryByRole('button', { name: /Chính sách hoàn tiền/ })).toBeNull();
+
+  send('Cho mình gợi ý tour');
+  await screen.findByText('Refund guidance');
+  expect(screen.getByText(greetingText)).toBeDefined();
+  expect(screen.queryByRole('button', { name: /Địa điểm đẹp ở Đà Nẵng/ })).toBeNull();
+  expect(vi.mocked(sendSupportMessage).mock.calls[0][0].history).toEqual([]);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa trò chuyện' }));
+  expect(screen.getByText(greetingText)).toBeDefined();
+  expect(screen.getByRole('button', { name: /Địa điểm đẹp ở Đà Nẵng/ })).toBeDefined();
+});

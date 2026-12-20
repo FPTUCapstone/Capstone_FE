@@ -240,6 +240,50 @@ describe('TourBookingView (UC-27 & UC-28 Step 1)', () => {
       expect(participants.map(person => person.participantType)).toEqual(['Adult', 'Adult', 'Child']);
     });
 
+    it('allows submitting Child and Infant without phone numbers while still validating companion Adults and non-empty child phones', async () => {
+      render(<TourBookingView tour={DEMO_TOUR_DETAIL_HOI_AN}
+        initialScheduleId="9007199254740997" initialAdultCount={2} initialChildCount={1} initialInfantCount={1}
+        isDemo={false} userContext={TRAVELER_CONTEXT} profilePhone="0905123456" />);
+      await waitFor(() => expect(screen.getByText(/2\.000\.000/)).toBeTruthy());
+
+      const adultPhone = document.getElementById('participant-phone-adult-2') as HTMLInputElement;
+      const childPhone = document.getElementById('participant-phone-child-1') as HTMLInputElement;
+      const infantPhone = document.getElementById('participant-phone-infant-1') as HTMLInputElement;
+      expect(adultPhone.required).toBe(true);
+      expect(childPhone.required).toBe(false);
+      expect(infantPhone.required).toBe(false);
+
+      fireEvent.change(document.getElementById('participant-name-adult-2')!, { target: { value: 'Người lớn 2' } });
+      fireEvent.change(document.getElementById('participant-dob-adult-2')!, { target: { value: '1995-01-01' } });
+      fireEvent.change(document.getElementById('participant-name-child-1')!, { target: { value: 'Bé An' } });
+      fireEvent.change(document.getElementById('participant-dob-child-1')!, { target: { value: '2018-05-10' } });
+      fireEvent.change(document.getElementById('participant-name-infant-1')!, { target: { value: 'Bé Bo' } });
+      fireEvent.change(document.getElementById('participant-dob-infant-1')!, { target: { value: '2024-02-01' } });
+      fireEvent.change(childPhone, { target: { value: '123' } });
+      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+      expect(await screen.findByText('Vui lòng nhập số điện thoại cho Người lớn 2.')).toBeTruthy();
+      expect(screen.getByText('Số điện thoại phải gồm đúng 10 chữ số.')).toBeTruthy();
+
+      fireEvent.change(adultPhone, { target: { value: '0901234567' } });
+      fireEvent.change(childPhone, { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: /Tiếp tục thanh toán/i }));
+
+      await screen.findByText('BK-20261017-00001');
+      const createCall = vi.mocked(fetch).mock.calls.find(([url]) => !String(url).endsWith('/quote'));
+      const participants = JSON.parse(createCall?.[1]?.body as string).participants as Array<{
+        participantType: string;
+        phoneNumber?: string;
+      }>;
+      expect(participants).toEqual([
+        expect.objectContaining({ participantType: 'Adult', phoneNumber: '0905123456' }),
+        expect.objectContaining({ participantType: 'Adult', phoneNumber: '0901234567' }),
+        { fullName: 'Bé An', participantType: 'Child' },
+        { fullName: 'Bé Bo', participantType: 'Infant' },
+      ]);
+    });
+
     it.each(['wrong-email', 'a@', 'user name@example.com'])('rejects malformed email %s before creating a booking', async (email) => {
       const createBookingSpy = vi.spyOn(bookingApi, 'createBooking');
       render(<TourBookingView tour={DEMO_TOUR_DETAIL_HOI_AN} initialScheduleId="9007199254740997"

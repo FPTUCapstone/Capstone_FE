@@ -384,9 +384,12 @@ export function TourBookingView({
       } else if (name.length > 150) {
         pErrors[`${slot.key}:fullName`] = 'Họ và tên không được vượt quá 150 ký tự.';
       }
+      const isPhoneRequired = slot.participantType === 'Adult';
       const phone = info?.phoneNumber?.trim() ?? '';
       if (!phone) {
-        pErrors[`${slot.key}:phoneNumber`] = `Vui lòng nhập số điện thoại cho ${slot.label}.`;
+        if (isPhoneRequired) {
+          pErrors[`${slot.key}:phoneNumber`] = `Vui lòng nhập số điện thoại cho ${slot.label}.`;
+        }
       } else if (!/^\d+$/.test(phone)) {
         pErrors[`${slot.key}:phoneNumber`] = 'Số điện thoại chỉ được chứa chữ số.';
       } else if (phone.length !== 10) {
@@ -854,6 +857,7 @@ export function TourBookingView({
                 <div className="space-y-4">
                   {participantSlots.map((slot) => {
                     const info = participantInfoMap[slot.key];
+                    const isPhoneRequired = slot.participantType === 'Adult';
                     const nameError = participantErrors[`${slot.key}:fullName`];
                     const phoneError = participantErrors[`${slot.key}:phoneNumber`];
                     const dobError = participantErrors[`${slot.key}:dateOfBirth`];
@@ -907,14 +911,14 @@ export function TourBookingView({
 
                           <div>
                             <label htmlFor={`participant-phone-${slot.key}`} className="block text-xs font-semibold text-slate-700 mb-1">
-                              Số điện thoại *
+                              {isPhoneRequired ? 'Số điện thoại *' : 'Số điện thoại (không bắt buộc)'}
                             </label>
                             <input
                               id={`participant-phone-${slot.key}`}
                               type="tel"
                               inputMode="numeric"
                               maxLength={10}
-                              required
+                              required={isPhoneRequired}
                               value={info?.phoneNumber ?? ''}
                               onChange={(e) => updateParticipant(slot.key, 'phoneNumber', e.target.value)}
                               placeholder="Ví dụ: 0901234567"
