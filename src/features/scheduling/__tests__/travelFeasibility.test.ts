@@ -62,9 +62,23 @@ describe('very late plans (BUG-01)', () => {
   });
 
   it('asks the server only when the numbers look tight', () => {
-    expect(mayBeVeryLate(30, 3, 480)).toBe(false);
-    expect(mayBeVeryLate(300, 1, 480)).toBe(true);
-    expect(mayBeVeryLate(60, 6, 400)).toBe(true);
+    const hours = (count: number) => Array.from({ length: count }, () => ({}));
+    expect(mayBeVeryLate(30, hours(3), 480)).toBe(false);
+    expect(mayBeVeryLate(300, hours(1), 480)).toBe(true);
+    expect(mayBeVeryLate(60, hours(6), 400)).toBe(true);
+  });
+
+  it('counts how long each place really takes (QA 2026-12-19, F03)', () => {
+    const fullDay = [{ averageVisitDurationMinutes: 300 }, { averageVisitDurationMinutes: 180 }];
+    expect(mayBeVeryLate(140, fullDay, 540)).toBe(true);
+  });
+
+  it('does not offer to create when none of the places fits at all (F02)', () => {
+    const closed = { poiId: 1, poiName: 'A', reason: 'ClosedAtArrival', closesAt: '19:00' };
+    const feasibility = { ...infeasible, requiredMinutes: null, blockedPlaces: [closed] };
+    expect(veryLatePlanOf(feasibility, 240, [1])).toBeNull();
+    // Another place still fits, so a draft without the closed one can be created.
+    expect(veryLatePlanOf(feasibility, 240, [1, 2])?.lateMinutes).toBeNull();
   });
 });
 

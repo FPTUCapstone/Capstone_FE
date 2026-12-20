@@ -59,8 +59,17 @@ export function estimateTravelFeasibility({
 }
 
 /** Cheap check that decides whether asking the server for the real time is worth the wait. */
-export function mayBeVeryLate(transitMinutes: number, placeCount: number, availableMinutes: number): boolean {
-  return transitMinutes > 0.5 * availableMinutes || transitMinutes + placeCount * TYPICAL_VISIT_MINUTES > availableMinutes;
+export function mayBeVeryLate(
+  transitMinutes: number,
+  places: ReadonlyArray<{ averageVisitDurationMinutes?: number }>,
+  availableMinutes: number,
+): boolean {
+  // A theme park takes hours: a flat hour per place missed two full-day places (QA 2026-12-19, F03).
+  const visitMinutes = places.reduce(
+    (total, place) => total + (place.averageVisitDurationMinutes ?? TYPICAL_VISIT_MINUTES),
+    0,
+  );
+  return transitMinutes > 0.5 * availableMinutes || transitMinutes + visitMinutes > availableMinutes;
 }
 
 /** Reasons that only mean "too late"; with any other one creation explains the problem itself. */
@@ -72,12 +81,25 @@ export interface VeryLatePlan {
   droppedPoiIds: number[];
 }
 
+/**
+ * No window makes any chosen place fit and each only misses time (for example it closes first), so creating would be
+ * refused (QA 2026-12-19, F02).
+ */
+export function noPlaceCanFit(feasibility: PlanFeasibilityDto | null, chosenPoiIds: readonly number[]): boolean {
+  if (!feasibility || feasibility.feasible || feasibility.requiredMinutes !== null) return false;
+  if (chosenPoiIds.length === 0 || feasibility.blockedPlaces.some((place) => !TIME_REASONS.has(place.reason))) {
+    return false;
+  }
+  return chosenPoiIds.every((id) => feasibility.blockedPlaces.some((place) => place.poiId === id));
+}
+
 /** Reads the server's answer: the chosen places only miss time, and by a lot. Other reasons keep their own dialog. */
 export function veryLatePlanOf(
   feasibility: PlanFeasibilityDto | null,
   availableMinutes: number,
+  chosenPoiIds: readonly number[] = [],
 ): VeryLatePlan | null {
-  if (!feasibility || feasibility.feasible) return null;
+  if (!feasibility || feasibility.feasible || noPlaceCanFit(feasibility, chosenPoiIds)) return null;
   if (feasibility.blockedPlaces.some((place) => !TIME_REASONS.has(place.reason))) return null;
   const lateMinutes =
     feasibility.requiredMinutes === null ? null : feasibility.requiredMinutes - availableMinutes;

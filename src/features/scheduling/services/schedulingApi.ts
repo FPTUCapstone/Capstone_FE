@@ -34,6 +34,7 @@ import {
   SuggestionQuery,
   TransportMode,
 } from '../types/schedulingTypes';
+import type { SchedulingRequestInputDto } from '../utils/planInput';
 import {
   creationSuccessMessage,
   describePlaceUsedOnAnotherDay,
@@ -346,6 +347,23 @@ export async function createSchedulingRequest(
     status: res.status,
     errors: fieldErrors,
   } satisfies SchedulingApiError;
+}
+
+/** The input of an earlier plan, so that "plan again" starts from that trip and not from the last form typed. */
+export async function getSchedulingRequestInput(schedulingRequestId: number): Promise<SchedulingRequestInputDto> {
+  const token = AuthStorage.getContext()?.accessToken;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${getApiBase()}/scheduling-requests/${schedulingRequestId}`, {
+    credentials: 'include',
+    headers,
+  });
+  if (!res.ok) throw new Error(`planning input ${res.status}`);
+  const body = (await res.json()) as SchedulingRequestInputDto;
+  if (!body?.start || !body.exploration || !Array.isArray(body.mandatoryPois)) {
+    throw new Error('planning input shape');
+  }
+  return body;
 }
 
 export async function previewSchedulingRequest(
