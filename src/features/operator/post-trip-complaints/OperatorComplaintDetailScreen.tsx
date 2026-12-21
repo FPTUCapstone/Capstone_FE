@@ -53,12 +53,12 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
     finally { setSaving(false); }
   };
 
-  if (loading) return <main className="mx-auto max-w-5xl px-4 py-8 text-sm text-[#5B6E69]" role="status">Đang tải khiếu nại…</main>;
-  if (!complaint) return <main className="mx-auto max-w-5xl px-4 py-8"><FeedbackAlert tone="error" title="Không tải được khiếu nại"><p>{error ?? 'Không tìm thấy khiếu nại.'}</p></FeedbackAlert></main>;
+  if (loading) return <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-[#5B6E69]" role="status">Đang tải khiếu nại…</div>;
+  if (!complaint) return <div className="mx-auto max-w-5xl px-4 py-8"><FeedbackAlert tone="error" title="Không tải được khiếu nại"><p>{error ?? 'Không tìm thấy khiếu nại.'}</p></FeedbackAlert></div>;
   const canRespond = complaint.availableActions.length > 0;
   const fieldClass = 'mt-1.5 w-full rounded-xl border border-[#DCE2DD] bg-[#F7F5EF]/60 px-3 py-2 text-sm text-[#1C2928] outline-none transition focus:border-[#174B4A] focus:bg-white focus:ring-2 focus:ring-[#174B4A]/20';
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-5 text-[#1C2928] sm:px-6 sm:py-6">
+    <div className="mx-auto w-full max-w-5xl px-4 py-5 text-[#1C2928] sm:px-6 sm:py-6">
       <PageHeader
         className="mb-6"
         backLink={{ href: ROUTES.partner.postTripComplaints, label: 'Quay lại danh sách khiếu nại' }}
@@ -198,6 +198,6 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
         </aside>
       </div>
       <PartyStaffReviewPanel key={complaintId} complaintId={complaintId} party="Operator" />
-    </main>
+    </div>
   );
 }

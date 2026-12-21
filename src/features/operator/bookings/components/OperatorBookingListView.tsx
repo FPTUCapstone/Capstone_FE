@@ -640,46 +640,46 @@ export function OperatorBookingListView({
               <table className="w-full text-left text-xs text-[#5B6E69]">
                 <thead className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">
                   <tr>
-                    <th scope="col" className="px-2 xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.bookingCode}</th>
-                    <th scope="col" className="px-2 xl:px-3 py-3">{bookingEn.list.tableHeaders.tourName}</th>
-                    <th scope="col" className="px-2 xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.departureDate}</th>
-                    <th scope="col" className="px-2 xl:px-3 py-3">{bookingEn.list.tableHeaders.contact}</th>
-                    <th scope="col" className="px-2 py-3 text-center whitespace-nowrap">{bookingEn.list.tableHeaders.paxCount}</th>
-                    <th scope="col" className="px-2 xl:px-3 py-3 text-right whitespace-nowrap">{bookingEn.list.tableHeaders.totalAmount}</th>
-                    <th scope="col" className="px-2 xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.status}</th>
-                    <th scope="col" className="px-2 xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.checkIn}</th>
-                    <th scope="col" className="px-2 xl:px-3 py-3 text-center whitespace-nowrap">{bookingEn.list.tableHeaders.actions}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.bookingCode}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3">{bookingEn.list.tableHeaders.tourName}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.departureDate}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3">{bookingEn.list.tableHeaders.contact}</th>
+                    <th scope="col" className="px-1.5 py-3 text-center whitespace-nowrap">{bookingEn.list.tableHeaders.paxCount}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3 text-right whitespace-nowrap">{bookingEn.list.tableHeaders.totalAmount}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.status}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3 whitespace-nowrap">{bookingEn.list.tableHeaders.checkIn}</th>
+                    <th scope="col" className="px-2 2xl:px-3 py-3 text-center whitespace-nowrap">{bookingEn.list.tableHeaders.actions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#ECEEEB]">
                   {result.items.map((b) => (
                     <tr key={b.bookingId} className="hover:bg-[#F7F5EF]/60 transition">
-                      <td className="px-2 xl:px-3 py-3 font-mono font-bold text-[#1C2928] whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 font-mono font-bold text-[#1C2928] whitespace-nowrap">
                         {b.bookingCode}
                       </td>
-                      <td className="px-2 xl:px-3 py-3 font-medium text-[#1C2928] max-w-[135px] xl:max-w-[175px] truncate" title={b.tour.title}>
+                      <td className="px-2 2xl:px-3 py-3 font-medium text-[#1C2928] max-w-[130px] 2xl:max-w-[175px] truncate" title={b.tour.title}>
                         {b.tour.title}
                       </td>
-                      <td className="px-2 xl:px-3 py-3 whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 whitespace-nowrap">
                         {formatVietnamDate(b.schedule.startAtUtc)}
                       </td>
-                      <td className="px-2 xl:px-3 py-3 max-w-[130px] xl:max-w-[160px]">
+                      <td className="px-2 2xl:px-3 py-3 max-w-[125px] 2xl:max-w-[160px]">
                         <div className="font-semibold text-[#1C2928] truncate" title={b.booker.fullName}>{b.booker.fullName}</div>
                         <div className="text-[11px] text-[#5B6E69] truncate" title={b.booker.email ?? '-'}>{b.booker.email ?? '-'}</div>
                       </td>
-                      <td className="px-2 py-3 text-center font-bold text-[#1C2928] whitespace-nowrap">
+                      <td className="px-1.5 py-3 text-center font-bold text-[#1C2928] whitespace-nowrap">
                         {b.quantity}
                       </td>
-                      <td className="px-2 xl:px-3 py-3 text-right font-mono font-bold text-[#174B4A] whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-right font-mono font-bold text-[#174B4A] whitespace-nowrap">
                         {formatCurrencyVND(b.totalAmount)}
                       </td>
-                      <td className="px-2 xl:px-3 py-3 whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 whitespace-nowrap">
                         <BookingStatusBadge status={b.status} />
                       </td>
-                      <td className="px-2 xl:px-3 py-3 whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 whitespace-nowrap">
                         <CheckInStatusBadge status={b.checkInStatus} />
                       </td>
-                      <td className="px-2 xl:px-3 py-3 text-center whitespace-nowrap">
+                      <td className="px-2 2xl:px-3 py-3 text-center whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleViewDetail(b)}
