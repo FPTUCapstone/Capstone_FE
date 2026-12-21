@@ -60,8 +60,8 @@ export { OperatorTourApiError };
 export async function getCancellationPolicyOptions() {
   return listCancellationPolicies();
 }
-export async function getSelectableTourPois() {
-  return searchSelectablePois();
+export async function getSelectableTourPois(query = '') {
+  return searchSelectablePois(query);
 }
 export async function getCategoryOptions() {
   return listCategories();
@@ -488,6 +488,9 @@ export function validateScheduleEntry(
   if (durationDays > 0 && daysBetweenDates(schedule.departureDate, schedule.returnDate) + 1 < durationDays) {
     return `Ngày về phải bảo đảm tối thiểu ${durationDays} ngày theo thời lượng tour.`;
   }
+  if (durationDays > 0 && daysBetweenDates(schedule.departureDate, schedule.returnDate) + 1 > durationDays) {
+    return `Ngày về phải khớp thời lượng tour (${durationDays} ngày).`;
+  }
   if (seenDates?.has(schedule.departureDate)) {
     return `Ngày khởi hành ${schedule.departureDate} bị trùng lặp.`;
   }
@@ -518,6 +521,14 @@ export function validateScheduleEntry(
     (!Number.isFinite(schedule.childPrice) || !Number.isInteger(schedule.childPrice) || schedule.childPrice < 0 || schedule.childPrice > MAX_MONEY_AMOUNT)
   ) {
     return 'Giá trẻ em phải là số nguyên không âm (VNĐ) và không vượt quá 9.999.999.999đ.';
+  }
+  if (
+    schedule.adultPrice !== undefined &&
+    schedule.childPrice !== undefined &&
+    schedule.childPrice !== null &&
+    schedule.childPrice > schedule.adultPrice
+  ) {
+    return 'Giá trẻ em không được lớn hơn giá người lớn.';
   }
   if (
     schedule.infantPrice !== undefined &&
@@ -622,6 +633,13 @@ export function validateCreateTourPackage(
     (!Number.isFinite(payload.childPrice) || !Number.isInteger(payload.childPrice) || payload.childPrice < 0 || payload.childPrice > MAX_MONEY_AMOUNT)
   ) {
     errors.childPrice = 'Giá trẻ em phải là số nguyên không âm và không vượt quá 9.999.999.999đ.';
+  } else if (
+    payload.childPrice !== undefined &&
+    Number.isFinite(payload.basePrice) &&
+    payload.basePrice > 0 &&
+    payload.childPrice > payload.basePrice
+  ) {
+    errors.childPrice = 'Giá trẻ em không được lớn hơn giá người lớn.';
   }
   if (!Number.isInteger(payload.maxCapacity) || payload.maxCapacity <= 0) {
     errors.maxCapacity = OPERATOR_TOUR_MESSAGES.POSITIVE_NUMERIC;

@@ -41,7 +41,7 @@ export function OperatorComplaintListScreen() {
   };
   const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-5 text-[#1C2928] md:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 py-5 text-[#1C2928] md:px-8">
       <PageHeader
         className="mb-6"
         eyebrow="Khiếu nại sau chuyến đi"
@@ -114,6 +114,6 @@ export function OperatorComplaintListScreen() {
           </div>
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

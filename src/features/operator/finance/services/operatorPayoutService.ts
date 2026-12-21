@@ -54,9 +54,13 @@ export function resetDemoPayoutState(): void {
   demoBeneficiaryBanks = JSON.parse(JSON.stringify(INITIAL_DEMO_BENEFICIARY_BANKS));
 }
 
-async function parseErrorCode(response: Response): Promise<string> {
-  const body = await response.json().catch(() => null) as { errorCode?: string } | null;
-  return body?.errorCode ?? 'SYSTEM_ERROR';
+async function parseErrorResponse(response: Response): Promise<{ errorCode: string; message?: string }> {
+  const body = await response.json().catch(() => null) as { errorCode?: string; detail?: string; title?: string; message?: string } | null;
+  const rawMessage = body?.detail || body?.message || body?.title;
+  return {
+    errorCode: body?.errorCode ?? 'SYSTEM_ERROR',
+    message: typeof rawMessage === 'string' && rawMessage.trim().length > 0 ? rawMessage.trim() : undefined,
+  };
 }
 
 /**
@@ -108,7 +112,10 @@ export async function updateBeneficiaryBankAccount(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!response.ok) return { success: false, errorCode: await parseErrorCode(response) };
+      if (!response.ok) {
+        const err = await parseErrorResponse(response);
+        return { success: false, errorCode: err.errorCode, message: err.message };
+      }
       return { success: true, data: (await response.json()) as BeneficiaryBankAccountDto };
     } catch { return { success: false, errorCode: 'SYSTEM_ERROR' }; }
   }

@@ -135,34 +135,76 @@ interface PoiSelectProps {
   value: number | string | undefined;
   currentName?: string;
   onChange: (poi: { id: number; name: string } | null) => void;
+  onSearch?: (query: string) => Promise<ApiPoi[]>;
   disabled?: boolean;
 }
 
-export function PoiSelect({ options, value, currentName, onChange, disabled = false }: PoiSelectProps) {
+export function PoiSelect({ options, value, currentName, onChange, onSearch, disabled = false }: PoiSelectProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxId = React.useId();
   const [open, setOpen] = useState(false);
   const [draftQuery, setDraftQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [remoteOptions, setRemoteOptions] = useState<ApiPoi[]>([]);
+  const [settledQuery, setSettledQuery] = useState('');
+
+  const allOptions = useMemo(() => {
+    if (remoteOptions.length === 0) return options;
+    const seen = new Set(options.map((poi) => poi.id));
+    const merged = [...options];
+    for (const poi of remoteOptions) {
+      if (!seen.has(poi.id)) {
+        seen.add(poi.id);
+        merged.push(poi);
+      }
+    }
+    return merged;
+  }, [options, remoteOptions]);
 
   const current = value === undefined || value === '' ? undefined : Number(value);
-  const selectedPoi = current !== undefined ? options.find((poi) => poi.id === current) : undefined;
+  const selectedPoi = current !== undefined ? allOptions.find((poi) => poi.id === current) : undefined;
   const selectedLabel = selectedPoi
     ? `${selectedPoi.name}${selectedPoi.address ? ` — ${selectedPoi.address}` : ''}`
     : current !== undefined
       ? currentName || `POI #${current}`
       : '';
 
-  const searchText = (draftQuery ?? '').trim().toLocaleLowerCase('vi-VN');
+  const trimmedDraft = (draftQuery ?? '').trim();
+  const searchText = trimmedDraft.toLocaleLowerCase('vi-VN');
+  const searching = Boolean(open && onSearch && trimmedDraft.length > 0 && settledQuery !== trimmedDraft);
+
+  useEffect(() => {
+    if (!open || !onSearch || trimmedDraft.length === 0) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void onSearch(trimmedDraft)
+        .then((items) => {
+          if (!cancelled && Array.isArray(items)) {
+            setRemoteOptions(items);
+          }
+        })
+        .catch(() => {
+          /* Keep local matches if remote search fails */
+        })
+        .finally(() => {
+          if (!cancelled) setSettledQuery(trimmedDraft);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, onSearch, trimmedDraft]);
+
   const filtered = useMemo(() => {
-    if (!searchText) return options;
-    return options.filter(
+    if (!searchText) return allOptions;
+    return allOptions.filter(
       (poi) =>
         poi.name.toLocaleLowerCase('vi-VN').includes(searchText) ||
         (poi.address ?? '').toLocaleLowerCase('vi-VN').includes(searchText) ||
         poi.categoryName.toLocaleLowerCase('vi-VN').includes(searchText),
     );
-  }, [options, searchText]);
+  }, [allOptions, searchText]);
 
   useEffect(() => {
     if (!open) return;
@@ -293,7 +335,9 @@ export function PoiSelect({ options, value, currentName, onChange, disabled = fa
           role="listbox"
           className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
         >
-          {filtered.length === 0 ? (
+          {searching && filtered.length === 0 ? (
+            <li className="px-3 py-2.5 text-xs text-slate-500">Đang tìm điểm tham quan…</li>
+          ) : filtered.length === 0 ? (
             <li className="px-3 py-2.5 text-xs text-slate-500">Không tìm thấy điểm tham quan phù hợp.</li>
           ) : (
             filtered.map((poi, idx) => {
@@ -409,6 +453,11 @@ export function CancellationPolicySelect({
           <p className="mt-1 text-xs text-slate-600">{display.description}</p>
         )}
         <PolicyRulesList rules={single.rules} />
+        {!value && (
+          <p className="mt-2 text-[11px] font-medium text-amber-800">
+            Chính sách mặc định này sẽ được áp dụng sau khi bạn bấm Lưu.
+          </p>
+        )}
       </div>
     );
   }

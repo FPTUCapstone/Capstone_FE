@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { buildBookingListUrl } from '@/features/operator/bookings/routes';
@@ -16,6 +17,7 @@ interface OperatorTourDetailViewProps {
 const formatVnd = (amount: number) => `${amount.toLocaleString('vi-VN')} đ`;
 
 export function OperatorTourDetailView({ tour, isDemo = false }: OperatorTourDetailViewProps) {
+  const [nowMs] = useState(Date.now);
   const canEdit =
     tour.status === 'Draft' ||
     tour.status === 'Rejected' ||
@@ -138,12 +140,25 @@ export function OperatorTourDetailView({ tour, isDemo = false }: OperatorTourDet
                   <th className="px-3 py-2.5 font-bold">Kết thúc</th>
                   <th className="px-3 py-2.5 font-bold">Hạn đăng ký</th>
                   <th className="px-3 py-2.5 font-bold">Điểm tập trung</th>
-                  <th className="px-3 py-2.5 text-right font-bold">Sức chứa</th>
+                  <th className="px-3 py-2.5 font-bold">Trạng thái</th>
+                  <th className="px-3 py-2.5 text-right font-bold">Đã đặt / Tổng chỗ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#ECEEEB]">
                 {tour.schedules.map((schedule) => {
                   const timing = resolveScheduleTiming(schedule);
+                  const endMs = timing.endAtUtc ? Date.parse(timing.endAtUtc) : NaN;
+                  const deadlineMs = timing.effectiveDeadlineAtUtc ? Date.parse(timing.effectiveDeadlineAtUtc) : NaN;
+                  const scheduleBadge =
+                    schedule.status === 'Cancelled'
+                      ? { label: 'Đã hủy', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+                      : schedule.status === 'EmergencyStopped'
+                        ? { label: 'Tạm dừng khẩn cấp', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                        : schedule.status === 'Completed' || (Number.isFinite(endMs) && endMs <= nowMs)
+                          ? { label: 'Đã kết thúc', cls: 'bg-slate-100 text-slate-600 border-slate-200' }
+                          : Number.isFinite(deadlineMs) && deadlineMs <= nowMs
+                            ? { label: 'Đóng đăng ký', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                            : { label: 'Đang mở bán', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
                   return (
                     <tr key={schedule.id}>
                       <td className="px-3 py-2.5 font-semibold text-[#1C2928] whitespace-nowrap">
@@ -156,6 +171,11 @@ export function OperatorTourDetailView({ tour, isDemo = false }: OperatorTourDet
                         {formatVietnamInstant(timing.effectiveDeadlineAtUtc)}
                       </td>
                       <td className="px-3 py-2.5 text-[#1C2928]">{schedule.meetingPoint || '—'}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${scheduleBadge.cls}`}>
+                          {scheduleBadge.label}
+                        </span>
+                      </td>
                       <td className="px-3 py-2.5 text-right font-mono font-bold text-[#1C2928] whitespace-nowrap">
                         {schedule.reservedCapacity ?? 0} / {schedule.totalCapacity}
                       </td>

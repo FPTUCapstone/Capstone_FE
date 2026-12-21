@@ -64,7 +64,7 @@ export function PaymentSettingsScreen({ actor = 'operator' }: { actor?: ChannelA
         {channel.status === 'Disabled' && <p className="mt-4 text-sm text-brand-textSecondary">Kênh đã bị vô hiệu hóa. Liên hệ bộ phận hỗ trợ để được hướng dẫn.</p>}
         {channel.allowedActions.includes('verify') && <ActionButton className="mt-4" loading={busy} onClick={() => void mutate('verify')}>Kiểm tra kết nối</ActionButton>}
       </section>
-      {channel.allowedActions.includes('submit_credentials') && <form ref={formRef} onSubmit={save} className="rounded-2xl border border-brand-border bg-white p-5 sm:p-6">
+      {channel.allowedActions.includes('submit_credentials') && <form ref={formRef} onSubmit={save} noValidate className="rounded-2xl border border-brand-border bg-white p-5 sm:p-6">
         <h2 className="font-bold">Thông tin kênh và người nhận</h2>
         <p className="mt-2 text-sm text-brand-textSecondary">Lấy ba khóa từ cấu hình kênh payOS. Không nhập mật khẩu payOS, mật khẩu ngân hàng hoặc OTP. Khóa đã lưu sẽ không được hiển thị lại.</p>
         {channel.status === 'Ready' && <p className="mt-3 text-sm text-amber-800">Lưu thông tin mới sẽ đưa kênh về chờ xác minh. Hãy kiểm tra lại thông tin trước khi thay đổi.</p>}

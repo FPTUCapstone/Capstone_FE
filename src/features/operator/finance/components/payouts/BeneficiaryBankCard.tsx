@@ -7,9 +7,32 @@ import type {
   BeneficiaryBankAccountInput,
 } from '../../types/payoutLifecycle';
 
+const VN_BANKS = [
+  'Vietcombank',
+  'VietinBank',
+  'BIDV',
+  'Agribank',
+  'Techcombank',
+  'MB Bank',
+  'ACB',
+  'VPBank',
+  'Sacombank',
+  'TPBank',
+  'HDBank',
+  'SHB',
+  'VIB',
+  'OCB',
+  'MSB',
+  'SeABank',
+  'Eximbank',
+  'LPBank',
+  'Nam A Bank',
+  'VietABank',
+] as const;
+
 interface BeneficiaryBankCardProps {
   bankInfo: BeneficiaryBankAccountDto;
-  onUpdateBank: (updated: BeneficiaryBankAccountInput) => Promise<boolean>;
+  onUpdateBank: (updated: BeneficiaryBankAccountInput) => Promise<boolean | { success: boolean; message?: string }>;
   isLoading?: boolean;
 }
 
@@ -47,18 +70,25 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank, isLoading = false 
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!draftBank.accountHolderName.trim() || !draftBank.bankName.trim() || !draftBank.accountNumber.trim()) {
+    const trimmedNumber = draftBank.accountNumber.trim();
+    if (!draftBank.accountHolderName.trim() || !draftBank.bankName.trim() || !trimmedNumber) {
       setErrorMessage(financeEn.messages.MSG01);
+      return;
+    }
+    if (!/^\d{6,25}$/.test(trimmedNumber)) {
+      setErrorMessage('Số tài khoản ngân hàng phải gồm 6–25 chữ số (không chứa khoảng trắng hoặc ký tự đặc biệt).');
       return;
     }
 
     setIsSaving(true);
     try {
-      const success = await onUpdateBank({
+      const outcome = await onUpdateBank({
         bankName: draftBank.bankName.trim(),
         accountHolderName: draftBank.accountHolderName.trim().toUpperCase(),
-        accountNumber: draftBank.accountNumber.trim(),
+        accountNumber: trimmedNumber,
       });
+      const success = typeof outcome === 'boolean' ? outcome : outcome.success;
+      const serverMessage = typeof outcome === 'boolean' ? undefined : outcome.message;
 
       if (success) {
         // Clear the typed account number from component state once saved (UC-46 FE spec:
@@ -66,7 +96,7 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank, isLoading = false 
         setDraftBank(EMPTY_DRAFT);
         setIsEditing(false);
       } else {
-        setErrorMessage(financeEn.messages.MSG127);
+        setErrorMessage(serverMessage || financeEn.messages.MSG127);
       }
     } finally {
       setIsSaving(false);
@@ -119,11 +149,17 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank, isLoading = false 
               <input
                 id="bank-name"
                 type="text"
+                list="vn-beneficiary-banks"
                 value={draftBank.bankName}
                 onChange={(e) => setDraftBank((prev) => ({ ...prev, bankName: e.target.value }))}
                 placeholder="Vietcombank"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 transition-colors focus:border-[#174B4A] focus:outline-hidden"
               />
+              <datalist id="vn-beneficiary-banks">
+                {VN_BANKS.map((bank) => (
+                  <option key={bank} value={bank} />
+                ))}
+              </datalist>
             </div>
 
             <div>

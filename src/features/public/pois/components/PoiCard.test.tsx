@@ -50,24 +50,8 @@ describe('PoiCard', () => {
     expect(onOpenDetail).toHaveBeenCalledWith(poi);
   });
 
-  it('offers "Không quan tâm" on a promoted place and reports it without selecting the card', () => {
-    const onNotInterested = vi.fn();
-    const onSelect = vi.fn();
-    render(<PoiCard poi={poi} onNotInterested={onNotInterested} onSelect={onSelect} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Không quan tâm Bảo tàng' }));
-
-    expect(onNotInterested).toHaveBeenCalledWith(poi);
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it('hides "Không quan tâm" without a reason, without a handler, or for a saved place', () => {
-    const favorites = { isFavorite: (id: number) => id === 42, toggleFavorite: vi.fn(), favoriteError: null };
-    const { rerender } = render(<PoiCard poi={{ ...poi, recommendationReason: null }} onNotInterested={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: /Không quan tâm/ })).toBeNull();
-    rerender(<PoiCard poi={poi} />);
-    expect(screen.queryByRole('button', { name: /Không quan tâm/ })).toBeNull();
-    rerender(<PoiCard poi={poi} favorites={favorites} onNotInterested={vi.fn()} />);
+  it('does not render a "Không quan tâm" button on promoted places', () => {
+    render(<PoiCard poi={poi} />);
     expect(screen.queryByRole('button', { name: /Không quan tâm/ })).toBeNull();
   });
 });

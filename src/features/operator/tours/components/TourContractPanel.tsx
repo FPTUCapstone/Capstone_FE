@@ -114,7 +114,7 @@ export function TourContractPanel() {
       </header>
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="font-bold">Công bố hợp đồng</h2>
-        <form onSubmit={upload} className="mt-3 flex flex-wrap items-end gap-3">
+        <form onSubmit={upload} noValidate className="mt-3 flex flex-wrap items-end gap-3">
           <label className="min-w-0 flex-1 text-sm font-medium">
             Tệp PDF (tối đa 5 MB)
             <input name="file" type="file" accept="application/pdf,.pdf" required disabled={busy}
