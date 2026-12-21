@@ -54,4 +54,11 @@ describe('PoiCard', () => {
     render(<PoiCard poi={poi} />);
     expect(screen.queryByRole('button', { name: /Không quan tâm/ })).toBeNull();
   });
+
+  it('decouples thumbnail image sizing on horizontal cards so portrait photos do not stretch card height', () => {
+    render(<PoiCard poi={{ ...poi, thumbnailUrl: 'https://example.test/portrait.jpg' }} />);
+    const img = screen.getByRole('img', { name: 'Bảo tàng' });
+    expect(img.parentElement?.className).toContain('sm:absolute');
+    expect(img.parentElement?.className).toContain('sm:inset-0');
+  });
 });

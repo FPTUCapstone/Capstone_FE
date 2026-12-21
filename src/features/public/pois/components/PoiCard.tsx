@@ -57,13 +57,15 @@ export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSele
       }`}
     >
       {/* Thumbnail: clean corner rank + Airbnb-style heart overlay */}
-      <div className="relative h-44 w-full shrink-0 overflow-hidden sm:h-auto sm:w-44 xl:w-48">
-        <PoiImage
-          src={poi.thumbnailUrl}
-          alt={poi.name}
-          categoryName={categoryLabel}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-        />
+      <div className="relative h-44 w-full shrink-0 overflow-hidden sm:h-auto sm:min-h-[176px] sm:w-44 xl:w-48">
+        <div className="h-full w-full sm:absolute sm:inset-0">
+          <PoiImage
+            src={poi.thumbnailUrl}
+            alt={poi.name}
+            categoryName={categoryLabel}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        </div>
         {rank !== undefined ? (
           <span
             data-testid={`poi-rank-${rank}`}
