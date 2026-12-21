@@ -187,10 +187,10 @@ function StayPhotoHeader({
   );
 }
 
-export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
+export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryId?: number; initialStatus?: 'all' | 'open' }) {
   const [query, setQuery] = useState('');
   const [term, setTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'closed'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'closed'>(initialStatus);
   const [items, setItems] = useState<StayFacility[]>([]);
   const [nextId, setNextId] = useState<number>();
   const [loading, setLoading] = useState(true);
@@ -375,9 +375,9 @@ export function StayCatalog({ itineraryId }: { itineraryId?: number }) {
       ) : !error && visibleItems.length === 0 ? (
         <TravelServiceEmptyState
           icon="hotel"
-          title="Chưa tìm thấy cơ sở lưu trú phù hợp"
+          title={nextId ? 'Chưa tìm thấy nơi phù hợp trong số cơ sở đã tải' : 'Chưa tìm thấy cơ sở lưu trú phù hợp'}
           hint={
-            origin && radius !== 'all'
+            nextId ? 'Tải thêm cơ sở để tiếp tục tìm với bộ lọc này.' : origin && radius !== 'all'
               ? 'Hãy nới rộng khoảng cách, thử từ khóa khu vực khác hoặc đổi bộ lọc trạng thái nhận yêu cầu.'
               : 'Hãy thử từ khóa khu vực khác hoặc đổi bộ lọc trạng thái nhận yêu cầu.'
           }
@@ -710,7 +710,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                     Hiện tại <strong>{facility.name}</strong> chưa mở nhận yêu cầu lưu trú trực tuyến qua TripMate. Bạn có thể quay lại danh mục để chọn các cơ sở đang mở.
                   </p>
                   <div className="mt-4 flex flex-col gap-2">
-                    <Link href={`/stays${itineraryId ? `?itineraryId=${itineraryId}` : ''}`} className={`${BTN_PRIMARY} w-full`}>
+                    <Link href={`/stays?status=open${itineraryId ? `&itineraryId=${itineraryId}` : ''}`} className={`${BTN_PRIMARY} w-full`}>
                       Xem cơ sở đang nhận yêu cầu
                     </Link>
                     {showPlanAction && canUseStayStartPoint(facility) && (<Link href={`/plan?stayPoiId=${facility.poiId}`} className={`${BTN_COPPER_SOFT} w-full py-2.5`}>

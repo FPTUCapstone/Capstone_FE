@@ -10,12 +10,26 @@ import {
   retrieveAddress,
   suggestAddresses,
 } from '@/features/scheduling/services/placeSearchApi';
-import { DEFAULT_TIME_ZONE_ID } from '../data/suggestedLocations';
+import { DEFAULT_TIME_ZONE_ID, SUGGESTED_LOCATIONS } from '../data/suggestedLocations';
 import type { WeatherLocation } from '../types/weatherForecast';
 import {
   isWithinVietnamBounds,
   OUT_OF_VIETNAM_ERROR_MESSAGE,
 } from '../utils/weatherLocation';
+
+function searchKey(value: string) {
+  return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').replace(/\s+/g, ' ');
+}
+
+const cityNames = new Map([
+  'Hà Nội', 'Huế', 'Hải Phòng', 'Cần Thơ', 'Hồ Chí Minh',
+  ...SUGGESTED_LOCATIONS.map(location => location.name),
+].map(name => [searchKey(name), name]));
+
+function locationRank(candidate: AddressCandidate, query: string) {
+  if (searchKey(candidate.name) !== query) return 0;
+  return searchKey(candidate.fullAddress) === 'viet nam' ? 2 : 1;
+}
 
 const MIN_QUERY_LENGTH = 2;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -83,10 +97,11 @@ export function WeatherLocationSearch({
       setSearchError(null);
       setIsOpen(true);
 
-      void suggestAddresses(trimmed, getSessionToken())
+      const query = searchKey(trimmed);
+      void suggestAddresses(cityNames.get(query) ?? trimmed, getSessionToken())
         .then((results) => {
           if (generation !== searchGeneration.current) return;
-          setSuggestions(results);
+          setSuggestions([...results].sort((a, b) => locationRank(b, query) - locationRank(a, query)));
           setHasCompletedSearch(true);
           setActiveIndex(-1);
           setIsSearching(false);

@@ -7,11 +7,11 @@ import { useChatDialog } from './useChatDialog';
 import { chatError } from './useMessenger';
 
 const button = 'inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-brand-border px-3 py-2 text-xs font-semibold text-brand-teal hover:bg-brand-lightTeal focus-visible:outline-2 focus-visible:outline-brand-teal disabled:opacity-50';
-interface FriendsPanelProps { userId: number; onClose: () => void; onOpen: (id: number) => Promise<void> }
+interface FriendsPanelProps { userId: number; onClose: () => void; onOpen: (id: number) => Promise<void>; friendshipRevision?: number; onChanged?: () => void }
 export function FriendsPanel(props: FriendsPanelProps) {
   return <FriendsPanelContent key={props.userId} {...props} />;
 }
-function FriendsPanelContent({ userId, onClose, onOpen }: FriendsPanelProps) {
+function FriendsPanelContent({ userId, onClose, onOpen, friendshipRevision, onChanged }: FriendsPanelProps) {
   const ref = useChatDialog(onClose);
   const [rows, setRows] = useState<Friendship[]>([]);
   const [query, setQuery] = useState('');
@@ -37,7 +37,7 @@ function FriendsPanelContent({ userId, onClose, onOpen }: FriendsPanelProps) {
       .catch(e => { if (!abort.signal.aborted) { setLoaded(false); setListError(chatError(e)); } })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [revision, userId]);
+  }, [revision, userId, friendshipRevision]);
   useEffect(() => {
     const abort = new AbortController();
     const shouldSearch = tab === 'find' && /^[0-9]{10,11}$/.test(query.trim());
@@ -60,8 +60,15 @@ function FriendsPanelContent({ userId, onClose, onOpen }: FriendsPanelProps) {
     flight.current = true; setBusy(id); setActionError('');
     try {
       if (action === 'message') await onOpen(id);
-      else { await changeFriendship(id, action, owner?.signal); if (!owner?.signal.aborted) refresh(); }
-    } catch (e) { if (!owner?.signal.aborted) setActionError(chatError(e)); }
+      else { await changeFriendship(id, action, owner?.signal); if (!owner?.signal.aborted) { refresh(); onChanged?.(); } }
+    } catch (e) {
+      if (!owner?.signal.aborted) {
+        if (action !== 'message') {
+          setLoading(true); setRevision(v => v + 1); onChanged?.();
+        }
+        setActionError(chatError(e));
+      }
+    }
     finally { if (lifetime.current === owner && !owner?.signal.aborted) { flight.current = false; setBusy(null); } }
   };
   const error = actionError || (tab === 'find' ? searchError || listError : listError);
@@ -81,6 +88,6 @@ function FriendsPanelContent({ userId, onClose, onOpen }: FriendsPanelProps) {
         {relation?.status === 'Pending' && !incoming && <button className={button} disabled={busy !== null || !loaded || loading} onClick={() => void act(person.userId, 'cancel')}>Hủy lời mời</button>}
         {relation?.status === 'Accepted' && <button className={button} disabled={busy !== null || !loaded || loading} onClick={() => { if (window.confirm(`Hủy kết bạn với ${person.displayName}? Lịch sử tin nhắn vẫn được giữ.`)) void act(person.userId, 'remove'); }}>Hủy kết bạn</button>}
       </div></li>;
-    })}</ul>{!listed.length && !error && <p className="py-5 text-center text-brand-textSecondary">{tab === 'find' ? query.trim().length < 2 ? 'Tìm tên để gửi lời mời hoặc bắt đầu trò chuyện.' : 'Không tìm thấy người phù hợp.' : tab === 'requests' ? 'Bạn chưa có lời mời kết bạn.' : 'Chưa có bạn bè. Tìm người để kết nối cùng chuyến đi.'}</p>}</> }</div>
+    })}</ul>{!listed.length && !error && <p className="py-5 text-center text-brand-textSecondary">{tab === 'find' ? !/^[0-9]{10,11}$/.test(query.trim()) ? 'Vui lòng nhập đủ 10–11 chữ số điện thoại để tìm người.' : 'Không tìm thấy người phù hợp.' : tab === 'requests' ? 'Bạn chưa có lời mời kết bạn.' : 'Chưa có bạn bè. Tìm người để kết nối cùng chuyến đi.'}</p>}</> }</div>
   </div></div>;
 }

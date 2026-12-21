@@ -22,6 +22,13 @@ const detail = (over: Partial<CommercialServiceDetail>): CommercialServiceDetail
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(getCommercialServiceAvailability).mockResolvedValue([]); });
 afterEach(() => cleanup());
 
+it('keeps the filtered page and itinerary on return', async () => {
+  vi.mocked(getCommercialServiceDetail).mockResolvedValue(detail({}));
+  render(<CommercialServiceDetailBooking serviceId={5} itineraryId={4} initialQuery="Vision & A" initialPage={2} />);
+  const back = await screen.findByRole('link', { name: /Quay lại danh sách Thuê xe/ });
+  expect(back.getAttribute('href')).toBe('/services?category=Vehicle&itineraryId=4&q=Vision+%26+A&page=2');
+});
+
 describe('Service detail tells the traveler how the service is paid (TM-231)', () => {
   it.each(['Vehicle', 'Restaurant'])('announces online prepayment and the refund tiers for a prepaid %s', async (category) => {
     vi.mocked(getCommercialServiceDetail).mockResolvedValue(detail({ category, paymentPolicy: 'Full', bookingMode: 'Request' }));

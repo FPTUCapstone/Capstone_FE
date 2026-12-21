@@ -5,9 +5,6 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { ROUTES } from '@/lib/routes';
 
-import { getTourDetail } from '@/features/public/tours/services/tourApi';
-import { TourItinerarySection } from '@/features/public/tours/components/TourItinerarySection';
-import type { TourDetailDto } from '@/features/public/tours/types/tour';
 import { getItineraryById } from '@/features/scheduling/services/schedulingApi';
 import { buildItineraryMapModel } from '@/features/scheduling/utils/mapGeometry';
 import { LazyItineraryMap } from '@/features/scheduling/components/maps/LazyMaps';
@@ -90,21 +87,27 @@ function Section({
   );
 }
 
-function BookedTourItinerary({ tourId }: { tourId: string }) {
-  const [itinerary, setItinerary] = useState<TourDetailDto['itinerary']>();
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getTourDetail(tourId, { signal: controller.signal })
-      .then((tour) => { if (!controller.signal.aborted) setItinerary(tour.itinerary); })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
-  }, [tourId]);
-
-  if (failed) return <p>Lịch trình tour hiện không khả dụng.</p>;
-  if (!itinerary) return <p role="status">Đang tải lịch trình tour…</p>;
-  return <TourItinerarySection itinerary={itinerary} />;
+function BookedTourItinerary({ detail }: { detail: BookingTripDetail }) {
+  return (
+    <Section heading="Lịch trình đã lưu khi đặt tour">
+      {detail.stops?.length ? (
+        <ol className="divide-y divide-[#EDEAE1]/80">
+          {detail.stops.map(stop => (
+            <li key={stop.sequenceNo} className="space-y-1 py-2">
+              <p className="font-semibold text-[#1C2928]">{stop.poiName}</p>
+              {stop.plannedArrivalUtc && stop.plannedDepartureUtc && (
+                <p className="text-[#5B6E69]">
+                  {formatTripDateTime(stop.plannedArrivalUtc)} – {formatTripDateTime(stop.plannedDepartureUtc)}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="py-2 text-[#5B6E69]">Không có lịch trình đã lưu phù hợp với khung giờ của chuyến đi này.</p>
+      )}
+    </Section>
+  );
 }
 
 function SavedItineraryMap({ itineraryId, token }: { itineraryId: string; token: string }) {
@@ -160,7 +163,7 @@ function BookingSections({
           <Row label={copy.meetingPointLabel}>{detail.schedule.meetingPoint}</Row>
         )}
       </Section>
-      {detail.tour.tourId && <BookedTourItinerary key={detail.tour.tourId} tourId={detail.tour.tourId} />}
+      <BookedTourItinerary detail={detail} />
       <Section heading={copy.participantsHeading}>
         <div className="space-y-1 py-1">
           {counts.map((text) => (

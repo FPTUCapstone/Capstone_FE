@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  notify: vi.fn(),
   groups: vi.fn(),
   history: vi.fn(),
   direct: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock('@/features/auth/session/useWebSession', () => ({
   }),
 }));
 vi.mock('../services/chatNotifications', () => ({
-  subscribeToChatChanges: () => () => undefined,
+  subscribeToChatChanges: (_: number, notify: (change?: string) => void) => { mocks.notify.mockImplementation(notify); return () => undefined; },
 }));
 vi.mock('../services/travelGroupApi', async (original) => {
   const mod = await original<typeof import('../services/travelGroupApi')>();
@@ -135,14 +136,17 @@ beforeEach(() => {
     shareId: 'cfea932a-c89f-4811-9a1b-1234567890ab',
     messageId: 104,
   });
-  mocks.chatRequest.mockResolvedValue({
+  const actionDetails = {
     senderName: 'An Trần',
     content: 'Tin nhắn',
     recalled: false,
     edited: false,
     pinned: false,
     reactions: { counts: {}, mine: null },
-  });
+  };
+  mocks.chatRequest.mockImplementation(async (url: string) => url.includes('/actions/batch')
+    ? Object.fromEntries(directMessages.map(message => [message.messageId, { ...actionDetails, content: message.content }]))
+    : url.endsWith('/actions/pinned') ? [] : actionDetails);
 });
 
 afterEach(() => {
@@ -150,7 +154,7 @@ afterEach(() => {
 });
 
 describe('Messaging UX upgrades', () => {
-  it('clusters consecutive messages, fetches actions once per message, and preserves search context', async () => {
+  it('clusters consecutive messages, fetches actions in one batch, and preserves search context', async () => {
     render(<GroupChatHub />);
 
     await screen.findByRole('button', { name: 'Mở An Trần' });
@@ -158,15 +162,15 @@ describe('Messaging UX upgrades', () => {
     expect(within(log).getByText('Bạn tới cầu Rồng chưa?')).toBeDefined();
     expect(within(log).getByText('Mình đang đứng gần quán cà phê nè')).toBeDefined();
 
-    // Only one GET .../actions/{id} per rendered message (no duplicate call from MessageReactions).
+    // One batch GET supplies every loaded message's actions.
     await waitFor(() => {
       const actionGets = mocks.chatRequest.mock.calls.filter(
         ([url, method]) =>
           typeof url === 'string' &&
-          /\/actions\/\d+$/.test(url) &&
+          url.includes('/actions/batch') &&
           method === 'GET',
       );
-      expect(actionGets.length).toBe(3);
+      expect(actionGets.length).toBe(1);
     });
 
     // Search highlights matches while preserving surrounding messages in timeline.
@@ -235,4 +239,38 @@ describe('Messaging UX upgrades', () => {
       );
     });
   });
+});
+
+it('revalidates friendship state when a peer changes it and after a conflict', async () => {
+  render(<GroupChatHub />);
+  await screen.findByRole('button', { name: 'Kết bạn' });
+  mocks.fetchFriendships.mockResolvedValue([{ userId: 99, displayName: 'An Trần', avatarUrl: null, status: 'Pending', requestedByUserId: 99 }]);
+  mocks.notify('friendship');
+  const accept = await screen.findByRole('button', { name: 'Chấp nhận' });
+  mocks.changeFriendship.mockRejectedValueOnce(new Error('conflict'));
+  mocks.fetchFriendships.mockResolvedValue([]);
+  fireEvent.click(accept);
+  await screen.findByRole('button', { name: 'Kết bạn' });
+  expect(screen.queryByRole('button', { name: 'Chấp nhận' })).toBeNull();
+});
+
+it('updates reactions, pins and search when the peer changes loaded messages', async () => {
+  render(<GroupChatHub />);
+  await screen.findByText('Mình đang đứng gần quán cà phê nè');
+  fireEvent.click(screen.getByRole('button', { name: 'Tìm trong tin nhắn đã tải' }));
+  fireEvent.change(screen.getByPlaceholderText('Tìm trong các tin đã tải…'), { target: { value: 'cà phê' } });
+  expect(screen.getByText('1/1')).toBeTruthy();
+  mocks.chatRequest.mockImplementation(async (url: string) => {
+    if (url.includes('/actions/batch')) return {
+      101: { senderName: 'An Trần', content: 'Bạn tới cầu Rồng chưa?', recalled: false, edited: false, pinned: true, reactions: { counts: { '🎉': 2 }, mine: null } },
+      102: { senderName: 'An Trần', content: 'Tin nhắn đã được thu hồi', recalled: true, edited: false, pinned: false, reactions: { counts: {}, mine: null } },
+    };
+    if (url.endsWith('/actions/pinned')) return [{ id: 101, senderName: 'An Trần', content: 'Bạn tới cầu Rồng chưa?' }];
+    return [];
+  });
+  mocks.notify('actions');
+  expect(await screen.findByText('🎉 2')).toBeTruthy();
+  expect(await screen.findByText('Tin đã ghim (1)')).toBeTruthy();
+  expect(await screen.findByText('0/0')).toBeTruthy();
+  expect(screen.queryByText('Mình đang đứng gần quán cà phê nè')).toBeNull();
 });

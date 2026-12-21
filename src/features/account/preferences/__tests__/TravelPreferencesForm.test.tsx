@@ -46,6 +46,15 @@ function renderForm(initial: TravelPreferences = EMPTY_PREFERENCES, extra: Parti
 const saveButton = () => screen.getByRole('button', { name: /Lưu sở thích/ });
 
 describe('TravelPreferencesForm', () => {
+  it('counts a legacy key once when two labels match the same preset', () => {
+    renderForm(EMPTY_PREFERENCES, { options: { ...options, interests: [
+      { key: 'adventure', source: 'Tag', label: 'Phiêu lưu' },
+      { key: 'adventure', source: 'Tag', label: 'Giải trí' },
+    ] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Khám phá năng động' }));
+    expect(screen.getByText('Đang chọn (1)')).toBeDefined();
+  });
+
   beforeEach(() => {
     vi.mocked(api.updateTravelPreferences).mockReset();
   });

@@ -214,6 +214,16 @@ describe('TourDetailView (real data)', () => {
       expect(screen.queryByRole('link', { name: /Đặt tour ngay/ })).toBeNull();
     });
 
+    it('explains operator suspension separately from seats remaining', () => {
+      renderView(realTourDetailViewModel(wire => {
+        wire.schedules = [{ ...schedulesOf(wire)[0], bookable: false, bookingBlockedReason: 'tour_booking.operator_bookings_suspended' }];
+        wire.hasBookableSchedule = false;
+      }), { isAuthenticated: true });
+      const departure = screen.getByRole('button', { name: /01\/11\/2026/ });
+      expect(departure.textContent).toContain('Đơn vị tổ chức tạm ngừng nhận đơn');
+      expect(departure.textContent).toMatch(/Còn \d+ chỗ/);
+    });
+
     it('never treats an unknown capacity snapshot as bookable', () => {
       renderView(
         realTourDetailViewModel((wire) => {

@@ -7,32 +7,68 @@ import { chatImageIds, chatImageEndpoint, uploadChatImage, chatImageContent } fr
 import { openDirectConversation, sendDirectMessage } from '../services/directChatApi';
 import { sendChatGroupMessage } from '../services/chatGroupApi';
 import { postGroupMessage } from '../services/travelGroupApi';
-import type { Thread } from './useMessenger';
+import type { Message, Thread } from './useMessenger';
 
 const choices = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏', '🎉', '😍', '🤝', '💯'];
-const replyPattern = /^tripmate:reply:([1-9][0-9]{0,15})\n([\s\S]+)$/;
-export function parseReply(content: string) {
-  const match = replyPattern.exec(content);
-  return match ? { id: match[1], body: match[2] } : null;
-}
+import { parseReply } from '../services/locationSharesApi';
+export { parseReply };
 export function messageExcerpt(content: string) {
   return chatImageIds(content).length ? 'Ảnh' : (parseReply(content)?.body ?? content).trim().slice(0, 140);
 }
 
 import { fetchFriendships, type Friendship } from '../services/friendshipsApi';
 
-type Reactions = { counts: Record<string, number>; mine: string | null };
-type Details = { senderName: string; content: string; reactions: Reactions; recalled: boolean; edited: boolean; pinned: boolean };
+export type Reactions = { counts: Record<string, number>; mine: string | null };
+export type Details = { senderName: string; content: string; reactions: Reactions; recalled: boolean; edited: boolean; pinned: boolean };
 export const messageActionPath = (thread: Thread, id: string | number) => chatImageEndpoint(thread) + '/actions/' + id;
 
-export function ReplyPreview({ thread, id, jump, own, revision }: { thread: Thread; id: string; jump?: (id: string) => boolean; own: boolean; revision: number }) {
-  const [detail, setDetail] = useState<Details | null>(null);
+const NO_DETAILS: Record<number, Details> = {};
+
+export function useLoadedMessageActions(thread: Thread | null, messages: Message[], revision: number) {
+  const url = thread ? chatImageEndpoint(thread) + '/actions/batch' : '';
+  const ids = messages.map(message => message.messageId).join(',');
+  const [state, setState] = useState<{ url: string; details: Record<number, Details> }>({ url: '', details: {} });
+
+  useEffect(() => {
+    if (!url || !ids) return;
+    const controller = new AbortController();
+    const allIds = ids.split(',');
+    const requests = [];
+    for (let i = 0; i < allIds.length; i += 100) {
+      const params = new URLSearchParams();
+      for (const id of allIds.slice(i, i + 100)) params.append('messageIds', id);
+      requests.push(chatRequest<Record<number, Details>>(url + '?' + params, 'GET', undefined, controller.signal));
+    }
+    void Promise.all(requests).then(rows => {
+      if (!controller.signal.aborted && rows.every(row => row && typeof row === 'object' && !Array.isArray(row))) {
+        setState({ url, details: Object.assign({}, ...rows) });
+      }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [url, ids, revision]);
+
+  const updateReactions = (id: number, reactions: Reactions) => {
+    setState(old => old.url === url && old.details[id]
+      ? { url, details: { ...old.details, [id]: { ...old.details[id], reactions } } } : old);
+  };
+  const recall = (id: number) => {
+    setState(old => old.url === url && old.details[id]
+      ? { url, details: { ...old.details, [id]: { ...old.details[id], content: 'Tin nhắn đã được thu hồi', recalled: true, pinned: false } } } : old);
+  };
+  return { details: state.url === url ? state.details : NO_DETAILS, updateReactions, recall };
+}
+
+export function ReplyPreview({ thread, id, jump, own, revision, loadedDetail }: { thread: Thread; id: string; jump?: (id: string) => boolean; own: boolean; revision: number; loadedDetail?: Details }) {
+  const [fetched, setDetail] = useState<Details | null>(null);
+  const detail = loadedDetail ?? fetched;
+  const actionUrl = messageActionPath(thread, id);
   const [opened, setOpened] = useState(false);
   useEffect(() => {
+    if (loadedDetail) return;
     const abort = new AbortController();
-    chatRequest<Details>(messageActionPath(thread, id), 'GET', undefined, abort.signal).then(setDetail).catch(() => {});
+    chatRequest<Details>(actionUrl, 'GET', undefined, abort.signal).then(result => { if (!abort.signal.aborted) setDetail(result); }).catch(() => {});
     return () => abort.abort();
-  }, [thread, id, revision]);
+  }, [actionUrl, revision, loadedDetail]);
   return <div className={`mb-0.5 min-w-0 max-w-full text-xs text-brand-textSecondary ${own ? 'text-right' : 'text-left'}`}>
     <button type="button" className={`flex max-w-full flex-col ${own ? 'items-end' : 'items-start'}`} onClick={() => { if (!jump?.(id)) setOpened(!opened); }}>
       <span className="flex max-w-full items-center gap-1"><span className="material-symbols-outlined text-sm" aria-hidden="true">reply</span><span className="truncate">{detail?.senderName ? (own ? 'Bạn đã trả lời ' : 'Trả lời ') + detail.senderName : 'Tin nhắn gốc'}</span></span>
@@ -58,7 +94,9 @@ export function MessageReactions({
   onReactionsChanged?: (next: Reactions) => void;
 }) {
   const [fetched, setFetched] = useState<Reactions>({ counts: {}, mine: null });
-  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const open = position !== null;
+  const close = () => setPosition(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const url = messageActionPath(thread, id);
@@ -68,6 +106,13 @@ export function MessageReactions({
     chatRequest<Details>(url, 'GET', undefined, abort.signal).then(result => setFetched(result.reactions)).catch(() => {});
     return () => abort.abort();
   }, [url, initialReactions]);
+  useEffect(() => {
+    if (!position) return;
+    const dismiss = () => setPosition(null);
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('resize', dismiss);
+    return () => { window.removeEventListener('scroll', dismiss, true); window.removeEventListener('resize', dismiss); };
+  }, [position]);
   const value = initialReactions ?? fetched;
   const react = async (emoji: string) => {
     setBusy(true); setFailed(false);
@@ -75,7 +120,7 @@ export function MessageReactions({
       const next = await chatRequest<Reactions>(url + '/reaction', 'PUT', { emoji: value.mine === emoji ? null : emoji });
       setFetched(next);
       onReactionsChanged?.(next);
-      setOpen(false);
+      close();
     } catch { setFailed(true); }
     finally { setBusy(false); }
   };
@@ -83,11 +128,21 @@ export function MessageReactions({
     {!!Object.keys(value.counts).length && <div className="absolute -bottom-2 left-1 z-10 flex gap-1 rounded-full bg-brand-lightTeal px-1.5 py-0.5 text-[11px] text-brand-teal shadow-sm">
       {Object.entries(value.counts).map(([emoji, count]) => <button key={emoji} type="button" aria-pressed={emoji === value.mine} disabled={disabled || busy} onClick={() => void react(emoji)}>{emoji} {count}</button>)}
     </div>}
-    {!disabled && <button type="button" aria-expanded={open} data-open={open} onClick={() => setOpen(!open)} className="absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-brand-teal opacity-0 transition-opacity hover:bg-brand-lightTeal group-hover:opacity-100 group-focus-within:opacity-100 data-[open=true]:opacity-100 data-[side=left]:right-full data-[side=right]:left-full" data-side={side} aria-label="Thả cảm xúc"><span className="material-symbols-outlined text-base" aria-hidden="true">add_reaction</span></button>}
-    {open && <div className="absolute bottom-full z-20 flex w-max max-w-52 flex-wrap rounded-xl border border-brand-border bg-white p-1 text-brand-teal shadow-md">
+    {!disabled && <button type="button" aria-expanded={open} data-open={open} onClick={event => {
+      if (open) { close(); return; }
+      const rect = event.currentTarget.getBoundingClientRect();
+      const log = event.currentTarget.closest('[role="log"]')?.getBoundingClientRect();
+      const height = 120;
+      const top = rect.top - height >= Math.max(8, log?.top ?? 8) ? rect.top - height : rect.bottom + 4;
+      setPosition({ top: Math.max(8, Math.min(top, window.innerHeight - height - 8)),
+        left: Math.max(8, Math.min(side === 'left' ? rect.right - 208 : rect.left, window.innerWidth - 216)) });
+    }} className="absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-brand-teal opacity-0 transition-opacity hover:bg-brand-lightTeal group-hover:opacity-100 group-focus-within:opacity-100 data-[open=true]:opacity-100 data-[side=left]:right-full data-[side=right]:left-full" data-side={side} aria-label="Thả cảm xúc"><span className="material-symbols-outlined text-base" aria-hidden="true">add_reaction</span></button>}
+    {position && createPortal(<>
+      <button type="button" tabIndex={-1} aria-label="Đóng bảng cảm xúc" className="fixed inset-0 z-40 cursor-default" onClick={close} />
+      <div style={position} onKeyDown={event => { if (event.key === 'Escape') close(); }} className="fixed z-50 flex w-52 flex-wrap rounded-xl border border-brand-border bg-white p-1 text-brand-teal shadow-md">
       {choices.map(emoji => <button key={emoji} type="button" aria-label={'Thả cảm xúc ' + emoji} aria-pressed={emoji === value.mine} disabled={busy} onClick={() => void react(emoji)} className="rounded-lg px-2 py-1 hover:bg-brand-lightTeal">{emoji}</button>)}
       {failed && <span role="alert">Không lưu được cảm xúc.</span>}
-    </div>}
+    </div></>, document.body)}
   </>;
 }
 export function ManageMessage({ thread, id, details, own, side, threads, refresh, onReply }: {
@@ -198,7 +253,7 @@ export function PinnedMessages({ thread, revision, jump }: { thread: Thread; rev
   const url = chatImageEndpoint(thread) + '/actions/pinned';
   useEffect(() => {
     const abort = new AbortController();
-    chatRequest<typeof messages>(url, 'GET', undefined, abort.signal).then(setMessages).catch(() => {});
+    chatRequest<typeof messages>(url, 'GET', undefined, abort.signal).then(result => { if (!abort.signal.aborted) setMessages(Array.isArray(result) ? result : []); }).catch(() => {});
     return () => abort.abort();
   }, [url, revision]);
   if (!messages.length) return null;

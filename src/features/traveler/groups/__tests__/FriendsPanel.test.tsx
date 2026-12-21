@@ -28,3 +28,12 @@ it('keeps errors visible after a failed friendship mutation', async () => {
   expect(screen.getByRole('alert')).toBeTruthy();
   expect(screen.getByText('Đã gửi lời mời')).toBeTruthy();
 });
+
+it.each(['Nguyen', '0123'])('explains the required phone format for %s', async query => {
+  render(<FriendsPanel userId={1} onClose={vi.fn()} onOpen={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tìm người' }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: query } });
+  expect(await screen.findByText(/Vui lòng nhập đủ 10–11 chữ số/)).toBeTruthy();
+  expect(screen.queryByText('Không tìm thấy người phù hợp.')).toBeNull();
+  expect(api.search).not.toHaveBeenCalled();
+});

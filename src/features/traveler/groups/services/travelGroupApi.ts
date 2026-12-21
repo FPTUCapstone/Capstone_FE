@@ -160,6 +160,7 @@ export async function joinTravelGroup(
 }
 
 export interface GroupMessageApiDto {
+  recalled?: boolean;
   revision?: number;
   editedAtUtc?: string | null;
   messageId: number;

@@ -47,6 +47,45 @@ const VEHICLE: commercialServiceApi.CommercialServiceListItem = {
 };
 
 describe('Travel service catalogs share one layout', () => {
+  it('applies the accepting filter from the detail link and scopes an empty page to loaded stays', async () => {
+    vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce(
+      Array.from({ length: 30 }, (_, i) => ({ ...CLOSED_STAY, poiId: 100 - i })),
+    );
+    render(<StayCatalog initialStatus="open" />);
+    expect(await screen.findByText(/trong số cơ sở đã tải/)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Đang nhận yêu cầu' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('round trips a filtered page through the vehicle detail link', async () => {
+    const explore = vi.spyOn(commercialServiceApi, 'exploreCommercialServices').mockResolvedValueOnce({
+      page: 2, pageSize: 12, totalCount: 13, totalPages: 2, items: [VEHICLE],
+    });
+    vi.spyOn(commercialServiceApi, 'getCommercialServiceAvailability').mockResolvedValue([]);
+    render(<CommercialServicesCatalog category="Vehicle" itineraryId={4} initialQuery="Vision" initialPage={2} />);
+    const link = await screen.findByRole('link', { name: 'Xem & thuê' });
+    expect(explore).toHaveBeenCalledWith(expect.objectContaining({ search: 'Vision', page: 2 }));
+    expect(link.getAttribute('href')).toBe('/services/55?itineraryId=4&q=Vision&page=2');
+  });
+
+  it('saves submitted search in the list URL for browser Back', async () => {
+    const original = window.location.href;
+    window.history.replaceState(null, '', '/services?category=Vehicle&itineraryId=4');
+    try {
+      vi.spyOn(commercialServiceApi, 'exploreCommercialServices').mockResolvedValue({
+        page: 1, pageSize: 12, totalCount: 1, totalPages: 1, items: [VEHICLE],
+      });
+      vi.spyOn(commercialServiceApi, 'getCommercialServiceAvailability').mockResolvedValue([]);
+      render(<CommercialServicesCatalog category="Vehicle" itineraryId={4} />);
+      await screen.findByRole('list');
+      fireEvent.change(screen.getByLabelText('Tìm dịch vụ thuê xe'), { target: { value: ' Vision ' } });
+      fireEvent.submit(screen.getByRole('search'));
+      expect(window.location.search).toBe('?category=Vehicle&itineraryId=4&q=Vision');
+      await screen.findByRole('list');
+    } finally {
+      window.history.replaceState(null, '', original);
+    }
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -100,7 +139,7 @@ describe('Travel service catalogs share one layout', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Thuê xe linh hoạt theo lịch trình của bạn' })).toBeDefined();
     expect(screen.getByRole('search')).toBeDefined();
-    expect(await screen.findByText('Tìm thấy 1 phương tiện đang mở nhận yêu cầu')).toBeDefined();
+    expect(await screen.findByText('Tìm thấy 1 phương tiện')).toBeDefined();
 
     const cards = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(cards).toHaveLength(1);
@@ -121,6 +160,7 @@ describe('Travel service catalogs share one layout', () => {
     render(<CommercialServicesCatalog category="Vehicle" />);
     const [card] = within(await screen.findByRole('list')).getAllByRole('listitem');
     expect(await within(card).findByText(label)).toBeDefined();
+    expect(screen.queryByText(/phương tiện đang mở nhận yêu cầu/)).toBeNull();
     expect(within(card).queryByText('Đang mở đặt')).toBeNull();
   });
 });

@@ -49,6 +49,7 @@ export interface TourDetailWire {
     remainingSlots: number | null;
     availabilityStatus: TourAvailabilityStatus;
     bookable: boolean;
+    bookingBlockedReason?: string | null;
     minimumCapacity?: number;
     isDepartureGuaranteed?: boolean;
     participantsNeededForGuarantee?: number;
@@ -210,6 +211,7 @@ export function parseTourDetailResponse(payload: unknown): TourDetailWire {
         remainingSlots: nullableNonNegativeInteger(schedule.remainingSlots),
         availabilityStatus: availability(schedule.availabilityStatus),
         bookable: bool(schedule.bookable),
+        ...(schedule.bookingBlockedReason !== undefined ? { bookingBlockedReason: nullableText(schedule.bookingBlockedReason) } : {}),
         ...(schedule.minimumCapacity !== undefined ? { minimumCapacity: nonNegativeInteger(schedule.minimumCapacity) } : {}),
         ...(schedule.isDepartureGuaranteed !== undefined ? { isDepartureGuaranteed: bool(schedule.isDepartureGuaranteed) } : {}),
         ...(schedule.participantsNeededForGuarantee !== undefined
@@ -314,6 +316,7 @@ export function mapTourDetailResponse(wire: TourDetailWire): TourDetailDto {
     childPrice: schedule.childPrice ?? undefined,
     infantPrice: schedule.infantPrice ?? undefined,
     bookable: schedule.bookable,
+    ...(schedule.bookingBlockedReason !== undefined ? { bookingBlockedReason: schedule.bookingBlockedReason } : {}),
     minimumCapacity: schedule.minimumCapacity,
     isDepartureGuaranteed: schedule.isDepartureGuaranteed,
     participantsNeededForGuarantee: schedule.participantsNeededForGuarantee,

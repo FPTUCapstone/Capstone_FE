@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { chatRequest } from '../services/travelGroupApi';
-import { ManageMessage, MessageReactions, ReplyPreview, parseReply, messageActionPath } from './MessageActions';
+import { ManageMessage, MessageReactions, ReplyPreview, parseReply, messageActionPath, type Details, type Reactions } from './MessageActions';
 import { ChatImage, chatImageIds } from './ChatImage';
 import { itineraryShareId } from '../services/itinerarySharesApi';
 import { locationShareId } from '../services/locationSharesApi';
@@ -85,13 +85,16 @@ export function MessageCard({
   onManaged,
   onReply,
   revision = 0,
+  loadedDetails,
+  loadedReplyDetails,
+  onLoadedReactionsChanged,
   isFirstInCluster = true,
   isLastInCluster = true,
   senderAvatarUrl,
   searchQuery = '',
   isActiveSearchMatch = false,
 }: {
-  message: Message; thread: Thread; userId: number; busy: boolean; compact?: boolean; jump?: (id: string) => boolean; threads?: Thread[]; onManaged?: (operation: string) => void; onReply?: () => void; revision?: number;
+  message: Message; thread: Thread; userId: number; busy: boolean; compact?: boolean; jump?: (id: string) => boolean; threads?: Thread[]; onManaged?: (operation: string) => void; onReply?: () => void; revision?: number; loadedDetails?: Details | null; loadedReplyDetails?: Details; onLoadedReactionsChanged?: (next: Reactions) => void;
   isFirstInCluster?: boolean; isLastInCluster?: boolean; senderAvatarUrl?: string | null; searchQuery?: string; isActiveSearchMatch?: boolean;
   onInteract: (message: GroupMessageApiDto, action: 'read' | 'present' | 'paid' | 'vote', option?: number) => void;
   onQr: (data: SplitBillData, message: GroupMessageApiDto) => void;
@@ -114,13 +117,15 @@ export function MessageCard({
     const top = box.top - 30 >= Math.max(8, logTop) ? box.top - 30 : box.bottom + 4;
     setTimePosition({ left: Math.max(8, Math.min(box.left, window.innerWidth - 160)), top: Math.min(top, window.innerHeight - 32) });
   };
-  const [details, setDetails] = useState<{ senderName: string; content: string; recalled: boolean; edited: boolean; pinned: boolean; reactions: { counts: Record<string, number>; mine: string | null } } | null>(null);
+  const [fetched, setDetails] = useState<Details | null>(null);
+  const details = m.recalled ? { senderName: m.senderName, content: m.content, recalled: true, edited: false, pinned: false, reactions: { counts: {}, mine: null } } : loadedDetails === undefined ? fetched : loadedDetails;
   const actionUrl = messageActionPath(thread, m.messageId);
   useEffect(() => {
+    if (loadedDetails !== undefined || m.recalled) return;
     const abort = new AbortController();
-    chatRequest<NonNullable<typeof details>>(actionUrl, 'GET', undefined, abort.signal).then(setDetails).catch(() => {});
+    chatRequest<Details>(actionUrl, 'GET', undefined, abort.signal).then(result => { if (!abort.signal.aborted) setDetails(result); }).catch(() => {});
     return () => abort.abort();
-  }, [actionUrl, revision]);
+  }, [actionUrl, revision, loadedDetails, m.recalled]);
 
   const self = m.senderUserId === userId;
   const group = 'groupId' in m ? m : null;
@@ -197,7 +202,7 @@ export function MessageCard({
       </div>
     )}
     <div className={`flex min-w-0 max-w-[85%] flex-col ${self ? 'items-end' : 'items-start'} ${card ? 'w-full' : ''} ${compact ? '' : 'sm:max-w-[75%]'}`}>
-      {!details?.recalled && reply && <ReplyPreview thread={thread} id={reply.id} jump={jump} own={self} revision={revision} />}
+      {!details?.recalled && reply && <ReplyPreview thread={thread} id={reply.id} jump={jump} own={self} revision={revision} loadedDetail={loadedReplyDetails} />}
       <div
         tabIndex={compact ? 0 : undefined}
         onClick={(event) => {
@@ -223,7 +228,10 @@ export function MessageCard({
           id={m.messageId}
           disabled={thread.isClosed === true || thread.group?.status === 'Closed'}
           initialReactions={details ? details.reactions : null}
-          onReactionsChanged={(next) => setDetails((prev) => (prev ? { ...prev, reactions: next } : prev))}
+          onReactionsChanged={(next) => {
+            if (onLoadedReactionsChanged) onLoadedReactionsChanged(next);
+            else setDetails(prev => prev ? { ...prev, reactions: next } : prev);
+          }}
         />
       )}
       {canManage && <ManageMessage side={self ? 'left' : 'right'} thread={thread} id={m.messageId} details={details} own={self} threads={threads} refresh={onManaged} onReply={onReply} />}

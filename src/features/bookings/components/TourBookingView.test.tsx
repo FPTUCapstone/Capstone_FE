@@ -547,6 +547,18 @@ describe('TourBookingView with real tour detail data (UC-26 handoff)', () => {
 
     const submit = screen.getByRole('button', { name: /Tiếp tục thanh toán/i }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
+    expect(screen.queryByText('Đang tải báo giá từ máy chủ…')).toBeNull();
+    expect(screen.getByText('Không thể báo giá cho lịch khởi hành này.')).toBeTruthy();
+  });
+
+  it('ends the quote loading state when the request rejects', async () => {
+    const quote = vi.spyOn(bookingApi, 'quoteBooking').mockRejectedValue(new Error('Không thể tải báo giá từ máy chủ.'));
+    try {
+      renderReal(() => undefined, '11');
+      await screen.findByText('Không thể tải báo giá từ máy chủ.');
+      expect(screen.queryByText('Đang tải báo giá từ máy chủ…')).toBeNull();
+      expect((screen.getByRole('button', { name: /Tiếp tục thanh toán/i }) as HTMLButtonElement).disabled).toBe(true);
+    } finally { quote.mockRestore(); }
   });
 
   it('shows the meeting point of the chosen departure and never invents one', () => {

@@ -34,6 +34,11 @@ beforeEach(() => {
 });
 
 describe('SupportChat', () => {
+  it('raises the closed launcher above a visible comparison tray', () => {
+    const view = render(<SupportChat />);
+    expect(view.container.querySelector('[data-support-position]')?.className).toContain('[body:has([data-compare-tray])_&]:bottom-36');
+    view.unmount();
+  });
   it('keeps its conversation when moved away from the messenger dock', async () => {
     const view = render(<SupportChat />); openChat(); send();
     await screen.findByText('Refund guidance');

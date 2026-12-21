@@ -7,6 +7,7 @@ export interface ChatGroupConversation {
 }
 export interface ChatGroupPage { items: ChatGroupConversation[]; nextBeforeGroupId: number | null }
 export interface ChatGroupMessage {
+  recalled?: boolean;
   messageId: number; groupId: number; senderUserId: number; senderName: string;
   content: string; createdAtUtc: string; clientMessageId: string;
 }

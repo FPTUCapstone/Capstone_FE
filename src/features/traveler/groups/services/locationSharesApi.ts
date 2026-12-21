@@ -33,11 +33,18 @@ export function locationShareId(content: string): string | null {
   return marker && UUID_PATTERN.test(marker[1]) ? marker[1].toLowerCase() : null;
 }
 
+export function parseReply(content: string) {
+  const match = /^tripmate:reply:([1-9][0-9]{0,15})\n([\s\S]+)$/.exec(content);
+  return match ? { id: match[1], body: match[2] } : null;
+}
+
 export function formatThreadPreview(preview: string | null): string {
   if (!preview) return 'Chưa có tin nhắn';
   const isSelf = preview.startsWith('Bạn: ');
   const body = (isSelf ? preview.slice(5) : preview).trim();
   const prefix = isSelf ? 'Bạn: ' : '';
+  const reply = parseReply(body);
+  if (reply) return prefix + reply.body;
   if (/^tripmate:chat-image:[a-f0-9-]{36}(,[a-f0-9-]{36}){0,4}$/i.test(body)) return prefix + 'Đã gửi ảnh';
 
   if (itineraryShareId(body) || body.toLowerCase().startsWith('tripmate:itinerary-share:')) {
