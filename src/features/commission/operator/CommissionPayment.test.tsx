@@ -32,6 +32,15 @@ describe('commission payment', () => {
     expect(await screen.findByText('Đã thanh toán')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Thanh toán thử (Mock)' })).toBeNull();
   });
+  it('does not ask the operator to pay a cancelled statement', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...stmt, status: 'Cancelled', allowedActions: [], payment: null })));
+    render(<CommissionStatementDetailScreen statementId="1" />);
+    expect(await screen.findByText('Đã hủy')).toBeDefined();
+    expect(screen.getByText('Bảng đối soát đã bị hủy, không cần thanh toán.')).toBeDefined();
+    expect(screen.getByText('Hoa hồng đã hủy')).toBeDefined();
+    expect(screen.queryByText(/Thanh toán cho TripMate trước/)).toBeNull();
+    expect(screen.queryByText('Hoa hồng phải trả')).toBeNull();
+  });
   it('does not offer Mock completion or an unsafe checkout for a real payment', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...stmt, allowedActions: ['Pay'], payment: { ...stmt.payment, provider: 'PayOS', canCompleteMock: false, checkoutUrl: 'https://attacker.test/checkout' } })));
     render(<CommissionStatementDetailScreen statementId="1" />);

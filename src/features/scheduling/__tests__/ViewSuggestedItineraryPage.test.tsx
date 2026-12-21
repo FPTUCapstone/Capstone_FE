@@ -88,6 +88,27 @@ describe('ViewSuggestedItineraryPage (UC-11)', () => {
     ],
   };
 
+  describe('breadcrumb (QA-20)', () => {
+    it('names the itinerary on screen, not the id in the address', async () => {
+      mockUseWebSession.mockReturnValue({
+        status: 'authenticated',
+        context: { userId: 1, role: 'Traveler', accessToken: 'mock-token' },
+      });
+      // /itinerary/789 now shows version 4 under a newer id.
+      vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue({
+        ...mockItinerary,
+        itineraryId: 794,
+        version: 4,
+      });
+
+      render(<ViewSuggestedItineraryPage itineraryId="789" />);
+
+      const breadcrumb = await screen.findByRole('navigation', { name: /breadcrumb|đường dẫn/i });
+      expect(within(breadcrumb).getByText('Lịch trình #794')).toBeDefined();
+      expect(within(breadcrumb).queryByText('Lịch trình #789')).toBeNull();
+    });
+  });
+
   describe('AUTH: session & role guards', () => {
     it('AUTH-1: redirects unauthenticated caller to sign in with returnUrl', () => {
       mockUseWebSession.mockReturnValue({

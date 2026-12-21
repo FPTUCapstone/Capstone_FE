@@ -1,5 +1,7 @@
 'use client';
 
+import { ReturnTerms, readPolicy } from './ReturnTerms';
+
 import Link from 'next/link';
 import { serviceHref, type CatalogNavigation } from './catalogNavigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -314,6 +316,8 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
         context.userId ?? context.email ?? 'traveler',
         {
           serviceId: detail.id,
+          ...(isVehicle ? { expectedTerms: [detail.refundableDepositAmount ?? 0, detail.attributes?.lateFeePerHour ?? 0,
+            detail.attributes?.lateGraceMinutes ?? 0, detail.attributes?.lateFeeCap ?? 0].join('-') } : {}),
           startsAt: selectedSlot.startsAt,
           endsAt: isVehicle
             ? returnIso
@@ -445,6 +449,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                 <h2 className="text-base font-extrabold text-[#1C2928]">
                   {isVehicle ? 'Hướng dẫn nhận xe & điều khoản' : 'Lưu ý khi đến nhà hàng & chính sách hủy'}
                 </h2>
+                {isVehicle && <ReturnTerms terms={{ securityPerUnit: 0, policy: readPolicy(detail.attributes) }} quantity={quantity} vehicle/>}
                 {isVehicle && detail.refundableDepositAmount != null ? (
                   <div className="rounded-xl border border-[#EECAB7] bg-[#FDF2EC] p-3.5 text-sm text-[#995436]">
                     <p className="font-bold">

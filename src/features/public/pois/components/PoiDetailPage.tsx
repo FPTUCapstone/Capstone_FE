@@ -170,6 +170,7 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
           name={detail.name}
           address={detail.address}
           directionsStartSignal={directionsSignal}
+          autoPreview
         />
       </div>
       <p className="mt-3 break-all rounded-xl bg-white px-3 py-2 font-mono text-xs text-[#526169]">{detail.latitude.toFixed(6)}, {detail.longitude.toFixed(6)}</p>
@@ -182,7 +183,6 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
   const nextOpeningChange = hasOpeningHours ? describeNextOpeningChange(detail.openingHours, detail.isOpenNow, openedAtMs) : null;
   return (
     <div className="min-h-screen bg-white text-[#1C2928]" lang="vi">
-      
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <button type="button" onClick={goBack} className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-extrabold text-[#174B4A] hover:bg-[#edf8f5]">← Quay lại kết quả khám phá</button>

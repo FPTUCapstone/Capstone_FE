@@ -84,6 +84,8 @@ describe('operator contract viewer and signing', () => {
   it('shows an honest missing-contract state without constructing a demo contract', async () => {
     vi.mocked(getCurrentContract).mockRejectedValue(new OperatorContractError(404)); render(<OperatorContractPage />);
     expect(await screen.findByText('Chưa có hợp đồng được phát hành cho tài khoản này.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
     expect(getContractPdf).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Vẽ chữ ký thử' })).toBeNull();
   });

@@ -1,6 +1,8 @@
 /**
- * Route from the traveler's position to a POI, from the Mapbox Directions API (public `pk.` token, called from
- * the browser like the itinerary road legs). The position is used for this one request only: it is not stored
+ * Road distance and travel time from the traveler's position to a POI, from the Mapbox Directions API (public
+ * `pk.` token, called from the browser like the itinerary road legs). Only shown for information: there is no
+ * turn-by-turn guidance, so no steps are requested. Results are never stored
+ * (Mapbox Product Terms §2.10.1). The position is used for this one request only: it is not stored
  * and never sent to the TripMate backend.
  *
  * Never throws except for an abort, which the caller ignores.
@@ -8,8 +10,8 @@
 
 export type LngLat = [number, number];
 
-/** What the traveler picks. Mapbox has no motorbike profile: like Mobile, motorbikes use the driving road graph. */
-export type PoiTravelMode = 'walking' | 'motorbike' | 'car';
+/** Mapbox profile. Mapbox has no motorbike profile: like Mobile, motorbikes use the driving road graph. */
+export type PoiTravelMode = 'walking' | 'driving';
 
 export interface PoiRoute {
   line: LngLat[];
@@ -23,10 +25,6 @@ export type PoiRouteFailure = 'no-route' | 'too-far' | 'refused' | 'network';
 export type PoiRouteResult = { ok: true; route: PoiRoute } | { ok: false; reason: PoiRouteFailure };
 
 const DIRECTIONS_BASE = 'https://api.mapbox.com/directions/v5/mapbox';
-
-function profileOf(mode: PoiTravelMode): 'walking' | 'driving' {
-  return mode === 'walking' ? 'walking' : 'driving';
-}
 
 function isLine(value: unknown): value is LngLat[] {
   return (
@@ -49,7 +47,7 @@ export async function fetchPoiRoute(
   token: string,
   signal?: AbortSignal,
 ): Promise<PoiRouteResult> {
-  const url = new URL(`${DIRECTIONS_BASE}/${profileOf(mode)}/${from[0]},${from[1]};${to[0]},${to[1]}`);
+  const url = new URL(`${DIRECTIONS_BASE}/${mode}/${from[0]},${from[1]};${to[0]},${to[1]}`);
   url.searchParams.set('geometries', 'geojson');
   url.searchParams.set('overview', 'full');
   url.searchParams.set('alternatives', 'false');
@@ -91,7 +89,10 @@ export async function fetchPoiRoute(
   ) {
     return failure('no-route');
   }
-  return { ok: true, route: { line, distanceMeters: route.distance, durationSeconds: route.duration } };
+  return {
+    ok: true,
+    route: { line, distanceMeters: route.distance, durationSeconds: route.duration },
+  };
 }
 
 const decimal = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });

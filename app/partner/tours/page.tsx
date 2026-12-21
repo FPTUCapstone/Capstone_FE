@@ -23,13 +23,15 @@ const EMPTY_STATUS_COUNTS: OperatorTourPageData['statusCounts'] = {
   Rejected: 0,
 };
 
-function OperatorToursContent() {
-  const searchParams = useSearchParams();
-  const isDemoParam = searchParams.get('demo') === '1';
-  const isDemo = isDemoParam && isTourDemoAllowedInCurrentEnv();
-
+function OperatorToursWorkspace({
+  initialFilter,
+  isDemo,
+}: {
+  initialFilter: 'ALL' | 'no-upcoming';
+  isDemo: boolean;
+}) {
   const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState('ALL');
+  const [filter, setFilter] = useState<string>(initialFilter);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -116,6 +118,7 @@ function OperatorToursContent() {
           <OperatorTourListView
             tours={pageData.items}
             isDemo={isDemo}
+            initialFilter={initialFilter}
             serverPagination={{
               page: pageData.page,
               pageSize: pageData.pageSize,
@@ -134,6 +137,21 @@ function OperatorToursContent() {
         )}
       </PageContentContainer>
     </PartnerWorkspaceLayout>
+  );
+}
+
+function OperatorToursContent() {
+  const searchParams = useSearchParams();
+  const initialFilter = searchParams.get('filter') === 'no-upcoming' ? 'no-upcoming' : 'ALL';
+  const isDemoParam = searchParams.get('demo') === '1';
+  const isDemo = isDemoParam && isTourDemoAllowedInCurrentEnv();
+
+  return (
+    <OperatorToursWorkspace
+      key={`${initialFilter}-${isDemo ? 'demo' : 'live'}`}
+      initialFilter={initialFilter}
+      isDemo={isDemo}
+    />
   );
 }
 

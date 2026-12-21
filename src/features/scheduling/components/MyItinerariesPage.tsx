@@ -209,7 +209,7 @@ export function MyItinerariesPage() {
               <div
                 role="group"
                 aria-label="Lọc lịch trình theo trạng thái"
-                className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap"
+                className="flex flex-wrap items-center gap-2"
               >
                 {FILTER_OPTIONS.map((option) => {
                   const active = filter === option.key;

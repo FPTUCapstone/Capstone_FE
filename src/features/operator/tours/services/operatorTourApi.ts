@@ -101,8 +101,9 @@ export interface ApiTourStatusCounts {
   published: number;
   inactive: number;
   rejected: number;
+  noUpcoming?: number;
 }
-export interface ApiTourListItem { id: number; title: string; status: string; basePrice: number; durationDays: number; versionNo?: number; updatedAtUtc: string; publishedAtUtc?: string | null; nextDepartureAtUtc: string | null; destination: string; upcomingDepartureCount?: number; completedDepartureCount?: number; totalDepartureCount?: number; }
+export interface ApiTourListItem { id: number; title: string; status: string; basePrice: number; durationDays: number; versionNo?: number; updatedAtUtc: string; publishedAtUtc?: string | null; rejectionReason?: string | null; nextDepartureAtUtc: string | null; destination: string; upcomingDepartureCount?: number; completedDepartureCount?: number; totalDepartureCount?: number; }
 export interface ApiTourListPage { items: ApiTourListItem[]; page: number; pageSize: number; totalCount: number; totalPages?: number; statusCounts?: ApiTourStatusCounts; }
 export interface ListToursPageOptions {
   status?: string;

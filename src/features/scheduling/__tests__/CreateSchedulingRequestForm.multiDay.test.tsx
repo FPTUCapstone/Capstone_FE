@@ -501,3 +501,140 @@ describe('CreateSchedulingRequestForm — UC-10 Multi-Day UI & Validation', { ti
     });
   });
 });
+
+describe('CreateSchedulingRequestForm — validation banner and day-count hours (QA-19)', { timeout: 20_000 }, () => {
+  const draftOf = (overrides: Partial<Parameters<typeof savePlanDraft>[1]> = {}) =>
+    savePlanDraft(7, {
+      startPoint: { label: 'Sân bay Đà Nẵng', latitude: 16.054, longitude: 108.202 },
+      hotelStartLabel: null,
+      selectedStayPoiId: null,
+      explorationPoi: {
+        label: MOCK_POIS[0].name,
+        latitude: MOCK_POIS[0].latitude,
+        longitude: MOCK_POIS[0].longitude,
+        poi: MOCK_POIS[0],
+      },
+      endPoi: null,
+      mandatoryPois: [MOCK_POIS[0]],
+      startDate: '2099-05-20',
+      startTime: '08:00',
+      endTime: '16:00',
+      searchRadiusKm: 10,
+      returnToStart: true,
+      restPreference: 'Auto',
+      budgetVnd: '',
+      dayCount: 3,
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    vi.spyOn(preferencesApi, 'getTravelPreferences').mockRejectedValue(new Error('offline'));
+    vi.spyOn(featureFlags, 'isMultiDayTripsEnabled').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  const failSubmitWithBadDay2 = async () => {
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu Ngày 2'), { target: { value: '20:00' } });
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc Ngày 2'), { target: { value: '08:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 3 ngày' }));
+    await flush();
+    expect(screen.getByText('Thông tin chưa hợp lệ')).toBeDefined();
+  };
+
+  it('removes the "Thông tin chưa hợp lệ" banner after "Áp dụng giờ Ngày 1 cho tất cả các ngày"', async () => {
+    draftOf();
+    render(<CreateSchedulingRequestForm userId={7} />);
+    await failSubmitWithBadDay2();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng giờ Ngày 1 cho tất cả các ngày' }));
+    await flush();
+
+    expect(screen.queryByText('Thông tin chưa hợp lệ')).toBeNull();
+  });
+
+  it('removes the banner once the invalid hours are typed correctly', async () => {
+    draftOf();
+    render(<CreateSchedulingRequestForm userId={7} />);
+    await failSubmitWithBadDay2();
+
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu Ngày 2'), { target: { value: '08:00' } });
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc Ngày 2'), { target: { value: '16:00' } });
+    await flush();
+
+    expect(screen.queryByText('Thông tin chưa hợp lệ')).toBeNull();
+  });
+
+  it('keeps the banner while a field error is still left', async () => {
+    draftOf({ startPoint: null });
+    render(<CreateSchedulingRequestForm userId={7} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 3 ngày' }));
+    await flush();
+    expect(screen.getByText('Thông tin chưa hợp lệ')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng giờ Ngày 1 cho tất cả các ngày' }));
+    await flush();
+
+    expect(screen.getByText('Thông tin chưa hợp lệ')).toBeDefined();
+  });
+
+  it('does not clear the day-limit notice while another field error is still left', async () => {
+    draftOf({ startPoint: null, dayCount: 4, mandatoryPois: MOCK_POIS });
+    render(<CreateSchedulingRequestForm userId={7} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 4 ngày' }));
+    await flush();
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Số ngày chuyến đi' })).getByRole('button', { name: '3 ngày' }),
+    );
+    await flush();
+
+    expect(screen.getByRole('status').textContent).toContain('tối đa 18 điểm');
+  });
+
+  const dayCountButton = (name: string) =>
+    within(screen.getByRole('group', { name: 'Số ngày chuyến đi' })).getByRole('button', { name });
+
+  it('starts the one-day window from Day 1 when the trip goes back to 1 day', async () => {
+    draftOf({ dayCount: 4 });
+    render(<CreateSchedulingRequestForm userId={7} />);
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu Ngày 1'), { target: { value: '10:00' } });
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc Ngày 1'), { target: { value: '13:00' } });
+
+    fireEvent.click(dayCountButton('2 ngày'));
+    fireEvent.click(dayCountButton('1 ngày'));
+    await flush();
+
+    expect((screen.getByLabelText('Giờ xuất phát') as HTMLInputElement).value).toBe('10:00');
+    expect((screen.getByLabelText('Giờ kết thúc') as HTMLInputElement).value).toBe('13:00');
+  });
+
+  it('keeps the one-day window when Day 1 is not a valid window', async () => {
+    draftOf({ dayCount: 2 });
+    render(<CreateSchedulingRequestForm userId={7} />);
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu Ngày 1'), { target: { value: '25:00' } });
+
+    fireEvent.click(dayCountButton('1 ngày'));
+    await flush();
+
+    expect((screen.getByLabelText('Giờ xuất phát') as HTMLInputElement).value).toBe('08:00');
+    expect((screen.getByLabelText('Giờ kết thúc') as HTMLInputElement).value).toBe('16:00');
+  });
+
+  it('leaves the one-day window alone when Day 1 was never changed from its default', async () => {
+    draftOf({ dayCount: 1, startTime: '09:00', endTime: '12:00' });
+    render(<CreateSchedulingRequestForm userId={7} />);
+
+    fireEvent.click(dayCountButton('3 ngày'));
+    fireEvent.click(dayCountButton('1 ngày'));
+    await flush();
+
+    expect((screen.getByLabelText('Giờ xuất phát') as HTMLInputElement).value).toBe('09:00');
+    expect((screen.getByLabelText('Giờ kết thúc') as HTMLInputElement).value).toBe('12:00');
+  });
+});

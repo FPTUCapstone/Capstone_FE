@@ -86,7 +86,12 @@ export function DirectRefundCaseListScreen({ scope }: { scope: Scope }) {
       </div>
       {state.phase === 'loading' && <div role="status" className="rounded-xl border border-[#DCE2DD] bg-white px-5 py-14 text-center text-sm text-[#5B6E69]">Đang tải danh sách hồ sơ…</div>}
       {state.phase === 'error' && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center"><p className="text-sm text-rose-800">Chưa thể tải danh sách hồ sơ. Vui lòng thử lại.</p><button type="button" onClick={refresh} className="mt-3 rounded-lg bg-[#174B4A] px-4 py-2 text-sm font-semibold text-white">Thử lại</button></div>}
-      {data && <div className="overflow-hidden rounded-xl border border-[#DCE2DD] bg-white">
+      {data && data.items.length === 0 && (
+        <div className="rounded-xl border border-[#DCE2DD] bg-white px-5 py-14 text-center text-sm text-[#5B6E69]">
+          Chưa có hồ sơ phù hợp.
+        </div>
+      )}
+      {data && data.items.length > 0 && <div className="overflow-hidden rounded-xl border border-[#DCE2DD] bg-white">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <caption className="sr-only">Danh sách hồ sơ hoàn tiền</caption>
@@ -102,7 +107,6 @@ export function DirectRefundCaseListScreen({ scope }: { scope: Scope }) {
                 <td className="whitespace-nowrap px-4 py-5 text-[#5B6E69]">{new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(row.createdAtUtc))}</td>
                 <td className="px-4 py-5 text-right"><Link aria-label={`Chi tiết hồ sơ #${row.caseId}`} href={scope === 'admin' ? `/admin/direct-refund-disputes/${row.caseId}` : `/partner/refunds/direct/${row.caseId}`} className="inline-flex whitespace-nowrap rounded-lg border border-[#DCE2DD] px-3 py-2 text-xs font-semibold text-[#174B4A] hover:bg-[#E8F0EA]">Chi tiết</Link></td>
               </tr>)}
-              {data.items.length === 0 && <tr><td colSpan={6} className="px-4 py-14 text-center text-[#5B6E69]">Chưa có hồ sơ phù hợp.</td></tr>}
             </tbody>
           </table>
         </div>

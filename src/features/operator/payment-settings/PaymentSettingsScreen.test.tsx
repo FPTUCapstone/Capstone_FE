@@ -55,12 +55,14 @@ describe('provider payOS onboarding (TM-231 W4)', () => {
     for (const step of [/Đăng ký tài khoản payOS/, /Client ID, API Key, Checksum Key/, /Kiểm tra kết nối/, /TripMate duyệt/]) expect(screen.getAllByText(step).length).toBeGreaterThan(0);
   });
 
-  it('keeps the operator screen on the operator routes and tour wording', async () => {
+  it('keeps the operator screen on the operator routes and tour wording with channel guide', async () => {
     render(<PaymentSettingsScreen />);
     await screen.findByLabelText('Client ID');
     expect(getChannel).toHaveBeenCalledWith(expect.any(AbortSignal), 'operator');
     expect(screen.getByText(/gửi tour xét duyệt/i)).toBeDefined();
-    expect(screen.queryByText('Cách tạo kênh payOS')).toBeNull();
+    const guide = screen.getByText('Cách tạo kênh payOS');
+    expect(guide.closest('details')).not.toBeNull();
+    expect(screen.getByText(/gửi gói tour xét duyệt và nhận tiền đặt tour/i)).toBeDefined();
   });
 });
 

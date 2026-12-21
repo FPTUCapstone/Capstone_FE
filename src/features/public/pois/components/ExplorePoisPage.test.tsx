@@ -712,6 +712,43 @@ describe('ExplorePoisPage', () => {
     expect(fetchDiscovery).toHaveBeenCalledTimes(2);
   });
 
+  it('invites guests to sign in from "Dành cho bạn" without loading personal data', async () => {
+    currentSearch = 'city=Huế';
+    render(<ExplorePoisPage />);
+    await screen.findByRole('heading', { name: '2 địa điểm tại Huế' });
+    push.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dành cho bạn' }));
+
+    expect(push).toHaveBeenCalledTimes(1);
+    const target = push.mock.calls[0][0] as string;
+    expect(target.startsWith('/sign-in?returnUrl=')).toBe(true);
+    const returnUrl = new URL(decodeURIComponent(target.split('returnUrl=')[1]), 'https://tripmate.test');
+    expect(returnUrl.pathname).toBe('/pois');
+    expect(returnUrl.searchParams.get('feed')).toBe('personalized');
+    expect(returnUrl.searchParams.get('city')).toBe('Huế');
+    expect(fetchDiscovery).not.toHaveBeenCalled();
+  });
+
+  it('does not offer "Dành cho bạn" to signed-in roles other than Traveler', async () => {
+    session.role = 'TourOperator';
+    currentSearch = 'city=Huế';
+    render(<ExplorePoisPage />);
+    await screen.findByRole('heading', { name: '2 địa điểm tại Huế' });
+    expect(screen.queryByRole('button', { name: 'Dành cho bạn' })).toBeNull();
+  });
+
+  it('renders the personalized count summary in bold and omits "Không quan tâm" on promoted places', async () => {
+    session.role = 'Traveler';
+    currentSearch = 'city=Huế';
+    render(<ExplorePoisPage />);
+
+    const summary = await screen.findByText('1 địa điểm phù hợp được xếp trước.');
+    expect(summary.tagName).toBe('STRONG');
+    expect(summary.className).toContain('font-bold');
+    expect(screen.queryByRole('button', { name: /Không quan tâm/ })).toBeNull();
+  });
+
   it('keeps browsing working when the city list is unavailable', async () => {
     vi.mocked(fetchPoiCities).mockRejectedValue(new Error('not deployed'));
     render(<ExplorePoisPage />);
@@ -791,6 +828,30 @@ describe('ExplorePoisPage', () => {
 
     resolveNext({ ...mockData, totalCount: 229 });
     await screen.findByRole('heading', { name: '229 địa điểm tại Hội An' });
+  });
+
+  it('keeps the desktop search and filters inline when a city is requested and later selected', async ({ onTestFinished }) => {
+    session.role = 'Traveler';
+    vi.stubGlobal('innerWidth', 1440);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const page = render(<ExplorePoisPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dành cho bạn' }));
+    expect(screen.getByText(/Chọn một thành phố để ưu tiên/)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Bộ lọc địa điểm' })).toBeNull();
+    expect(document.getElementById('poi-controls')?.classList.contains('lg:contents')).toBe(true);
+    currentSearch = 'city=Huế';
+    page.rerender(<ExplorePoisPage />);
+    await screen.findByText('Phù hợp với sở thích văn hóa của bạn');
+    expect(screen.queryByText(/Chọn một thành phố để ưu tiên/)).toBeNull();
+  });
+
+  it('still opens the city picker on small screens for the personalized feed', async ({ onTestFinished }) => {
+    session.role = 'Traveler';
+    vi.stubGlobal('innerWidth', 390);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    render(<ExplorePoisPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dành cho bạn' }));
+    expect(screen.getByRole('dialog', { name: 'Bộ lọc địa điểm' })).toBeTruthy();
   });
 
   it('elevates toolbar above support chat FAB and exposes dialog semantics when mobile filter sheet opens', async () => {

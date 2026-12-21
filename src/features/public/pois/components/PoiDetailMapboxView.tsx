@@ -14,8 +14,10 @@ export interface PoiDetailMapboxViewProps {
   longitude: number;
   name: string;
   address?: string | null;
-  /** Increments each time the page-level "Chỉ đường" button is pressed. */
+  /** Increments each time the page-level "Xem khoảng cách" button is pressed. */
   directionsStartSignal?: number;
+  /** Compute the distance on load when location access was already granted. */
+  autoPreview?: boolean;
 }
 
 function isValidCoordinate(lat: number, lng: number): boolean {
@@ -48,6 +50,7 @@ export function PoiDetailMapboxView({
   name,
   address,
   directionsStartSignal = 0,
+  autoPreview = false,
 }: PoiDetailMapboxViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
@@ -245,6 +248,7 @@ export function PoiDetailMapboxView({
         token={token ?? ''}
         onRouteChange={setRouteOnMap}
         startSignal={directionsStartSignal}
+        autoPreview={autoPreview}
       />
     )}
     </>

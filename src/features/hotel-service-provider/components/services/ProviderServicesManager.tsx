@@ -1,5 +1,7 @@
 'use client';
 
+import { LateFeeFields, feeAttributes, feeFields } from './LateFeeFields';
+
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { HotelRoomsManager } from './HotelRoomsManager';
@@ -47,6 +49,7 @@ export interface ProviderManagedService {
 }
 
 interface ServiceFormState {
+  fees: ReturnType<typeof feeFields>;
   poiId: string;
   name: string;
   description: string;
@@ -107,6 +110,7 @@ function defaultFormState(category: string, firstPoiId?: number): ServiceFormSta
     fulfilmentLocationLabel: '',
     pickupOrArrivalInstructions: '',
     cancellationPolicySummary: '',
+    fees: feeFields(),
     transmission: '',
     seats: '',
     luggageCapacity: '',
@@ -134,6 +138,7 @@ function serviceToFormState(service: ProviderManagedService, fallbackPoiId?: num
     fulfilmentLocationLabel: service.fulfilmentLocationLabel ?? '',
     pickupOrArrivalInstructions: service.pickupOrArrivalInstructions ?? '',
     cancellationPolicySummary: service.cancellationPolicySummary ?? '',
+    fees: feeFields(attrs),
     transmission: typeof attrs.transmission === 'string' ? attrs.transmission : '',
     seats: attrs.seats != null ? String(attrs.seats) : '',
     luggageCapacity: typeof attrs.luggageCapacity === 'string' ? attrs.luggageCapacity : '',
@@ -318,6 +323,7 @@ export function ProviderServicesManager() {
   function buildPayload() {
     const attributes: Record<string, unknown> = {};
     if (isVehicle) {
+      Object.assign(attributes, feeAttributes(form.fees));
       if (form.transmission.trim()) attributes.transmission = form.transmission.trim();
       const seatsNum = Number.parseInt(form.seats, 10);
       if (Number.isFinite(seatsNum) && seatsNum > 0) attributes.seats = seatsNum;
@@ -329,6 +335,10 @@ export function ProviderServicesManager() {
       if (form.reservationType.trim()) attributes.reservationType = form.reservationType.trim();
     }
 
+    if (isVehicle && !feeAttributes(form.fees)) {
+      setFormError('Kiểm tra phí trả trễ, thời gian miễn phí (0–1.440 phút) và mức trần.');
+      return;
+    }
     const price = Number(form.priceAmount);
     const capacity = form.capacity.trim() ? Number.parseInt(form.capacity, 10) : null;
     const deposit = form.refundableDepositAmount.trim()
@@ -1129,6 +1139,7 @@ export function ProviderServicesManager() {
           </div>
 
           {/* Category-Specific Attributes */}
+          {isVehicle && <LateFeeFields unit="xe" fields={form.fees} disabled={saving} onChange={fees => setForm(prev => ({ ...prev, fees }))}/>}
           {isVehicle && (
             <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-[#F7F8F6] p-4">
               <p className="text-xs font-extrabold text-[#1C2928]">

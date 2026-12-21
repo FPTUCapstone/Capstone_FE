@@ -498,6 +498,18 @@ export function isValidSchedulingResponseDto(data: unknown): data is SchedulingR
 }
 
 /** Shortest trip a Traveler can plan (minutes). */
+/** The most the server accepts for a budget (9,999,999,999.99 VND); the form takes whole VND only (QA-09). */
+export const MAX_BUDGET_VND = 9_999_999_999;
+
+/** What is wrong with a budget the traveler typed, or null when it can be sent. Empty means no limit. */
+export function budgetErrorOf(value: number | ''): string | null {
+  if (value === '') return null;
+  if (!Number.isFinite(value) || value <= 0) return 'Ngân sách dự kiến phải lớn hơn 0 VNĐ.';
+  if (!Number.isInteger(value)) return 'Ngân sách dự kiến phải là số nguyên VNĐ.';
+  if (value > MAX_BUDGET_VND) return 'Ngân sách dự kiến tối đa 9.999.999.999 VNĐ.';
+  return null;
+}
+
 export const MIN_AVAILABLE_MINUTES = 60;
 
 /** Longest trip: planning is single-day only, at most 16 hours. */

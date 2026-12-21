@@ -89,12 +89,12 @@ describe('PoiDetailPage', () => {
     expect(Array.from(container.querySelectorAll('a')).some((a) => /google\.[^/]+\/maps|maps\.app\.goo\.gl/.test(a.href))).toBe(false);
   });
 
-  it('scrolls to the Mapbox location card when "Chỉ đường" is pressed', () => {
+  it('scrolls to the Mapbox location card when "Xem khoảng cách" is pressed', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     render(<PoiDetailPage id="42" initialDetail={mockDetail} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem khoảng cách' }));
 
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('poi-location'));
@@ -152,7 +152,7 @@ describe('PoiDetailPage', () => {
     const open = await screen.findByRole('button', { name: 'Xem tất cả 6 ảnh' });
     expect(screen.queryByRole('list', { name: 'Nguồn ảnh' })).toBeNull();
     expect(screen.getByLabelText('TripMate 4,5 trên 5 sao')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Chỉ đường' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Xem khoảng cách' })).toBeTruthy();
     fireEvent.click(open);
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
