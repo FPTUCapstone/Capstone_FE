@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { useWebSession } from '@/features/auth/session/useWebSession';
 import { useWeatherSafetyRealtime } from '@/features/operator/weather-safety/realtime/useWeatherSafetyRealtime';
 import { getWeatherSafetyReviewBadgeCount } from '@/features/operator/weather-safety/weatherSafetyApi';
 import { PartnerSidebar, type PartnerWorkspaceTabKey } from './PartnerSidebar';
@@ -24,6 +25,8 @@ export function PartnerWorkspaceLayout({
   breadcrumbs,
   className = '',
 }: PartnerWorkspaceLayoutProps) {
+  const { context } = useWebSession();
+  const resolvedOperatorName = operatorName ?? context?.fullName;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [weatherAlertBadgeCount, setWeatherAlertBadgeCount] = useState(0);
 
@@ -52,7 +55,7 @@ export function PartnerWorkspaceLayout({
       <PartnerSidebar
         activeTab={activeTab}
         isDemo={isDemo}
-        operatorName={operatorName}
+        operatorName={resolvedOperatorName}
         className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:shrink-0"
         weatherAlertBadgeCount={weatherAlertBadgeCount}
       />
@@ -62,7 +65,7 @@ export function PartnerWorkspaceLayout({
         <PartnerSidebar
           activeTab={activeTab}
           isDemo={isDemo}
-          operatorName={operatorName}
+          operatorName={resolvedOperatorName}
           onCloseMobile={() => setMobileOpen(false)}
           className="h-full"
           weatherAlertBadgeCount={weatherAlertBadgeCount}
@@ -76,11 +79,11 @@ export function PartnerWorkspaceLayout({
           mobileOpen={mobileOpen}
           onToggleMobileMenu={() => setMobileOpen(!mobileOpen)}
           isDemo={isDemo}
-          operatorName={operatorName}
+          operatorName={resolvedOperatorName}
           breadcrumbs={breadcrumbs}
         />
 
-        <main className="flex-1 bg-[#F7F5EF]">
+        <main className="flex-1 bg-[#F7F5EF] pb-20">
           {children}
         </main>
       </div>

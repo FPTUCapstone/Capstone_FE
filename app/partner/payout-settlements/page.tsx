@@ -13,7 +13,13 @@ export const metadata: Metadata = {
 export default function PartnerPayoutSettlementsPage() {
   return (
     <PartnerRouteGuard route="dashboard">
-      <PartnerWorkspaceLayout activeTab="payouts">
+      <PartnerWorkspaceLayout
+        activeTab="payouts"
+        breadcrumbs={[
+          { label: 'Tài khoản nhận tiền', href: '/partner/payouts' },
+          { label: 'Lịch sử đối soát chi trả' },
+        ]}
+      >
         <PageContentContainer>
           <Suspense
             fallback={

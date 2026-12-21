@@ -49,7 +49,7 @@ export function PaymentSettingsScreen({ actor = 'operator' }: { actor?: ChannelA
     if (missing) { setError('Vui lòng điền đủ thông tin kết nối và tài khoản nhận.'); formRef.current?.querySelector<HTMLInputElement>(`[name="${missing.key}"]`)?.focus(); return; }
     void mutate('save');
   }
-  return <div className="space-y-6" lang="vi">
+  return <div className="max-w-5xl space-y-6" lang="vi">
     <header><h1 className="text-2xl font-bold text-brand-textPrimary">Kết nối thanh toán payOS</h1><p className="mt-2 text-sm text-brand-textSecondary">{actor === 'provider' ? 'Kết nối kênh payOS của doanh nghiệp để khách thanh toán trước cho dịch vụ của bạn (toàn bộ số tiền); tiền vào thẳng kênh của bạn. Chưa kết nối, dịch vụ vẫn nhận yêu cầu và thu tiền tại nơi cung cấp.' : 'Kết nối kênh nhận tiền của doanh nghiệp trước khi gửi tour xét duyệt. Bạn vẫn có thể lưu tour nháp.'}</p></header>
     <ProviderChannelGuide actor={actor} />
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}

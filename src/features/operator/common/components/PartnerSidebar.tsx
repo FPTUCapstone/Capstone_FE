@@ -150,7 +150,7 @@ export function PartnerSidebar({
       aria-label="Thanh bên không gian làm việc đối tác"
     >
       {/* Brand Header */}
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
         <Link
           href={ROUTES.partner.dashboard}
           onClick={onCloseMobile}
@@ -176,14 +176,14 @@ export function PartnerSidebar({
       {/* Navigation list */}
       <nav
         aria-label="Điều hướng không gian làm việc đối tác"
-        className="flex-1 space-y-6 overflow-y-auto px-3 py-4 text-xs font-semibold [scrollbar-width:thin] [scrollbar-color:#2D4A47_transparent]"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5 text-xs font-semibold [scrollbar-width:thin] [scrollbar-color:#2D4A47_transparent]"
       >
         {/* Main Operations Section */}
         <div>
-          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-[#9EB7B0]">
+          <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#9EB7B0]">
             Quản lý vận hành
           </div>
-          <ul className="space-y-1" role="list">
+          <ul className="space-y-0.5" role="list">
             {WORKSPACE_NAV_ITEMS.map((item) => {
               const isActive = item.key === activeTab;
               const href = buildHref(item.baseHref, isDemo);
@@ -215,7 +215,7 @@ export function PartnerSidebar({
                     href={href}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={onCloseMobile}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 transition ${
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-1.5 transition ${
                       isActive
                         ? 'bg-[#174B4A] font-bold text-white shadow-2xs'
                         : 'text-[#C2D4CE] hover:bg-white/10 hover:text-white'
@@ -239,10 +239,10 @@ export function PartnerSidebar({
 
         {/* Account Section */}
         <div>
-          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-[#9EB7B0]">
+          <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#9EB7B0]">
             Tài khoản đối tác
           </div>
-          <ul className="space-y-1" role="list">
+          <ul className="space-y-0.5" role="list">
             {ACCOUNT_NAV_ITEMS.map((item) => {
               const isActive = item.key === activeTab;
               const href = buildHref(item.baseHref, isDemo);
@@ -274,7 +274,7 @@ export function PartnerSidebar({
                     href={href}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={onCloseMobile}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 transition ${
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-1.5 transition ${
                       isActive
                         ? 'bg-[#174B4A] font-bold text-white shadow-2xs'
                         : 'text-[#C2D4CE] hover:bg-white/10 hover:text-white'
@@ -293,7 +293,7 @@ export function PartnerSidebar({
       </nav>
 
       {/* Footer Profile Preview */}
-      <div className="border-t border-white/10 px-4 py-3.5">
+      <div className="shrink-0 border-t border-white/10 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#174B4A] text-xs font-black text-white">
             {getInitials(operatorName)}

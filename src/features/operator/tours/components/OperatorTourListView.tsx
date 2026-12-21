@@ -116,13 +116,23 @@ export function OperatorTourListView({ tours, isDemo = false, initialFilter = "A
           </p>
         </div>
 
-        <Link
-          href={withTourDemoMode(OPERATOR_TOUR_ROUTES.create, isDemo)}
-          className="flex items-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition"
-        >
-          <span className="material-symbols-outlined text-[18px]">add</span>
-          Tạo gói tour mới
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            type="search"
+            aria-label="Tìm kiếm gói tour"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm theo tên tour, mã, điểm đến..."
+            className="w-full sm:w-64 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#174B4A] focus:outline-hidden"
+          />
+          <Link
+            href={withTourDemoMode(OPERATOR_TOUR_ROUTES.create, isDemo)}
+            className="flex shrink-0 items-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            Tạo gói tour mới
+          </Link>
+        </div>
       </div>
 
       {/* Demo Mode Indicator */}
@@ -142,54 +152,42 @@ export function OperatorTourListView({ tours, isDemo = false, initialFilter = "A
         </div>
       )}
 
-      {/* Filter Tabs & Search */}
-      <div className="flex flex-col gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {[
-            { key: 'ALL', label: 'Tất cả' },
-            { key: 'Draft', label: 'Bản nháp' },
-            { key: 'Pending', label: 'Chờ duyệt' },
-            { key: 'Approved', label: 'Đã duyệt' },
-            { key: 'Published', label: 'Đã công khai' },
-            { key: 'no-upcoming', label: 'Chưa có đợt mới' },
-            { key: 'Inactive', label: 'Ngừng hoạt động' },
-            { key: 'Rejected', label: 'Bị từ chối' },
-          ].map((tab) => {
-            const isActive = filter === tab.key;
-            const count = filterCounts[tab.key as keyof typeof filterCounts] ?? 0;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setFilter(tab.key)}
-                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                  isActive
-                    ? 'bg-[#174B4A] text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+        {[
+          { key: 'ALL', label: 'Tất cả' },
+          { key: 'Draft', label: 'Bản nháp' },
+          { key: 'Pending', label: 'Chờ duyệt' },
+          { key: 'Approved', label: 'Đã duyệt' },
+          { key: 'Published', label: 'Đã công khai' },
+          { key: 'no-upcoming', label: 'Chưa có đợt mới' },
+          { key: 'Inactive', label: 'Ngừng hoạt động' },
+          { key: 'Rejected', label: 'Bị từ chối' },
+        ].map((tab) => {
+          const isActive = filter === tab.key;
+          const count = filterCounts[tab.key as keyof typeof filterCounts] ?? 0;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                isActive
+                  ? 'bg-[#174B4A] text-white shadow-xs'
+                  : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                  isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="w-full sm:w-64">
-          <input
-            type="search"
-            aria-label="Tìm kiếm gói tour"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên tour, mã, điểm đến..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#174B4A] focus:outline-hidden"
-          />
-        </div>
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Tours List Table */}
