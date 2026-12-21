@@ -401,6 +401,45 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       ).toBe(false);
     });
 
+    it('searches must-see places inside the chosen radius around the exploration area (QA-12)', async () => {
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      fireEvent.change(document.getElementById('radius-slider') as HTMLInputElement, {
+        target: { value: '2' },
+      });
+      openOptionalSection();
+      vi.mocked(placeSearchApi.searchSelectablePois).mockClear();
+
+      fireEvent.click(screen.getByRole('button', { name: /Thêm địa điểm muốn ghé/ }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Tìm' }));
+      await flush();
+
+      expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          radiusKm: 2,
+          near: expect.objectContaining({ latitude: CHAM_MUSEUM.latitude }),
+        }),
+      );
+      expect(within(dialog).getByText('Tìm trong 2 km quanh khu vực khám phá')).toBeDefined();
+    });
+
+    it('keeps 100 km around the start point for the exploration area picker (QA-12)', async () => {
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      vi.mocked(placeSearchApi.searchSelectablePois).mockClear();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Khu vực khám phá:/ }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Tìm' }));
+      await flush();
+
+      expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ radiusKm: 100 }),
+      );
+      expect(within(dialog).getByText('Tìm trong 100 km quanh điểm xuất phát')).toBeDefined();
+    });
+
     it('sends the chosen coordinates, finish POI and must-see places', async () => {
       const createSpy = vi
         .spyOn(schedulingApi, 'createSchedulingRequest')
@@ -788,7 +827,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(screen.queryByRole('button', { name: /Tăng thời lượng lên \d+ giờ/i })).toBeNull();
     });
 
-    it('allows a search radius up to 100 km for the request while must-see search has no radius limit', async () => {
+    it('allows a search radius up to 100 km and the must-see search uses the same radius (QA-12)', async () => {
       const createSpy = vi
         .spyOn(schedulingApi, 'createSchedulingRequest')
         .mockResolvedValueOnce(mockSuccessResponse);
@@ -805,7 +844,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
         expect.objectContaining({
           near: expect.objectContaining({ latitude: CHAM_MUSEUM.latitude, longitude: CHAM_MUSEUM.longitude }),
-          radiusKm: null,
+          radiusKm: 100,
         }),
       );
 

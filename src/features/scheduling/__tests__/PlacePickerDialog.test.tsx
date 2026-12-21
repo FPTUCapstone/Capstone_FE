@@ -129,6 +129,36 @@ describe('PlacePickerDialog', () => {
     expect(within(section).getAllByText(/^\d+(?:,\d+)?\s*(?:km|m)$/).length).toBe(2);
   });
 
+  it('names the centre of the search radius in the header (QA-12)', async () => {
+    const { unmount } = render(
+      <PlacePickerDialog
+        title="Thêm địa điểm muốn ghé"
+        allowAddresses={false}
+        near={defaultNear}
+        radiusKm={2}
+        radiusCenterLabel="khu vực khám phá"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByRole('region', { name: 'Địa điểm tham quan' });
+    expect(screen.getByText('Tìm trong 2 km quanh khu vực khám phá')).toBeDefined();
+    unmount();
+
+    render(
+      <PlacePickerDialog
+        title="Chọn khu vực khám phá"
+        allowAddresses={false}
+        near={defaultNear}
+        radiusKm={100}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByRole('region', { name: 'Địa điểm tham quan' });
+    expect(screen.getByText('Tìm trong 100 km quanh điểm xuất phát')).toBeDefined();
+  });
+
   it('calls onSelect when a place is chosen', async () => {
     const onSelect = vi.fn();
     render(
