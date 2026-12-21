@@ -17,7 +17,14 @@ import { usePoiFavorites } from './usePoiFavorites';
 import { useQuickAddItinerary } from './useQuickAddItinerary';
 import { PoiItineraryBar } from './PoiItineraryBar';
 import { PoiDetailDrawer } from './PoiDetailDrawer';
-import { fetchDiscovery, fetchNearbyCity, fetchPoiCategories, fetchPoiCities, fetchPois } from '../services/poiApi';
+import {
+  fetchDiscovery,
+  fetchNearbyCity,
+  fetchPoiCategories,
+  fetchPoiCities,
+  fetchPois,
+  sendPoiNotInterested,
+} from '../services/poiApi';
 import {
   PoiApiError,
   type PagedPois,
@@ -59,6 +66,10 @@ const PoiMapboxView = dynamic(
 
 // Match the lg:block breakpoint of the map panel.
 const desktopQuery = '(min-width: 64rem)';
+
+/** How long "Hoàn tác" stays available before "Không quan tâm" is sent. */
+const NOT_INTERESTED_UNDO_MS = 5000;
+const NO_DISMISSED_IDS: ReadonlySet<number> = new Set();
 
 function subscribeDesktop(onChange: () => void) {
   const media = window.matchMedia?.(desktopQuery);
@@ -114,6 +125,15 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
   const loginRequired = savedOnly && !token && sessionStatus !== 'restoring';
   const owner = token ? String(sessionContext?.userId) : 'public';
   const scope = owner + ':' + (savedOnly ? 'favorites' : personalized ? 'personalized' : 'public');
+  // Guests see "Dành cho bạn" as an invitation to sign in; other signed-in roles have no personal feed.
+  const showPersonalizedFeed = isTraveler || sessionStatus === 'unauthenticated';
+  // "Không quan tâm" hides a promoted place for the rest of the visit; the dislike is sent after the undo window.
+  const [dismissed, setDismissed] = useState<{ owner: string; ids: ReadonlySet<number> }>(
+    { owner, ids: NO_DISMISSED_IDS },
+  );
+  const dismissedIds = dismissed.owner === owner ? dismissed.ids : NO_DISMISSED_IDS;
+  const [undoablePoi, setUndoablePoi] = useState<{ id: number; name: string } | null>(null);
+  const pendingNotInterested = useRef<{ id: number; token: string; timer: number } | null>(null);
   const [result, setResult] = useState<{
     scope: string;
     page: PagedPois;
@@ -405,7 +425,52 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     navigate({ ...filters, ...patch, page: patch.page ?? 1 });
   }
 
+  const sendPendingNotInterested = useCallback(() => {
+    const pending = pendingNotInterested.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingNotInterested.current = null;
+    // The place is already hidden and the signal is optional, so a failed request is not shown.
+    void sendPoiNotInterested(pending.id, pending.token).catch(() => undefined);
+  }, []);
+
+  // Leaving the page must not lose a dismissal that is still inside its undo window.
+  useEffect(() => sendPendingNotInterested, [sendPendingNotInterested]);
+
+  function dismissPoi(poi: PoiSummary) {
+    if (!token) return;
+    sendPendingNotInterested();
+    setDismissed(current => ({
+      owner,
+      ids: new Set([...(current.owner === owner ? current.ids : []), poi.id]),
+    }));
+    const timer = window.setTimeout(() => {
+      sendPendingNotInterested();
+      setUndoablePoi(null);
+    }, NOT_INTERESTED_UNDO_MS);
+    pendingNotInterested.current = { id: poi.id, token, timer };
+    setUndoablePoi({ id: poi.id, name: poi.name });
+  }
+
+  function undoNotInterested() {
+    const pending = pendingNotInterested.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingNotInterested.current = null;
+    setDismissed(current => {
+      const ids = new Set(current.ids);
+      ids.delete(pending.id);
+      return { ...current, ids };
+    });
+    setUndoablePoi(null);
+  }
+
   function chooseFeed(feed: PoiFeed) {
+    if (feed === 'personalized' && !token) {
+      const returnUrl = `${ROUTES.pois}?${toPublicUrlParams({ ...filters, feed: 'personalized', style: undefined, page: 1 })}`;
+      router.push(withReturnUrl(ROUTES.signIn, returnUrl));
+      return;
+    }
     if (feed === 'nearby' && !hasOrigin) {
       nearbyRequested.current = true;
       requestLocation();
@@ -553,9 +618,14 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     ? 'Từ khóa tìm kiếm không được vượt quá 200 ký tự.'
     : null;
 
-  const effectiveSelectedId = (selectedPoiId !== null && data?.items.some((p) => p.id === selectedPoiId))
+  const pageItems = data?.items;
+  const visibleItems = useMemo(
+    () => (pageItems ?? []).filter(poi => currentFeed !== 'personalized' || !dismissedIds.has(poi.id)),
+    [pageItems, currentFeed, dismissedIds],
+  );
+  const effectiveSelectedId = (selectedPoiId !== null && visibleItems.some((p) => p.id === selectedPoiId))
     ? selectedPoiId
-    : (data?.items[0]?.id ?? null);
+    : (visibleItems[0]?.id ?? null);
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]" lang="vi">
@@ -962,7 +1032,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
         </section>
 
         <div className="mx-auto max-w-[1440px] px-4 pb-6 pt-1 sm:px-6 lg:px-8">
-          <PoiDiscoveryBar active={currentFeed} onChange={chooseFeed} traveler={isTraveler} />
+          <PoiDiscoveryBar active={currentFeed} onChange={chooseFeed} showPersonalized={showPersonalizedFeed} />
           {!loginRequired && <div className="mt-4 flex rounded-xl border border-[#DCE2DD] bg-[#EDEAE1] p-1 lg:hidden" aria-label="Chế độ hiển thị">
             {(['list', 'map'] as const).map((mode) => (
               <button
@@ -1025,9 +1095,9 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                   setOrigin({ ...origin, maxDistanceKm: Math.min(50, origin.maxDistanceKm! * 2) });
                   updateFilters({});
                 } : undefined} /> : null}
-              {data && data.items.length > 0 ? (
+              {data && visibleItems.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-                  {data.items.map((poi, index) => (
+                  {visibleItems.map((poi, index) => (
                     <PoiCard
                       key={poi.id}
                       poi={poi}
@@ -1040,6 +1110,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                       isSelected={poi.id === (hoveredId ?? effectiveSelectedId)}
                       onSelect={() => setSelectedPoiId(poi.id)}
                       onOpenDetail={setDetailPoi}
+                      onNotInterested={currentFeed === 'personalized' && token ? dismissPoi : undefined}
                     />
                   ))}
                   {data.totalPages > 1 ? (
@@ -1056,7 +1127,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                 {desktop || viewMode === 'map' ? (
                   loading && !data ? <MapPlaceholder /> : (
                     <PoiMapboxView
-                      items={data?.items ?? []}
+                      items={visibleItems}
                       now={now}
                       rankOffset={showRank ? rankOffset : undefined}
                       selectedId={effectiveSelectedId}
@@ -1092,6 +1163,24 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
         itinerary={token ? itinerary : undefined}
         onClose={() => setDetailPoi(null)}
       />
+      {undoablePoi ? (
+        // Above the itinerary bar, which also sits at the bottom of the viewport.
+        <div className="pointer-events-none fixed inset-x-3 bottom-24 z-50 flex justify-center sm:bottom-28">
+          <div
+            role="status"
+            className="pointer-events-auto flex max-w-xl items-center gap-3 rounded-xl bg-[#103B39] px-4 py-1.5 text-sm text-white shadow-[0_12px_36px_rgba(16,59,57,.24)]"
+          >
+            <span className="min-w-0">Đã ẩn «{undoablePoi.name}» khỏi gợi ý.</span>
+            <button
+              type="button"
+              onClick={undoNotInterested}
+              className="min-h-11 shrink-0 cursor-pointer rounded-lg px-2 font-bold underline underline-offset-2 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+            >
+              Hoàn tác
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

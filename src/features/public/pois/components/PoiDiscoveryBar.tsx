@@ -9,11 +9,12 @@ const feeds = [
 
 interface Props {
   active: PoiFeed;
-  traveler: boolean;
+  /** Travelers get the feed; guests get it as an invitation to sign in. Other signed-in roles do not see it. */
+  showPersonalized: boolean;
   onChange: (feed: PoiFeed) => void;
 }
 
-export function PoiDiscoveryBar({ active, traveler, onChange }: Props) {
+export function PoiDiscoveryBar({ active, showPersonalized, onChange }: Props) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#DCE2DD] sm:mt-4">
       <div
@@ -22,7 +23,7 @@ export function PoiDiscoveryBar({ active, traveler, onChange }: Props) {
         className="flex max-w-full flex-nowrap gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-7"
       >
         {feeds.map(([key, label]) => {
-          if (key === 'personalized' && !traveler) return null;
+          if (key === 'personalized' && !showPersonalized) return null;
           const selected = active === key;
           return (
             <button

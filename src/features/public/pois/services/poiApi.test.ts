@@ -10,6 +10,7 @@ import {
   parsePagedPois,
   parsePoiCategories,
   parsePoiDetail,
+  sendPoiNotInterested,
 } from './poiApi';
 
 describe('POI API response parsing', () => {
@@ -233,6 +234,32 @@ describe('TM-248 POI city and recommendation parsing', () => {
       expect(result).toMatchObject(response);
       expect(request).toHaveBeenCalledWith(expect.stringContaining('/pois/discover?feed=personalized&style=nature'),
         expect.objectContaining({ cache: 'no-store', headers: expect.objectContaining({ Authorization: 'Bearer traveler' }) }));
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('sends "Không quan tâm" as an explicit dislike from Explore', async () => {
+    const request = vi.fn().mockResolvedValue({ status: 201, json: async () => ({}) });
+    vi.stubGlobal('fetch', request);
+    try {
+      await sendPoiNotInterested(42, 'traveler');
+      expect(request).toHaveBeenCalledTimes(1);
+      const [url, init] = request.mock.calls[0];
+      expect(url).toMatch(/\/recommendation-feedback$/);
+      expect(init).toMatchObject({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer traveler' }) });
+      const body = JSON.parse(init.body as string);
+      expect(body).toMatchObject({ eventType: 'Dislike', poiId: 42, itineraryId: null, source: 'Explore' });
+      expect(body.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('accepts a replayed feedback event and rejects other statuses', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 200, json: async () => ({}) }));
+    try {
+      await expect(sendPoiNotInterested(42, 'traveler')).resolves.toBeUndefined();
+    } finally { vi.unstubAllGlobals(); }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 404, json: async () => ({}) }));
+    try {
+      await expect(sendPoiNotInterested(42, 'traveler')).rejects.toMatchObject({ status: 404 });
     } finally { vi.unstubAllGlobals(); }
   });
 
