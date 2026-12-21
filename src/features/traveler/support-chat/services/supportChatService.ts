@@ -45,6 +45,7 @@ export function safeActionPath(url: string): string | null {
     '/pois',
     '/destinations',
     '/plan',
+    '/weather',
     '/account/profile',
     '/account/preferences',
     '/account/security',
