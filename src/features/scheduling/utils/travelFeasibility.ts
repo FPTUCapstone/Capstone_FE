@@ -1,4 +1,4 @@
-import type { GeoPoint } from '../services/placeSearchApi';
+import type { GeoPoint, SelectablePoi } from '../services/placeSearchApi';
 import { MAX_AVAILABLE_MINUTES, type PlanFeasibilityDto, type TransportMode } from '../types/schedulingTypes';
 import { calculateDistanceKm, SPEED_KMH } from './schedulingGeometry';
 
@@ -78,7 +78,37 @@ const TIME_REASONS = new Set(['ExceedsEndTime', 'ClosedAtArrival']);
 export interface VeryLatePlan {
   /** Null when the places do not even fit before midnight. */
   lateMinutes: number | null;
-  droppedPoiIds: number[];
+  /** Every way the server found to leave places out, as the ids each one drops (QA-05b). */
+  dropOptions: number[][];
+}
+
+/**
+ * Every "drop places" option of the server, in its order, as the places each one leaves out. An option that lists what
+ * stays instead of what goes is turned around; with `chosenPoiIds` only chosen places count, and an option that drops
+ * none of them, or the same places as an earlier one, is left out.
+ */
+export function dropPlaceOptionsOf(
+  feasibility: PlanFeasibilityDto | null,
+  chosenPoiIds: readonly number[] = [],
+): number[][] {
+  if (!feasibility) return [];
+  const chosen = new Set(chosenPoiIds);
+  const seen = new Set<string>();
+  const result: number[][] = [];
+  for (const option of feasibility.options) {
+    if (option.kind !== 'DropPlaces') continue;
+    let ids =
+      option.droppedPoiIds.length > 0
+        ? option.droppedPoiIds
+        : chosenPoiIds.filter((id) => !option.mandatoryPoiIds.includes(id));
+    if (chosen.size > 0) ids = ids.filter((id) => chosen.has(id));
+    ids = [...new Set(ids)];
+    const key = [...ids].sort((a, b) => a - b).join(',');
+    if (ids.length === 0 || seen.has(key)) continue;
+    seen.add(key);
+    result.push(ids);
+  }
+  return result;
 }
 
 /**
@@ -106,6 +136,42 @@ export function veryLatePlanOf(
   if (lateMinutes !== null && lateMinutes < VERY_LATE_MINUTES) return null;
   // More time never makes the places cheaper: a budget problem is reported by creation itself.
   if (lateMinutes === null && feasibility.options.some((option) => option.kind === 'IncreaseBudget')) return null;
-  const drop = feasibility.options.find((option) => option.kind === 'DropPlaces');
-  return { lateMinutes, droppedPoiIds: drop?.droppedPoiIds ?? [] };
+  return { lateMinutes, dropOptions: dropPlaceOptionsOf(feasibility, chosenPoiIds) };
+}
+
+const DEFAULT_NEXT_DAY_START_MINUTES = 8 * 60;
+const LAST_NEXT_DAY_START_MINUTES = 22 * 60 + 59;
+const LAST_MINUTE_OF_DAY = 23 * 60 + 59;
+const MIN_NEXT_DAY_WINDOW_MINUTES = 60;
+
+function minutesOfDay(value: string | null | undefined): number | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value?.trim() ?? '');
+  if (!match) return null;
+  const [hours, minutes] = [Number(match[1]), Number(match[2])];
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+}
+
+function clockOf(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * The window offered for "the next day": it starts when the latest of the chosen places opens (best effort: the time
+ * is today's opening time) and 08:00 when none has hours, keeps the requested length, never ends after 23:59 and never
+ * starts after 22:59, so it is always at least an hour long (QA 2026-12-21, QA-05).
+ */
+export function tomorrowWindowOf(
+  chosenPlaces: ReadonlyArray<Pick<SelectablePoi, 'todayOpenTime' | 'isClosedToday'>>,
+  durationMinutes: number,
+): { startTime: string; endTime: string } {
+  const opensAt = chosenPlaces
+    .filter((place) => !place.isClosedToday)
+    .map((place) => minutesOfDay(place.todayOpenTime))
+    .filter((minutes): minutes is number => minutes !== null);
+  const start = Math.min(
+    opensAt.length > 0 ? Math.max(...opensAt) : DEFAULT_NEXT_DAY_START_MINUTES,
+    LAST_NEXT_DAY_START_MINUTES,
+  );
+  const length = Math.min(MAX_AVAILABLE_MINUTES, Math.max(MIN_NEXT_DAY_WINDOW_MINUTES, durationMinutes));
+  return { startTime: clockOf(start), endTime: clockOf(Math.min(start + length, LAST_MINUTE_OF_DAY)) };
 }

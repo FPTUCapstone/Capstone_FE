@@ -177,15 +177,38 @@ export function stopCountLabel(items: readonly CountableItem[]): string {
   return `${countVisits(items)} điểm tham quan${rests > 0 ? ` · ${rests} chặng nghỉ` : ''}`;
 }
 
-/** "…, Đà Nẵng, 550000, Việt Nam" → "…, Đà Nẵng, Việt Nam" (BUG-13). House numbers keep their digits. */
-export function withoutPostcode(address: string): string {
-  return address.replace(/,?\s+\d{5,6}(?=\s*(?:,|$))/g, '');
+// Lives in `@/lib/address` so other features can use it; kept here for the scheduling imports.
+export { withoutPostcode } from '@/lib/address';
+
+/** 17:00 to 05:59 in Vietnam: the trip starts without sun, so it needs no sunscreen advice (BUG-12, QA-01). */
+export function startsOutsideDaylight(startIso: string | null | undefined): boolean {
+  if (!startIso) return false;
+  const hour = Number(formatVietnamTime(startIso).slice(0, 2));
+  return hour >= 17 || hour < 6;
 }
 
-/** 17:00 or later in Vietnam: the trip needs no sunscreen advice (BUG-12). */
-export function startsInTheEvening(startIso: string | null | undefined): boolean {
-  if (!startIso) return false;
-  return Number(formatVietnamTime(startIso).slice(0, 2)) >= 17;
+export const MIN_STAY_MINUTES = 15;
+export const MAX_STAY_MINUTES = 600;
+const STAY_MINUTES_MESSAGE = `Thời gian dừng mỗi điểm phải từ ${MIN_STAY_MINUTES} đến ${MAX_STAY_MINUTES} phút.`;
+
+/** What is wrong with the stay minutes the traveler typed for a stop, or null when they can be sent (QA-16). */
+export function stayMinutesError(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return STAY_MINUTES_MESSAGE;
+  const minutes = Number(trimmed);
+  return minutes < MIN_STAY_MINUTES || minutes > MAX_STAY_MINUTES ? STAY_MINUTES_MESSAGE : null;
+}
+
+/** UV index from which the weather tips ask for sunscreen. */
+export const SUNSCREEN_UV_INDEX = 3;
+
+/**
+ * Whether the notes should tell the traveler to bring sunscreen: never for a night or pre-dawn start, never when the
+ * forecast peaks below UV 3 (QA-01), and by default when the forecast is not known.
+ */
+export function advisesSunscreen(startIso: string | null | undefined, maxUvIndex: number | null): boolean {
+  if (startsOutsideDaylight(startIso)) return false;
+  return maxUvIndex === null || maxUvIndex >= SUNSCREEN_UV_INDEX;
 }
 
 export interface ItineraryCostSplit {

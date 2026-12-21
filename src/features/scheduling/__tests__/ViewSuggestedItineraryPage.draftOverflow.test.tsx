@@ -179,11 +179,23 @@ describe('ViewSuggestedItineraryPage — UC-10 Draft Overflow', () => {
     const stayInput = screen.getByLabelText('Thời gian dừng tại Cầu Vàng (phút)') as HTMLInputElement;
     expect(stayInput.value).toBe('480');
 
-    // Out-of-range value blocks submission with a clear error.
+    // Out-of-range value shows the error at once and blocks submission (QA-16).
     fireEvent.change(stayInput, { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Xếp lại lịch' }));
-    expect(await screen.findByText(/15 đến 600 phút/i)).toBeDefined();
+    expect(screen.getByText(/15 đến 600 phút/i)).toBeDefined();
+    const reschedule = screen.getByRole('button', { name: 'Xếp lại lịch' }) as HTMLButtonElement;
+    expect(reschedule.disabled).toBe(true);
+    fireEvent.click(reschedule);
     expect(updateSpy).not.toHaveBeenCalled();
+
+    // A decimal or an empty value is just as invalid, and fixing it clears the error.
+    for (const bad of ['30.5', '601', '']) {
+      fireEvent.change(stayInput, { target: { value: bad } });
+      expect(screen.getByText(/15 đến 600 phút/i)).toBeDefined();
+      expect((screen.getByRole('button', { name: 'Xếp lại lịch' }) as HTMLButtonElement).disabled).toBe(true);
+    }
+    fireEvent.change(stayInput, { target: { value: '45' } });
+    expect(screen.queryByText(/15 đến 600 phút/i)).toBeNull();
+    expect((screen.getByRole('button', { name: 'Xếp lại lịch' }) as HTMLButtonElement).disabled).toBe(false);
 
     // Valid value sends stayMinutes for edited stop and keeps existing custom stayMinutes.
     fireEvent.change(stayInput, { target: { value: '45' } });

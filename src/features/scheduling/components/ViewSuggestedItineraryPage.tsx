@@ -48,6 +48,7 @@ import { useTripOverview } from './useTripOverview';
 import { PreTripCheckBanner } from './PreTripCheckBanner';
 import { TripNavigationHeader } from './TripNavigationHeader';
 import {
+  advisesSunscreen,
   countVisits,
   describePlaceUsedOnAnotherDay,
   describeProvenance,
@@ -55,7 +56,7 @@ import {
   diffArrivalMinutes,
   formatMinutes,
   formatPoiCategoryVi,
-  startsInTheEvening,
+  stayMinutesError,
   stopDisplayName,
   withoutPostcode,
 } from '../utils/itineraryPresentation';
@@ -971,6 +972,19 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
     return false;
   }, [itinerary, stayDrafts]);
 
+  // The first typed stay that cannot be sent, shown while typing so the button is off before it is clicked (QA-16).
+  const liveStayError = useMemo(() => {
+    if (!itinerary) return null;
+    for (const item of itinerary.items) {
+      if (item.kind !== 'Visit' || item.poiId === null) continue;
+      const draft = stayDrafts.get(item.poiId);
+      if (draft === undefined || draft.trim() === String(item.stayDurationMinutes)) continue;
+      const error = stayMinutesError(draft);
+      if (error) return error;
+    }
+    return null;
+  }, [itinerary, stayDrafts]);
+
   const handleStayMinutesChange = (poiId: number, value: string) => {
     setStayValidationError(null);
     setStayDrafts((prev) => {
@@ -988,16 +1002,12 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
       if (item.kind !== 'Visit' || item.poiId === null) continue;
       const raw = stayDrafts.get(item.poiId);
       if (raw === undefined) continue;
-      const trimmed = raw.trim();
-      if (!/^\d+$/.test(trimmed)) {
-        setStayValidationError('Thời gian dừng mỗi điểm phải từ 15 đến 600 phút.');
+      const error = stayMinutesError(raw);
+      if (error) {
+        setStayValidationError(error);
         return;
       }
-      const minutes = Number(trimmed);
-      if (!Number.isInteger(minutes) || minutes < 15 || minutes > 600) {
-        setStayValidationError('Thời gian dừng mỗi điểm phải từ 15 đến 600 phút.');
-        return;
-      }
+      const minutes = Number(raw.trim());
       if (minutes !== item.stayDurationMinutes) {
         overrides.set(item.poiId, minutes);
         shortened ||= minutes < item.stayDurationMinutes;
@@ -1053,7 +1063,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
             </Link>
             <span aria-hidden="true" className="text-[#DCE2DD]">/</span>
             <span className="font-semibold text-[#1C2928]">
-              Lịch trình #{itineraryId}
+              Lịch trình #{itinerary?.itineraryId ?? itineraryId}
             </span>
           </nav>
 
@@ -1622,8 +1632,8 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                     stayDrafts={stayDrafts}
                     onChangeStayMinutes={handleStayMinutesChange}
                     onRescheduleStays={handleRescheduleStays}
-                    hasStayChanges={hasStayChanges}
-                    stayValidationError={stayValidationError}
+                    hasStayChanges={hasStayChanges && liveStayError === null}
+                    stayValidationError={stayValidationError ?? liveStayError}
                     onDismissFillStop={handleDismissFillStop}
                     poiPhotoUrls={resolvedPoiPhotoUrls}
                   />
@@ -1893,9 +1903,9 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                       <li className="flex items-start gap-1.5">
                         <span className="font-bold text-[#174B4A]">•</span>
                         <span>
-                          {startsInTheEvening(itinerary.validFrom)
-                            ? 'Chuẩn bị nước uống và điện thoại đầy pin để chụp ảnh.'
-                            : 'Chuẩn bị nước uống, kem chống nắng và điện thoại đầy pin để chụp ảnh.'}
+                          {advisesSunscreen(itinerary.validFrom, weatherTips?.summary.maxUvIndex ?? null)
+                            ? 'Chuẩn bị nước uống, kem chống nắng và điện thoại đầy pin để chụp ảnh.'
+                            : 'Chuẩn bị nước uống và điện thoại đầy pin để chụp ảnh.'}
                         </span>
                       </li>
                       <li className="flex items-start gap-1.5">

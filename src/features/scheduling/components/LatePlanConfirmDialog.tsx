@@ -7,7 +7,7 @@ import type { VeryLatePlan } from '../utils/travelFeasibility';
 export function LatePlanConfirmDialog({
   plan,
   endTime,
-  dropNames,
+  dropOptions,
   transportMode,
   onCreateAnyway,
   onDrop,
@@ -16,11 +16,11 @@ export function LatePlanConfirmDialog({
 }: {
   plan: VeryLatePlan;
   endTime: string;
-  /** Names of the places the server suggests to leave out; empty hides the offer. */
-  dropNames: string[];
+  /** Each way the server suggests to leave places out, with their names; one without a name is not offered. */
+  dropOptions: ReadonlyArray<{ ids: readonly number[]; names: readonly string[] }>;
   transportMode: TransportMode;
   onCreateAnyway: () => void;
-  onDrop: () => void;
+  onDrop: (dropIds: ReadonlySet<number>) => void;
   onSwitchToMotorbike: () => void;
   onClose: () => void;
 }) {
@@ -49,15 +49,18 @@ export function LatePlanConfirmDialog({
           Bạn muốn làm gì?
         </p>
         <div className="mt-4 space-y-2">
-          {dropNames.length > 0 && (
-            <button
-              type="button"
-              onClick={onDrop}
-              className="w-full rounded-xl bg-[#174B4A] px-3.5 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#103B39]"
-            >
-              Bỏ bớt {dropNames.join(', ')} &amp; tạo lịch
-            </button>
-          )}
+          {dropOptions
+            .filter((option) => option.names.length > 0)
+            .map((option) => (
+              <button
+                key={option.ids.join(',')}
+                type="button"
+                onClick={() => onDrop(new Set(option.ids))}
+                className="w-full rounded-xl bg-[#174B4A] px-3.5 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#103B39]"
+              >
+                Bỏ bớt {option.names.join(', ')} &amp; tạo lịch
+              </button>
+            ))}
           {transportMode === 'Walking' && (
             <button type="button" onClick={onSwitchToMotorbike} className={secondary}>
               Đổi sang xe máy &amp; tạo lịch
