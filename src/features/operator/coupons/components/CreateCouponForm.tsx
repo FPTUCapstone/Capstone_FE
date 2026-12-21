@@ -124,6 +124,11 @@ export function CreateCouponForm() {
     setFieldErrors((current) => {
       const remaining = { ...current };
       delete remaining[key];
+      if (key === 'discountType') {
+        delete remaining.discountValue;
+        delete remaining.maxDiscountAmount;
+        delete remaining.minOrderAmount;
+      }
       return remaining;
     });
   };
@@ -142,7 +147,7 @@ export function CreateCouponForm() {
     if (!/^[A-Za-z0-9-]{3,30}$/.test(form.code.trim())) next.code = 'Dùng 3–30 chữ cái, chữ số hoặc dấu gạch nối.';
     if (trimmedName.length === 0) next.name = 'Vui lòng nhập tên chiến dịch.';
     else if (trimmedName.length > 120) next.name = 'Tên chiến dịch không được vượt quá 120 ký tự.';
-    if (!isSupportedMoney(form.discountValue) || (form.discountType === 'Percentage' && discount > 100)) next.discountValue = form.discountType === 'Percentage' ? 'Nhập phần trăm từ 1 đến 100, tối đa 2 chữ số thập phân.' : 'Nhập số tiền giảm trong giới hạn cho phép, tối đa 2 chữ số thập phân.';
+    if (!isSupportedMoney(form.discountValue) || (form.discountType === 'Percentage' && discount > 100)) next.discountValue = form.discountType === 'Percentage' ? 'Nhập phần trăm từ 1 đến 100, tối đa 2 chữ số thập phân.' : 'Nhập số tiền giảm dương trong giới hạn cho phép (VNĐ).';
     if (form.discountType === 'Percentage' && !isSupportedMoney(form.maxDiscountAmount)) next.maxDiscountAmount = 'Cần nhập mức giảm tối đa, tối đa 2 chữ số thập phân.';
     if (!isSupportedMoney(form.minOrderAmount || '0', true)) next.minOrderAmount = 'Giá trị đơn tối thiểu phải là số không âm, tối đa 2 chữ số thập phân.';
     if (form.discountType === 'Flat' && minOrder > 0 && discount > minOrder) next.discountValue = 'Mức giảm cố định không được lớn hơn giá trị đơn tối thiểu.';

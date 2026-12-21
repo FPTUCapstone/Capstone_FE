@@ -194,10 +194,16 @@ export function OperatorTourListView({ tours, isDemo = false, initialFilter = "A
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {filteredTours.length === 0 ? (
           <div className="p-12 text-center text-slate-500">
-            <span className="material-symbols-outlined text-[48px] text-slate-300">tour</span>
-            <p className="mt-2 text-sm font-bold">Chưa có gói tour nào trong danh mục này</p>
+            <span className="material-symbols-outlined text-[48px] text-slate-300">
+              {tours.length > 0 ? 'search_off' : 'tour'}
+            </span>
+            <p className="mt-2 text-sm font-bold">
+              {tours.length > 0 ? 'Không tìm thấy gói tour phù hợp' : 'Chưa có gói tour nào trong danh mục này'}
+            </p>
             <p className="mt-1 text-xs text-slate-400">
-              Hãy bấm &quot;Tạo gói tour mới&quot; để thiết lập chương trình tour đầu tiên của bạn.
+              {tours.length > 0
+                ? 'Thử đổi từ khóa tìm kiếm hoặc chọn bộ lọc trạng thái khác.'
+                : 'Hãy bấm "Tạo gói tour mới" để thiết lập chương trình tour đầu tiên của bạn.'}
             </p>
           </div>
         ) : (

@@ -87,6 +87,7 @@ export function OperatorBookingListView({
   const [appliedFilters, setAppliedFilters] = useState<FilterFormState>(initialFilterState);
   const [page, setPage] = useState<number>(initialParams.page || 1);
   const [mutationRefreshVersion, setMutationRefreshVersion] = useState<number>(0);
+  const [renderNow] = useState(Date.now);
   const pageSize = initialParams.pageSize || OPERATOR_BOOKING_DEFAULT_PAGE_SIZE;
 
   // Data state
@@ -677,7 +678,11 @@ export function OperatorBookingListView({
                         <BookingStatusBadge status={b.status} />
                       </td>
                       <td className="px-2 2xl:px-3 py-3 whitespace-nowrap">
-                        <CheckInStatusBadge status={b.checkInStatus} />
+                        {(b.status === 'Completed' || Date.parse(b.schedule.endAtUtc) <= renderNow) && b.checkInStatus === 'NotCheckedIn' ? (
+                          <span className="text-[11px] font-medium text-slate-500">Không ghi nhận check-in</span>
+                        ) : (
+                          <CheckInStatusBadge status={b.checkInStatus} />
+                        )}
                       </td>
                       <td className="px-2 2xl:px-3 py-3 text-center whitespace-nowrap">
                         <button
@@ -721,7 +726,13 @@ export function OperatorBookingListView({
                     </div>
                     <div className="min-w-0 overflow-hidden">
                       <span className="text-slate-400 text-[11px] block">{bookingEn.list.tableHeaders.checkIn}:</span>
-                      <div className="mt-0.5 min-w-0 overflow-hidden"><CheckInStatusBadge status={b.checkInStatus} /></div>
+                      <div className="mt-0.5 min-w-0 overflow-hidden">
+                        {(b.status === 'Completed' || Date.parse(b.schedule.endAtUtc) <= renderNow) && b.checkInStatus === 'NotCheckedIn' ? (
+                          <span className="text-xs font-medium text-slate-500">Không ghi nhận check-in</span>
+                        ) : (
+                          <CheckInStatusBadge status={b.checkInStatus} />
+                        )}
+                      </div>
                     </div>
                   </div>
 

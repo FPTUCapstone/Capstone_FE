@@ -266,6 +266,7 @@ export function UpdateCouponView({
       : 0;
 
   const expired = coupon.validToUtc ? Date.parse(coupon.validToUtc) <= now : isCouponExpired(coupon.validTo);
+  const exhausted = coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit;
   const effectiveStatus = coupon.validFromUtc ? coupon.status : deriveCouponTemporalStatus(coupon);
   const startPassed = Boolean(coupon.validFromUtc && Date.parse(coupon.validFromUtc) <= now);
 
@@ -329,11 +330,18 @@ export function UpdateCouponView({
         ) : coupon.status === 'Inactive' ? (
           <button
             type="button"
+            disabled={exhausted}
+            title={
+              exhausted
+                ? 'Mã đã dùng hết lượt. Vui lòng tăng giới hạn lượt dùng và lưu trước khi kích hoạt lại.'
+                : undefined
+            }
             onClick={() => {
+              if (exhausted) return;
               setDialogAction('activate');
               setDialogOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#B6E7D3] bg-[#E5F6EF] px-4 py-2 text-xs font-bold text-[#0E7A56] hover:bg-emerald-100 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#B6E7D3] bg-[#E5F6EF] px-4 py-2 text-xs font-bold text-[#0E7A56] hover:bg-emerald-100 transition disabled:cursor-not-allowed disabled:opacity-45"
           >
             <span className="material-symbols-outlined text-[18px]">play_circle</span>
             <span>{couponVi.update.statusAction.activate}</span>

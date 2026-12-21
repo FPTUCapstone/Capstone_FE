@@ -75,7 +75,7 @@ export function PartnerHeader({
         </div>
 
         {/* Desktop Breadcrumbs */}
-        <nav aria-label="Đường dẫn trang" className="hidden sm:flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-500">
+        <nav aria-label="Đường dẫn trang" className="hidden lg:flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-500">
           <Link href={ROUTES.partner.dashboard} className="hover:text-slate-900 transition shrink-0">
             Quản lý đối tác
           </Link>

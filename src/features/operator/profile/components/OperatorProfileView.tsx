@@ -83,6 +83,7 @@ export function OperatorProfileView({
       if (!window.confirm('Thay đổi hồ sơ doanh nghiệp chưa được lưu. Bạn muốn rời trang?')) {
         event.preventDefault();
         event.stopPropagation();
+        link.blur();
       }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
