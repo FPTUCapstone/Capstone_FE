@@ -357,6 +357,7 @@ export function OperatorCouponListView({
                     const expired =
                       coupon.status === 'Expired' ||
                       (coupon.validToUtc ? Date.parse(coupon.validToUtc) <= renderNow : isCouponExpired(coupon.validTo));
+                    const exhausted = coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit;
 
                     return (
                       <tr key={coupon.id} className="hover:bg-[#FAF9F5]/80 transition">
@@ -465,13 +466,19 @@ export function OperatorCouponListView({
                             {canQuickToggle && !expired && coupon.status === 'Inactive' && (
                               <button
                                 type="button"
+                                disabled={exhausted}
                                 aria-label={couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)}
-                                title={couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)}
+                                title={
+                                  exhausted
+                                    ? 'Mã đã dùng hết lượt. Vui lòng bấm Sửa để tăng giới hạn lượt dùng trước khi kích hoạt lại.'
+                                    : couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)
+                                }
                                 onClick={() => {
+                                  if (exhausted) return;
                                   setDialogAction('activate');
                                   setDialogCoupon(coupon);
                                 }}
-                                className="inline-flex items-center justify-center rounded-lg border border-[#B6E7D3] bg-[#E5F6EF] p-1.5 text-[#0E7A56] hover:bg-emerald-100 transition"
+                                className="inline-flex items-center justify-center rounded-lg border border-[#B6E7D3] bg-[#E5F6EF] p-1.5 text-[#0E7A56] hover:bg-emerald-100 transition disabled:cursor-not-allowed disabled:opacity-45"
                               >
                                 <span className="material-symbols-outlined text-[16px]">play_circle</span>
                               </button>

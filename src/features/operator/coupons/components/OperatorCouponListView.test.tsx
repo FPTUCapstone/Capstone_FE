@@ -96,9 +96,12 @@ describe('OperatorCouponListView (UC-39)', () => {
   });
 });
 
-it('warns that an exhausted inactive coupon has no free quota even on reactivation', () => {
+it('disables quick reactivation and warns when an inactive coupon has no free quota left', () => {
   render(<OperatorCouponListView coupons={[{ ...coupons[0], status: 'Inactive', usageLimit: 3, usageCount: 3 }]} currentUserId={101} />);
   expect(screen.getAllByText(/Không còn lượt trống/)).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button', { name: couponVi.list.table.quickActivateAria.replace('{code}', coupons[0].couponCode) }));
-  expect(screen.getByText(/Kích hoạt lại vẫn chưa cho phép khách sử dụng/)).toBeTruthy();
+  const activateBtn = screen.getByRole('button', {
+    name: couponVi.list.table.quickActivateAria.replace('{code}', coupons[0].couponCode),
+  }) as HTMLButtonElement;
+  expect(activateBtn.disabled).toBe(true);
+  expect(activateBtn.getAttribute('title')).toContain('Sửa để tăng giới hạn lượt dùng');
 });

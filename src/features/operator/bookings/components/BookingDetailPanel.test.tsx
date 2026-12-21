@@ -258,3 +258,16 @@ it('preserves ticket code and check-in history for completed bookings while expl
   expect(screen.getByText(completed.ticket!.ticketCode, { exact: false })).toBeTruthy();
   expect(screen.queryByText(/Còn hiệu lực/)).toBeNull();
 });
+
+it('localizes legacy English system cancel reasons to Vietnamese', () => {
+  const cancelled: BookingDetailView = {
+    ...cancellableBooking,
+    status: 'Cancelled',
+    cancelReason: 'Traveler cancelled before payment',
+    cancellationReasonType: undefined,
+    cancelledAtUtc: '2026-09-10T08:00:00Z',
+  };
+  render(<TestDrawerHarness booking={cancelled} />);
+  expect(screen.getByText('Du khách đã hủy trước khi thanh toán')).toBeTruthy();
+  expect(screen.queryByText('Traveler cancelled before payment')).toBeNull();
+});

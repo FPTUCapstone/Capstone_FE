@@ -185,3 +185,13 @@ it('filters public tours with explicitly zero upcoming departures and avoids cla
   expect(screen.getByText('2 đợt khởi hành sắp tới')).toBeTruthy();
   expect(screen.getByText('Chưa có thông tin lịch khởi hành')).toBeTruthy();
 });
+
+it('links Approved and Published tour titles to read-only detail page and shows rejection reason for Rejected tours', () => {
+  const tours: TourPackageDto[] = [
+    { ...mockTours[1], id: 'tour-pub-1', status: 'Published', title: 'Tour Công Khai' },
+    { ...mockTours[0], id: 'tour-rej-1', status: 'Rejected', title: 'Tour Bị Từ Chối', rejectionReason: 'Thiếu thông tin điểm đón' },
+  ];
+  render(<OperatorTourListView tours={tours} isDemo={false} />);
+  expect(screen.getByRole('link', { name: 'Tour Công Khai' }).getAttribute('href')).toBe('/partner/tours/tour-pub-1');
+  expect(screen.getByText('Lý do: Thiếu thông tin điểm đón')).toBeTruthy();
+});

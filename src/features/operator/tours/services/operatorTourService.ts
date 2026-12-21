@@ -405,6 +405,7 @@ function mapListItem(item: ApiTourListItem): TourPackageDto {
     basePrice: item.basePrice, maxCapacity: 0, description: '', cancellationPolicy: '',
     status: statusFromApi(item.status), version: item.versionNo ?? 1, itinerary: [], schedules: [], media: [],
     publishedAtUtc: item.publishedAtUtc ?? null,
+    rejectionReason: item.rejectionReason ?? undefined,
     upcomingDepartureCount: item.upcomingDepartureCount,
     completedDepartureCount: item.completedDepartureCount,
     totalDepartureCount: item.totalDepartureCount,

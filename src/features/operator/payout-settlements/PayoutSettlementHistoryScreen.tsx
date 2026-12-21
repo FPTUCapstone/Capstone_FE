@@ -100,7 +100,7 @@ export function PayoutSettlementHistoryScreen() {
               <tbody>
                 {ownItems.map((item) => (
                   <tr key={item.settlementId ?? `awaiting-${item.bookingId}-${item.kind}`} className="border-t border-[#ECEEEB] transition hover:bg-[#F7F5EF]/50">
-                    <td className="px-4 py-3 font-mono font-bold text-[#1C2928]">{item.bookingId}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-[#1C2928]">{item.bookingCode ?? item.bookingId}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{item.runDate ? formatRunDate(item.runDate) : 'Chưa lên lịch'}</td>
                     <td className="px-4 py-3">{PAYOUT_KIND_LABELS[item.kind]}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap font-bold">{formatVnd(item.payoutAmount)}</td>

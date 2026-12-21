@@ -51,13 +51,13 @@ export const financeEn = {
 
     summary: {
       grossRevenue: 'Tổng giá trị đặt tour',
-      grossRevenueHelp: 'Tiền du khách đã thanh toán, TripMate đang giữ',
+      grossRevenueHelp: 'Tổng giá trị đơn trước giảm giá, tính theo ngày thanh toán thành công',
       platformCommission: 'Hoa hồng nền tảng dự kiến',
       platformCommissionHelp: 'Phí nền tảng dự kiến (tỷ lệ {rate}%)',
       netAmount: 'Đã chuyển cho bạn',
       netAmountHelp: 'Các khoản đã chuyển vào tài khoản của bạn, trừ khoản bị trả về đã xác nhận',
       totalBookings: 'Tổng đơn đặt',
-      totalBookingsHelp: 'Đơn đã xác nhận và đã hoàn tất',
+      totalBookingsHelp: 'Đơn có thanh toán hợp lệ trong kỳ (gồm đơn hủy có hoàn/đối soát)',
       totalParticipants: 'Tổng số khách',
       totalParticipantsHelp: 'Tổng du khách trong các đơn hợp lệ',
       refundedAmount: 'Hoàn tiền cho khách',
@@ -66,13 +66,14 @@ export const financeEn = {
 
     settlement: {
       title: 'Chi tiết đối soát',
-      subtitle: 'Giá trị đặt tour chỉ để tham khảo; số đã chuyển là tiền thực tế bạn đã nhận.',
+      subtitle: 'Số liệu tính theo ngày thanh toán thành công; khoản đã chuyển là tiền thực tế bạn đã nhận.',
       grossRevenue: 'Tổng giá trị đặt tour',
       discountsGiven: 'Giảm giá đã áp dụng',
       paymentsReceived: 'Tiền đã nhận',
       refundedAmount: 'Hoàn tiền cho khách',
       netSales: 'Doanh số thuần',
       platformCommission: 'Hoa hồng nền tảng',
+      unsettledHeld: 'Đang giữ / Chưa đối soát',
       netPayout: 'Đã chuyển cho bạn',
       formulaHint: 'Chỉ tính các đợt đối soát đã hoàn tất, trừ khoản ngân hàng trả về đã được TripMate xác nhận.',
     },

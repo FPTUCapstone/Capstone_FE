@@ -19,6 +19,16 @@ const REFUND_RECORD_LABELS: Readonly<Record<string, string>> = {
   Success: 'Thành công',
 };
 
+const LEGACY_CANCEL_REASON_MAP: Readonly<Record<string, string>> = {
+  'traveler cancelled before payment': 'Du khách đã hủy trước khi thanh toán',
+  'balance_payment_overdue': 'Quá hạn thanh toán số tiền còn lại',
+  'booking expired': 'Đơn đặt tour đã hết hạn thanh toán',
+};
+
+function localizeCancelReason(reason: string): string {
+  return LEGACY_CANCEL_REASON_MAP[reason.trim().toLowerCase()] ?? reason;
+}
+
 export type BookingDetailLoadState = 'loading' | 'ready' | 'error';
 
 interface BookingDetailPanelProps {
@@ -441,7 +451,7 @@ export function BookingDetailPanel({
                       {bookingEn.detail.cancellationReasonDetail}:
                     </span>
                   )}
-                  <p className="font-medium text-slate-900">{booking.cancelReason}</p>
+                  <p className="font-medium text-slate-900">{localizeCancelReason(booking.cancelReason)}</p>
                 </div>
               )}
               {booking.cancelledAtUtc && (

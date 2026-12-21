@@ -1,7 +1,7 @@
 'use client';
 
 import { errorText } from '@/lib/vietnameseText';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   OperatorProfileDto,
   OperatorProfileValidationErrors,
@@ -26,6 +26,7 @@ export function OperatorProfileView({
   isDemo = false,
   onProfileUpdated,
 }: OperatorProfileViewProps) {
+  const [savedBaseline, setSavedBaseline] = useState<OperatorProfileDto>(initialProfile);
   const [businessName, setBusinessName] = useState(initialProfile.businessName || '');
   const [businessDescription, setBusinessDescription] = useState(
     initialProfile.businessDescription || ''
@@ -46,6 +47,51 @@ export function OperatorProfileView({
   const [serverErrorMessage, setServerErrorMessage] = useState<string | null>(null);
 
   const canEdit = !submitting;
+
+  const isDirty =
+    businessName !== (savedBaseline.businessName || '') ||
+    businessDescription !== (savedBaseline.businessDescription || '') ||
+    businessAddress !== (savedBaseline.businessAddress || '') ||
+    contactPhone !== (savedBaseline.contactPhone || '') ||
+    contactEmail !== (savedBaseline.contactEmail || '') ||
+    website !== (savedBaseline.website || '') ||
+    logoFile !== null ||
+    removeLogo;
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const handleLinkClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        !(event.target instanceof Element)
+      ) {
+        return;
+      }
+      const link = event.target.closest<HTMLAnchorElement>('a[href]');
+      if (!link || link.target === '_blank' || link.hasAttribute('download') || link.getAttribute('href')?.startsWith('#')) {
+        return;
+      }
+      if (!window.confirm('Thay đổi hồ sơ doanh nghiệp chưa được lưu. Bạn muốn rời trang?')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('click', handleLinkClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('click', handleLinkClick, true);
+    };
+  }, [isDirty]);
 
   const handleLogoChange = (file: File | null, previewUrl: string | null) => {
     if (!canEdit) return;
@@ -71,14 +117,14 @@ export function OperatorProfileView({
 
   const handleCancel = () => {
     if (!canEdit) return;
-    setBusinessName(initialProfile.businessName || '');
-    setBusinessDescription(initialProfile.businessDescription || '');
-    setBusinessAddress(initialProfile.businessAddress || '');
-    setContactPhone(initialProfile.contactPhone || '');
-    setContactEmail(initialProfile.contactEmail || '');
-    setWebsite(initialProfile.website || '');
+    setBusinessName(savedBaseline.businessName || '');
+    setBusinessDescription(savedBaseline.businessDescription || '');
+    setBusinessAddress(savedBaseline.businessAddress || '');
+    setContactPhone(savedBaseline.contactPhone || '');
+    setContactEmail(savedBaseline.contactEmail || '');
+    setWebsite(savedBaseline.website || '');
     setLogoFile(null);
-    setLogoPreviewUrl(initialProfile.logoUrl || null);
+    setLogoPreviewUrl(savedBaseline.logoUrl || null);
     setRemoveLogo(false);
     setErrors({});
     setSaveSuccessMessage(null);
@@ -124,6 +170,7 @@ export function OperatorProfileView({
 
       if (result.status === 'SUCCESS' && result.profile) {
         const next = result.profile;
+        setSavedBaseline(next);
         setBusinessName(next.businessName || '');
         setBusinessDescription(next.businessDescription || '');
         setBusinessAddress(next.businessAddress || '');
@@ -215,7 +262,7 @@ export function OperatorProfileView({
                   Thông tin doanh nghiệp
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Thông tin này sẽ được hiển thị công khai tới du khách trên các trang chi tiết tour.
+                  Tên doanh nghiệp và thông tin liên hệ được hiển thị trên các trang chi tiết tour; các thông tin khác dùng để quản lý hồ sơ đối tác.
                 </p>
               </div>
             </div>
