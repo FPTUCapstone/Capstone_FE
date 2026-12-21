@@ -145,6 +145,30 @@ describe('ViewSuggestedItineraryPage weather tips (UC-10)', () => {
     expect(screen.queryByRole('region', { name: 'Gợi ý theo thời tiết' })).toBeNull();
   });
 
+  it('keeps the sunscreen advice when the UV index is high (QA-01)', async () => {
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue(detail(807));
+    vi.spyOn(schedulingApi, 'getItineraryWeatherTips').mockResolvedValue(TIPS);
+
+    render(<ViewSuggestedItineraryPage itineraryId="807" />);
+    await screen.findByRole('region', { name: 'Gợi ý theo thời tiết' });
+
+    expect(screen.getByText(/Chuẩn bị nước uống, kem chống nắng và điện thoại/)).toBeTruthy();
+  });
+
+  it('drops the sunscreen advice when the UV index is below 3 (QA-01)', async () => {
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue(detail(808));
+    vi.spyOn(schedulingApi, 'getItineraryWeatherTips').mockResolvedValue({
+      ...TIPS,
+      summary: { ...TIPS.summary, maxUvIndex: 1 },
+    });
+
+    render(<ViewSuggestedItineraryPage itineraryId="808" />);
+    await screen.findByRole('region', { name: 'Gợi ý theo thời tiết' });
+
+    expect(screen.getByText('Chuẩn bị nước uống và điện thoại đầy pin để chụp ảnh.')).toBeTruthy();
+    expect(screen.queryByText(/kem chống nắng/)).toBeNull();
+  });
+
   it('requests weather once, for the itinerary id', async () => {
     vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue(detail(805));
     const weather = vi.spyOn(schedulingApi, 'getItineraryWeatherTips').mockResolvedValue(TIPS);

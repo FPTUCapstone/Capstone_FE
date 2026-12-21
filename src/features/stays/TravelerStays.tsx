@@ -52,6 +52,7 @@ import { TravelerOfferCard } from './TravelerOfferCard';
 import { buildStayOfferComparison } from './stayOfferCompare';
 import { useStayPages } from './useStayPages';
 import { errorText } from '@/lib/vietnameseText';
+import { withoutPostcode } from '@/lib/address';
 import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
 import { DistanceBadge, NearbyRadiusChips } from '@/features/commercial-services/NearbyLocationUi';
 import {
@@ -1397,7 +1398,7 @@ function ItineraryStaysContent({
                           {item.name}
                         </Link>
                         {item.address && (
-                          <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5B6E69]">{item.address}</p>
+                          <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5B6E69]">{withoutPostcode(item.address)}</p>
                         )}
                       </div>
                       <AcceptingBadge accepting={item.acceptingRequests} />

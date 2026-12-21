@@ -15,7 +15,9 @@ import {
   stopExplanation,
   legBufferLabel,
   legBufferMinutes,
-  startsInTheEvening,
+  advisesSunscreen,
+  startsOutsideDaylight,
+  stayMinutesError,
   stopCountLabel,
   withoutPostcode,
 } from '../utils/itineraryPresentation';
@@ -268,8 +270,37 @@ describe('QA 2026-12-18 display rules', () => {
   });
 
   it('knows an evening start in Vietnam time (BUG-12)', () => {
-    expect(startsInTheEvening('2026-12-21T10:00:00Z')).toBe(true);
-    expect(startsInTheEvening('2026-12-21T09:59:00Z')).toBe(false);
-    expect(startsInTheEvening(null)).toBe(false);
+    expect(startsOutsideDaylight('2026-12-21T10:00:00Z')).toBe(true);
+    expect(startsOutsideDaylight('2026-12-21T09:59:00Z')).toBe(false);
+    expect(startsOutsideDaylight(null)).toBe(false);
+  });
+
+  it('knows a night or pre-dawn start in Vietnam time (QA-01)', () => {
+    // 01:00 and 05:59 in Vietnam: no sun, so no sunscreen advice.
+    expect(startsOutsideDaylight('2026-12-20T18:00:00Z')).toBe(true);
+    expect(startsOutsideDaylight('2026-12-20T22:59:00Z')).toBe(true);
+    // 06:00 in Vietnam is the first daylight start.
+    expect(startsOutsideDaylight('2026-12-20T23:00:00Z')).toBe(false);
+  });
+
+  it('accepts whole stay minutes from 15 to 600 and rejects anything else (QA-16)', () => {
+    const message = 'Thời gian dừng mỗi điểm phải từ 15 đến 600 phút.';
+    for (const ok of ['15', '600', ' 45 ', '480']) expect(stayMinutesError(ok)).toBeNull();
+    for (const bad of ['14', '601', '30.5', '-10', '', '  ', 'abc', '1e2', '0']) {
+      expect(stayMinutesError(bad)).toBe(message);
+    }
+  });
+
+  it('advises sunscreen only for a daytime start with strong or unknown UV (QA-01)', () => {
+    const morning = '2026-12-21T01:00:00Z'; // 08:00 in Vietnam
+    expect(advisesSunscreen(morning, 7)).toBe(true);
+    expect(advisesSunscreen(morning, 3)).toBe(true);
+    expect(advisesSunscreen(morning, 2.9)).toBe(false);
+    expect(advisesSunscreen(morning, 0)).toBe(false);
+    // The weather is not known: keep the usual advice.
+    expect(advisesSunscreen(morning, null)).toBe(true);
+    // Night starts never get it, whatever the UV says.
+    expect(advisesSunscreen('2026-12-20T18:00:00Z', 9)).toBe(false);
+    expect(advisesSunscreen('2026-12-21T12:00:00Z', null)).toBe(false);
   });
 });
