@@ -12,13 +12,24 @@ vi.mock('../services/poiDirections', async (importOriginal) => ({
 
 const destination: [number, number] = [108.227693, 16.061104];
 const here = { coords: { latitude: 16.0678, longitude: 108.2208 } };
-const route = { line: [[108.2208, 16.0678], [108.227693, 16.061104]] as [number, number][], distanceMeters: 1234, durationSeconds: 300 };
+const route = { line: [[108.2208, 16.0678], [108.227693, 16.061104]] as [number, number][], distanceMeters: 1234, durationSeconds: 300, steps: [] };
 
-function stubGeolocation(impl: (ok: PositionCallback, fail: PositionErrorCallback) => void) {
+function stubGeolocation(
+  impl: (ok: PositionCallback, fail: PositionErrorCallback) => void,
+  permission?: PermissionState | 'unsupported',
+) {
   const getCurrentPosition = vi.fn(impl);
-  vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+  const permissions =
+    permission === undefined || permission === 'unsupported'
+      ? undefined
+      : { query: vi.fn(async () => ({ state: permission })) };
+  vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition }, permissions });
   return getCurrentPosition;
 }
+
+const hanoi = { coords: { latitude: 21.0285, longitude: 105.8542 } };
+const chuaCau: [number, number] = [108.3277, 15.877];
+const oldTown = { id: 'hoi-an-old-town', name: 'Phố cổ Hội An', polygon: [], restrictedMinutes: [{ start: 900, end: 1290 }] };
 
 function renderPanel(props: Partial<Parameters<typeof PoiDirectionsPanel>[0]> = {}) {
   const onRouteChange = vi.fn();
@@ -43,7 +54,7 @@ describe('PoiDirectionsPanel', () => {
     const { onRouteChange } = renderPanel();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Đi bộ' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
 
     expect(await screen.findByText('1,2 km · 5 phút')).toBeTruthy();
     expect(geo).toHaveBeenCalledWith(expect.any(Function), expect.any(Function),
@@ -58,17 +69,125 @@ describe('PoiDirectionsPanel', () => {
     renderPanel();
 
     expect(screen.getByRole('radio', { name: 'Xe máy' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
 
-    expect(await screen.findByText(/ước tính theo đường ô tô/)).toBeTruthy();
+    expect(await screen.findByText('1,2 km · 5 phút')).toBeTruthy();
+    expect(screen.getByText('Tuyến xe máy được ước tính theo đường ô tô, có thể khác đường thực tế.')).toBeTruthy();
     expect(fetchPoiRoute.mock.calls[0][2]).toBe('motorbike');
+  });
+
+  it('shows the motorbike note as soon as motorbike is chosen, and hides it for walking', () => {
+    renderPanel();
+
+    expect(screen.getByText(/Tuyến xe máy được ước tính theo đường ô tô/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Đi bộ' }));
+    expect(screen.queryByText(/Tuyến xe máy được ước tính/)).toBeNull();
+  });
+
+  describe('starting guidance', () => {
+    it('lets a Traveler start guidance with the chosen mode', () => {
+      const onStart = vi.fn();
+      renderPanel({ navigation: { kind: 'start', onStart } });
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Ô tô' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu dẫn đường' }));
+
+      expect(onStart).toHaveBeenCalledWith('car');
+    });
+
+    it('sends a guest to sign in first, coming back to guidance', () => {
+      renderPanel({ navigation: { kind: 'sign-in', href: '/sign-in?returnUrl=%2Fpois%2F13%3Fnavigate%3D1' } });
+
+      const link = screen.getByRole('link', { name: /Bắt đầu dẫn đường/ });
+      expect(link.getAttribute('href')).toBe('/sign-in?returnUrl=%2Fpois%2F13%3Fnavigate%3D1');
+      expect(screen.getByText('Cần đăng nhập tài khoản du khách để được dẫn đường.')).toBeTruthy();
+    });
+
+    it('offers no guidance to other roles, who can still preview the route', () => {
+      renderPanel({ navigation: { kind: 'none' } });
+
+      expect(screen.queryByText(/Bắt đầu dẫn đường/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' })).toBeTruthy();
+    });
+  });
+
+  describe('automatic preview', () => {
+    it('routes by itself when location is already allowed and the POI is within 50 km', async () => {
+      const geo = stubGeolocation((ok) => ok(here as GeolocationPosition), 'granted');
+      fetchPoiRoute.mockResolvedValue({ ok: true, route });
+
+      renderPanel({ autoPreview: true });
+
+      expect(await screen.findByText('1,2 km · 5 phút')).toBeTruthy();
+      expect(geo).toHaveBeenCalledTimes(1);
+      expect(fetchPoiRoute.mock.calls[0][2]).toBe('motorbike');
+    });
+
+    it('only states the distance when the traveler is more than 50 km away', async () => {
+      stubGeolocation((ok) => ok(hanoi as GeolocationPosition), 'granted');
+
+      renderPanel({ autoPreview: true });
+
+      expect(await screen.findByText(/Bạn đang cách điểm này khoảng \d+ km/)).toBeTruthy();
+      expect(fetchPoiRoute).not.toHaveBeenCalled();
+    });
+
+    it.each([['prompt'], ['denied'], ['unsupported']] as const)(
+      'never asks for the position on its own when permission is %s',
+      async (permission) => {
+        const geo = stubGeolocation((ok) => ok(here as GeolocationPosition), permission);
+
+        renderPanel({ autoPreview: true });
+        await act(async () => { await Promise.resolve(); });
+
+        expect(geo).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stays quiet when the automatic attempt fails', async () => {
+      stubGeolocation((_ok, fail) => fail({ code: 2, message: '' } as GeolocationPositionError), 'granted');
+
+      renderPanel({ autoPreview: true });
+      await act(async () => { await Promise.resolve(); });
+
+      expect(screen.queryByText(/Không xác định được vị trí/)).toBeNull();
+    });
+  });
+
+  describe('walking-street zone', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('warns motorbike and car riders about the restricted hours', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 21, 1, 0))); // 8:00 in Vietnam
+      renderPanel({ destination: chuaCau, pedestrianZone: oldTown });
+
+      expect(screen.getByText(/Phố cổ Hội An hạn chế xe máy và ô tô theo khung giờ/)).toBeTruthy();
+      expect(screen.queryByText('Đang trong giờ hạn chế xe.')).toBeNull();
+    });
+
+    it('says when the restriction is in force now', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 21, 9, 0))); // 16:00 in Vietnam
+      renderPanel({ destination: chuaCau, pedestrianZone: oldTown });
+
+      expect(screen.getByText('Đang trong giờ hạn chế xe.')).toBeTruthy();
+    });
+
+    it('does not warn walkers', () => {
+      renderPanel({ destination: chuaCau, pedestrianZone: oldTown });
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Đi bộ' }));
+
+      expect(screen.queryByText(/hạn chế xe máy và ô tô/)).toBeNull();
+    });
   });
 
   it('re-routes from the same position when the mode changes, without asking for the position again', async () => {
     const geo = stubGeolocation((ok) => ok(here as GeolocationPosition));
     fetchPoiRoute.mockResolvedValue({ ok: true, route });
     renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
     await screen.findByText('1,2 km · 5 phút');
 
     fireEvent.click(screen.getByRole('radio', { name: 'Ô tô' }));
@@ -82,7 +201,7 @@ describe('PoiDirectionsPanel', () => {
     stubGeolocation((ok) => ok(here as GeolocationPosition));
     fetchPoiRoute.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValue({ ok: true, route });
     renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
     await waitFor(() => expect(fetchPoiRoute).toHaveBeenCalledTimes(1));
     const firstSignal = fetchPoiRoute.mock.calls[0][4] as AbortSignal;
 
@@ -95,7 +214,7 @@ describe('PoiDirectionsPanel', () => {
     stubGeolocation((ok) => ok(here as GeolocationPosition));
     fetchPoiRoute.mockResolvedValue({ ok: true, route });
     const { onRouteChange } = renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
     await screen.findByText('1,2 km · 5 phút');
 
     fireEvent.click(screen.getByRole('button', { name: 'Xóa tuyến' }));
@@ -123,7 +242,7 @@ describe('PoiDirectionsPanel', () => {
     stubGeolocation((_ok, fail) => fail({ code, message: '' } as GeolocationPositionError));
     renderPanel();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
 
     expect(await screen.findByText(new RegExp(message))).toBeTruthy();
     expect(fetchPoiRoute).not.toHaveBeenCalled();
@@ -133,7 +252,7 @@ describe('PoiDirectionsPanel', () => {
     vi.stubGlobal('navigator', { ...navigator, geolocation: undefined });
     renderPanel();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
 
     expect(await screen.findByText(/Trình duyệt không hỗ trợ định vị/)).toBeTruthy();
   });
@@ -148,7 +267,7 @@ describe('PoiDirectionsPanel', () => {
     fetchPoiRoute.mockResolvedValue({ ok: false, reason });
     const { onRouteChange } = renderPanel();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
 
     expect(await screen.findByText(new RegExp(message))).toBeTruthy();
     expect(onRouteChange).toHaveBeenLastCalledWith(null);
@@ -158,7 +277,7 @@ describe('PoiDirectionsPanel', () => {
     stubGeolocation((ok) => ok(here as GeolocationPosition));
     fetchPoiRoute.mockImplementation(() => new Promise(() => {}));
     const { unmount } = renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tuyến từ vị trí của tôi' }));
     await waitFor(() => expect(fetchPoiRoute).toHaveBeenCalled());
     const signal = fetchPoiRoute.mock.calls[0][4] as AbortSignal;
 

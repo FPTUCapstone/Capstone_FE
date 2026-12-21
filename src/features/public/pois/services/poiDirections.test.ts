@@ -26,7 +26,7 @@ describe('fetchPoiRoute (Mapbox Directions from the traveler to a POI)', () => {
 
     const result = await fetchPoiRoute(from, to, 'walking', 'pk.test');
 
-    expect(result).toEqual({ ok: true, route: { line, distanceMeters: 1234.5, durationSeconds: 301 } });
+    expect(result).toEqual({ ok: true, route: { line, distanceMeters: 1234.5, durationSeconds: 301, steps: [] } });
     const url = new URL(fetchMock.mock.calls[0][0] as string);
     expect(url.origin + url.pathname).toBe(
       'https://api.mapbox.com/directions/v5/mapbox/walking/108.2208,16.0678;108.227693,16.061104',
@@ -35,6 +35,34 @@ describe('fetchPoiRoute (Mapbox Directions from the traveler to a POI)', () => {
     expect(url.searchParams.get('overview')).toBe('full');
     expect(url.searchParams.get('alternatives')).toBe('false');
     expect(url.searchParams.get('access_token')).toBe('pk.test');
+    expect(url.searchParams.get('steps')).toBe('true');
+    expect(url.searchParams.get('language')).toBe('vi');
+  });
+
+  it('returns the Vietnamese turn-by-turn steps of the first leg', async () => {
+    fetchMock.mockResolvedValue(response(200, {
+      code: 'Ok',
+      routes: [{
+        distance: 1234.5,
+        duration: 301,
+        geometry: { type: 'LineString', coordinates: line },
+        legs: [{ steps: [
+          { distance: 400, maneuver: { instruction: 'Đi về hướng đông nam', location: [108.2208, 16.0678] } },
+          { distance: 834.5, maneuver: { instruction: 'Rẽ phải vào Bạch Đằng', location: [108.224, 16.064] } },
+          { distance: 0, maneuver: { instruction: 'Bạn đã đến nơi', location: [108.227693, 16.061104] } },
+          { distance: 5, maneuver: { instruction: '', location: [108.2, 16.0] } },
+          { distance: 5, maneuver: { instruction: 'Không có vị trí' } },
+        ] }],
+      }],
+    }));
+
+    const result = await fetchPoiRoute(from, to, 'car', 'pk.test');
+
+    expect(result.ok && result.route.steps).toEqual([
+      { instruction: 'Đi về hướng đông nam', distanceMeters: 400, location: [108.2208, 16.0678] },
+      { instruction: 'Rẽ phải vào Bạch Đằng', distanceMeters: 834.5, location: [108.224, 16.064] },
+      { instruction: 'Bạn đã đến nơi', distanceMeters: 0, location: [108.227693, 16.061104] },
+    ]);
   });
 
   it.each([['motorbike'], ['car']] as const)('routes %s on the driving profile (Mapbox has no motorbike profile)', async (mode) => {
