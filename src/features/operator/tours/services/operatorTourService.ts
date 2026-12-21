@@ -38,6 +38,7 @@ import {
   savePendingChange,
   searchSelectablePois,
   listTours,
+  listToursPage,
   OperatorTourApiError,
   submitPendingChange,
   submitTour,
@@ -53,6 +54,7 @@ import {
   type ApiTourDetail,
   type ApiTourListItem,
   type ApiTourMedia,
+  type ApiTourStatusCounts,
   type ApiTourWarning,
 } from './operatorTourApi';
 
@@ -874,6 +876,207 @@ let demoToursStore: TourPackageDto[] = [...INITIAL_DEMO_TOURS];
 
 export function resetDemoToursStore(): void {
   demoToursStore = [...INITIAL_DEMO_TOURS];
+}
+
+export const OPERATOR_TOUR_DEFAULT_PAGE_SIZE = 20;
+const MAX_NO_UPCOMING_SCAN_PAGES = 20;
+
+export interface OperatorTourPageData {
+  items: TourPackageDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  statusCounts: {
+    ALL: number;
+    Draft: number;
+    Pending: number;
+    Approved: number;
+    Published: number;
+    'no-upcoming'?: number;
+    Inactive: number;
+    Rejected: number;
+  };
+}
+
+function isDemoTourLivePublished(tour: TourPackageDto): boolean {
+  if (tour.status === 'Published') return true;
+  if (tour.status !== 'Approved' || !tour.publishedAtUtc) return false;
+  const parsed = Date.parse(tour.publishedAtUtc);
+  return Number.isFinite(parsed) && parsed <= Date.now();
+}
+
+function hasNoUpcomingDepartures(tour: TourPackageDto): boolean {
+  return isDemoTourLivePublished(tour) && tour.upcomingDepartureCount === 0;
+}
+
+function computeTourStatusCounts(tours: TourPackageDto[]): OperatorTourPageData['statusCounts'] {
+  return {
+    ALL: tours.length,
+    Draft: tours.filter((t) => t.status === 'Draft').length,
+    Pending: tours.filter((t) => t.status === 'Pending').length,
+    Approved: tours.filter((t) => t.status === 'Approved' && !isDemoTourLivePublished(t)).length,
+    Published: tours.filter((t) => isDemoTourLivePublished(t)).length,
+    'no-upcoming': tours.filter(hasNoUpcomingDepartures).length,
+    Inactive: tours.filter((t) => t.status === 'Inactive').length,
+    Rejected: tours.filter((t) => t.status === 'Rejected').length,
+  };
+}
+
+function mapServerStatusCounts(
+  counts: ApiTourStatusCounts | undefined,
+  fallbackItems: TourPackageDto[],
+  fallbackTotal: number,
+  noUpcomingCount?: number,
+): OperatorTourPageData['statusCounts'] {
+  if (!counts) {
+    const computed = computeTourStatusCounts(fallbackItems);
+    return {
+      ...computed,
+      ALL: Math.max(computed.ALL, fallbackTotal),
+      ...(noUpcomingCount !== undefined ? { 'no-upcoming': noUpcomingCount } : {}),
+    };
+  }
+  return {
+    ALL: counts.all,
+    Draft: counts.draft,
+    Pending: counts.pending,
+    Approved: counts.approved,
+    Published: counts.published,
+    ...(noUpcomingCount !== undefined
+      ? { 'no-upcoming': noUpcomingCount }
+      : counts.noUpcoming !== undefined
+        ? { 'no-upcoming': counts.noUpcoming }
+        : {}),
+    Inactive: counts.inactive,
+    Rejected: counts.rejected,
+  };
+}
+
+/**
+ * Retrieves a single server-paginated page of Tour Operator tours with search, effective status filter,
+ * and catalogue-wide tab counts.
+ */
+export async function getOperatorToursPage(options?: {
+  page?: number;
+  pageSize?: number;
+  filter?: string;
+  search?: string;
+  allowDemo?: boolean;
+  signal?: AbortSignal;
+}): Promise<TourActionResult<OperatorTourPageData>> {
+  const page = Math.max(1, options?.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? OPERATOR_TOUR_DEFAULT_PAGE_SIZE));
+  const filter = options?.filter ?? 'ALL';
+  const search = options?.search?.trim() ?? '';
+  const allowDemo = Boolean(options?.allowDemo) && isTourDemoAllowedInCurrentEnv();
+
+  if (allowDemo) {
+    const allDemo = [...demoToursStore];
+    const statusCounts = computeTourStatusCounts(allDemo);
+    const normalizedSearch = search.toLowerCase();
+    const filtered = allDemo.filter((t) => {
+      if (filter !== 'ALL') {
+        if (filter === 'no-upcoming' && !hasNoUpcomingDepartures(t)) return false;
+        if (filter === 'Published' && !isDemoTourLivePublished(t)) return false;
+        if (filter === 'Approved' && (t.status !== 'Approved' || isDemoTourLivePublished(t))) return false;
+        if (filter !== 'no-upcoming' && filter !== 'Published' && filter !== 'Approved' && t.status !== filter) return false;
+      }
+      if (!normalizedSearch) return true;
+      return (
+        t.title.toLowerCase().includes(normalizedSearch) ||
+        t.tourCode.toLowerCase().includes(normalizedSearch) ||
+        t.destination.toLowerCase().includes(normalizedSearch)
+      );
+    });
+    const totalCount = filtered.length;
+    const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+    const start = (page - 1) * pageSize;
+    return {
+      status: 'SUCCESS',
+      data: {
+        items: filtered.slice(start, start + pageSize),
+        page,
+        pageSize,
+        totalCount,
+        totalPages,
+        statusCounts,
+      },
+      isDemo: true,
+    };
+  }
+
+  if (filter === 'no-upcoming') {
+    const publishedItems: TourPackageDto[] = [];
+    let serverCounts: ApiTourStatusCounts | undefined;
+    let publishedTotal = 0;
+
+    for (let scanPage = 1; scanPage <= MAX_NO_UPCOMING_SCAN_PAGES; scanPage += 1) {
+      const scanResult = await listToursPage(scanPage, 100, {
+        effectiveStatus: 'Published',
+        search: search || undefined,
+        signal: options?.signal,
+      });
+      if (scanPage === 1) {
+        serverCounts = scanResult.statusCounts;
+        publishedTotal = typeof scanResult.totalCount === 'number' ? scanResult.totalCount : scanResult.items.length;
+      }
+      publishedItems.push(...scanResult.items.map(mapListItem));
+      if (scanResult.items.length === 0 || publishedItems.length >= publishedTotal) {
+        break;
+      }
+    }
+
+    const matching = publishedItems.filter(hasNoUpcomingDepartures);
+    const totalCount = matching.length;
+    const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+    const start = (page - 1) * pageSize;
+
+    return {
+      status: 'SUCCESS',
+      data: {
+        items: matching.slice(start, start + pageSize),
+        page,
+        pageSize,
+        totalCount,
+        totalPages,
+        statusCounts: mapServerStatusCounts(
+          serverCounts,
+          publishedItems,
+          publishedTotal,
+          search ? undefined : totalCount,
+        ),
+      },
+      isDemo: false,
+    };
+  }
+
+  const result = await listToursPage(page, pageSize, {
+    effectiveStatus: filter && filter !== 'ALL' ? filter : undefined,
+    search: search || undefined,
+    signal: options?.signal,
+  });
+  const mappedItems = result.items.map(mapListItem);
+  const totalCount = typeof result.totalCount === 'number' ? result.totalCount : mappedItems.length;
+  const resolvedPageSize = result.pageSize > 0 ? result.pageSize : pageSize;
+  const totalPages = typeof result.totalPages === 'number'
+    ? result.totalPages
+    : totalCount === 0
+      ? 0
+      : Math.ceil(totalCount / resolvedPageSize);
+
+  return {
+    status: 'SUCCESS',
+    data: {
+      items: mappedItems,
+      page: result.page > 0 ? result.page : page,
+      pageSize: resolvedPageSize,
+      totalCount,
+      totalPages,
+      statusCounts: mapServerStatusCounts(result.statusCounts, mappedItems, totalCount),
+    },
+    isDemo: false,
+  };
 }
 
 /**

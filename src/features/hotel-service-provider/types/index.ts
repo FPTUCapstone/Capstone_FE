@@ -169,6 +169,16 @@ export interface StatementItem {
   breakdown?: CompletedBookingBreakdown[];
 }
 
+export interface ProviderStatementSummary {
+  dueTotal: number;
+  overdueCount: number;
+  issuedCount: number;
+  reportedTotal: number;
+  reportedCount: number;
+  paidTotal: number;
+  paidCount: number;
+}
+
 export interface StatementFilterParams {
   providerId?: string | 'All';
   period?: string | 'All';

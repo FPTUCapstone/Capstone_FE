@@ -93,8 +93,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 import type { TourTransportMode } from '../types/tourLifecycle';
 
+export interface ApiTourStatusCounts {
+  all: number;
+  draft: number;
+  pending: number;
+  approved: number;
+  published: number;
+  inactive: number;
+  rejected: number;
+  noUpcoming?: number;
+}
 export interface ApiTourListItem { id: number; title: string; status: string; basePrice: number; durationDays: number; versionNo?: number; updatedAtUtc: string; publishedAtUtc?: string | null; rejectionReason?: string | null; nextDepartureAtUtc: string | null; destination: string; upcomingDepartureCount?: number; completedDepartureCount?: number; totalDepartureCount?: number; }
-export interface ApiTourListPage { items: ApiTourListItem[]; page: number; pageSize: number; totalCount: number; }
+export interface ApiTourListPage { items: ApiTourListItem[]; page: number; pageSize: number; totalCount: number; totalPages?: number; statusCounts?: ApiTourStatusCounts; }
+export interface ListToursPageOptions {
+  status?: string;
+  effectiveStatus?: string;
+  search?: string;
+  signal?: AbortSignal;
+}
 export interface ApiItineraryItem { dayNo: number; sequenceNo: number; poiId: number; poiName?: string | null; plannedTime: string | null; stayDurationMinutes: number; transportModeToNext?: TourTransportMode | null; notes: string | null; }
 export interface ApiDeparture { id: number; startAtUtc: string; endAtUtc: string; meetingPoint: string | null; minimumCapacity: number; totalCapacity: number; reservedCapacity: number; registrationDeadlineAtUtc: string | null; adultPrice: number | null; childPrice: number | null; infantPrice: number | null; status: string; meetingLatitude?: number | null; meetingLongitude?: number | null; isCompleted?: boolean; }
 export interface ApiDestination { destinationId: number; name: string; }
@@ -293,17 +309,25 @@ export async function discardPendingChange(tourId: number, pendingChangeId: numb
 export const submitPendingChange = (tourId: number, pendingChangeId: number) =>
   request<ApiPendingChangeSaveResult>(`${pendingChangesPath(tourId)}/${pendingChangeId}/submit`, { method: 'POST' });
 
-export const listToursPage = (page: number, pageSize = 100) =>
-  request<ApiTourListPage>(`/operator/tours?page=${page}&pageSize=${pageSize}`);
+export const listToursPage = (page: number, pageSize = 100, options?: ListToursPageOptions) => {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (options?.status) params.set('status', options.status);
+  if (options?.effectiveStatus) params.set('effectiveStatus', options.effectiveStatus);
+  if (options?.search && options.search.trim()) params.set('search', options.search.trim());
+  return request<ApiTourListPage>(`/operator/tours?${params.toString()}`, options?.signal ? { signal: options.signal } : undefined);
+};
 
-/** Reads every page so the client-side status tabs and counts cover the operator's whole catalogue. */
+const MAX_SAFE_TOUR_LIST_PAGES = 50;
+
+/** Reads pages up to a safe ceiling for legacy full-list callers; prefer `listToursPage` for paginated UIs. */
 export async function listTours(): Promise<ApiTourListItem[]> {
   const items: ApiTourListItem[] = [];
-  for (let page = 1; ; page += 1) {
+  for (let page = 1; page <= MAX_SAFE_TOUR_LIST_PAGES; page += 1) {
     const result = await listToursPage(page);
     items.push(...result.items);
     if (result.items.length === 0 || items.length >= result.totalCount) return items;
   }
+  return items;
 }
 export interface ApiEvaluateItineraryWarningsRequest {
   itineraryItems: Pick<ApiItineraryItem, 'dayNo' | 'sequenceNo' | 'poiId' | 'plannedTime' | 'stayDurationMinutes' | 'transportModeToNext'>[];

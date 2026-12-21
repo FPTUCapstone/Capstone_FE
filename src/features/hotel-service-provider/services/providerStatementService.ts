@@ -5,12 +5,66 @@
 import type {
   StatementItem,
   StatementFilterParams,
+  ProviderStatementSummary,
   ReportPaymentPayload,
   StatementStatus,
 } from '../types';
 import { DEMO_STATEMENTS } from '../fixtures';
 
 let localStatements = [...DEMO_STATEMENTS];
+
+function computeSummaryFromItems(items: StatementItem[]): ProviderStatementSummary {
+  let dueTotal = 0;
+  let overdueCount = 0;
+  let issuedCount = 0;
+  let reportedTotal = 0;
+  let reportedCount = 0;
+  let paidTotal = 0;
+  let paidCount = 0;
+
+  for (const s of items) {
+    if (s.commissionAmount === 0) continue;
+    if (s.status === 'Overdue') {
+      dueTotal += s.commissionAmount;
+      overdueCount += 1;
+    } else if (s.status === 'Issued') {
+      dueTotal += s.commissionAmount;
+      issuedCount += 1;
+    } else if (s.status === 'PaymentReported') {
+      reportedTotal += s.commissionAmount;
+      reportedCount += 1;
+    } else if (s.status === 'Paid') {
+      paidTotal += s.commissionAmount;
+      paidCount += 1;
+    }
+  }
+  return { dueTotal, overdueCount, issuedCount, reportedTotal, reportedCount, paidTotal, paidCount };
+}
+
+function parseServerSummary(raw: unknown): ProviderStatementSummary | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const s = raw as Record<string, unknown>;
+  if (
+    typeof s.dueTotal === 'number' &&
+    typeof s.overdueCount === 'number' &&
+    typeof s.issuedCount === 'number' &&
+    typeof s.reportedTotal === 'number' &&
+    typeof s.reportedCount === 'number' &&
+    typeof s.paidTotal === 'number' &&
+    typeof s.paidCount === 'number'
+  ) {
+    return {
+      dueTotal: s.dueTotal,
+      overdueCount: s.overdueCount,
+      issuedCount: s.issuedCount,
+      reportedTotal: s.reportedTotal,
+      reportedCount: s.reportedCount,
+      paidTotal: s.paidTotal,
+      paidCount: s.paidCount,
+    };
+  }
+  return undefined;
+}
 
 export const ProviderStatementService = {
   resetState(): void {
@@ -19,15 +73,25 @@ export const ProviderStatementService = {
 
   async fetchStatements(
     filters: StatementFilterParams = {}
-  ): Promise<{ items: StatementItem[]; totalCount: number }> {
+  ): Promise<{
+    items: StatementItem[];
+    totalCount: number;
+    pageNumber?: number;
+    pageSize?: number;
+    totalPages?: number;
+    summary?: ProviderStatementSummary;
+  }> {
+    const requestedPage = Math.max(1, filters.page ?? 1);
+    const requestedPageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
+
     if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
       try {
         const query = new URLSearchParams();
         if (filters.status && filters.status !== 'All') query.set('status', filters.status);
         if (filters.period && filters.period !== 'All') query.set('period', filters.period);
         if (filters.keyword && filters.keyword.trim()) query.set('keyword', filters.keyword.trim());
-        query.set('pageNumber', String(filters.page ?? 1));
-        query.set('pageSize', String(filters.pageSize ?? 20));
+        query.set('pageNumber', String(requestedPage));
+        query.set('pageSize', String(requestedPageSize));
 
         const res = await fetch(`/api/provider/statements?${query}`, { credentials: 'same-origin', cache: 'no-store' });
         if (res.ok) {
@@ -52,7 +116,22 @@ export const ProviderStatementService = {
               reportedAt: typeof s.reportedAtUtc === 'string' ? s.reportedAtUtc : undefined,
               confirmedAt: typeof s.confirmedAtUtc === 'string' ? s.confirmedAtUtc : undefined,
             }));
-            return { items, totalCount: typeof data.totalCount === 'number' ? data.totalCount : items.length };
+            const totalCount = typeof data.totalCount === 'number' ? data.totalCount : items.length;
+            const pageSize = typeof data.pageSize === 'number' && data.pageSize > 0 ? data.pageSize : requestedPageSize;
+            const pageNumber = typeof data.pageNumber === 'number' && data.pageNumber > 0 ? data.pageNumber : requestedPage;
+            const totalPages = typeof data.totalPages === 'number'
+              ? data.totalPages
+              : totalCount === 0
+                ? 0
+                : Math.ceil(totalCount / pageSize);
+            return {
+              items,
+              totalCount,
+              pageNumber,
+              pageSize,
+              totalPages,
+              summary: parseServerSummary(data.summary),
+            };
           }
         }
       } catch {
@@ -79,9 +158,17 @@ export const ProviderStatementService = {
       );
     }
 
+    const totalCount = filtered.length;
+    const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / requestedPageSize);
+    const start = (requestedPage - 1) * requestedPageSize;
+
     return {
-      items: filtered,
-      totalCount: filtered.length,
+      items: filtered.slice(start, start + requestedPageSize),
+      totalCount,
+      pageNumber: requestedPage,
+      pageSize: requestedPageSize,
+      totalPages,
+      summary: computeSummaryFromItems(localStatements),
     };
   },
 

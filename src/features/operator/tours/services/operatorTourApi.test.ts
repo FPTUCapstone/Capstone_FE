@@ -9,6 +9,7 @@ import {
   createOrResumePendingChange,
   discardPendingChange,
   getCurrentPendingChange,
+  listToursPage,
   OperatorTourApiError,
   savePendingChange,
   submitPendingChange,
@@ -178,5 +179,23 @@ describe('operatorTourApi pending-change functions (TM-82 / UC-36)', () => {
   it('a network failure on any pending-change call surfaces as OperatorTourApiError status 0', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('network down'));
     await expect(createOrResumePendingChange(42)).rejects.toMatchObject({ status: 0, code: 'NETWORK' });
+  });
+
+  it('listToursPage sends effectiveStatus, search, page, and pageSize query parameters', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      items: [],
+      page: 2,
+      pageSize: 20,
+      totalCount: 30,
+      totalPages: 2,
+      statusCounts: { all: 40, draft: 5, pending: 2, approved: 3, published: 30, inactive: 0, rejected: 0 },
+    }));
+    const result = await listToursPage(2, 20, { effectiveStatus: 'Published', search: 'Hội An' });
+    expect(result.totalPages).toBe(2);
+    expect(result.statusCounts?.published).toBe(30);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/api/v1/operator/tours?page=2&pageSize=20&effectiveStatus=Published&search=H%E1%BB%99i+An',
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
   });
 });

@@ -14,6 +14,7 @@ import {
   formatTourWarningMessage,
   getOperatorTourById,
   getOperatorTours,
+  getOperatorToursPage,
   OperatorTourValidationError,
   removeTourImage,
   reorderTourImages,
@@ -840,5 +841,60 @@ describe('operatorTourService against the UC-35 backend contract', () => {
       transport: '',
       notes: 'Tham quan tự do và chụp ảnh lưu niệm',
     });
+  });
+
+  it('paginates live published tours with zero upcoming departures for the no-upcoming filter', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        items: [
+          {
+            id: 101,
+            title: 'Tour Thiếu Lịch 1',
+            status: 'Published',
+            basePrice: 500000,
+            durationDays: 1,
+            updatedAtUtc: '2026-10-01T00:00:00Z',
+            nextDepartureAtUtc: null,
+            destination: 'Đà Nẵng',
+            upcomingDepartureCount: 0,
+          },
+          {
+            id: 102,
+            title: 'Tour Đã Có Lịch',
+            status: 'Published',
+            basePrice: 600000,
+            durationDays: 2,
+            updatedAtUtc: '2026-10-01T00:00:00Z',
+            nextDepartureAtUtc: '2026-11-01T00:00:00Z',
+            destination: 'Hội An',
+            upcomingDepartureCount: 3,
+          },
+          {
+            id: 103,
+            title: 'Tour Thiếu Lịch 2',
+            status: 'Approved',
+            publishedAtUtc: '2026-10-01T00:00:00Z',
+            basePrice: 700000,
+            durationDays: 2,
+            updatedAtUtc: '2026-10-01T00:00:00Z',
+            nextDepartureAtUtc: null,
+            destination: 'Huế',
+            upcomingDepartureCount: 0,
+          },
+        ],
+        page: 1,
+        pageSize: 100,
+        totalCount: 3,
+        statusCounts: { all: 5, draft: 1, pending: 1, approved: 0, published: 3, inactive: 0, rejected: 0 },
+      }),
+    );
+
+    const page1 = await getOperatorToursPage({ page: 1, pageSize: 1, filter: 'no-upcoming', allowDemo: false });
+    expect((fetchMock.mock.calls[0] as [string])[0]).toContain('effectiveStatus=Published');
+    expect(page1.data?.items.map((item) => item.id)).toEqual(['101']);
+    expect(page1.data?.totalCount).toBe(2);
+    expect(page1.data?.totalPages).toBe(2);
+    expect(page1.data?.statusCounts['no-upcoming']).toBe(2);
+    expect(page1.data?.statusCounts.Published).toBe(3);
   });
 });

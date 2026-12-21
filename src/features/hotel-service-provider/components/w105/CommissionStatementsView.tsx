@@ -4,15 +4,24 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { StatusBadge } from '../common/StatusBadge';
 import { useToast } from '../common/Toast';
 import { ProviderStatementService } from '../../services/providerStatementService';
-import type { StatementItem } from '../../types';
+import type { ProviderStatementSummary, StatementItem, StatementStatus } from '../../types';
 import { formatDate, formatDateTime, formatVnd } from '../../utils/formatters';
 import { hotelProviderVi } from '../../resources/vi';
+
+const PAGE_SIZE = 20;
 
 export function CommissionStatementsView() {
   const { showToast } = useToast();
   const res = hotelProviderVi;
 
   const [statements, setStatements] = useState<StatementItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<StatementStatus | 'All'>('All');
+  const [keyword, setKeyword] = useState('');
+  const [appliedKeyword, setAppliedKeyword] = useState('');
+  const [serverSummary, setServerSummary] = useState<ProviderStatementSummary | null>(null);
   const [selectedStatement, setSelectedStatement] = useState<StatementItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -53,14 +62,47 @@ export function CommissionStatementsView() {
     }
   };
 
+  const handleChangePage = (nextPage: number) => {
+    setIsLoading(true);
+    setPage(nextPage);
+  };
+
+  const handleChangeStatusFilter = (nextStatus: StatementStatus | 'All') => {
+    setIsLoading(true);
+    setStatusFilter(nextStatus);
+    setPage(1);
+  };
+
+  const handleApplyKeyword = (nextKeyword: string) => {
+    setIsLoading(true);
+    setAppliedKeyword(nextKeyword);
+    setPage(1);
+  };
+
   useEffect(() => {
     let active = true;
-    ProviderStatementService.fetchStatements()
+    ProviderStatementService.fetchStatements({
+      page,
+      pageSize: PAGE_SIZE,
+      status: statusFilter,
+      keyword: appliedKeyword || undefined,
+    })
       .then((data) => {
         if (!active) return;
+        const resolvedTotal = typeof data.totalCount === 'number' ? data.totalCount : data.items.length;
+        const resolvedPages = typeof data.totalPages === 'number'
+          ? data.totalPages
+          : resolvedTotal === 0
+            ? 0
+            : Math.ceil(resolvedTotal / PAGE_SIZE);
         setStatements(data.items);
+        setTotalCount(resolvedTotal);
+        setTotalPages(resolvedPages);
+        setServerSummary(data.summary ?? null);
         if (data.items.length > 0) {
           void handleSelectStatement(data.items[0]);
+        } else {
+          setSelectedStatement(null);
         }
         setIsLoading(false);
       })
@@ -74,9 +116,12 @@ export function CommissionStatementsView() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showToast]);
+  }, [showToast, page, statusFilter, appliedKeyword]);
 
   const kpi = useMemo(() => {
+    if (serverSummary) {
+      return serverSummary;
+    }
     let dueTotal = 0;
     let overdueCount = 0;
     let issuedCount = 0;
@@ -102,7 +147,7 @@ export function CommissionStatementsView() {
       }
     }
     return { dueTotal, overdueCount, issuedCount, reportedTotal, reportedCount, paidTotal, paidCount };
-  }, [statements]);
+  }, [statements, serverSummary]);
 
   const handleReportPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +178,20 @@ export function CommissionStatementsView() {
         setStatements((prev) =>
           prev.map((s) => (s.id === selectedStatement.id ? updated : s))
         );
+        if (serverSummary) {
+          const wasOverdue = selectedStatement.status === 'Overdue';
+          const wasIssued = selectedStatement.status === 'Issued';
+          if (wasOverdue || wasIssued) {
+            setServerSummary({
+              ...serverSummary,
+              dueTotal: Math.max(0, serverSummary.dueTotal - selectedStatement.commissionAmount),
+              overdueCount: wasOverdue ? Math.max(0, serverSummary.overdueCount - 1) : serverSummary.overdueCount,
+              issuedCount: wasIssued ? Math.max(0, serverSummary.issuedCount - 1) : serverSummary.issuedCount,
+              reportedTotal: serverSummary.reportedTotal + selectedStatement.commissionAmount,
+              reportedCount: serverSummary.reportedCount + 1,
+            });
+          }
+        }
       } else {
         showToast(result.error || res.messages.MSG127, 'error');
       }
@@ -282,16 +341,60 @@ export function CommissionStatementsView() {
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         {/* Left: Statement Ledger Table (7 cols on xl+) */}
         <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-xs xl:col-span-7">
-          <div className="flex items-center justify-between border-b border-[#E8ECE9] px-5 py-4">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#1C2928]">
-              <span className="material-symbols-outlined text-[19px] text-[#174B4A]" aria-hidden="true">
-                receipt_long
+          <div className="flex flex-col gap-3 border-b border-[#E8ECE9] px-5 py-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#1C2928]">
+                <span className="material-symbols-outlined text-[19px] text-[#174B4A]" aria-hidden="true">
+                  receipt_long
+                </span>
+                <span>{ui.ledgerTitle}</span>
+              </h2>
+              <span className="text-xs font-semibold text-[#5B6E69]">
+                {ui.periodCount(totalCount)}
               </span>
-              <span>{ui.ledgerTitle}</span>
-            </h2>
-            <span className="text-xs font-semibold text-[#5B6E69]">
-              {ui.periodCount(statements.length)}
-            </span>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <select
+                aria-label="Lọc trạng thái bảng kê"
+                value={statusFilter}
+                onChange={(e) => handleChangeStatusFilter(e.target.value as StatementStatus | 'All')}
+                className="rounded-xl border border-[#DCE2DD] bg-[#FAF9F5] px-3 py-1.5 text-xs font-semibold text-[#1C2928] focus:border-[#174B4A] focus:bg-white focus:outline-none"
+              >
+                <option value="All">Tất cả trạng thái</option>
+                <option value="Overdue">Quá hạn</option>
+                <option value="Issued">Chờ thanh toán</option>
+                <option value="PaymentReported">Đã báo chuyển khoản</option>
+                <option value="Paid">Đã quyết toán</option>
+              </select>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleApplyKeyword(keyword.trim());
+                }}
+                className="flex flex-1 items-center gap-1.5 sm:max-w-xs"
+              >
+                <input
+                  type="search"
+                  aria-label="Tìm mã bảng kê"
+                  value={keyword}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setKeyword(next);
+                    if (next.trim() === '' && appliedKeyword !== '') {
+                      handleApplyKeyword('');
+                    }
+                  }}
+                  placeholder="Tìm mã bảng kê..."
+                  className="w-full rounded-xl border border-[#DCE2DD] bg-[#FAF9F5] px-3 py-1.5 text-xs text-[#1C2928] placeholder:text-[#8E9E9B] focus:border-[#174B4A] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-bold text-[#174B4A] hover:bg-[#F7F5EF] transition cursor-pointer"
+                >
+                  Tìm
+                </button>
+              </form>
+            </div>
           </div>
 
           {isLoading ? (
@@ -379,6 +482,32 @@ export function CommissionStatementsView() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {!isLoading && totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8ECE9] bg-[#FAF9F5] px-5 py-3 text-xs">
+              <span className="font-medium text-[#5B6E69]">
+                Trang {page} / {totalPages} · {totalCount} kỳ
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleChangePage(Math.max(1, page - 1))}
+                  disabled={page <= 1}
+                  className="rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 font-bold text-[#1C2928] hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-40 transition cursor-pointer"
+                >
+                  Trang trước
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleChangePage(Math.min(totalPages, page + 1))}
+                  disabled={page >= totalPages}
+                  className="rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 font-bold text-[#1C2928] hover:bg-[#F7F5EF] disabled:cursor-not-allowed disabled:opacity-40 transition cursor-pointer"
+                >
+                  Trang sau
+                </button>
+              </div>
             </div>
           )}
         </div>
