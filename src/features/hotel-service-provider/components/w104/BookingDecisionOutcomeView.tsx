@@ -712,8 +712,10 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
             </section>
           )}
 
-          {['Confirmed','Completed','NoShow'].includes(booking.status) && booking.useStage && <ServiceOps role="provider" id={Number(booking.id)} onChange={next => setBooking({ ...booking, rowVersion: next.version, useStage: next.state.stage })}/>}
-          {booking.status === 'Confirmed' && booking.useStage && <ServiceChanges role="provider" id={Number(booking.id)} onChanged={() => setReload(v => v + 1)}/>}
+          {['Confirmed','Completed','NoShow'].includes(booking.status) && booking.useStage &&
+            <ServiceOps key={'record-' + booking.rowVersion} role="provider" id={Number(booking.id)} onChange={() => setReload(v => v + 1)}/>}
+          {booking.status === 'Confirmed' && booking.useStage &&
+            <ServiceChanges key={'changes-' + booking.rowVersion} role="provider" id={Number(booking.id)} onChanged={() => setReload(v => v + 1)}/>}
           {/* TM-231 S4: refund owed to the traveler, paid by the provider and confirmed with a transfer reference */}
           {refundStatus !== 'None' && (
             <section aria-labelledby="w104-refund-title" className="rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-6 shadow-xs">

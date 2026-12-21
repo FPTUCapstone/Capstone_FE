@@ -5,7 +5,10 @@ vi.mock('./commercialServiceApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./commercialServiceApi')>()),
   commercialServiceRequest: vi.fn(),
 }));
-vi.mock('@/features/hotel-service-provider/services/workflowClient', () => ({ workflowRequest: vi.fn() }));
+vi.mock('@/features/hotel-service-provider/services/workflowClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/hotel-service-provider/services/workflowClient')>()),
+  workflowRequest: vi.fn(),
+}));
 
 import { commercialServiceRequest } from './commercialServiceApi';
 import { workflowRequest } from '@/features/hotel-service-provider/services/workflowClient';
@@ -109,5 +112,22 @@ describe('Not-served report for stays and rentals', () => {
     render(<ServiceOps role="admin" />);
     expect(await screen.findByText(/Báo chưa được phục vụ/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Lỗi đối tác: hủy và hoàn tiền' })).toBeDefined();
+  });
+
+  it('reloads authoritative state after a conflict or lost response on submit', async () => {
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce([row(state({ restaurant: false, vehicle: true, stage: 'Receipt' }), ['receive', 'dispute'])])
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce([{
+        ...row(state({ restaurant: false, vehicle: true, stage: 'Active' }), []),
+        version: 'v2',
+      }]);
+    render(<ServiceOps role="traveler" id={42} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đã nhận và thanh toán đúng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận ghi nhận' }));
+    expect(await screen.findByText('Đang sử dụng')).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toContain('Chưa ghi nhận');
+    expect(screen.queryByRole('button', { name: 'Đã nhận và thanh toán đúng' })).toBeNull();
+    expect(commercialServiceRequest).toHaveBeenCalledTimes(3);
   });
 });

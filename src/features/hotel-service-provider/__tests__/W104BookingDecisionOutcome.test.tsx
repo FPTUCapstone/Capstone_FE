@@ -14,6 +14,11 @@ import { WorkflowError } from '../services/workflowClient';
 vi.mock('../services/providerBookingService', () => ({ ProviderBookingService: { getBookingRequestById: vi.fn(), submitDecision: vi.fn(), recordOutcome: vi.fn(), cancelBooking: vi.fn(), confirmRefund: vi.fn() } }));
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('@/features/commercial-services/ServiceOps', () => ({
+  ServiceOps: ({ onChange }: { onChange: (row: unknown) => void }) =>
+    <button onClick={() => onChange({ version: 'v2', state: { stage: 'Closed' } })}>Close record</button>,
+}));
+vi.mock('@/features/commercial-services/ServiceChanges', () => ({ ServiceChanges: () => <p>Change booking</p> }));
 vi.mock('next/navigation', () => ({ useRouter: () => navigation }));
 
 const renderView = () => render(<ToastProvider><BookingDecisionOutcomeView id="9" /></ToastProvider>);
@@ -21,6 +26,15 @@ const renderView = () => render(<ToastProvider><BookingDecisionOutcomeView id="9
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking }); });
 
 describe('UC79–80 request decisions and outcomes', () => {
+  it('reloads the final booking and drops change actions when settlement closes', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById)
+      .mockResolvedValueOnce({ ...testBooking, status: 'Confirmed', useStage: 'Payment' })
+      .mockResolvedValue({ ...testBooking, status: 'Completed', useStage: 'Closed' });
+    renderView();
+    fireEvent.click(await screen.findByText('Close record'));
+    await waitFor(() => expect(ProviderBookingService.getBookingRequestById).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Change booking')).toBeNull());
+  });
   it('allows a no-show before checkout without offering completion or a charge', async () => {
     vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
       ...testBooking, status: 'Confirmed', noShowAvailableAtUtc: '2020-01-02T05:00:00Z',
