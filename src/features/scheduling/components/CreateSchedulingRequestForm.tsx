@@ -122,6 +122,9 @@ const ERROR_FIELD_IDS: Record<string, string> = {
   budgetVnd: 'budget-input',
 };
 
+const END_PICKER_EMPTY_HINT =
+  'Điểm kết thúc cần là địa điểm có trong TripMate. Địa chỉ tự do hiện chỉ hỗ trợ ở Điểm xuất phát.';
+
 type PickerTarget = 'start' | 'exploration' | 'end' | 'mandatory' | 'lodging';
 
 const DAY_COUNT_OPTIONS = [1, 2, 3, 4] as const;
@@ -574,7 +577,9 @@ export function CreateSchedulingRequestForm({
     title?: string;
     message: string;
     /** Set on notices that a later action makes out of date. */
-    source?: 'location' | 'day-limit' | 'validation';
+    source?: 'location' | 'day-limit' | 'validation' | 'trip-infeasible';
+    /** The day the server named when a multi-day trip could not be planned. */
+    dayNo?: number;
     /** Puts back the day count and the places a shorter trip left out. */
     undo?: { dayCount: TripDayCount; removed: SelectablePoi[] };
   } | null>(null);
@@ -921,10 +926,16 @@ export function CreateSchedulingRequestForm({
           message: `Đã tạo chuyến đi ${tripResult.trip.dayCount} ngày.`,
         });
       } else {
+        const isConstraintsInfeasible =
+          tripResult.status === 422 &&
+          (tripResult.code === undefined || tripResult.code === 'planning.constraints_infeasible');
         setFeedback({
           tone: 'error',
           title: tripResult.title,
           message: tripResult.message,
+          ...(isConstraintsInfeasible
+            ? { source: 'trip-infeasible' as const, dayNo: tripResult.dayNo }
+            : {}),
         });
         focusField('scheduling-feedback');
       }
@@ -1182,6 +1193,46 @@ export function CreateSchedulingRequestForm({
               >
                 Hoàn tác
               </button>
+            )}
+            {feedback.source === 'trip-infeasible' && (
+              <span className="mt-2 flex flex-wrap gap-2">
+                {hasValidBudget && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOptionalOpen(true);
+                      focusField('budget-input');
+                    }}
+                    className="rounded-lg border border-current px-2.5 py-1 text-xs font-bold"
+                  >
+                    Tăng ngân sách
+                  </button>
+                )}
+                {mandatoryPois.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOptionalOpen(true);
+                      focusField('mandatory-pois');
+                    }}
+                    className="rounded-lg border border-current px-2.5 py-1 text-xs font-bold"
+                  >
+                    Bỏ bớt điểm muốn ghé
+                  </button>
+                )}
+                {feedback.dayNo !== undefined &&
+                  Number.isInteger(feedback.dayNo) &&
+                  feedback.dayNo >= 1 &&
+                  feedback.dayNo <= dayCount && (
+                    <button
+                      type="button"
+                      onClick={() => focusField(`trip-day-${feedback.dayNo}-start`)}
+                      className="rounded-lg border border-current px-2.5 py-1 text-xs font-bold"
+                    >
+                      Chỉnh giờ Ngày {feedback.dayNo}
+                    </button>
+                  )}
+              </span>
             )}
           </FeedbackAlert>
         </div>
@@ -1819,7 +1870,7 @@ export function CreateSchedulingRequestForm({
               {optionalOpen && (
                 <div className="space-y-5 border-t border-[#DCE2DD]/70 p-5 sm:p-6">
                   {/* Must-see places */}
-                  <div>
+                  <div id="mandatory-pois" tabIndex={-1} className="focus:outline-hidden">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-bold text-[#1C2928] sm:text-sm">Địa điểm muốn ghé</p>
                       <span className="rounded-full bg-[#F7F5EF] px-2 py-0.5 text-[11px] font-bold text-[#5B6E69]">
@@ -2164,6 +2215,7 @@ export function CreateSchedulingRequestForm({
           title={PICKER_TITLES[pickerTarget]}
           initialQuery={pickerInitialQuery}
           allowAddresses={pickerTarget === 'start'}
+          emptyHint={pickerTarget === 'end' ? END_PICKER_EMPTY_HINT : undefined}
           allowStays={pickerTarget === 'start'}
           staysOnly={pickerTarget === 'lodging'}
           stayActionLabel={pickerTarget === 'lodging' ? 'Chọn làm nơi ở' : undefined}

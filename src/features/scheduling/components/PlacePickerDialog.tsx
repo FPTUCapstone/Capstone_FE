@@ -221,6 +221,8 @@ interface PlacePickerDialogProps {
   initialQuery?: string;
   /** Addresses (Mapbox) are offered only for the starting point; other fields need catalog places. */
   allowAddresses: boolean;
+  /** Shown under "no place found" after the user typed a search (e.g. why an address finds nothing). */
+  emptyHint?: string;
   /** Enables the integrated "Cơ sở lưu trú" quick-pick tab (used for Starting Point). */
   allowStays?: boolean;
   /** Restricts the dialog to partner stays only (no tab switcher; used for multi-day lodging). */
@@ -265,6 +267,7 @@ export function PlacePickerDialog({
   title,
   initialQuery,
   allowAddresses,
+  emptyHint,
   allowStays = false,
   staysOnly = false,
   stayActionLabel,
@@ -1350,7 +1353,12 @@ export function PlacePickerDialog({
                           })
                         : places;
                       if (filteredPlaces.length === 0) {
-                        return <p className="py-4 text-center text-xs text-slate-500">Không có địa điểm phù hợp.</p>;
+                        return (
+                          <div className="py-4 text-center text-xs text-slate-500">
+                            <p>Không có địa điểm phù hợp.</p>
+                            {emptyHint && query.trim() !== '' && <p className="mt-1">{emptyHint}</p>}
+                          </div>
+                        );
                       }
                       return (
                         <ul className="divide-y divide-[#EEF1EE]">
