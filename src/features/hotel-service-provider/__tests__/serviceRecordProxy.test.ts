@@ -43,12 +43,14 @@ describe('Service record proxy: bill lines, Staff queue and change requests', ()
   it('forwards a provider change proposal and an answer with only the known fields', async () => {
     const propose = await serviceChanges(new Request(origin + '/api/provider/service-ops/9/changes', {
       method: 'POST', body: JSON.stringify({ version: 'v1', startsAt: '2026-12-25T07:00:00Z', endsAt: '2026-12-28T05:00:00Z',
-        quantity: 2, serviceId: 3, amount: 2400000, note: 'Phòng thay thế', actor: 5 }),
+        quantity: 2, serviceId: 3, amount: 2400000, note: 'Phòng thay thế', actor: 5,
+        expectedPriceAmount: 900000, expectedPriceUnit: 'PerNight', expectedTerms: 'terms' }),
     }), '9');
     expect(propose.status).toBe(200);
     expect(forwarded()![0]).toBe('/api/v1/provider/service-ops/9/changes');
     expect(JSON.parse(forwarded()![1].body)).toEqual({ version: 'v1', startsAt: '2026-12-25T07:00:00Z', endsAt: '2026-12-28T05:00:00Z',
-      quantity: 2, serviceId: 3, amount: 2400000, note: 'Phòng thay thế' });
+      quantity: 2, serviceId: 3, amount: 2400000, note: 'Phòng thay thế',
+      expectedPriceAmount: 900000, expectedPriceUnit: 'PerNight', expectedTerms: 'terms' });
 
     vi.mocked(mocks.fetchBackend).mockClear();
     await serviceChanges(new Request(origin + '/api/provider/service-ops/9/changes/1', {
@@ -62,6 +64,9 @@ describe('Service record proxy: bill lines, Staff queue and change requests', ()
     const post = (body: unknown, changeId?: string) => serviceChanges(new Request(origin + '/api/provider/service-ops/9/changes', {
       method: 'POST', body: JSON.stringify(body) }), '9', changeId);
     expect((await post({ version: 'v1', startsAt: 'tomorrow', quantity: 1 })).status).toBe(400);
+    const proposal = { version: 'v1', startsAt: '2026-12-25T07:00:00Z', quantity: 1 };
+    expect((await post({ ...proposal, expectedPriceAmount: -1, expectedPriceUnit: 'PerNight' })).status).toBe(400);
+    expect((await post({ ...proposal, expectedPriceAmount: 0, expectedPriceUnit: '  ' })).status).toBe(400);
     expect((await post({ version: 'v1', startsAt: '2026-12-25T07:00:00Z', quantity: 0 })).status).toBe(400);
     expect((await post({ version: 'v1', decision: 'approve-all' }, '1')).status).toBe(400);
     expect((await serviceChanges(new Request(origin + '/x'), '../9')).status).toBe(400);

@@ -600,7 +600,11 @@ export async function serviceChanges(request: Request, id: string, changeId?: st
           || (data.quantity as number) < 1 || (data.serviceId != null && !Number.isInteger(data.serviceId))
           || (data.amount != null && (typeof data.amount !== 'number' || !Number.isFinite(data.amount) || data.amount < 0)))
           return failure(400);
+        if ((data.expectedPriceAmount != null || data.expectedPriceUnit != null)
+          && (typeof data.expectedPriceAmount !== 'number' || !Number.isFinite(data.expectedPriceAmount)
+            || data.expectedPriceAmount < 0 || !boundedText(data.expectedPriceUnit, 64))) return failure(400);
         body = JSON.stringify({ version: data.version, startsAt: data.startsAt, endsAt: data.endsAt ?? null,
+          expectedPriceAmount: data.expectedPriceAmount, expectedPriceUnit: data.expectedPriceUnit,
           quantity: data.quantity, ...(typeof data.expectedTerms === 'string' ? { expectedTerms: data.expectedTerms } : {}),
           ...(data.guests != null ? { guests: data.guests } : {}), serviceId: data.serviceId ?? null, amount: data.amount ?? null, note });
       }
