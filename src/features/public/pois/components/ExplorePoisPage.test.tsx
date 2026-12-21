@@ -793,6 +793,30 @@ describe('ExplorePoisPage', () => {
     await screen.findByRole('heading', { name: '229 địa điểm tại Hội An' });
   });
 
+  it('keeps the desktop search and filters inline when a city is requested and later selected', async ({ onTestFinished }) => {
+    session.role = 'Traveler';
+    vi.stubGlobal('innerWidth', 1440);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const page = render(<ExplorePoisPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dành cho bạn' }));
+    expect(screen.getByText(/Chọn một thành phố để ưu tiên/)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Bộ lọc địa điểm' })).toBeNull();
+    expect(document.getElementById('poi-controls')?.classList.contains('lg:contents')).toBe(true);
+    currentSearch = 'city=Huế';
+    page.rerender(<ExplorePoisPage />);
+    await screen.findByText('Phù hợp với sở thích văn hóa của bạn');
+    expect(screen.queryByText(/Chọn một thành phố để ưu tiên/)).toBeNull();
+  });
+
+  it('still opens the city picker on small screens for the personalized feed', async ({ onTestFinished }) => {
+    session.role = 'Traveler';
+    vi.stubGlobal('innerWidth', 390);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    render(<ExplorePoisPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dành cho bạn' }));
+    expect(screen.getByRole('dialog', { name: 'Bộ lọc địa điểm' })).toBeTruthy();
+  });
+
   it('elevates toolbar above support chat FAB and exposes dialog semantics when mobile filter sheet opens', async () => {
     render(<ExplorePoisPage />);
     await screen.findAllByText('Bãi biển Mỹ Khê');
