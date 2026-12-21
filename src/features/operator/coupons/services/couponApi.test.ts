@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { webRefresh } from '@/lib/authApi';
-import { createCoupon, getEligibleCouponTours, listOperatorCoupons, getOperatorCoupon, updateOperatorCoupon, setOperatorCouponActivation } from './couponApi';
+import { createCoupon, getEligibleCouponTours, listOperatorCoupons, listOperatorCouponsPaged, getOperatorCoupon, updateOperatorCoupon, setOperatorCouponActivation } from './couponApi';
 
 const backendCoupon = {
   couponId: 31, ownerOperatorUserId: 101, code: 'TRIP10', name: 'Trip 10',
@@ -223,5 +223,40 @@ describe('couponApi', () => {
       minOrderAmount: 100000, usageLimit: null, usageLimitPerUser: null,
       validFromUtc: '2026-12-01T00:00:00Z', validToUtc: '2026-12-10T00:00:00Z', applicableTourIds: [1],
     })).rejects.toMatchObject({ status: 401, code: 'AUTH_REQUIRED' });
+  });
+
+  it('loads paged coupons with status, search, and tab counts from /paged endpoint', async () => {
+    vi.mocked(AuthStorage.getAccessToken).mockReturnValue('access-token');
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
+      items: [backendCoupon],
+      page: 2,
+      pageSize: 10,
+      totalCount: 15,
+      totalPages: 2,
+      tabCounts: { all: 20, active: 15, scheduled: 2, inactive: 1, expired: 2 },
+      totalRedemptions: 88,
+    }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const page = await listOperatorCouponsPaged({ status: 'Active', search: 'TRIP', page: 2, pageSize: 10 });
+    expect(page.totalCount).toBe(15);
+    expect(page.totalPages).toBe(2);
+    expect(page.totalRedemptions).toBe(88);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\/operator\/coupons\/paged\?page=2&pageSize=10&status=Active&search=TRIP$/);
+  });
+
+  it('falls back to legacy array endpoint when /paged returns 404', async () => {
+    vi.mocked(AuthStorage.getAccessToken).mockReturnValue('access-token');
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ title: 'Not Found' }), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([backendCoupon]), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const page = await listOperatorCouponsPaged({ page: 1, pageSize: 10 });
+    expect(page.items).toHaveLength(1);
+    expect(page.totalCount).toBe(1);
+    expect(page.totalPages).toBe(1);
+    expect(page.totalRedemptions).toBe(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

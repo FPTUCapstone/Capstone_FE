@@ -12,20 +12,53 @@ import {
   type TourPackageDto,
 } from '../types/tourLifecycle';
 
+export interface OperatorTourServerPaginationProps {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  filter: string;
+  search: string;
+  statusCounts: {
+    ALL: number;
+    Draft: number;
+    Pending: number;
+    Approved: number;
+    Published: number;
+    Inactive: number;
+    Rejected: number;
+  };
+  isLoading?: boolean;
+  onPageChange: (page: number) => void;
+  onFilterChange: (filter: string) => void;
+  onSearchChange: (search: string) => void;
+  onDeleted?: () => void;
+}
+
 interface OperatorTourListViewProps {
   tours: TourPackageDto[];
   isDemo?: boolean;
+  serverPagination?: OperatorTourServerPaginationProps;
 }
 
-export function OperatorTourListView({ tours, isDemo = false }: OperatorTourListViewProps) {
-  const [filter, setFilter] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [items, setItems] = useState(tours);
+const CLIENT_PAGE_SIZE = 20;
+
+export function OperatorTourListView({
+  tours,
+  isDemo = false,
+  serverPagination,
+}: OperatorTourListViewProps) {
+  const [localFilter, setLocalFilter] = useState<string>('ALL');
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const [localPage, setLocalPage] = useState(1);
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null);
   const [tourPendingDeletion, setTourPendingDeletion] = useState<TourPackageDto | null>(null);
   const successTimeoutRef = useRef<number | null>(null);
+
+  const items = deletedIds.length === 0 ? tours : tours.filter((item) => !deletedIds.includes(item.id));
 
   useEffect(() => () => {
     if (successTimeoutRef.current !== null) window.clearTimeout(successTimeoutRef.current);
@@ -47,9 +80,10 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
     setDeleteError(null);
     try {
       await removeOperatorTour(tour.id);
-      setItems((current) => current.filter((item) => item.id !== tour.id));
+      setDeletedIds((current) => (current.includes(tour.id) ? current : [...current, tour.id]));
       setTourPendingDeletion(null);
       showDeleteSuccess(tour.title);
+      serverPagination?.onDeleted?.();
     } catch (error) {
       setDeleteError(errorText(error, 'Không thể xóa tour. Vui lòng thử lại.'));
     } finally {
@@ -57,6 +91,9 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
     }
   };
 
+  const isServerPaginated = Boolean(serverPagination);
+  const filter = serverPagination ? serverPagination.filter : localFilter;
+  const searchQuery = serverPagination ? serverPagination.search : localSearchQuery;
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   /**
@@ -71,24 +108,75 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
     return t.status === filter;
   };
 
-  const filteredTours = items.filter((t) => {
-    if (!matchesFilter(t)) return false;
-    if (!normalizedQuery) return true;
-    return (
-      t.title.toLowerCase().includes(normalizedQuery) ||
-      t.tourCode.toLowerCase().includes(normalizedQuery) ||
-      t.destination.toLowerCase().includes(normalizedQuery)
-    );
-  });
+  const filteredTours = isServerPaginated
+    ? items
+    : items.filter((t) => {
+        if (!matchesFilter(t)) return false;
+        if (!normalizedQuery) return true;
+        return (
+          t.title.toLowerCase().includes(normalizedQuery) ||
+          t.tourCode.toLowerCase().includes(normalizedQuery) ||
+          t.destination.toLowerCase().includes(normalizedQuery)
+        );
+      });
 
-  const filterCounts = {
-    ALL: items.length,
-    Draft: items.filter((t) => t.status === 'Draft').length,
-    Pending: items.filter((t) => t.status === 'Pending').length,
-    Approved: items.filter((t) => t.status === 'Approved' && !isLivePublishedTour(t.status, t.publishedAtUtc)).length,
-    Published: items.filter((t) => isLivePublishedTour(t.status, t.publishedAtUtc)).length,
-    Inactive: items.filter((t) => t.status === 'Inactive').length,
-    Rejected: items.filter((t) => t.status === 'Rejected').length,
+  const filterCounts = serverPagination
+    ? serverPagination.statusCounts
+    : {
+        ALL: items.length,
+        Draft: items.filter((t) => t.status === 'Draft').length,
+        Pending: items.filter((t) => t.status === 'Pending').length,
+        Approved: items.filter((t) => t.status === 'Approved' && !isLivePublishedTour(t.status, t.publishedAtUtc)).length,
+        Published: items.filter((t) => isLivePublishedTour(t.status, t.publishedAtUtc)).length,
+        Inactive: items.filter((t) => t.status === 'Inactive').length,
+        Rejected: items.filter((t) => t.status === 'Rejected').length,
+      };
+
+  const pageSize = serverPagination ? serverPagination.pageSize : CLIENT_PAGE_SIZE;
+  const totalCount = serverPagination ? serverPagination.totalCount : filteredTours.length;
+  const totalPages = serverPagination
+    ? serverPagination.totalPages
+    : totalCount === 0
+      ? 0
+      : Math.ceil(totalCount / pageSize);
+  const currentPage = serverPagination
+    ? serverPagination.page
+    : totalPages === 0
+      ? 1
+      : Math.min(localPage, totalPages);
+
+  const visibleTours = isServerPaginated
+    ? filteredTours
+    : filteredTours.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const startDisplay = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endDisplay = Math.min(currentPage * pageSize, totalCount);
+
+  const handleFilterChange = (nextFilter: string) => {
+    if (serverPagination) {
+      serverPagination.onFilterChange(nextFilter);
+    } else {
+      setLocalFilter(nextFilter);
+      setLocalPage(1);
+    }
+  };
+
+  const handleSearchChange = (nextSearch: string) => {
+    if (serverPagination) {
+      serverPagination.onSearchChange(nextSearch);
+    } else {
+      setLocalSearchQuery(nextSearch);
+      setLocalPage(1);
+    }
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage < 1 || nextPage > totalPages) return;
+    if (serverPagination) {
+      serverPagination.onPageChange(nextPage);
+    } else {
+      setLocalPage(nextPage);
+    }
   };
 
   return (
@@ -154,7 +242,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setFilter(tab.key)}
+                onClick={() => handleFilterChange(tab.key)}
                 className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                   isActive
                     ? 'bg-[#174B4A] text-white shadow-xs'
@@ -178,7 +266,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
             type="search"
             aria-label="Tìm kiếm gói tour"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Tìm theo tên tour, mã, điểm đến..."
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#174B4A] focus:outline-hidden"
           />
@@ -186,8 +274,8 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
       </div>
 
       {/* Tours List Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        {filteredTours.length === 0 ? (
+      <div className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-opacity ${serverPagination?.isLoading ? 'opacity-65' : ''}`}>
+        {visibleTours.length === 0 ? (
           <div className="p-12 text-center text-slate-500">
             <span className="material-symbols-outlined text-[48px] text-slate-300">tour</span>
             <p className="mt-2 text-sm font-bold">Chưa có gói tour nào trong danh mục này</p>
@@ -209,7 +297,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#ECEEEB]">
-                {filteredTours.map((t) => {
+                {visibleTours.map((t) => {
                   const canEdit =
                     t.status === 'Draft' || t.status === 'Rejected' || t.status === 'Approved' || t.status === 'Published';
                   const canSubmit = t.status === 'Draft' || t.status === 'Rejected';
@@ -306,6 +394,34 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {totalPages > 1 && (
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 bg-[#FAF9F5] px-4 py-3 text-xs sm:flex-row">
+            <span className="font-medium text-slate-600">
+              Hiển thị {startDisplay}–{endDisplay} / {totalCount} gói tour
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage <= 1 || Boolean(serverPagination?.isLoading)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 transition"
+              >
+                Trang trước
+              </button>
+              <span className="px-2 font-bold text-[#1C2928]">
+                Trang {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage >= totalPages || Boolean(serverPagination?.isLoading)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 transition"
+              >
+                Trang sau
+              </button>
+            </div>
           </div>
         )}
       </div>

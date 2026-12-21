@@ -54,11 +54,27 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('UC-39 operator coupon pages', () => {
   it('loads the authenticated operator list from the production service', async () => {
-    const load = vi.spyOn(couponService, 'getOperatorCoupons').mockResolvedValue({ status: 'SUCCESS', data: [coupon] });
+    const load = vi.spyOn(couponService, 'getOperatorCouponsPage').mockResolvedValue({
+      status: 'SUCCESS',
+      data: {
+        items: [coupon],
+        page: 1,
+        pageSize: 20,
+        totalCount: 1,
+        totalPages: 1,
+        tabCounts: { ALL: 1, Active: 1, Scheduled: 0, Inactive: 0, Expired: 0 },
+        totalRedemptions: 86,
+      },
+    });
     render(<OperatorCouponsPage />);
     await waitFor(() => expect(screen.getByText(couponVi.list.title)).toBeDefined());
     expect(screen.getAllByText('BANA15').length).toBeGreaterThan(0);
-    expect(load).toHaveBeenCalledWith({ currentUserId: 101 });
+    expect(load).toHaveBeenCalledWith(expect.objectContaining({
+      currentUserId: 101,
+      status: 'ALL',
+      page: 1,
+      pageSize: 20,
+    }));
   });
 
   it('loads numeric coupon detail and eligible tours from production services', async () => {
@@ -116,7 +132,7 @@ describe('UC-39 operator coupon pages', () => {
   it('blocks unauthenticated access before requesting private coupon data', async () => {
     AuthStorage.clear();
     mockWebRefresh.mockRejectedValue(new Error('Unauthenticated'));
-    const list = vi.spyOn(couponService, 'getOperatorCoupons');
+    const list = vi.spyOn(couponService, 'getOperatorCouponsPage');
     const detail = vi.spyOn(couponService, 'getOperatorCouponById');
     const eligible = vi.spyOn(couponService, 'getEligibleTours');
     render(<OperatorCouponsPage />);
@@ -138,8 +154,8 @@ describe('UC-39 operator coupon pages', () => {
   });
 
   it('shows a retryable list error instead of a false empty state', async () => {
-    vi.spyOn(couponService, 'getOperatorCoupons').mockResolvedValue({
-      status: 'SYSTEM_ERROR', message: couponVi.list.loadError, data: [],
+    vi.spyOn(couponService, 'getOperatorCouponsPage').mockResolvedValue({
+      status: 'SYSTEM_ERROR', message: couponVi.list.loadError,
     });
     render(<OperatorCouponsPage />);
     await waitFor(() => expect(screen.getByText(couponVi.list.loadError)).toBeDefined());

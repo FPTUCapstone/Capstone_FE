@@ -18,6 +18,7 @@ import {
   getEligibleCouponTours,
   getOperatorCoupon,
   listOperatorCoupons,
+  listOperatorCouponsPaged,
   setOperatorCouponActivation,
   updateOperatorCoupon,
   type OperatorCouponRecord,
@@ -49,7 +50,7 @@ function mapOperatorCoupon(record: OperatorCouponRecord): CouponDto {
   };
 }
 
-function productionFailure(error: unknown): CouponActionResult {
+function productionFailure<T = CouponDto>(error: unknown): CouponActionResult<T> {
   const status = error && typeof error === 'object' && 'status' in error
     ? Number((error as { status: unknown }).status) : 0;
   if (status === 401 || status === 403) return {
@@ -82,7 +83,7 @@ function matchesActor(record: OperatorCouponRecord, actorId?: number | string): 
   return hasValidActorIdentity(actorId) && String(record.ownerOperatorUserId) === String(actorId);
 }
 
-function invalidCouponResponse(): CouponActionResult {
+function invalidCouponResponse<T = CouponDto>(): CouponActionResult<T> {
   return { status: 'SYSTEM_ERROR', message: couponVi.errors.invalidResponse };
 }
 
@@ -473,6 +474,116 @@ export function validateUpdateCoupon(
   }
 
   return errors;
+}
+
+export interface OperatorCouponPageDto {
+  items: CouponDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  tabCounts: {
+    ALL: number;
+    Active: number;
+    Scheduled: number;
+    Inactive: number;
+    Expired: number;
+  };
+  totalRedemptions: number;
+}
+
+/**
+ * Retrieves a server-paginated page of the authenticated operator's coupons with global tab counts.
+ */
+export async function getOperatorCouponsPage(options?: {
+  allowDemo?: boolean;
+  currentUserId?: number | string;
+  status?: 'ALL' | CouponStatus;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  signal?: AbortSignal;
+}): Promise<CouponActionResult<OperatorCouponPageDto>> {
+  const page = Math.max(1, options?.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? 20));
+  const statusFilter = options?.status ?? 'ALL';
+  const search = options?.search?.trim() ?? '';
+  const allowDemo = Boolean(options?.allowDemo) && isCouponDemoAllowedInCurrentEnv();
+
+  if (allowDemo) {
+    if (!hasValidActorIdentity(options?.currentUserId)) {
+      return { status: 'UNAUTHORIZED', message: OPERATOR_COUPON_MESSAGES.UNAUTHORIZED_OWNER, isDemo: true };
+    }
+    const owned = demoCouponsStore.filter((c) => String(c.operatorUserId) === String(options.currentUserId));
+    const tabCounts = {
+      ALL: owned.length,
+      Active: owned.filter((c) => c.status === 'Active').length,
+      Scheduled: owned.filter((c) => c.status === 'Scheduled').length,
+      Inactive: owned.filter((c) => c.status === 'Inactive').length,
+      Expired: owned.filter((c) => c.status === 'Expired').length,
+    };
+    const totalRedemptions = owned.reduce((sum, c) => sum + (c.usageCount || 0), 0);
+    const query = search.toLowerCase();
+    const filtered = owned.filter((c) => {
+      if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
+      if (query && !`${c.couponCode} ${c.name}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+    const totalCount = filtered.length;
+    const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+    const start = (page - 1) * pageSize;
+    return {
+      status: 'SUCCESS',
+      data: {
+        items: filtered.slice(start, start + pageSize),
+        page,
+        pageSize,
+        totalCount,
+        totalPages,
+        tabCounts,
+        totalRedemptions,
+      },
+      isDemo: true,
+    };
+  }
+
+  if (!hasValidActorIdentity(options?.currentUserId)) {
+    return { status: 'UNAUTHORIZED', message: OPERATOR_COUPON_MESSAGES.UNAUTHORIZED_OWNER };
+  }
+
+  try {
+    const response = await listOperatorCouponsPaged({
+      status: statusFilter === 'ALL' ? undefined : statusFilter,
+      search: search || undefined,
+      page,
+      pageSize,
+      signal: options?.signal,
+    });
+    if (!response.items.every((record) => matchesActor(record, options?.currentUserId))) {
+      return invalidCouponResponse<OperatorCouponPageDto>();
+    }
+    return {
+      status: 'SUCCESS',
+      data: {
+        items: response.items.map(mapOperatorCoupon),
+        page: response.page,
+        pageSize: response.pageSize,
+        totalCount: response.totalCount,
+        totalPages: response.totalPages,
+        tabCounts: {
+          ALL: response.tabCounts.all,
+          Active: response.tabCounts.active,
+          Scheduled: response.tabCounts.scheduled,
+          Inactive: response.tabCounts.inactive,
+          Expired: response.tabCounts.expired,
+        },
+        totalRedemptions: response.totalRedemptions,
+      },
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    return productionFailure<OperatorCouponPageDto>(error);
+  }
 }
 
 /**

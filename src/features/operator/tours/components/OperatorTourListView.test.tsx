@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OperatorTourListView } from './OperatorTourListView';
 import type { TourPackageDto } from '../types/tourLifecycle';
 
@@ -167,5 +167,43 @@ describe('OperatorTourListView', () => {
     expect(screen.getAllByRole('link', { name: /Khách đăng ký/i })[0].getAttribute('href')).toBe(
       '/partner/bookings?tourId=tour-approved-1&demo=1',
     );
+  });
+
+  it('delegates tab, search, and page controls in serverPagination mode', () => {
+    const onPageChange = vi.fn();
+    const onFilterChange = vi.fn();
+    const onSearchChange = vi.fn();
+
+    render(
+      <OperatorTourListView
+        tours={[mockTours[0]]}
+        serverPagination={{
+          page: 1,
+          pageSize: 20,
+          totalCount: 45,
+          totalPages: 3,
+          filter: 'ALL',
+          search: '',
+          statusCounts: {
+            ALL: 45, Draft: 10, Pending: 5, Approved: 5, Published: 20, Inactive: 3, Rejected: 2,
+          },
+          onPageChange,
+          onFilterChange,
+          onSearchChange,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Hiển thị 1–20 / 45 gói tour')).toBeTruthy();
+    expect(screen.getByText('Trang 1 / 3')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    expect(onPageChange).toHaveBeenCalledWith(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Đang mở bán/i }));
+    expect(onFilterChange).toHaveBeenCalledWith('Published');
+
+    fireEvent.change(screen.getByLabelText('Tìm kiếm gói tour'), { target: { value: 'Hội An' } });
+    expect(onSearchChange).toHaveBeenCalledWith('Hội An');
   });
 });
