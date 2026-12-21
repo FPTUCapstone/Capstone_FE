@@ -11,6 +11,10 @@ export interface ServiceAttributeRow {
 }
 
 const LABELS: Record<string, string> = {
+  lateFeePerHour: 'Phí trả trễ mỗi giờ (VND)',
+  lateGraceMinutes: 'Thời gian miễn phí (phút)',
+  lateFeeCap: 'Phí trả trễ tối đa mỗi đơn vị (VND)',
+  hotelSecurityEnabled: 'Thu bảo đảm khi nhận phòng',
   transmission: 'Hộp số',
   seats: 'Số chỗ',
   luggageCapacity: 'Hành lý',

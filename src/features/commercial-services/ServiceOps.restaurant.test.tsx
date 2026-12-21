@@ -19,6 +19,16 @@ const row = (s: UseState, actions: string[]) => ({ id: 42, name: 'Bàn 6 ngườ
 beforeEach(() => vi.resetAllMocks());
 afterEach(() => cleanup());
 
+it('shows the agreed security balance and an itemised automatic fee on a stay', async () => {
+  const stay = state({ restaurant: false, stage: 'Condition', security: 300000, deduction: 150000,
+    lateFee: 100000, latePolicy: { perHour: 50000, graceMinutes: 15, cap: 150000 }, guests: 2, bill: 150000 });
+  vi.mocked(commercialServiceRequest).mockResolvedValue([row(stay, ['agree', 'dispute'])]);
+  render(<ServiceOps role="traveler" id={42} />);
+  expect(await screen.findByText(/2 khách lưu trú/)).toBeDefined();
+  expect(screen.getByText(/Phí trả trễ tự động/).textContent).toContain('100.000');
+  expect(screen.getByText(/Hoàn bảo đảm/).textContent).toContain('150.000');
+});
+
 describe('Restaurant service record', () => {
   it('explains the table hold and offers only the provider steps the backend allows', async () => {
     vi.mocked(workflowRequest).mockResolvedValue([row(state({}), ['seat'])]);

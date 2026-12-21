@@ -72,6 +72,7 @@ export interface CommercialServiceSlot {
 }
 
 export interface SubmitCommercialBookingPayload {
+  expectedTerms?: string;
   serviceId: number;
   startsAt: string;
   endsAt?: string | null;
@@ -141,6 +142,9 @@ export interface TravelerServiceBookingItem {
   cancellationPolicySummary?: string | null;
   /** Refundable deposit per unit (per vehicle), collected by the provider at pickup. */
   refundableDepositAmount?: number | null;
+  staySecurity?: number | null;
+  guests?: number | null;
+  latePolicy?: import('./ReturnTerms').LatePolicy | null;
   locationAddress?: string | null;
   locationLatitude?: number | null;
   locationLongitude?: number | null;

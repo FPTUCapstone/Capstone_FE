@@ -25,6 +25,20 @@ const set = (label: RegExp, value: string) => fireEvent.change(screen.getByLabel
 const submit = () => fireEvent.click(screen.getByRole('button', { name: /Tạo loại phòng|Lưu loại phòng/ }));
 
 describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
+  it('configures per-room security independently from prepayment and validates grace', async () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
+    set(/Tên loại phòng/, 'Suite'); set(/Giá mỗi đêm/, '400000'); set(/Số phòng/, '4');
+    set(/Bảo đảm hoàn lại mỗi phòng/, '300000');
+    set(/Phí mỗi giờ/, '50000'); set(/Miễn phí \(phút/, '1441'); set(/Mức trần/, '150000');
+    submit();
+    expect(calls).toHaveLength(0);
+    set(/Miễn phí \(phút/, '15'); submit();
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({ refundableDepositAmount: 300000, attributes: {
+      hotelSecurityEnabled: true, lateFeePerHour: 50000, lateGraceMinutes: 15, lateFeeCap: 150000,
+    } });
+  });
+
   it('shows an empty state and the form when there is no room yet', () => {
     render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
     expect(screen.getByText('Chưa có loại phòng nào')).toBeDefined();
@@ -94,6 +108,19 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
     expect(calls[0].method).toBe('PUT');
     expect(calls[0].body).toMatchObject({ name: 'Deluxe Ocean 2', capacity: 6, priceUnit: 'PerNight', cancellationPolicySummary: 'Hủy miễn phí trước 48 giờ' });
     expect(await screen.findByText(/Đã cập nhật loại phòng/)).toBeDefined();
+  });
+
+  it('preserves arrival information and photo when enabling security and late checkout', async () => {
+    const venue = { fulfilmentLocationLabel: 'Quầy A', pickupOrArrivalInstructions: 'Xuất trình mã', coverImageUrl: 'https://example.test/room.jpg' };
+    render(<HotelRoomsManager pois={pois} initialRooms={[room(venue)]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
+    set(/Bảo đảm hoàn lại/, '350000');
+    set(/Phí mỗi giờ/, '60000');
+    submit();
+    await waitFor(() => expect(calls[0].body).toMatchObject({
+      ...venue, refundableDepositAmount: 350000,
+      attributes: { hotelSecurityEnabled: true, lateFeePerHour: 60000, beds: 2 },
+    }));
   });
 
   it('can switch a room to unavailable', async () => {

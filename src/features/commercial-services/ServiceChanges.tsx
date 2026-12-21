@@ -1,5 +1,6 @@
 'use client';
 
+import { ReturnTerms, type Terms } from './ReturnTerms';
 import { useEffect, useState } from 'react';
 import { commercialServiceRequest, formatVnd, formatVietnamDateTime } from './commercialServiceApi';
 import { workflowRequest } from '@/features/hotel-service-provider/services/workflowClient';
@@ -7,10 +8,11 @@ import { opsError } from './ServiceOps';
 
 type Change = { id: number; by: 'traveler' | 'provider'; at: string; expiresAt: string; status: string; start: string; end: string | null;
   quantity: number; serviceId: number; serviceName: string; amount: number; oldStart: string; oldEnd: string | null; oldQuantity: number;
+  guests?: number | null; oldGuests?: number | null; terms?: Terms;
   oldServiceId: number; oldAmount: number; note: string; decidedAt?: string | null; reason?: string | null; refund: number; due: number };
 type View = { id: number; version: string; category: string; startsAt: string; endsAt: string | null; quantity: number; serviceId: number;
-  serviceName: string; totalPrice: number; netPrepaid: number; mode: 'any' | 'extend' | null;
-  changes: { change: Change; actions: string[] }[]; options: { id: number; name: string; priceAmount: number; priceUnit: string }[] };
+  serviceName: string; totalPrice: number; netPrepaid: number; mode: 'any' | 'extend' | null; guests?: number | null;
+  changes: { change: Change; actions: string[] }[]; options: { id: number; name: string; priceAmount: number; priceUnit: string; terms?: Terms }[] };
 type Role = 'traveler' | 'provider';
 
 const STATUS: Record<string, string> = { Pending: 'Chờ trả lời', Accepted: 'Đã áp dụng', Rejected: 'Bị từ chối', Expired: 'Đã hết hạn', Withdrawn: 'Đã rút lại' };
@@ -38,7 +40,8 @@ function Summary({ change }: { change: Change }) {
     <dt className="sr-only">Mục</dt><dd className="font-semibold">Mục</dd><dd className="font-semibold">Hiện tại → Đề xuất</dd>
     <dt>Bắt đầu</dt><dd className="col-span-2">{formatVietnamDateTime(change.oldStart)} → <strong>{formatVietnamDateTime(change.start)}</strong></dd>
     {(change.end || change.oldEnd) && <><dt>Kết thúc</dt><dd className="col-span-2">{change.oldEnd ? formatVietnamDateTime(change.oldEnd) : '—'} → <strong>{change.end ? formatVietnamDateTime(change.end) : '—'}</strong></dd></>}
-    <dt>Số lượng</dt><dd className="col-span-2">{change.oldQuantity} → <strong>{change.quantity}</strong></dd>
+    <dt>{change.guests != null ? 'Số phòng' : 'Số lượng'}</dt><dd className="col-span-2">{change.oldQuantity} → <strong>{change.quantity}</strong></dd>
+    {change.guests != null && <><dt>Số khách</dt><dd className="col-span-2">{change.oldGuests ?? 'Chưa ghi nhận'} → <strong>{change.guests}</strong></dd></>}
     {change.serviceId !== change.oldServiceId && <><dt>Dịch vụ</dt><dd className="col-span-2">→ <strong>{change.serviceName}</strong></dd></>}
     <dt>Giá</dt><dd className="col-span-2">{formatVnd(change.oldAmount)} → <strong>{formatVnd(change.amount)}</strong> ({diff >= 0 ? '+' : '−'}{formatVnd(Math.abs(diff))})</dd>
   </dl>;
@@ -55,7 +58,7 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
   const [failed, fail] = useState(false);
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<{ change: Change; decision: string } | null>(null);
-  const [form, setForm] = useState({ start: '', end: '', quantity: 1, serviceId: 0, amount: '', note: '' });
+  const [form, setForm] = useState({ start: '', end: '', quantity: 1, guests: '', serviceId: 0, amount: '', note: '' });
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -71,11 +74,14 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
   if (!view || (!view.mode && view.changes.length === 0)) return null;
   const hotel = view.category === 'Hotel';
   const extend = view.mode === 'extend';
+  const guestCount = Number(form.guests);
+  const invalidGuests = hotel && !extend && (form.guests !== '' || view.guests != null)
+    && (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 50);
 
   const startForm = () => {
     setForm({ start: hotel ? toVietnamLocal(view.startsAt).slice(0, 10) : toVietnamLocal(view.startsAt),
       end: view.endsAt ? (hotel ? toVietnamLocal(view.endsAt).slice(0, 10) : toVietnamLocal(view.endsAt)) : '',
-      quantity: view.quantity, serviceId: view.serviceId, amount: '', note: '' });
+      quantity: view.quantity, guests: view.guests?.toString() ?? '', serviceId: view.serviceId, amount: '', note: '' });
     setError(''); setNotice(''); setOpen(true);
   };
   const run = async (action: () => Promise<View>, done: string) => {
@@ -93,6 +99,8 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
       startsAt: fromVietnamLocal(form.start, hotel ? '14:00' : '00:00'),
       endsAt: form.end ? fromVietnamLocal(form.end, hotel ? '12:00' : '00:00') : null,
       quantity: form.quantity, serviceId: form.serviceId || null,
+      expectedTerms: view.options.find(option => option.id === form.serviceId)?.terms?.code,
+      guests: hotel && !extend && form.guests !== '' ? guestCount : undefined,
       amount: role === 'provider' && form.amount !== '' ? Number(form.amount) : null, note: form.note }) }),
   'Đã gửi đề xuất. Bên còn lại có tối đa 24 giờ để trả lời; đơn hiện tại được giữ nguyên trong thời gian này.');
   const decide = () => confirm && run(() => request<View>(role, id, `/${confirm.change.id}`, { method: 'POST',
@@ -103,13 +111,14 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
   return <section aria-label={`Thay đổi đơn SR-${view.id}`} data-changes={view.id}
     className="my-4 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-slate-900 [overflow-wrap:anywhere]">
     <h3 className="font-bold">Thay đổi đơn · SR-{view.id}</h3>
-    <p>Hiện tại: {formatVietnamDateTime(view.startsAt)}{view.endsAt ? ` → ${formatVietnamDateTime(view.endsAt)}` : ''} · {view.quantity} · {view.serviceName} · {formatVnd(view.totalPrice)}</p>
+    <p>Hiện tại: {formatVietnamDateTime(view.startsAt)}{view.endsAt ? ` → ${formatVietnamDateTime(view.endsAt)}` : ''} · {view.quantity}{hotel && ` phòng · ${view.guests == null ? 'Chưa ghi nhận số khách' : view.guests + ' khách'}`} · {view.serviceName} · {formatVnd(view.totalPrice)}</p>
     {notice && <p role="status" className="font-semibold">{notice}</p>}
     {error && <p role="alert" className="font-semibold text-red-800">{error}</p>}
     {view.changes.slice().reverse().map(({ change, actions }) => <article key={change.id} data-change={change.id} className="space-y-2 rounded-lg bg-white p-3">
       <p className="font-semibold">#{change.id} · {WHO[change.by]} đề xuất · {STATUS[change.status] ?? change.status}
         {change.status === 'Pending' && ` · trả lời trước ${formatVietnamDateTime(change.expiresAt)}`}</p>
       <Summary change={change}/>
+      {change.status === 'Pending' && <ReturnTerms terms={change.terms} quantity={change.quantity} vehicle={view.category === 'Vehicle'}/>}
       {change.note && <p>Ghi chú: {change.note}</p>}
       {change.reason && <p>Phản hồi: {change.reason}</p>}
       {change.status === 'Accepted' && (change.refund > 0 || change.due > 0) && <p>
@@ -120,6 +129,7 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
     {confirm && <div role="dialog" aria-modal="false" aria-label="Xác nhận trả lời đề xuất" className="space-y-2 rounded-lg border border-indigo-300 bg-white p-3">
       <strong>{ACTION[confirm.decision]} #{confirm.change.id}?</strong>
       <Summary change={confirm.change}/>
+      <ReturnTerms terms={confirm.change.terms} quantity={confirm.change.quantity} vehicle={view.category === 'Vehicle'}/>
       {confirm.decision === 'accept' && <p>Hệ thống kiểm tra lại chỗ trống ngay khi bạn đồng ý. Nếu hết chỗ, đơn hiện tại được giữ nguyên.
         {confirm.change.amount < confirm.change.oldAmount && view.netPrepaid > confirm.change.amount ? ' Khoản trả trước vượt giá mới sẽ được hoàn theo chính sách hủy đã áp dụng cho đơn.' : ''}
         {confirm.change.amount > confirm.change.oldAmount ? ` Phần chênh ${formatVnd(confirm.change.amount - confirm.change.oldAmount)} thanh toán tại chỗ, không thu trực tuyến.` : ''}</p>}
@@ -142,14 +152,24 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
       <label className="block">{view.category === 'Restaurant' ? 'Số khách' : hotel ? 'Số phòng' : 'Số xe'}
         <input type="number" min={1} disabled={extend} className="block w-full rounded border p-2" value={form.quantity}
           onChange={e => setForm({ ...form, quantity: Number(e.target.value) })}/></label>
+      {hotel && !extend && <>
+        <label className="block">Số khách lưu trú
+          <input data-guests type="number" min={1} max={50} step={1} aria-invalid={invalidGuests} aria-describedby={`guest-help-${id}`}
+            className="block w-full rounded border p-2" value={form.guests} placeholder="Chưa ghi nhận"
+            onChange={e => setForm({ ...form, guests: e.target.value })}/></label>
+        <p id={`guest-help-${id}`} className={invalidGuests ? 'text-red-800' : 'text-slate-700'}>
+          {invalidGuests ? 'Số khách phải là số nguyên từ 1 đến 50.' : 'Chỉ đổi số khách sẽ giữ nguyên số phòng. Khách sạn cần xác nhận phòng đủ chỗ.'}
+        </p>
+      </>}
       {view.options.length > 1 && <label className="block">{hotel ? 'Loại phòng' : 'Dịch vụ'}
         <select disabled={extend} className="block w-full rounded border p-2" value={form.serviceId} onChange={e => setForm({ ...form, serviceId: Number(e.target.value) })}>
           {view.options.map(option => <option key={option.id} value={option.id}>{option.name} · {formatVnd(option.priceAmount)}</option>)}</select></label>}
+      <ReturnTerms terms={view.options.find(option => option.id === form.serviceId)?.terms} quantity={form.quantity} vehicle={view.category === 'Vehicle'}/>
       {role === 'provider' && <label className="block">Giá mới do đối tác báo (để trống để tính tự động)
         <input type="number" min={0} step={1000} className="block w-full rounded border p-2" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })}/></label>}
       <label className="block">Ghi chú cho bên còn lại
         <textarea className="block w-full rounded border p-2" maxLength={600} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })}/></label>
-      <button type="button" data-send disabled={busy || !form.start || form.quantity < 1} className="rounded bg-indigo-900 px-3 py-2 text-white disabled:opacity-40" onClick={propose}>Gửi đề xuất</button>
+      <button type="button" data-send disabled={busy || !form.start || !Number.isInteger(form.quantity) || form.quantity < 1 || invalidGuests} className="rounded bg-indigo-900 px-3 py-2 text-white disabled:opacity-40" onClick={propose}>Gửi đề xuất</button>
       <button type="button" className="ml-3" disabled={busy} onClick={() => setOpen(false)}>Đóng</button>
     </div>}
   </section>;
