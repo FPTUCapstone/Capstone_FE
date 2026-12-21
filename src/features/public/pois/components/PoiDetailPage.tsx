@@ -16,12 +16,6 @@ import { PoiRelated } from './PoiRelated';
 import { PoiActions } from './PoiActions';
 import { PoiSummary } from './PoiSummary';
 import { PoiDetailMapboxView } from './PoiDetailMapboxView';
-import { PoiNavigationDialog } from './PoiNavigationDialog';
-import type { PoiNavigationAccess } from './PoiDirectionsPanel';
-import type { PoiTravelMode } from '../services/poiDirections';
-import { findPedestrianZone, pedestrianZoneNotice } from '../utils/pedestrianZones';
-import { withReturnUrl } from '@/features/auth/routing/returnUrl';
-import { ROUTES } from '@/lib/routes';
 import { PoiFavoriteButton } from './PoiFavoriteButton';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { useWebSession } from '@/features/auth/session/useWebSession';
@@ -80,17 +74,6 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
   const [copyMessage, setCopyMessage] = useState('Sao chép tọa độ');
   const [directionsSignal, setDirectionsSignal] = useState(0);
   const copyTimerRef = useRef<number | null>(null);
-  // Live guidance is open while the URL carries ?navigate=1, so the browser Back button closes it.
-  const [navigateRequested, setNavigateRequested] = useState(false);
-  const [navigationMode, setNavigationMode] = useState<PoiTravelMode>('motorbike');
-  const pushedNavigationRef = useRef(false);
-
-  useEffect(() => {
-    const read = () => setNavigateRequested(new URLSearchParams(window.location.search).get('navigate') === '1');
-    read();
-    window.addEventListener('popstate', read);
-    return () => window.removeEventListener('popstate', read);
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -137,23 +120,6 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
     setDirectionsSignal((value) => value + 1);
   }
 
-  function openNavigation(mode: PoiTravelMode) {
-    setNavigationMode(mode);
-    window.history.pushState(null, '', `${window.location.pathname}?navigate=1`);
-    pushedNavigationRef.current = true;
-    setNavigateRequested(true);
-  }
-
-  function closeNavigation() {
-    setNavigateRequested(false);
-    if (pushedNavigationRef.current) {
-      pushedNavigationRef.current = false;
-      window.history.back();
-    } else {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-  }
-
   function goBack() {
     if (window.history.length > 1) router.back();
     else router.push('/pois');
@@ -193,25 +159,10 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
   const estimate = detail.estimatedVisitCost;
   const neutralCost = estimate === 0 || [68, 75, 78, 79, 82].includes(detail.categoryId);
   const hasGuide = Boolean(detail.guide?.sections.length);
-  const pedestrianZone = findPedestrianZone(detail.longitude, detail.latitude);
-  const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? '';
-  // Anyone may preview the route; only a Traveler gets live guidance, a guest signs in first (21/12/2026 decision).
-  const navigationAccess: PoiNavigationAccess =
-    sessionStatus === 'authenticated'
-      ? isTraveler ? { kind: 'start', onStart: openNavigation } : { kind: 'none' }
-      : sessionStatus === 'unauthenticated'
-        ? { kind: 'sign-in', href: withReturnUrl(ROUTES.signIn, `/pois/${detail.id}?navigate=1`) }
-        : { kind: 'none' };
-  const showNavigation = navigateRequested && isTraveler && mapboxToken.length > 0;
   const locationCard = (
     <section id="poi-location" className="scroll-mt-24 rounded-[24px] bg-[#f0f4f5] p-5" aria-labelledby="location-heading">
       <h2 id="location-heading" className="text-xl font-black">Vị trí và tọa độ</h2>
       <p className="mt-3 text-sm leading-relaxed text-[#46575f]">{detail.address ?? 'Địa chỉ đang được cập nhật'}</p>
-      {pedestrianZone ? (
-        <p className="mt-2 rounded-xl bg-[#fff4e5] px-3 py-2 text-xs font-semibold leading-relaxed text-[#7a4a12]">
-          {pedestrianZoneNotice(pedestrianZone)}
-        </p>
-      ) : null}
       <div className="mt-4">
         <PoiDetailMapboxView
           latitude={detail.latitude}
@@ -219,9 +170,7 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
           name={detail.name}
           address={detail.address}
           directionsStartSignal={directionsSignal}
-          navigation={navigationAccess}
           autoPreview
-          pedestrianZone={pedestrianZone}
         />
       </div>
       <p className="mt-3 break-all rounded-xl bg-white px-3 py-2 font-mono text-xs text-[#526169]">{detail.latitude.toFixed(6)}, {detail.longitude.toFixed(6)}</p>
@@ -234,16 +183,6 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
   const nextOpeningChange = hasOpeningHours ? describeNextOpeningChange(detail.openingHours, detail.isOpenNow, openedAtMs) : null;
   return (
     <div className="min-h-screen bg-white text-[#1C2928]" lang="vi">
-      {showNavigation ? (
-        <PoiNavigationDialog
-          destination={[detail.longitude, detail.latitude]}
-          name={detail.name}
-          token={mapboxToken}
-          initialMode={navigationMode}
-          pedestrianZone={pedestrianZone}
-          onClose={closeNavigation}
-        />
-      ) : null}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <button type="button" onClick={goBack} className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-extrabold text-[#174B4A] hover:bg-[#edf8f5]">← Quay lại kết quả khám phá</button>
