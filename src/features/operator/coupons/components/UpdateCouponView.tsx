@@ -1036,6 +1036,7 @@ export function UpdateCouponView({
         action={dialogAction}
         couponCode={coupon.couponCode}
         usageCount={coupon.usageCount}
+        usageLimit={coupon.usageLimit}
         loading={dialogLoading}
         onClose={() => setDialogOpen(false)}
         onConfirm={handleConfirmStatusChange}

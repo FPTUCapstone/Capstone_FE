@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { ROUTES } from '@/lib/routes';
 import { PartyStaffReviewPanel } from '@/features/complaints/staff-review/PartyStaffReviewPanel';
-import { complaintStatusLabel, formatDateTime, formatVnd, type OperatorComplaintAction, type OperatorComplaintDetail } from './operatorPostTripComplaints';
+import { complaintStatusClass, complaintStatusLabel, formatDateTime, formatVnd, parseVndInput, type OperatorComplaintAction, type OperatorComplaintDetail } from './operatorPostTripComplaints';
 import { fetchOperatorComplaint, OperatorComplaintError, respondToOperatorComplaint } from './operatorPostTripComplaintsService';
 
 export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: number }) {
@@ -39,8 +39,8 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
 
   const submit = async () => {
     if (!complaint) return;
-    const proposed = action === 'ProposePartialRefund' ? Number(amount) : undefined;
-    if (action === 'ProposePartialRefund' && (!Number.isFinite(proposed) || proposed! <= 0 || proposed! > complaint.refundableAmount)) return setError(`Nhập số tiền từ 1 đến ${formatVnd(complaint.refundableAmount)}.`);
+    const proposed = action === 'ProposePartialRefund' ? parseVndInput(amount) : undefined;
+    if (action === 'ProposePartialRefund' && (!Number.isSafeInteger(proposed) || proposed! <= 0 || proposed! > complaint.refundableAmount)) return setError(`Nhập số tiền nguyên từ 1 đến ${formatVnd(complaint.refundableAmount)} (ví dụ: 500000 hoặc 500.000).`);
     if (action === 'ProposePartialRefund' && !proposalReason.trim()) return setError('Vui lòng nhập lý do đề xuất hoàn tiền một phần.');
     if (action === 'Reject' && !reason.trim()) return setError('Vui lòng nhập lý do khi từ chối khiếu nại.');
     setSaving(true); setError(null);
@@ -65,7 +65,7 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
         eyebrow="Khiếu nại sau chuyến đi"
         title={complaint.bookingCode}
         badge={
-          <span className="inline-flex rounded-full border border-[#F2D8B3] bg-[#FBF3E8] px-2.5 py-0.5 text-xs font-bold text-[#8F5419]">
+          <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold ${complaintStatusClass(complaint.status)}`}>
             {complaintStatusLabel(complaint.status)}
           </span>
         }
@@ -157,8 +157,8 @@ export function OperatorComplaintDetailScreen({ complaintId }: { complaintId: nu
               {action === 'ProposePartialRefund' ? (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-[#1C2928]" htmlFor="partial-amount">Số tiền</label>
-                    <input id="partial-amount" className={fieldClass} value={amount} onChange={(event) => setAmount(event.target.value)} />
+                    <label className="block text-xs font-bold text-[#1C2928]" htmlFor="partial-amount">Số tiền (VNĐ)</label>
+                    <input id="partial-amount" inputMode="numeric" placeholder="Ví dụ: 500.000" className={fieldClass} value={amount} onChange={(event) => setAmount(event.target.value)} />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#1C2928]" htmlFor="partial-reason">Lý do đề xuất</label>

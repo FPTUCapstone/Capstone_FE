@@ -623,12 +623,44 @@ describe('operatorTourService', () => {
         ...validPayload,
         schedules: [{
           ...validPayload.schedules[0],
+          departureDate: '2026-10-20',
+          returnDate: '2026-10-20',
+          registrationDeadlineDate: '2026-10-16',
+        }],
+      });
+      expect(tomorrowOk.schedules).toBeUndefined();
+    });
+
+    it.each([
+      ['07:59', true],
+      ['08:00', true],
+      ['08:01', false],
+    ])('validates a custom deadline at %s against the 72-hour cutoff', (registrationDeadlineTime, valid) => {
+      const result = validateCreateTourPackage({
+        ...validPayload,
+        schedules: [{
+          ...validPayload.schedules[0],
+          departureDate: '2026-11-20',
+          returnDate: '2026-11-20',
+          registrationDeadlineDate: '2026-11-17',
+          registrationDeadlineTime,
+        }],
+      });
+      if (valid) expect(result.schedules).toBeUndefined();
+      else expect(result.schedules).toMatch(/72 giờ/);
+    });
+
+    it('rejects a date-only deadline after the 72-hour cutoff', () => {
+      const result = validateCreateTourPackage({
+        ...validPayload,
+        schedules: [{
+          ...validPayload.schedules[0],
           departureDate: '2026-10-17',
           returnDate: '2026-10-17',
           registrationDeadlineDate: '2026-10-16',
         }],
       });
-      expect(tomorrowOk.schedules).toBeUndefined();
+      expect(result.schedules).toMatch(/72 giờ/);
     });
 
     it('enforces whole-VND integers and BE text-length caps (DH-09)', () => {

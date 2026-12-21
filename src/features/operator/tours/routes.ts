@@ -5,6 +5,7 @@
 export const OPERATOR_TOUR_ROUTES = {
   list: '/partner/tours',
   create: '/partner/tours/new',
+  detail: (id: string | number) => `/partner/tours/${encodeURIComponent(id)}`,
   edit: (id: string | number) => `/partner/tours/${encodeURIComponent(id)}/edit`,
   submit: (id: string | number) => `/partner/tours/${encodeURIComponent(id)}/submit`,
 } as const;

@@ -16,6 +16,7 @@ interface SettlementDetailsCardProps {
 export function SettlementDetailsCard({ summary }: SettlementDetailsCardProps) {
   const t = financeEn.revenue.settlement;
 
+  const unsettledAmount = Math.max(0, summary.netSales - summary.platformCommission - summary.netAmount);
   const rows: Array<{ label: string; value: number; variant?: 'supporting' | 'deduction' | 'subtotal' | 'total' }> = [
     { label: t.grossRevenue, value: summary.grossRevenue, variant: 'supporting' },
     { label: t.discountsGiven, value: -summary.discountsGiven, variant: 'deduction' },
@@ -23,6 +24,7 @@ export function SettlementDetailsCard({ summary }: SettlementDetailsCardProps) {
     { label: t.refundedAmount, value: -summary.refundedAmount, variant: 'deduction' },
     { label: t.netSales, value: summary.netSales, variant: 'subtotal' },
     { label: t.platformCommission, value: -summary.platformCommission, variant: 'deduction' },
+    ...(unsettledAmount > 0 ? [{ label: t.unsettledHeld, value: unsettledAmount, variant: 'supporting' as const }] : []),
     { label: t.netPayout, value: summary.netAmount, variant: 'total' },
   ];
 

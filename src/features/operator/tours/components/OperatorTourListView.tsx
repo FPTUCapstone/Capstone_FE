@@ -15,10 +15,11 @@ import {
 interface OperatorTourListViewProps {
   tours: TourPackageDto[];
   isDemo?: boolean;
+  initialFilter?: "ALL" | "no-upcoming";
 }
 
-export function OperatorTourListView({ tours, isDemo = false }: OperatorTourListViewProps) {
-  const [filter, setFilter] = useState<string>('ALL');
+export function OperatorTourListView({ tours, isDemo = false, initialFilter = "ALL" }: OperatorTourListViewProps) {
+  const [filter, setFilter] = useState<string>(initialFilter);
   const [searchQuery, setSearchQuery] = useState('');
   const [items, setItems] = useState(tours);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -64,8 +65,12 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
    * "Approved" tab = status=Approved AND NOT yet live
    * This keeps tab counts and filtered rows 100% consistent with the badge text.
    */
+  const hasNoUpcomingDepartures = (t: TourPackageDto) =>
+    isLivePublishedTour(t.status, t.publishedAtUtc) && t.upcomingDepartureCount === 0;
+
   const matchesFilter = (t: TourPackageDto): boolean => {
     if (filter === 'ALL') return true;
+    if (filter === 'no-upcoming') return hasNoUpcomingDepartures(t);
     if (filter === 'Published') return isLivePublishedTour(t.status, t.publishedAtUtc);
     if (filter === 'Approved') return t.status === 'Approved' && !isLivePublishedTour(t.status, t.publishedAtUtc);
     return t.status === filter;
@@ -87,6 +92,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
     Pending: items.filter((t) => t.status === 'Pending').length,
     Approved: items.filter((t) => t.status === 'Approved' && !isLivePublishedTour(t.status, t.publishedAtUtc)).length,
     Published: items.filter((t) => isLivePublishedTour(t.status, t.publishedAtUtc)).length,
+    'no-upcoming': items.filter(hasNoUpcomingDepartures).length,
     Inactive: items.filter((t) => t.status === 'Inactive').length,
     Rejected: items.filter((t) => t.status === 'Rejected').length,
   };
@@ -110,13 +116,23 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
           </p>
         </div>
 
-        <Link
-          href={withTourDemoMode(OPERATOR_TOUR_ROUTES.create, isDemo)}
-          className="flex items-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition"
-        >
-          <span className="material-symbols-outlined text-[18px]">add</span>
-          Tạo gói tour mới
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            type="search"
+            aria-label="Tìm kiếm gói tour"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm theo tên tour, mã, điểm đến..."
+            className="w-full sm:w-64 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#174B4A] focus:outline-hidden"
+          />
+          <Link
+            href={withTourDemoMode(OPERATOR_TOUR_ROUTES.create, isDemo)}
+            className="flex shrink-0 items-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#103B39] transition"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            Tạo gói tour mới
+          </Link>
+        </div>
       </div>
 
       {/* Demo Mode Indicator */}
@@ -136,53 +152,42 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
         </div>
       )}
 
-      {/* Filter Tabs & Search */}
-      <div className="flex flex-col gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {[
-            { key: 'ALL', label: 'Tất cả' },
-            { key: 'Draft', label: 'Bản nháp' },
-            { key: 'Pending', label: 'Chờ duyệt' },
-            { key: 'Approved', label: 'Đã duyệt' },
-            { key: 'Published', label: 'Đang mở bán' },
-            { key: 'Inactive', label: 'Ngừng hoạt động' },
-            { key: 'Rejected', label: 'Bị từ chối' },
-          ].map((tab) => {
-            const isActive = filter === tab.key;
-            const count = filterCounts[tab.key as keyof typeof filterCounts] ?? 0;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setFilter(tab.key)}
-                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                  isActive
-                    ? 'bg-[#174B4A] text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+        {[
+          { key: 'ALL', label: 'Tất cả' },
+          { key: 'Draft', label: 'Bản nháp' },
+          { key: 'Pending', label: 'Chờ duyệt' },
+          { key: 'Approved', label: 'Đã duyệt' },
+          { key: 'Published', label: 'Đã công khai' },
+          { key: 'no-upcoming', label: 'Chưa có đợt mới' },
+          { key: 'Inactive', label: 'Ngừng hoạt động' },
+          { key: 'Rejected', label: 'Bị từ chối' },
+        ].map((tab) => {
+          const isActive = filter === tab.key;
+          const count = filterCounts[tab.key as keyof typeof filterCounts] ?? 0;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                isActive
+                  ? 'bg-[#174B4A] text-white shadow-xs'
+                  : 'bg-white text-slate-600 hover:bg-slate-50 border border-slate-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                  isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="w-full sm:w-64">
-          <input
-            type="search"
-            aria-label="Tìm kiếm gói tour"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên tour, mã, điểm đến..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#174B4A] focus:outline-hidden"
-          />
-        </div>
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Tours List Table */}
@@ -196,65 +201,86 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#DCE2DD] bg-[#F7F5EF] text-[#5B6E69]">
+          <div className="lg:overflow-x-auto">
+            <table className="block w-full text-left text-xs lg:table">
+              <thead className="hidden border-b border-[#DCE2DD] bg-[#F7F5EF] text-[#5B6E69] lg:table-header-group">
                 <tr>
-                  <th className="p-3.5 font-bold">Gói tour</th>
-                  <th className="p-3.5 font-bold whitespace-nowrap">Điểm đến</th>
-                  <th className="p-3.5 font-bold whitespace-nowrap">Thời lượng</th>
-                  <th className="p-3.5 text-right font-bold whitespace-nowrap">Giá người lớn</th>
-                  <th className="p-3.5 font-bold whitespace-nowrap">Trạng thái</th>
-                  <th className="p-3.5 font-bold text-right whitespace-nowrap">Thao tác</th>
+                  <th className="min-w-[290px] px-4 py-3 font-bold">Gói tour</th>
+                  <th className="px-4 py-3 font-bold whitespace-nowrap">Điểm đến</th>
+                  <th className="px-4 py-3 font-bold whitespace-nowrap">Thời lượng</th>
+                  <th className="px-4 py-3 text-right font-bold whitespace-nowrap">Giá người lớn</th>
+                  <th className="px-4 py-3 font-bold whitespace-nowrap">Trạng thái</th>
+                  <th className="px-4 py-3 font-bold text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#ECEEEB]">
+              <tbody className="block divide-y divide-[#ECEEEB] lg:table-row-group">
                 {filteredTours.map((t) => {
                   const canEdit =
                     t.status === 'Draft' || t.status === 'Rejected' || t.status === 'Approved' || t.status === 'Published';
                   const canSubmit = t.status === 'Draft' || t.status === 'Rejected';
                   const canDelete = canSubmit;
+                  const titleHref =
+                    t.status === 'Approved' || t.status === 'Published'
+                      ? withTourDemoMode(OPERATOR_TOUR_ROUTES.detail(t.id), isDemo)
+                      : withTourDemoMode(OPERATOR_TOUR_ROUTES.edit(t.id), isDemo);
 
                   return (
-                    <tr key={t.id} className="hover:bg-[#F7F5EF]/60 transition">
-                      <td className="p-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F0EA] text-[#174B4A] font-bold">
-                            <span className="material-symbols-outlined text-[20px]">tour</span>
+                    <tr key={t.id} className="block space-y-2 p-4 hover:bg-[#F7F5EF]/60 transition lg:table-row lg:space-y-0 lg:p-0">
+                      <td className="block lg:table-cell lg:px-4 lg:py-4">
+                        <div className="flex items-start gap-3">
+                          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F0EA] text-[#174B4A] font-bold">
+                            <span className="material-symbols-outlined text-[19px]">tour</span>
                           </div>
-                          <div>
+                          <div className="min-w-0 flex-1">
                             <Link
-                              href={withTourDemoMode(OPERATOR_TOUR_ROUTES.edit(t.id), isDemo)}
-                              className="font-bold text-[#1C2928] hover:text-[#174B4A] transition"
+                              href={titleHref}
+                              className="block font-bold text-[#1C2928] hover:text-[#174B4A] transition"
                             >
                               {t.title}
                             </Link>
-                            <p className="font-mono text-[11px] text-[#5B6E69]">
+                            <p className="mt-0.5 font-mono text-[11px] text-[#5B6E69]">
                               {t.tourCode} · v{t.version}
+                              {(t.completedDepartureCount ?? 0) > 0 ? ` · ${t.completedDepartureCount} đợt đã hoàn thành` : ''}
                             </p>
-                            {(t.upcomingDepartureCount !== undefined || t.completedDepartureCount !== undefined) && (
-                              <p className="mt-0.5 text-[11px] text-slate-500">
-                                {t.upcomingDepartureCount ?? 0} đợt sắp mở bán
-                                {(t.completedDepartureCount ?? 0) > 0 ? ` · ${t.completedDepartureCount} đã hoàn thành` : ''}
+                            {isLivePublishedTour(t.status, t.publishedAtUtc) && (
+                              <p className={`mt-0.5 text-[11px] ${hasNoUpcomingDepartures(t) ? 'font-semibold text-amber-800' : 'text-slate-500'}`}>
+                                {t.upcomingDepartureCount === undefined
+                                  ? 'Chưa có thông tin lịch khởi hành'
+                                  : t.upcomingDepartureCount === 0
+                                    ? 'Chưa có đợt khởi hành mới'
+                                    : `${t.upcomingDepartureCount} đợt khởi hành sắp tới`}
+                              </p>
+                            )}
+                            {t.status === 'Rejected' && t.rejectionReason?.trim() && (
+                              <p className="mt-0.5 max-w-xs truncate text-[11px] font-medium text-rose-700" title={t.rejectionReason.trim()}>
+                                Lý do: {t.rejectionReason.trim()}
                               </p>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="p-3.5 font-medium text-[#1C2928] whitespace-nowrap">{t.destination}</td>
-                      <td className="p-3.5 text-[#5B6E69] whitespace-nowrap">{t.durationDays} ngày</td>
-                      <td className="p-3.5 text-right tabular-nums font-mono font-bold text-[#1C2928] whitespace-nowrap">
-                        {t.basePrice.toLocaleString('vi-VN')} đ
+                      <td className="flex items-center justify-between gap-2 font-medium text-[#1C2928] lg:table-cell lg:px-4 lg:py-4 lg:whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-[#5B6E69] lg:hidden">Điểm đến</span>
+                        <span>{t.destination?.trim() || '—'}</span>
                       </td>
-                      <td className="p-3.5 whitespace-nowrap">
+                      <td className="flex items-center justify-between gap-2 text-[#5B6E69] lg:table-cell lg:px-4 lg:py-4 lg:whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-[#5B6E69] lg:hidden">Thời lượng</span>
+                        <span>{t.durationDays} ngày</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-2 text-right tabular-nums font-mono font-bold text-[#1C2928] lg:table-cell lg:px-4 lg:py-4 lg:whitespace-nowrap">
+                        <span className="font-sans text-[11px] font-semibold text-[#5B6E69] lg:hidden">Giá người lớn</span>
+                        <span>{t.basePrice.toLocaleString('vi-VN')} đ</span>
+                      </td>
+                      <td className="flex items-center justify-between gap-2 lg:table-cell lg:px-4 lg:py-4 lg:whitespace-nowrap">
+                        <span className="text-[11px] font-semibold text-[#5B6E69] lg:hidden">Trạng thái</span>
                         <OperatorTourStatusBadge status={t.status as TourLifecycleStatus} publishedAtUtc={t.publishedAtUtc} />
                       </td>
-                      <td className="p-3.5 text-right">
-                        <div className="flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
+                      <td className="block pt-2 border-t border-[#ECEEEB] lg:table-cell lg:border-t-0 lg:px-4 lg:py-4 lg:text-right">
+                        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end lg:whitespace-nowrap">
                           {(t.status === 'Approved' || t.status === 'Published' || t.status === 'Inactive') && (
                             <Link
                               href={buildBookingListUrl({ tourId: t.id, isDemo })}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-[#174B4A] hover:bg-teal-100 transition"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#1C2928] hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] transition"
                             >
                               Khách đăng ký
                             </Link>
@@ -262,15 +288,15 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                           {(t.status === 'Approved' || t.status === 'Published') && (
                             <Link
                               href={withTourDemoMode(`${OPERATOR_TOUR_ROUTES.edit(t.id)}?action=add-departure`, isDemo)}
-                              className="inline-flex shrink-0 rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800 transition"
+                              className="inline-flex shrink-0 rounded-lg bg-[#174B4A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#103B39] transition shadow-2xs"
                             >
-                              Mở bán đợt mới
+                              {hasNoUpcomingDepartures(t) ? 'Thêm đợt' : 'Mở bán đợt mới'}
                             </Link>
                           )}
                           {canEdit && (
                             <Link
                               href={withTourDemoMode(OPERATOR_TOUR_ROUTES.edit(t.id), isDemo)}
-                              className="inline-flex shrink-0 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition"
+                              className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:border-[#174B4A]/40 hover:bg-[#F7F5EF] transition"
                             >
                               Chỉnh sửa
                             </Link>
@@ -278,7 +304,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                           {(t.status === 'Pending' || t.status === 'Inactive') && (
                             <Link
                               href={withTourDemoMode(OPERATOR_TOUR_ROUTES.edit(t.id), isDemo)}
-                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-500 hover:bg-slate-50 transition"
+                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition"
                             >
                               Xem chi tiết
                             </Link>
@@ -286,18 +312,20 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                           {canSubmit && (
                             <Link
                               href={withTourDemoMode(OPERATOR_TOUR_ROUTES.submit(t.id), isDemo)}
-                              className="inline-flex shrink-0 rounded-lg bg-[#174B4A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#103B39] transition shadow-2xs"
+                              className="inline-flex shrink-0 rounded-lg bg-[#174B4A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#103B39] transition shadow-2xs"
                             >
                               Gửi duyệt
                             </Link>
                           )}
                           {canDelete && (
-                            <button type="button" disabled={deletingId === t.id} aria-label={`Xóa ${t.title}`} onClick={() => {
-                              setDeleteError(null);
-                              setTourPendingDeletion(t);
-                            }} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50" title="Xóa tour">
-                              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
-                            </button>
+                            <span className="ml-1 border-l border-slate-200 pl-2">
+                              <button type="button" disabled={deletingId === t.id} aria-label={`Xóa ${t.title}`} onClick={() => {
+                                setDeleteError(null);
+                                setTourPendingDeletion(t);
+                              }} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50" title="Xóa tour">
+                                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+                              </button>
+                            </span>
                           )}
                         </div>
                       </td>

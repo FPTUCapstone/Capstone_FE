@@ -17,6 +17,10 @@ import type {
   TourWarning,
 } from '../types/tourLifecycle';
 import { computeLegTiming } from '../utils/itineraryTiming';
+import {
+  dateOnly, timeOnly, DEFAULT_DEPARTURE_TIME, DEFAULT_RETURN_TIME,
+  resolveScheduleTiming, formatVietnamInstant,
+} from '../utils/departureTiming';
 
 const inputClass =
   'mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm text-slate-900 focus:border-[#174B4A] focus:outline-hidden disabled:bg-slate-50';
@@ -371,6 +375,11 @@ export function DepartureTermsFields({
   const adultHint = formatVndHint(schedule.adultPrice);
   const childHint = formatVndHint(schedule.childPrice);
   const infantHint = formatVndHint(schedule.infantPrice);
+  const timing = resolveScheduleTiming(schedule);
+  const deadlineDate = timing.deadlineAtUtc ? dateOnly(timing.deadlineAtUtc) : '';
+  const deadlineTime = timing.deadlineAtUtc ? timeOnly(timing.deadlineAtUtc) ?? '' : '';
+  const [now] = React.useState(Date.now);
+  const deadlinePassed = timing.effectiveDeadlineAtUtc && Date.parse(timing.effectiveDeadlineAtUtc) <= now;
   return (
     <div className="space-y-3">
       <div>
@@ -395,8 +404,8 @@ export function DepartureTermsFields({
               id={`sch-dep-time-${id}`}
               type="time"
               disabled={disabled}
-              value={schedule.departureTime ?? ''}
-              onChange={(event) => onChange({ departureTime: event.target.value || undefined })}
+              value={timing.startAtUtc ? timeOnly(timing.startAtUtc) ?? DEFAULT_DEPARTURE_TIME : schedule.departureTime || DEFAULT_DEPARTURE_TIME}
+              onChange={(event) => onChange({ departureTime: event.target.value || DEFAULT_DEPARTURE_TIME })}
               className={field}
             />
           </div>
@@ -406,13 +415,13 @@ export function DepartureTermsFields({
               id={`sch-ret-time-${id}`}
               type="time"
               disabled={disabled}
-              value={schedule.returnTime ?? ''}
-              onChange={(event) => onChange({ returnTime: event.target.value || undefined })}
+              value={timing.endAtUtc ? timeOnly(timing.endAtUtc) ?? DEFAULT_RETURN_TIME : schedule.returnTime || DEFAULT_RETURN_TIME}
+              onChange={(event) => onChange({ returnTime: event.target.value || DEFAULT_RETURN_TIME })}
               className={field}
             />
           </div>
         </div>
-        <p className="mt-0.5 text-[10px] text-slate-500">Để trống để dùng mặc định 08:00 – 17:30</p>
+        <p className="mt-0.5 text-[10px] text-slate-500">Giờ Việt Nam (UTC+7). Mặc định 08:00 – 17:30.</p>
       </div>
       <div className="grid grid-cols-2 gap-2">
       <div>
@@ -427,17 +436,68 @@ export function DepartureTermsFields({
           className={field}
         />
       </div>
-      <div>
-        <label htmlFor={`sch-deadline-${id}`} className="text-[11px] font-semibold text-slate-600">Hạn đăng ký</label>
-        <input
-          id={`sch-deadline-${id}`}
-          type="date"
-          disabled={disabled}
-          value={schedule.registrationDeadlineDate ?? ''}
-          onChange={(event) => onChange({ registrationDeadlineDate: event.target.value })}
-          className={field}
-        />
       </div>
+      <div className="space-y-1">
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor={`sch-deadline-${id}`} className="text-[11px] font-semibold text-slate-600">
+              Hạn đăng ký
+            </label>
+            <input
+              id={`sch-deadline-${id}`}
+              type="date"
+              disabled={disabled}
+              value={deadlineDate}
+              onChange={(event) => onChange({
+                registrationDeadlineDate: event.target.value,
+                registrationDeadlineTime: event.target.value ? schedule.registrationDeadlineTime : undefined,
+              })}
+              className={field}
+            />
+          </div>
+          <div>
+            <label htmlFor={`sch-deadline-time-${id}`} className="text-[11px] font-semibold text-slate-600">
+              Giờ hết hạn đăng ký
+            </label>
+            <input
+              id={`sch-deadline-time-${id}`}
+              type="time"
+              disabled={disabled || !deadlineDate}
+              value={deadlineTime}
+              onChange={(event) => onChange({
+                registrationDeadlineDate: deadlineDate,
+                registrationDeadlineTime: event.target.value || '00:00',
+              })}
+              className={field}
+            />
+          </div>
+        </div>
+        {!disabled && !timing.automaticDeadline && (
+          <button
+            type="button"
+            onClick={() => onChange({ registrationDeadlineDate: '', registrationDeadlineTime: undefined })}
+            className="text-xs font-medium text-primary underline"
+          >
+            Dùng hạn tự động
+          </button>
+        )}
+        <p className="text-[11px] text-slate-600">
+          Hạn tự động cách giờ đi 72 giờ. Nếu chỉ chọn ngày cho hạn riêng, giờ mặc định là 00:00 (UTC+7).
+        </p>
+        {timing.effectiveDeadlineAtUtc && (
+          <p className="text-xs font-semibold text-slate-700" aria-live="polite">
+            Ngừng nhận khách: {formatVietnamInstant(timing.effectiveDeadlineAtUtc)}
+          </p>
+        )}
+        {timing.deadlineTooLate && (
+          <p role="alert" className="text-xs font-semibold text-rose-700">
+            Hạn đã chọn muộn hơn mốc 72 giờ trước khởi hành.
+            {!disabled && !timing.preserveDeadline && ' Vui lòng chọn hạn sớm hơn hoặc dùng hạn tự động.'}
+          </p>
+        )}
+        {deadlinePassed && (
+          <p className="text-xs font-medium text-amber-700">Mốc ngừng nhận khách đã qua. Đợt này sẽ không nhận khách mới.</p>
+        )}
       </div>
       {showCoordinates && (
         <details className="text-xs">

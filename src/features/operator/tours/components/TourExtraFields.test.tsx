@@ -97,6 +97,26 @@ describe('TourReadinessPanel', () => {
 });
 
 describe('DepartureTermsFields', () => {
+  it('shows exact Vietnam time defaults and recalculates the cutoff until a deadline is overridden', () => {
+    const onChange = vi.fn();
+    const initial = { ...schedule, registrationDeadlineDate: undefined };
+    const { rerender } = render(<DepartureTermsFields schedule={initial} onChange={onChange} />);
+
+    expect((screen.getByLabelText('Giờ đi') as HTMLInputElement).value).toBe('08:00');
+    expect((screen.getByLabelText('Giờ về') as HTMLInputElement).value).toBe('17:30');
+    expect((screen.getByLabelText('Hạn đăng ký') as HTMLInputElement).value).toBe('2026-11-17');
+    expect((screen.getByLabelText('Giờ hết hạn đăng ký') as HTMLInputElement).value).toBe('08:00');
+
+    rerender(<DepartureTermsFields schedule={{ ...initial, departureDate: '2026-11-19', departureTime: '09:30' }} onChange={onChange} />);
+    expect((screen.getByLabelText('Hạn đăng ký') as HTMLInputElement).value).toBe('2026-11-16');
+    expect((screen.getByLabelText('Giờ hết hạn đăng ký') as HTMLInputElement).value).toBe('09:30');
+
+    rerender(<DepartureTermsFields schedule={{ ...initial, departureDate: '2026-11-19', registrationDeadlineDate: '2026-11-17' }} onChange={onChange} />);
+    expect((screen.getByLabelText('Hạn đăng ký') as HTMLInputElement).value).toBe('2026-11-17');
+    expect((screen.getByLabelText('Giờ hết hạn đăng ký') as HTMLInputElement).value).toBe('00:00');
+    expect(screen.getByRole('alert').textContent).toMatch(/72 giờ/);
+  });
+
   it('shows the departure terms and reports edits, mapping a cleared price to null', () => {
     const onChange = vi.fn();
     render(<DepartureTermsFields schedule={schedule} onChange={onChange} />);

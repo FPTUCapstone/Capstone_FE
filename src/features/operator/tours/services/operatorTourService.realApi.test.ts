@@ -187,6 +187,11 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     expect(body.destinationIds).toEqual([1, 2]);
     expect(body.cancellationPolicyTemplateId).toBe(7);
     expect(body).not.toHaveProperty('destination');
+    expect(body.schedules[0]).toMatchObject({
+      startAtUtc: '2026-11-20T01:00:00.000Z',
+      endAtUtc: '2026-11-20T10:30:00.000Z',
+      registrationDeadlineAtUtc: '2026-11-17T01:00:00.000Z',
+    });
   });
 
   it('refuses to call the backend without a catalogue destination', async () => {
@@ -310,7 +315,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
       childPrice: null,
       adultPrice: 1300000,
       infantPrice: 100000,
-      registrationDeadlineAtUtc: '2026-11-10T00:00:00.000Z',
+      registrationDeadlineAtUtc: '2026-11-09T17:00:00.000Z',
     });
     expect(body.highlights).toBe('Cable car');
     expect(body.timeZoneId).toBe('Asia/Ho_Chi_Minh');
@@ -450,6 +455,11 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     const postCall = fetchMock.mock.calls[2] as [string, RequestInit];
     expect(postCall[0]).toBe('http://api.test/api/v1/operator/tours/42/departures');
     expect((postCall[1].headers as Record<string, string>)['Idempotency-Key']).toBe('dep-key-1');
+    expect(JSON.parse(postCall[1].body as string)).toMatchObject({
+      startAtUtc: '2026-11-25T01:00:00.000Z',
+      endAtUtc: '2026-11-25T10:30:00.000Z',
+      registrationDeadlineAtUtc: '2026-11-19T17:00:00.000Z',
+    });
   });
 
   it('rejects duplicate departure date or invalid deadline before calling the backend and blocks Inactive edits', async () => {
@@ -685,7 +695,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
       ],
       transportMode: 'Car',
       durationDays: 1,
-      firstDepartureStartAtUtc: '2026-11-19T17:00:00.000Z',
+      firstDepartureStartAtUtc: '2026-11-20T01:00:00.000Z',
     });
 
     expect(previewWarnings).toHaveLength(1);

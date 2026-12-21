@@ -1,3 +1,4 @@
+import { dateOnly, timeOnly, resolveScheduleTiming, registrationDeadlineForRequest } from '../utils/departureTiming';
 import {
   isTourDemoAllowedInCurrentEnv,
   INITIAL_DEMO_TOURS,
@@ -187,37 +188,6 @@ function asBackendId(value: string | number | undefined, field: string): number 
 
 const MAX_MONEY_AMOUNT = 9_999_999_999;
 
-function toIsoDateTime(date: string, time: 'start' | 'end', explicitTime?: string): string {
-  const normalizedExplicit = explicitTime && /^\d{2}:\d{2}$/.test(explicitTime.trim()) ? `${explicitTime.trim()}:00` : null;
-  const fallback = time === 'start' ? '00:00:00' : '23:59:59';
-  const hms = normalizedExplicit ?? fallback;
-  const parsed = new Date(`${date}T${hms}+07:00`);
-  if (Number.isNaN(parsed.getTime())) {
-    return `${date}T${hms}.000Z`;
-  }
-  return parsed.toISOString();
-}
-
-function timeOnly(value: string, timeZoneId = 'Asia/Ho_Chi_Minh'): string | undefined {
-  if (!value || !value.includes('T')) return undefined;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: timeZoneId || 'Asia/Ho_Chi_Minh',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(parsed);
-    const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
-    const hour = pick('hour');
-    const minute = pick('minute');
-    return hour && minute ? `${hour}:${minute}` : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function daysBetweenDates(startYmd: string, endYmd: string): number {
   const startMs = Date.parse(`${startYmd}T00:00:00Z`);
   const endMs = Date.parse(`${endYmd}T00:00:00Z`);
@@ -238,30 +208,14 @@ function toBackendSchedule(
   payload: CreateTourPackagePayload,
 ): ApiCreateTour['schedules'][number] {
   const terms = schedule.serverTerms;
-  const tz = payload.timeZoneId || 'Asia/Ho_Chi_Minh';
-  const unchangedStart =
-    terms !== undefined &&
-    dateOnly(terms.startAtUtc, tz) === schedule.departureDate &&
-    (schedule.departureTime === undefined || schedule.departureTime === timeOnly(terms.startAtUtc, tz));
-  const unchangedEnd =
-    terms !== undefined &&
-    dateOnly(terms.endAtUtc, tz) === schedule.returnDate &&
-    (schedule.returnTime === undefined || schedule.returnTime === timeOnly(terms.endAtUtc, tz));
-  // An untouched deadline keeps the server's exact instant; an edited one is a UTC date at midnight.
-  const editedDeadline = schedule.registrationDeadlineDate;
-  const serverDeadline = terms?.registrationDeadlineAtUtc ?? null;
-  const deadlineUntouched =
-    editedDeadline === undefined || editedDeadline === (serverDeadline ? dateOnly(serverDeadline, tz) : '');
-  const registrationDeadlineAtUtc = deadlineUntouched
-    ? serverDeadline
-    : editedDeadline ? `${editedDeadline}T00:00:00.000Z` : null;
+  const timing = resolveScheduleTiming(schedule, payload.timeZoneId);
   return {
-    startAtUtc: unchangedStart ? terms.startAtUtc : toIsoDateTime(schedule.departureDate, 'start', schedule.departureTime),
-    endAtUtc: unchangedEnd ? terms.endAtUtc : toIsoDateTime(schedule.returnDate, 'end', schedule.returnTime),
+    startAtUtc: timing.startAtUtc!,
+    endAtUtc: timing.endAtUtc!,
     meetingPoint: schedule.meetingPoint?.trim() || null,
     minimumCapacity: Math.min(schedule.minimumCapacity ?? terms?.minimumCapacity ?? 1, schedule.totalCapacity),
     totalCapacity: schedule.totalCapacity,
-    registrationDeadlineAtUtc,
+    registrationDeadlineAtUtc: registrationDeadlineForRequest(timing),
     adultPrice: schedule.adultPrice ?? terms?.adultPrice ?? payload.basePrice,
     childPrice: schedule.childPrice !== undefined ? schedule.childPrice : terms ? terms.childPrice : payload.childPrice ?? null,
     infantPrice: schedule.infantPrice !== undefined ? schedule.infantPrice : terms?.infantPrice ?? null,
@@ -311,28 +265,6 @@ function toBackendPayload(payload: CreateTourPackagePayload): ApiCreateTour {
     itineraryItems: toBackendItineraryItems(payload.itinerary),
     schedules: payload.schedules.map((schedule) => toBackendSchedule(schedule, payload)),
   };
-}
-
-function dateOnly(value: string, timeZoneId = 'Asia/Ho_Chi_Minh'): string {
-  if (!value) return '';
-  if (!value.includes('T')) return value.slice(0, 10);
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value.slice(0, 10);
-  try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timeZoneId || 'Asia/Ho_Chi_Minh',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(parsed);
-    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
-    const y = part('year');
-    const m = part('month');
-    const d = part('day');
-    return y && m && d ? `${y}-${m}-${d}` : value.slice(0, 10);
-  } catch {
-    return value.slice(0, 10);
-  }
 }
 
 function vietnamToday(): string {
@@ -473,6 +405,7 @@ function mapListItem(item: ApiTourListItem): TourPackageDto {
     basePrice: item.basePrice, maxCapacity: 0, description: '', cancellationPolicy: '',
     status: statusFromApi(item.status), version: item.versionNo ?? 1, itinerary: [], schedules: [], media: [],
     publishedAtUtc: item.publishedAtUtc ?? null,
+    rejectionReason: item.rejectionReason ?? undefined,
     upcomingDepartureCount: item.upcomingDepartureCount,
     completedDepartureCount: item.completedDepartureCount,
     totalDepartureCount: item.totalDepartureCount,
@@ -558,11 +491,17 @@ export function validateScheduleEntry(
   if (seenDates?.has(schedule.departureDate)) {
     return `Ngày khởi hành ${schedule.departureDate} bị trùng lặp.`;
   }
-  if (
-    schedule.registrationDeadlineDate &&
-    (schedule.registrationDeadlineDate <= today || schedule.registrationDeadlineDate >= schedule.departureDate)
-  ) {
-    return 'Hạn đăng ký phải từ ngày mai trở đi và trước ngày khởi hành.';
+  const timing = resolveScheduleTiming(schedule);
+  if (!timing.startAtUtc || !timing.endAtUtc || Date.parse(timing.endAtUtc) <= Date.parse(timing.startAtUtc)) {
+    return 'Giờ về phải sau giờ khởi hành.';
+  }
+  if (!timing.preserveDeadline && timing.deadlineTooLate) {
+    return 'Hạn đăng ký không được muộn hơn 72 giờ trước khi khởi hành.';
+  }
+  if (!timing.preserveDeadline && !timing.automaticDeadline && (
+    !timing.deadlineAtUtc || Date.parse(timing.deadlineAtUtc) <= Date.now()
+  )) {
+    return 'Hạn đăng ký phải ở tương lai (hạn chỉ chọn ngày tính từ 00:00, nên chọn từ ngày mai).';
   }
   if (schedule.meetingPoint && schedule.meetingPoint.trim().length > 500) {
     return 'Điểm tập trung không được vượt quá 500 ký tự.';
@@ -1728,15 +1667,14 @@ export async function addOperatorTourDeparture(
     };
   }
 
+  const timing = resolveScheduleTiming(normalizedSchedule);
   const body: ApiAddDepartureRequest = {
-    startAtUtc: toIsoDateTime(normalizedSchedule.departureDate, 'start', normalizedSchedule.departureTime),
-    endAtUtc: toIsoDateTime(normalizedSchedule.returnDate, 'end', normalizedSchedule.returnTime),
+    startAtUtc: timing.startAtUtc!,
+    endAtUtc: timing.endAtUtc!,
     meetingPoint: normalizedSchedule.meetingPoint?.trim() || null,
     totalCapacity: normalizedSchedule.totalCapacity,
     minimumCapacity: Math.min(normalizedSchedule.minimumCapacity ?? 1, normalizedSchedule.totalCapacity),
-    registrationDeadlineAtUtc: normalizedSchedule.registrationDeadlineDate
-      ? `${normalizedSchedule.registrationDeadlineDate}T00:00:00.000Z`
-      : null,
+    registrationDeadlineAtUtc: registrationDeadlineForRequest(timing),
     adultPrice: normalizedSchedule.adultPrice ?? currentTour.basePrice,
     childPrice: normalizedSchedule.childPrice ?? null,
     infantPrice: normalizedSchedule.infantPrice ?? null,
@@ -1777,13 +1715,9 @@ export function getFirstScheduledDepartureStartAtUtc(
   schedules: TourDepartureSchedule[],
   timeZoneId = 'Asia/Ho_Chi_Minh',
 ): string | null {
-  const starts = schedules.filter((schedule) => schedule.status === 'Scheduled').map((schedule) => {
-    const terms = schedule.serverTerms;
-    const unchangedDates = terms !== undefined
-      && dateOnly(terms.startAtUtc, timeZoneId) === schedule.departureDate
-      && dateOnly(terms.endAtUtc, timeZoneId) === schedule.returnDate;
-    return unchangedDates ? terms.startAtUtc : toIsoDateTime(schedule.departureDate, 'start');
-  }).filter((start) => Number.isFinite(Date.parse(start)));
+  const starts = schedules.filter((schedule) => schedule.status === 'Scheduled')
+    .map((schedule) => resolveScheduleTiming(schedule, timeZoneId).startAtUtc)
+    .filter((start): start is string => start !== null && Number.isFinite(Date.parse(start)));
   return starts.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
 }
 

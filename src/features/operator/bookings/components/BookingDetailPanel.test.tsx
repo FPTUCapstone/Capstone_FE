@@ -243,3 +243,31 @@ describe('BookingDetailPanel loading and error states (UC-40 detail endpoint)', 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+it('preserves ticket code and check-in history for completed bookings while explaining the trip has ended', () => {
+  const completed: BookingDetailView = {
+    ...cancellableBooking,
+    status: 'Completed',
+    canCancel: false,
+    checkInStatus: 'NotCheckedIn',
+    checkedInAtUtc: null,
+  };
+  render(<TestDrawerHarness booking={completed} />);
+  expect(screen.getByText('Chuyến đã kết thúc')).toBeTruthy();
+  expect(screen.getByText('Không ghi nhận check-in')).toBeTruthy();
+  expect(screen.getByText(completed.ticket!.ticketCode, { exact: false })).toBeTruthy();
+  expect(screen.queryByText(/Còn hiệu lực/)).toBeNull();
+});
+
+it('localizes legacy English system cancel reasons to Vietnamese', () => {
+  const cancelled: BookingDetailView = {
+    ...cancellableBooking,
+    status: 'Cancelled',
+    cancelReason: 'Traveler cancelled before payment',
+    cancellationReasonType: undefined,
+    cancelledAtUtc: '2026-09-10T08:00:00Z',
+  };
+  render(<TestDrawerHarness booking={cancelled} />);
+  expect(screen.getByText('Du khách đã hủy trước khi thanh toán')).toBeTruthy();
+  expect(screen.queryByText('Traveler cancelled before payment')).toBeNull();
+});

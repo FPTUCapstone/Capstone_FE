@@ -5,6 +5,7 @@ import { focusValidationError } from '@/lib/focusValidationError';
 import Link from 'next/link';
 
 import { ROUTES } from '@/lib/routes';
+import { toVietnamDateTimeInput, vietnamDateTimeToUtc } from '../services/couponDateTime';
 import {
   CouponApiError,
   createCoupon,
@@ -37,20 +38,14 @@ function isSupportedMoney(value: string, allowZero = false): boolean {
   return Number.isFinite(amount) && amount <= maximumMoneyAmount && (allowZero ? amount >= 0 : amount > 0);
 }
 
-function localDateTimeValue(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 function defaultForm(): FormState {
   const starts = new Date();
   starts.setMinutes(0, 0, 0);
   starts.setHours(starts.getHours() + 1);
-  const ends = new Date(starts);
-  ends.setDate(ends.getDate() + 7);
+  const ends = new Date(starts.getTime() + 7 * 86_400_000);
   return {
     code: '', name: '', discountType: 'Percentage', discountValue: '', maxDiscountAmount: '', minOrderAmount: '0',
-    usageLimit: '', usageLimitPerUser: '', validFrom: localDateTimeValue(starts), validTo: localDateTimeValue(ends), selectedTourIds: [],
+    usageLimit: '', usageLimitPerUser: '', validFrom: toVietnamDateTimeInput(starts.toISOString()), validTo: toVietnamDateTimeInput(ends.toISOString()), selectedTourIds: [],
   };
 }
 
@@ -153,8 +148,13 @@ export function CreateCouponForm() {
     if (form.discountType === 'Flat' && minOrder > 0 && discount > minOrder) next.discountValue = 'Mức giảm cố định không được lớn hơn giá trị đơn tối thiểu.';
     if (Number.isNaN(total)) next.usageLimit = 'Nhập số nguyên lớn hơn 0 hoặc để trống.';
     if (Number.isNaN(perUser)) next.usageLimitPerUser = 'Nhập số nguyên lớn hơn 0 hoặc để trống.';
-    if (!form.validFrom || !form.validTo || new Date(form.validTo) <= new Date(form.validFrom)) next.validTo = 'Thời điểm kết thúc phải sau thời điểm bắt đầu.';
-    else if (new Date(form.validTo) <= new Date()) next.validTo = 'Thời điểm kết thúc phải ở tương lai.';
+    else if (total !== null && perUser !== null && Number.isFinite(total) && perUser > total) {
+      next.usageLimitPerUser = 'Giới hạn mỗi khách không được vượt quá tổng lượt dùng.';
+    }
+    const validFromUtc = vietnamDateTimeToUtc(form.validFrom);
+    const validToUtc = vietnamDateTimeToUtc(form.validTo);
+    if (!validFromUtc || !validToUtc || Date.parse(validToUtc) <= Date.parse(validFromUtc)) next.validTo = 'Thời điểm kết thúc phải sau thời điểm bắt đầu.';
+    else if (Date.parse(validToUtc) <= Date.now()) next.validTo = 'Thời điểm kết thúc phải ở tương lai.';
     if (form.selectedTourIds.length === 0) next.selectedTourIds = 'Chọn ít nhất một tour đã duyệt.';
     setFieldErrors(next);
     if (Object.keys(next).length > 0) {
@@ -176,14 +176,17 @@ export function CreateCouponForm() {
     setError(null);
     setCreatedCode(null);
     if (!validate()) return;
+    const validFromUtc = vietnamDateTimeToUtc(form.validFrom);
+    const validToUtc = vietnamDateTimeToUtc(form.validTo);
+    if (!validFromUtc || !validToUtc) return;
     setSubmitting(true);
     try {
       const result = await createCoupon({
-        code: form.code, name: form.name.trim(), discountType: form.discountType, discountValue: Number(form.discountValue),
+        code: form.code.trim(), name: form.name.trim(), discountType: form.discountType, discountValue: Number(form.discountValue),
         ...(form.discountType === 'Percentage' ? { maxDiscountAmount: Number(form.maxDiscountAmount) } : {}),
         minOrderAmount: Number(form.minOrderAmount || '0'), usageLimit: asOptionalPositiveInteger(form.usageLimit),
-        usageLimitPerUser: asOptionalPositiveInteger(form.usageLimitPerUser), validFromUtc: new Date(form.validFrom).toISOString(),
-        validToUtc: new Date(form.validTo).toISOString(), applicableTourIds: form.selectedTourIds,
+        usageLimitPerUser: asOptionalPositiveInteger(form.usageLimitPerUser), validFromUtc,
+        validToUtc, applicableTourIds: form.selectedTourIds,
       });
       setCreatedCode(result.code);
     } catch (reason) {
@@ -218,6 +221,12 @@ export function CreateCouponForm() {
   }
 
   const inputClass = 'mt-1.5 w-full rounded-lg bg-[#F7F5EF] px-3.5 py-2.5 text-sm text-[#1C2928] outline-none ring-1 ring-transparent transition placeholder:text-[#5B6E69] focus:bg-white focus:ring-[#174B4A]';
+  const formatDateTimeHint = (value: string) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(value);
+    return match ? `${match[3]}/${match[2]}/${match[1]} ${match[4]} (UTC+7)` : null;
+  };
+  const validFromHint = formatDateTimeHint(form.validFrom);
+  const validToHint = formatDateTimeHint(form.validTo);
   const fieldErrorsForDiscount = Object.entries(fieldErrors).filter(([key]) => ['discountValue', 'maxDiscountAmount', 'minOrderAmount'].includes(key));
 
   return <form ref={formRef} onSubmit={submit} className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-xs" noValidate>
@@ -262,8 +271,8 @@ export function CreateCouponForm() {
         {fieldErrorsForDiscount.length > 0 && <div className="sm:col-span-2">{fieldErrorsForDiscount.map(([key, value]) => <p key={key} className="mt-1 text-sm text-[#ba1a1a]">{value}</p>)}</div>}
       </section>
 
-      <section className="border-t border-[#DCE2DD] pt-7"><h3 className="text-sm font-bold text-[#1C2928]">Thời gian và giới hạn</h3><p className="mt-1 text-sm text-[#5f6368]">Ngày giờ theo đồng hồ thiết bị của bạn và được lưu chính xác theo giờ UTC.</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2"><label className="text-sm font-bold text-[#1C2928]">Bắt đầu<input type="datetime-local" value={form.validFrom} onChange={(event) => set('validFrom', event.target.value)} className={inputClass} /></label><label className="text-sm font-bold text-[#1C2928]">Kết thúc<input type="datetime-local" value={form.validTo} onChange={(event) => set('validTo', event.target.value)} className={inputClass} aria-invalid={!!fieldErrors.validTo} /></label><label className="text-sm font-bold text-[#1C2928]">Tổng lượt dùng<div className="relative"><input inputMode="numeric" value={form.usageLimit} onChange={(event) => set('usageLimit', event.target.value)} className={`${inputClass} pr-14`} placeholder="Không giới hạn" /><span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5B6E69]">lượt</span></div></label><label className="text-sm font-bold text-[#1C2928]">Mỗi khách<div className="relative"><input inputMode="numeric" value={form.usageLimitPerUser} onChange={(event) => set('usageLimitPerUser', event.target.value)} className={`${inputClass} pr-14`} placeholder="Không giới hạn" /><span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5B6E69]">lượt</span></div></label></div>{fieldErrors.validTo && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.validTo}</p>}{fieldErrors.usageLimit && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.usageLimit}</p>}{fieldErrors.usageLimitPerUser && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.usageLimitPerUser}</p>}
+      <section className="border-t border-[#DCE2DD] pt-7"><h3 className="text-sm font-bold text-[#1C2928]">Thời gian và giới hạn</h3><p className="mt-1 text-sm text-[#5f6368]">Ngày giờ tính theo giờ Việt Nam (UTC+7).</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2"><label className="text-sm font-bold text-[#1C2928]">Bắt đầu<input type="datetime-local" value={form.validFrom} onChange={(event) => set('validFrom', event.target.value)} className={inputClass} />{validFromHint && <span className="mt-1 block text-xs font-normal text-[#5f6368]">{validFromHint}</span>}</label><label className="text-sm font-bold text-[#1C2928]">Kết thúc<input type="datetime-local" value={form.validTo} onChange={(event) => set('validTo', event.target.value)} className={inputClass} aria-invalid={!!fieldErrors.validTo} />{validToHint && <span className="mt-1 block text-xs font-normal text-[#5f6368]">{validToHint}</span>}</label><label className="text-sm font-bold text-[#1C2928]">Tổng lượt dùng<div className="relative"><input inputMode="numeric" value={form.usageLimit} onChange={(event) => set('usageLimit', event.target.value)} className={`${inputClass} pr-14`} placeholder="Không giới hạn" /><span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5B6E69]">lượt</span></div></label><label className="text-sm font-bold text-[#1C2928]">Mỗi khách<div className="relative"><input inputMode="numeric" value={form.usageLimitPerUser} onChange={(event) => set('usageLimitPerUser', event.target.value)} className={`${inputClass} pr-14`} placeholder="Không giới hạn" /><span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5B6E69]">lượt</span></div></label></div>{fieldErrors.validTo && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.validTo}</p>}{fieldErrors.usageLimit && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.usageLimit}</p>}{fieldErrors.usageLimitPerUser && <p className="mt-1 text-sm text-[#ba1a1a]">{fieldErrors.usageLimitPerUser}</p>}
       </section>
 
       <section className="border-t border-[#DCE2DD] pt-7"><div className="flex flex-wrap items-baseline justify-between gap-2"><div><h3 className="text-sm font-bold text-[#1C2928]">Tour áp dụng <span className="text-[#ba1a1a]">*</span></h3><p className="mt-1 text-sm text-[#5f6368]">Chỉ liệt kê các tour đã được duyệt và thuộc sở hữu của bạn.</p></div><span className="text-sm font-bold text-[#174B4A]">{form.selectedTourIds.length} đã chọn</span></div>

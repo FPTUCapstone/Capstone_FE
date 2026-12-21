@@ -7,6 +7,36 @@ const PAGE_SIZE = 20;
 const POLL_INTERVAL_MS = 30000;
 const EMPTY_INBOX = { items: [] as readonly NotificationInboxItem[], nextBeforeId: null as number | null };
 
+const LEGACY_NOTIFICATION_TITLES: Readonly<Record<string, string>> = {
+  'Your tour package was approved': 'Gói tour của bạn đã được duyệt',
+  'Your tour package was rejected': 'Gói tour của bạn đã bị từ chối',
+};
+
+function localizeNotificationItem(item: NotificationInboxItem): NotificationInboxItem {
+  const title = LEGACY_NOTIFICATION_TITLES[item.title.trim()] ?? item.title;
+  let body = item.body;
+  const approvedMatch = /^Your tour package "(.+)" was approved\.$/i.exec(body.trim());
+  if (approvedMatch) {
+    body = `Gói tour "${approvedMatch[1]}" của bạn đã được duyệt.`;
+  } else {
+    const rejectedMatch = /^Your tour package "(.+)" was rejected\.$/i.exec(body.trim());
+    if (rejectedMatch) {
+      body = `Gói tour "${rejectedMatch[1]}" của bạn đã bị từ chối.`;
+    } else {
+      const draftApprovedMatch = /^Your draft version for "(.+)" was approved\.$/i.exec(body.trim());
+      if (draftApprovedMatch) {
+        body = `Phiên bản nháp cho "${draftApprovedMatch[1]}" đã được duyệt.`;
+      } else {
+        const draftRejectedMatch = /^Your draft version for "(.+)" was rejected\.$/i.exec(body.trim());
+        if (draftRejectedMatch) {
+          body = `Phiên bản nháp cho "${draftRejectedMatch[1]}" đã bị từ chối.`;
+        }
+      }
+    }
+  }
+  return title === item.title && body === item.body ? item : { ...item, title, body };
+}
+
 export function useNotificationInbox({ enabled = true, consoleSessionKey }: {
   enabled?: boolean;
   consoleSessionKey?: number;
@@ -49,7 +79,7 @@ export function useNotificationInbox({ enabled = true, consoleSessionKey }: {
       ]);
       if (signal.aborted || revision.current !== request) return;
       const items = page.items
-          .map((item) => readInSession.current.has(item.id) ? { ...item, isRead: true } : item)
+          .map((item) => localizeNotificationItem(readInSession.current.has(item.id) ? { ...item, isRead: true } : item))
           .filter((item) => !unreadOnly || !item.isRead);
       const oldestFetchedId = page.items.at(-1)?.id;
       const canKeepTail = preservePages && page.nextBeforeId !== null && oldestFetchedId !== undefined;

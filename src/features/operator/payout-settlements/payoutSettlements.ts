@@ -25,6 +25,7 @@ export type PayoutSettlementKind = (typeof PAYOUT_SETTLEMENT_KINDS)[number];
 export type PayoutSettlementListItem = {
   settlementId: number | null;
   bookingId: number;
+  bookingCode?: string | null;
   tourOperatorUserId: number;
   runDate: string | null;
   kind: PayoutSettlementKind;
@@ -46,6 +47,8 @@ const isSafeInteger = (value: unknown): value is number => typeof value === 'num
 const isNonNegativeInteger = (value: unknown): value is number => isSafeInteger(value) && value >= 0;
 const isMoney = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const isNullableString = (value: unknown): value is string | null => value === null || typeof value === 'string';
+const isOptionalNullableString = (value: unknown): value is string | null | undefined =>
+  value === undefined || value === null || typeof value === 'string';
 const isRunDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const isNullableSafeInteger = (value: unknown): value is number | null => value === null || isSafeInteger(value);
 const isNullableRunDate = (value: unknown): value is string | null => value === null || isRunDate(value);
@@ -55,6 +58,7 @@ export function parsePayoutSettlementListItem(value: unknown): PayoutSettlementL
     !isRecord(value) ||
     !isNullableSafeInteger(value.settlementId) ||
     !isSafeInteger(value.bookingId) ||
+    !isOptionalNullableString(value.bookingCode) ||
     !isSafeInteger(value.tourOperatorUserId) ||
     !isNullableRunDate(value.runDate) ||
     !PAYOUT_SETTLEMENT_KINDS.includes(value.kind as PayoutSettlementKind) ||

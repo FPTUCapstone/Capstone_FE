@@ -12,6 +12,7 @@ import type { TourPackageDto } from '@/features/operator/tours/types/tourLifecyc
 
 function OperatorToursContent() {
   const searchParams = useSearchParams();
+  const initialFilter = searchParams.get('filter') === 'no-upcoming' ? 'no-upcoming' : 'ALL';
   const isDemoParam = searchParams.get('demo') === '1';
   const isDemo = isDemoParam && isTourDemoAllowedInCurrentEnv();
 
@@ -58,7 +59,7 @@ function OperatorToursContent() {
             {loadError}
           </div>
         ) : (
-          <OperatorTourListView tours={tours} isDemo={isDemo} />
+          <OperatorTourListView key={initialFilter} tours={tours} isDemo={isDemo} initialFilter={initialFilter} />
         )}
       </PageContentContainer>
     </PartnerWorkspaceLayout>
