@@ -20,6 +20,7 @@ import { registerExplanationPending } from '../utils/explanationRefresh';
 import { loadPlanDraft, savePlanDraft } from '../utils/planDraft';
 import {
   addDaysToVietnamDate,
+  budgetErrorOf,
   buildVietnamStartAtIso,
   calculateDurationFromRange,
   CreateSchedulingRequestPayload,
@@ -48,6 +49,7 @@ import {
   estimateTravelFeasibility,
   mayBeVeryLate,
   noPlaceCanFit,
+  tomorrowWindowOf,
   type VeryLatePlan,
   veryLatePlanOf,
 } from '../utils/travelFeasibility';
@@ -816,8 +818,9 @@ export function CreateSchedulingRequestForm({
       errors.searchRadiusKm = `Bán kính tìm kiếm phải từ ${MIN_SEARCH_RADIUS_KM} đến ${MAX_SEARCH_RADIUS_KM} km.`;
     }
 
-    if (budgetVnd !== '' && budgetVnd <= 0) {
-      errors.budgetVnd = 'Ngân sách dự kiến phải lớn hơn 0 VNĐ.';
+    const budgetError = budgetErrorOf(budgetVnd);
+    if (budgetError) {
+      errors.budgetVnd = budgetError;
       setOptionalOpen(true);
     }
 
@@ -829,13 +832,16 @@ export function CreateSchedulingRequestForm({
     return Object.keys(errors).length === 0;
   };
 
-  const computeTomorrowSchedule = () => {
+  /** The catalogue places on the form (the area when it is one, and every must-see place), for their opening hours. */
+  const chosenPoisOf = (area: PickedPlace | null | undefined, mandatory: readonly SelectablePoi[]) =>
+    area?.poi ? [area.poi, ...mandatory] : mandatory;
+
+  const computeTomorrowSchedule = (chosenPlaces: readonly SelectablePoi[]) => {
     const todayStr = getVietnamCalendarDate();
     const isNextDayOfSelected = startDate > todayStr;
     const nextDate = addDaysToVietnamDate(isNextDayOfSelected ? startDate : todayStr, 1);
-    const duration = Math.min(960, Math.max(60, timeRange.minutes ?? lastValidMinutesRef.current));
-    const nextStartTime = '08:00';
-    const nextEndTime = shiftTimeByMinutes(nextStartTime, duration) ?? '16:00';
+    const duration = timeRange.minutes ?? lastValidMinutesRef.current;
+    const { startTime: nextStartTime, endTime: nextEndTime } = tomorrowWindowOf(chosenPlaces, duration);
     return {
       startDate: nextDate,
       startTime: nextStartTime,
@@ -982,7 +988,7 @@ export function CreateSchedulingRequestForm({
       // Creating would be refused: say why now, with the ways out (QA 2026-12-19, F02).
       const chosenIds = effectiveMandatoryPois.map((poi) => poi.id);
       if (noPlaceCanFit(feasibility, chosenIds)) {
-        const tomorrowSpec = computeTomorrowSchedule();
+        const tomorrowSpec = computeTomorrowSchedule(chosenPoisOf(effectiveExplorationPoi, effectiveMandatoryPois));
         setInfeasibleDialog({
           message: 'Không điểm nào đã chọn kịp tham quan trong khung giờ này.',
           feasibility,
@@ -1051,7 +1057,7 @@ export function CreateSchedulingRequestForm({
           message: `Lý do từ hệ thống: ${reasonMessage}`,
         });
         const feasibility = await previewSchedulingRequest(payload);
-        const tomorrowSpec = computeTomorrowSchedule();
+        const tomorrowSpec = computeTomorrowSchedule(chosenPoisOf(effectiveExplorationPoi, effectiveMandatoryPois));
         setInfeasibleDialog({
           message: reasonMessage,
           feasibility,
@@ -1095,7 +1101,7 @@ export function CreateSchedulingRequestForm({
   };
 
   const handleScheduleTomorrow = () => {
-    const next = computeTomorrowSchedule();
+    const next = computeTomorrowSchedule(chosenPoisOf(explorationPoi, mandatoryPois));
     setStartDate(next.startDate);
     setStartTime(next.startTime);
     setEndTime(next.endTime);
@@ -1152,8 +1158,9 @@ export function CreateSchedulingRequestForm({
       : restPreference === 'None'
         ? 'đi nhiều điểm'
         : 'tự động';
+  const hasValidBudget = budgetVnd !== '' && budgetErrorOf(budgetVnd) === null;
   const budgetSummaryText =
-    budgetVnd !== ''
+    hasValidBudget
       ? `Ngân sách ${Number(budgetVnd).toLocaleString('vi-VN')}đ`
       : 'Chưa đặt ngân sách';
 
@@ -1902,8 +1909,9 @@ export function CreateSchedulingRequestForm({
                         step={50000}
                         value={budgetVnd}
                         onChange={(e) => {
-                          chooseBudget(e.target.value === '' ? '' : Number(e.target.value));
-                          setValidationErrors((prev) => ({ ...prev, budgetVnd: '' }));
+                          const next = e.target.value === '' ? '' : Number(e.target.value);
+                          chooseBudget(next);
+                          setValidationErrors((prev) => ({ ...prev, budgetVnd: budgetErrorOf(next) ?? '' }));
                         }}
                         placeholder="VD: 500000"
                         className={`w-full rounded-xl border px-3.5 py-2.5 pr-14 text-sm text-[#1C2928] transition focus:outline-hidden focus:ring-2 ${
@@ -2092,7 +2100,7 @@ export function CreateSchedulingRequestForm({
                     {mandatoryPois.length}/{maxMandatoryPois} điểm ghé
                   </span>
                 )}
-                {budgetVnd !== '' && (
+                {hasValidBudget && (
                   <span className="rounded-full bg-[#E6F7F0] px-2.5 py-1 font-bold text-[#0E9F6E]">
                     {Number(budgetVnd).toLocaleString('vi-VN')}đ
                   </span>
@@ -2249,12 +2257,13 @@ export function CreateSchedulingRequestForm({
         <LatePlanConfirmDialog
           plan={latePlanDialog}
           endTime={endTime}
-          dropNames={mandatoryPois
-            .filter((poi) => latePlanDialog.droppedPoiIds.includes(poi.id))
-            .map((poi) => poi.name)}
+          dropOptions={latePlanDialog.dropOptions.map((ids) => ({
+            ids,
+            names: mandatoryPois.filter((poi) => ids.includes(poi.id)).map((poi) => poi.name),
+          }))}
           transportMode={transportMode}
           onCreateAnyway={() => void executeSubmit({ acceptLate: true })}
-          onDrop={() => handleDropLatePois(new Set(latePlanDialog.droppedPoiIds))}
+          onDrop={handleDropLatePois}
           onSwitchToMotorbike={() => {
             chooseTransportMode('Motorbike');
             void executeSubmit({ transportMode: 'Motorbike' });

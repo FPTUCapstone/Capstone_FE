@@ -93,6 +93,27 @@ describe('ItinerarySuggestionsDialog (D6, D11-2/8)', () => {
     expect(first.querySelector('a[href*="tripadvisor"]')).toBeNull();
   });
 
+  it('shows the address without its postal code (QA-22)', async () => {
+    vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValueOnce({
+      ...response,
+      items: [suggestion({ address: '12 Bạch Đằng, Hải Châu, Đà Nẵng, 550000, Việt Nam' })],
+    });
+    render(
+      <ItinerarySuggestionsDialog
+        itineraryId={789}
+        query={{ kind: 'Food', afterItemId: 11 }}
+        title="Thêm quán ăn sau Bảo tàng Chăm"
+        nameOf={() => null}
+        onChoose={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const card = await screen.findByTestId('suggestion-501');
+    expect(card.textContent).toContain('12 Bạch Đằng, Hải Châu, Đà Nẵng, Việt Nam');
+    expect(card.textContent).not.toContain('550000');
+  });
+
   it('hides "Xem đánh giá" when Tripadvisor has no recent reviews, keeping the rating and count', async () => {
     vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValueOnce({
       ...response,

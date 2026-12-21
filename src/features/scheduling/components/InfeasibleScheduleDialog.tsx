@@ -7,6 +7,7 @@ import {
   type PlanFeasibilityDto,
   type PlanOptionDto,
 } from '../types/schedulingTypes';
+import { dropPlaceOptionsOf } from '../utils/travelFeasibility';
 
 /** Choosing another day cannot solve these. */
 const NOT_ABOUT_THE_DAY = new Set(['ExceedsBudget', 'OutsideRadius', 'Unreachable', 'Inactive']);
@@ -77,38 +78,35 @@ export function InfeasibleScheduleDialog({
   }
 
   const mandatoryIds = new Set(selectedMandatoryPois.map((p) => p.id));
-  let dropIds = new Set<number>();
-  const dropOpt = feasibility?.options.find((opt) => opt.kind === 'DropPlaces');
-  if (dropOpt) {
-    dropIds =
-      dropOpt.droppedPoiIds.length > 0
-        ? new Set(dropOpt.droppedPoiIds.filter((id) => mandatoryIds.has(id)))
-        : new Set([...mandatoryIds].filter((id) => !dropOpt.mandatoryPoiIds.includes(id)));
-  }
-  if (dropIds.size === 0 && feasibility) {
-    dropIds = new Set(
+  // Every way the server found to leave places out, each on its own button (QA-05b).
+  let dropChoices = dropPlaceOptionsOf(feasibility, [...mandatoryIds]).map((ids) => new Set(ids));
+  if (dropChoices.length === 0 && feasibility) {
+    const blockedIds = new Set(
       feasibility.blockedPlaces.map((b) => b.poiId).filter((id) => mandatoryIds.has(id)),
     );
+    if (blockedIds.size > 0) dropChoices = [blockedIds];
   }
-  if (dropIds.size === 0 && selectedMandatoryPois.length > 0) {
-    dropIds = new Set([selectedMandatoryPois[selectedMandatoryPois.length - 1].id]);
+  if (dropChoices.length === 0 && selectedMandatoryPois.length > 0) {
+    dropChoices = [new Set([selectedMandatoryPois[selectedMandatoryPois.length - 1].id])];
   }
 
-  const dropNames = [...dropIds]
-    .map((id) => poiNameById.get(id))
-    .filter((name): name is string => Boolean(name));
-  // Nothing is left to plan around, so the traveler picks another area first (QA 2026-12-18, BUG-07).
-  const clearsArea =
-    explorationPoiId !== undefined &&
-    dropIds.has(explorationPoiId) &&
-    selectedMandatoryPois.every((poi) => dropIds.has(poi.id));
-  const dropTitle = clearsArea
-    ? dropIds.size === 1
-      ? 'Bỏ điểm này'
-      : 'Bỏ các điểm này'
-    : dropNames.length === 1
-      ? `Bỏ ${dropNames[0]} & tạo lại`
-      : `Bỏ ${dropIds.size} điểm bị vướng & tạo lại`;
+  const dropTitleOf = (dropIds: ReadonlySet<number>) => {
+    const dropNames = [...dropIds]
+      .map((id) => poiNameById.get(id))
+      .filter((name): name is string => Boolean(name));
+    // Nothing is left to plan around, so the traveler picks another area first (QA 2026-12-18, BUG-07).
+    const clearsArea =
+      explorationPoiId !== undefined &&
+      dropIds.has(explorationPoiId) &&
+      selectedMandatoryPois.every((poi) => dropIds.has(poi.id));
+    return clearsArea
+      ? dropIds.size === 1
+        ? 'Bỏ điểm này'
+        : 'Bỏ các điểm này'
+      : dropNames.length === 1
+        ? `Bỏ ${dropNames[0]} & tạo lại`
+        : `Bỏ ${dropIds.size} điểm bị vướng & tạo lại`;
+  };
 
   const blockedPlaces = feasibility?.blockedPlaces ?? [];
   const earlier = feasibility?.options.find((opt) => opt.kind === 'StartEarlier' && opt.startAtUtc);
@@ -188,19 +186,20 @@ export function InfeasibleScheduleDialog({
         )}
 
         <div className="mt-4 space-y-2">
-          {dropIds.size > 0 && (
+          {dropChoices.map((dropIds, index) => (
             <button
+              key={[...dropIds].join(',')}
               type="button"
-              data-testid="infeasible-drop-pois-button"
+              data-testid={index === 0 ? 'infeasible-drop-pois-button' : `infeasible-drop-pois-button-${index}`}
               onClick={() => onDropPois(dropIds)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#174B4A] px-3.5 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#103B39]"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 layers_clear
               </span>
-              <span>{dropTitle}</span>
+              <span>{dropTitleOf(dropIds)}</span>
             </button>
-          )}
+          ))}
 
           {raisedBudget !== null && onRaiseBudget && (
             <button

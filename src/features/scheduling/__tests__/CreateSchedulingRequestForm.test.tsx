@@ -725,6 +725,45 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(createSpy.mock.calls[1][0].startAt).toContain('T08:00:00+07:00');
     });
 
+    it('offers the next day from the time the chosen place opens, not 08:00 (QA-05a)', async () => {
+      const NIGHT_MARKET = { ...CHAM_MUSEUM, id: 10009, name: 'Chợ đêm Sơn Trà', todayOpenTime: '17:00:00', todayCloseTime: '23:00:00' };
+      const searchPage = vi.mocked(placeSearchApi.searchSelectablePoisPage);
+      const search = vi.mocked(placeSearchApi.searchSelectablePois);
+      const originalPage = searchPage.getMockImplementation();
+      const original = search.getMockImplementation();
+      searchPage.mockImplementation(async () => ({ items: [NIGHT_MARKET], totalCount: 1, hiddenFavoriteCount: 0 }));
+      search.mockImplementation(async () => [NIGHT_MARKET]);
+      try {
+        const createSpy = vi
+          .spyOn(schedulingApi, 'createSchedulingRequest')
+          .mockRejectedValueOnce({
+            status: 422,
+            code: 'planning.constraints_infeasible',
+            message: 'Địa điểm đã đóng cửa.',
+          })
+          .mockResolvedValueOnce(mockSuccessResponse);
+        vi.spyOn(schedulingApi, 'previewSchedulingRequest').mockResolvedValueOnce({
+          feasible: false, requiredMinutes: null, blockedPlaces: [], options: [],
+        });
+
+        render(<CreateSchedulingRequestForm />);
+        fireEvent.click(screen.getByRole('button', { name: /Dùng vị trí hiện tại/ }));
+        await flush();
+        await pickPlace(/^Khu vực khám phá:/, NIGHT_MARKET.name);
+
+        fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+        expect(await screen.findByTestId('infeasible-schedule-dialog')).toBeDefined();
+        expect(screen.getByTestId('infeasible-tomorrow-button').textContent).toMatch(/17:00/);
+
+        fireEvent.click(screen.getByTestId('infeasible-tomorrow-button'));
+        await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
+        expect(createSpy.mock.calls[1][0].startAt).toContain('T17:00:00+07:00');
+      } finally {
+        if (originalPage) searchPage.mockImplementation(originalPage);
+        if (original) search.mockImplementation(original);
+      }
+    });
+
     it('dropping the only place clears the area and does not create again', async () => {
       const createSpy = vi.spyOn(schedulingApi, 'createSchedulingRequest').mockRejectedValueOnce({
         status: 422,
@@ -1263,6 +1302,21 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     await waitFor(() => {
       expect(screen.getByText(/Ngân sách dự kiến phải lớn hơn 0 VNĐ/i)).toBeDefined();
     });
+  });
+
+  it.each([
+    ['100.5', /phải là số nguyên VNĐ/i],
+    ['9999999999999', /tối đa 9\.999\.999\.999 VNĐ/i],
+  ])('shows an inline budget error for %s before submitting (QA-09)', async (value, message) => {
+    render(<CreateSchedulingRequestForm />);
+    await chooseStartAndArea();
+
+    openOptionalSection();
+    fireEvent.change(screen.getByLabelText(/Ngân sách dự kiến/i), { target: { value } });
+
+    expect(screen.getByText(message)).toBeDefined();
+    // An invalid amount is not echoed in the summary chips.
+    expect(screen.queryByText(/Ngân sách 9\.999/)).toBeNull();
   });
 
   it('scrolls to and focuses the first invalid field after validation fails', async () => {
