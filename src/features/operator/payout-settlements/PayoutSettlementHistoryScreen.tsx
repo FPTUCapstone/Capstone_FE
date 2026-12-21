@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { useWebSession } from '@/features/auth/session/useWebSession';
-import { formatRunDate, formatVnd, PAYOUT_KIND_LABELS, PAYOUT_STATUS_LABELS, type PayoutSettlementsResponse } from './payoutSettlements';
+import { ROUTES } from '@/lib/routes';
+import { formatRunDate, formatVnd, PAYOUT_KIND_LABELS, PAYOUT_STATUS_LABELS, type PayoutSettlementStatus, type PayoutSettlementsResponse } from './payoutSettlements';
 import { fetchOperatorPayoutSettlementHistory, OperatorPayoutSettlementsError } from './payoutSettlementsService';
 
 type LoadState = 'loading' | 'ready' | 'forbidden' | 'unavailable';
@@ -50,6 +51,7 @@ export function PayoutSettlementHistoryScreen() {
     <section className="w-full text-[#1C2928]">
       <PageHeader
         className="mb-6"
+        backLink={{ href: ROUTES.partner.payouts, label: 'Tài khoản ngân hàng nhận tiền' }}
         eyebrow="Đối soát thanh toán"
         title="Lịch sử đối soát thanh toán"
         description="Các khoản chi trả đã lên lịch và đã thực hiện, theo từng đơn đặt tour."
@@ -103,7 +105,7 @@ export function PayoutSettlementHistoryScreen() {
                     <td className="px-4 py-3">{PAYOUT_KIND_LABELS[item.kind]}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap font-bold">{formatVnd(item.payoutAmount)}</td>
                     <td className="px-4 py-3">
-                      <Badge>{PAYOUT_STATUS_LABELS[item.status]}</Badge>
+                      <Badge status={item.status}>{PAYOUT_STATUS_LABELS[item.status]}</Badge>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">{item.transferReference ?? 'Chưa có'}</td>
                   </tr>
@@ -132,8 +134,17 @@ export function PayoutSettlementHistoryScreen() {
 
 const panel = 'rounded-2xl border border-[#DCE2DD] bg-white p-8 text-center text-[#5B6E69]';
 
-function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex rounded-full border border-[#CBE0D4] bg-[#E8F0EA] px-2.5 py-0.5 text-xs font-bold text-[#103B39]">{children}</span>;
+const STATUS_BADGE_CLASSES: Readonly<Record<PayoutSettlementStatus, string>> = {
+  'Awaiting Window': 'border-slate-200 bg-slate-100 text-slate-700',
+  Scheduled: 'border-amber-200 bg-amber-50 text-amber-800',
+  Processing: 'border-sky-200 bg-sky-50 text-sky-800',
+  Settled: 'border-[#CBE0D4] bg-[#E8F0EA] text-[#103B39]',
+  SettlementFailed: 'border-rose-200 bg-rose-50 text-rose-800',
+  Resolved: 'border-[#CBE0D4] bg-[#E8F0EA] text-[#103B39]',
+};
+
+function Badge({ status, children }: { status: PayoutSettlementStatus; children: React.ReactNode }) {
+  return <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold ${STATUS_BADGE_CLASSES[status]}`}>{children}</span>;
 }
 
 function PageButton({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {

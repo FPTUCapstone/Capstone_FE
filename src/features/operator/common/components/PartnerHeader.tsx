@@ -68,14 +68,14 @@ export function PartnerHeader({
           </button>
         )}
 
-        <div className="flex items-center gap-2 lg:hidden shrink-0">
-          <Link href={ROUTES.partner.dashboard} aria-label="Bảng điều khiển Đối tác TripMate">
-            <BrandLogo context="partner" size={20} />
+        <div className="flex min-w-0 items-center gap-2 overflow-hidden lg:hidden">
+          <Link href={ROUTES.partner.dashboard} aria-label="Bảng điều khiển Đối tác TripMate" className="min-w-0 truncate">
+            <BrandLogo context="partner" size={18} labelClassName="text-sm" />
           </Link>
         </div>
 
         {/* Desktop Breadcrumbs */}
-        <nav aria-label="Đường dẫn trang" className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-slate-500 truncate min-w-0">
+        <nav aria-label="Đường dẫn trang" className="hidden sm:flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-500">
           <Link href={ROUTES.partner.dashboard} className="hover:text-slate-900 transition shrink-0">
             Quản lý đối tác
           </Link>
@@ -85,7 +85,7 @@ export function PartnerHeader({
               const isLast = idx === breadcrumbs.length - 1;
               if (isLast || !crumb.href) {
                 return (
-                  <span key={crumb.label} className="font-bold text-[#1C2928] truncate">
+                  <span key={crumb.label} className="min-w-0 font-bold text-[#1C2928] truncate">
                     {crumb.label}
                   </span>
                 );
@@ -100,7 +100,7 @@ export function PartnerHeader({
               );
             })
           ) : (
-            <span className="font-bold text-[#1C2928] truncate">{currentTabLabel}</span>
+            <span className="min-w-0 font-bold text-[#1C2928] truncate">{currentTabLabel}</span>
           )}
         </nav>
       </div>
@@ -142,7 +142,7 @@ export function PartnerHeader({
 
         {!isDemo && <WebSessionNotificationBell role="TourOperator" />}
 
-        <div className="h-5 w-px bg-slate-200" aria-hidden="true" />
+        <div className="hidden sm:block h-5 w-px bg-slate-200" aria-hidden="true" />
 
         <div className="hidden sm:block">
           <LogoutButton />

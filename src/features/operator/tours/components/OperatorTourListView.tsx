@@ -15,10 +15,11 @@ import {
 interface OperatorTourListViewProps {
   tours: TourPackageDto[];
   isDemo?: boolean;
+  initialFilter?: "ALL" | "no-upcoming";
 }
 
-export function OperatorTourListView({ tours, isDemo = false }: OperatorTourListViewProps) {
-  const [filter, setFilter] = useState<string>('ALL');
+export function OperatorTourListView({ tours, isDemo = false, initialFilter = "ALL" }: OperatorTourListViewProps) {
+  const [filter, setFilter] = useState<string>(initialFilter);
   const [searchQuery, setSearchQuery] = useState('');
   const [items, setItems] = useState(tours);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -64,8 +65,12 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
    * "Approved" tab = status=Approved AND NOT yet live
    * This keeps tab counts and filtered rows 100% consistent with the badge text.
    */
+  const hasNoUpcomingDepartures = (t: TourPackageDto) =>
+    isLivePublishedTour(t.status, t.publishedAtUtc) && t.upcomingDepartureCount === 0;
+
   const matchesFilter = (t: TourPackageDto): boolean => {
     if (filter === 'ALL') return true;
+    if (filter === 'no-upcoming') return hasNoUpcomingDepartures(t);
     if (filter === 'Published') return isLivePublishedTour(t.status, t.publishedAtUtc);
     if (filter === 'Approved') return t.status === 'Approved' && !isLivePublishedTour(t.status, t.publishedAtUtc);
     return t.status === filter;
@@ -87,6 +92,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
     Pending: items.filter((t) => t.status === 'Pending').length,
     Approved: items.filter((t) => t.status === 'Approved' && !isLivePublishedTour(t.status, t.publishedAtUtc)).length,
     Published: items.filter((t) => isLivePublishedTour(t.status, t.publishedAtUtc)).length,
+    'no-upcoming': items.filter(hasNoUpcomingDepartures).length,
     Inactive: items.filter((t) => t.status === 'Inactive').length,
     Rejected: items.filter((t) => t.status === 'Rejected').length,
   };
@@ -144,7 +150,8 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
             { key: 'Draft', label: 'Bản nháp' },
             { key: 'Pending', label: 'Chờ duyệt' },
             { key: 'Approved', label: 'Đã duyệt' },
-            { key: 'Published', label: 'Đang mở bán' },
+            { key: 'Published', label: 'Đã công khai' },
+            { key: 'no-upcoming', label: 'Chưa có đợt mới' },
             { key: 'Inactive', label: 'Ngừng hoạt động' },
             { key: 'Rejected', label: 'Bị từ chối' },
           ].map((tab) => {
@@ -232,16 +239,22 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                             <p className="font-mono text-[11px] text-[#5B6E69]">
                               {t.tourCode} · v{t.version}
                             </p>
-                            {(t.upcomingDepartureCount !== undefined || t.completedDepartureCount !== undefined) && (
-                              <p className="mt-0.5 text-[11px] text-slate-500">
-                                {t.upcomingDepartureCount ?? 0} đợt sắp mở bán
-                                {(t.completedDepartureCount ?? 0) > 0 ? ` · ${t.completedDepartureCount} đã hoàn thành` : ''}
+                            {isLivePublishedTour(t.status, t.publishedAtUtc) && (
+                              <p className={`mt-0.5 text-[11px] ${hasNoUpcomingDepartures(t) ? 'font-semibold text-amber-800' : 'text-slate-500'}`}>
+                                {t.upcomingDepartureCount === undefined
+                                  ? 'Chưa có thông tin lịch khởi hành'
+                                  : t.upcomingDepartureCount === 0
+                                    ? 'Chưa có đợt khởi hành mới'
+                                    : `${t.upcomingDepartureCount} đợt khởi hành sắp tới`}
                               </p>
+                            )}
+                            {(t.completedDepartureCount ?? 0) > 0 && (
+                              <p className="mt-0.5 text-[11px] text-slate-500">{t.completedDepartureCount} đợt đã hoàn thành</p>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="p-3.5 font-medium text-[#1C2928] whitespace-nowrap">{t.destination}</td>
+                      <td className="p-3.5 font-medium text-[#1C2928] whitespace-nowrap">{t.destination?.trim() || '—'}</td>
                       <td className="p-3.5 text-[#5B6E69] whitespace-nowrap">{t.durationDays} ngày</td>
                       <td className="p-3.5 text-right tabular-nums font-mono font-bold text-[#1C2928] whitespace-nowrap">
                         {t.basePrice.toLocaleString('vi-VN')} đ
@@ -264,7 +277,7 @@ export function OperatorTourListView({ tours, isDemo = false }: OperatorTourList
                               href={withTourDemoMode(`${OPERATOR_TOUR_ROUTES.edit(t.id)}?action=add-departure`, isDemo)}
                               className="inline-flex shrink-0 rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800 transition"
                             >
-                              Mở bán đợt mới
+                              {hasNoUpcomingDepartures(t) ? 'Thêm đợt' : 'Mở bán đợt mới'}
                             </Link>
                           )}
                           {canEdit && (

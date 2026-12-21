@@ -9,6 +9,7 @@ interface DeactivateCouponDialogProps {
   action: 'deactivate' | 'activate';
   couponCode: string;
   usageCount: number;
+  usageLimit: number | null;
   loading?: boolean;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
@@ -19,6 +20,7 @@ export function DeactivateCouponDialog({
   action,
   couponCode,
   usageCount,
+  usageLimit,
   loading = false,
   onClose,
   onConfirm,
@@ -85,6 +87,7 @@ export function DeactivateCouponDialog({
 
   if (!open) return null;
 
+  const isExhausted = usageLimit !== null && usageCount >= usageLimit;
   const isDeactivating = action === 'deactivate';
 
   const modalContent = (
@@ -119,7 +122,7 @@ export function DeactivateCouponDialog({
                 : couponVi.dialog.activateTitle.replace('{code}', couponCode)}
             </h3>
             <p id="coupon-dialog-desc" className="mt-1 text-xs leading-relaxed text-[#536560]">
-              {isDeactivating ? couponVi.dialog.deactivateDesc : couponVi.dialog.activateDesc}
+              {isDeactivating ? couponVi.dialog.deactivateDesc : isExhausted ? couponVi.dialog.exhaustedActivationNotice : couponVi.dialog.activateDesc}
             </p>
           </div>
         </div>

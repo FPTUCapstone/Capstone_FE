@@ -7,6 +7,7 @@ import { PartnerWorkspaceLayout } from '@/features/operator/common/components/Pa
 import { PageContentContainer } from '@/features/operator/common/components/PageContentContainer';
 import { OverdueRefundWarning } from '@/features/operator/overdue-refunds/OverdueRefundWarning';
 import { OperatorOnboardingChecklist } from './OperatorOnboardingChecklist';
+import { OperatorOverview } from './OperatorOverview';
 
 const actions = [
   { href: '/partner/tours/new', icon: 'add_circle', title: 'Tạo gói tour', description: 'Tạo và gửi một gói tour mới để xét duyệt.', iconTone: 'bg-[#E8F0EA] text-[#103B39]' },
@@ -26,17 +27,28 @@ export function OperatorDashboard() {
           title={`Chào ${name}`}
           description="Quản lý tour, đơn đặt chỗ và tình hình doanh thu của doanh nghiệp tại một nơi."
           actions={
-            <Link
-              href="/partner/tours/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A]"
-            >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
-              <span>Tạo gói tour</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/partner/profile"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#103B39] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF]"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">domain</span>
+                <span>Hồ sơ doanh nghiệp</span>
+              </Link>
+              <Link
+                href="/partner/tours/new"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#103B39] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#174B4A]"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+                <span>Tạo gói tour</span>
+              </Link>
+            </div>
           }
         />
 
         <OverdueRefundWarning />
+
+        <OperatorOverview />
 
         <OperatorOnboardingChecklist />
 

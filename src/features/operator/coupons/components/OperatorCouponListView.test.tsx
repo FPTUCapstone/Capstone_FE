@@ -95,3 +95,10 @@ describe('OperatorCouponListView (UC-39)', () => {
     expect(screen.getAllByText('CODE25').length).toBeGreaterThan(0);
   });
 });
+
+it('warns that an exhausted inactive coupon has no free quota even on reactivation', () => {
+  render(<OperatorCouponListView coupons={[{ ...coupons[0], status: 'Inactive', usageLimit: 3, usageCount: 3 }]} currentUserId={101} />);
+  expect(screen.getAllByText(/Không còn lượt trống/)).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: couponVi.list.table.quickActivateAria.replace('{code}', coupons[0].couponCode) }));
+  expect(screen.getByText(/Kích hoạt lại vẫn chưa cho phép khách sử dụng/)).toBeTruthy();
+});

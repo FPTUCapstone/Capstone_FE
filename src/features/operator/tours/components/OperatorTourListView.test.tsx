@@ -142,7 +142,7 @@ describe('OperatorTourListView', () => {
     ];
     render(<OperatorTourListView tours={toursWithLiveApproved} />);
 
-    const publishedTab = screen.getByRole('button', { name: /Đang mở bán/i });
+    const publishedTab = screen.getByRole('button', { name: /Đã công khai/i });
     const approvedTab = screen.getByRole('button', { name: /Đã duyệt/i });
     expect(publishedTab.textContent).toContain('2');
     expect(approvedTab.textContent).toContain('1');
@@ -168,4 +168,20 @@ describe('OperatorTourListView', () => {
       '/partner/bookings?tourId=tour-approved-1&demo=1',
     );
   });
+});
+
+it('filters public tours with explicitly zero upcoming departures and avoids claiming positive count means open sales', () => {
+  const tours: TourPackageDto[] = [
+    { ...mockTours[1], status: 'Published', upcomingDepartureCount: 0 },
+    { ...mockTours[0], status: 'Published', upcomingDepartureCount: 2 },
+    { ...mockTours[2], status: 'Published' },
+  ];
+  render(<OperatorTourListView tours={tours} initialFilter="no-upcoming" />);
+  expect(screen.getByText('Chưa có đợt khởi hành mới')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Thêm đợt' }).getAttribute('href')).toBe('/partner/tours/tour-approved-1/edit?action=add-departure');
+  expect(screen.queryByText(tours[1].title)).toBeNull();
+  expect(screen.queryByText(tours[2].title)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Tất cả/ }));
+  expect(screen.getByText('2 đợt khởi hành sắp tới')).toBeTruthy();
+  expect(screen.getByText('Chưa có thông tin lịch khởi hành')).toBeTruthy();
 });

@@ -434,6 +434,9 @@ export function OperatorCouponListView({
 
                         <td className="px-5 py-4">
                           <OperatorCouponStatusBadge status={coupon.status} />
+                          {coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit && (
+                            <p className="mt-1 max-w-48 text-[11px] text-amber-800">{couponVi.dialog.exhaustedNotice}</p>
+                          )}
                         </td>
 
                         <td className="px-5 py-4 text-right whitespace-nowrap">
@@ -536,6 +539,9 @@ export function OperatorCouponListView({
                       </div>
                     </div>
 
+                    {coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit && (
+                      <p className="text-[11px] text-amber-800">{couponVi.dialog.exhaustedNotice}</p>
+                    )}
                     <div className="flex items-center justify-between border-t border-[#F0EFEA] pt-2">
                       <span className="text-[11px] text-[#5B6E69]">
                         {coupon.appliesToAllTours
@@ -606,6 +612,7 @@ export function OperatorCouponListView({
           action={dialogAction}
           couponCode={dialogCoupon.couponCode}
           usageCount={dialogCoupon.usageCount}
+          usageLimit={dialogCoupon.usageLimit}
           loading={dialogLoading}
           onClose={() => setDialogCoupon(null)}
           onConfirm={handleConfirmQuickStatus}

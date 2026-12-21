@@ -701,3 +701,20 @@ describe('UpdateTourPackageView (UC-36 Screen #42)', () => {
     expect(screen.getByRole('dialog', { name: 'Hủy / Dừng chuyến khởi hành' })).toBeDefined();
   });
 });
+
+it('shows the known registration state of published departure schedules separately from publication', async () => {
+  const tour: TourPackageDto = {
+    ...approvedTourBase,
+    status: 'Published',
+    schedules: [
+      { ...approvedTourBase.schedules[0], id: 'open', departureDate: '2099-01-10', returnDate: '2099-01-10' },
+      { ...approvedTourBase.schedules[0], id: 'full', departureDate: '2099-01-11', returnDate: '2099-01-11', reservedCapacity: 30 },
+      { ...approvedTourBase.schedules[0], id: 'closed', departureDate: '2099-01-12', returnDate: '2099-01-12', registrationDeadlineDate: '2000-01-01' },
+    ],
+  };
+  mocks.createOrResumeDraftVersion.mockResolvedValue(draftFor(tour));
+  render(<UpdateTourPackageView initialTour={tour} isDemo={false} />);
+  await waitFor(() => expect(screen.getByText('Còn chỗ · Chưa đến hạn đóng đăng ký')).toBeTruthy());
+  expect(screen.getByText('Hết chỗ')).toBeTruthy();
+  expect(screen.getByText('Đã đóng đăng ký')).toBeTruthy();
+});

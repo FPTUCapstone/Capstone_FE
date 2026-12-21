@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { getTourCategoryLabel } from '@/features/public/tours/utils/tourCategoryLabels';
 import type { TourDepartureSchedule, TourItineraryDay } from '../types/tourLifecycle';
+import { formatVietnamInstant, resolveScheduleTiming } from '../utils/departureTiming';
 
 export interface TourPreviewData {
   title: string;
@@ -224,6 +225,7 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
             <h4 className="text-sm font-bold text-[#1C2928]">Lịch khởi hành ({preview.schedules.length} đợt)</h4>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {preview.schedules.map((sch) => {
+                const timing = resolveScheduleTiming(sch);
                 const hasPerSchedulePrice =
                   sch.adultPrice !== undefined ||
                   (sch.childPrice !== undefined && sch.childPrice !== null) ||
@@ -236,7 +238,7 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
                 return (
                   <div key={sch.id} className="rounded-xl border border-slate-200 p-3 text-xs">
                     <p className="font-bold text-slate-900">
-                      {sch.departureDate} → {sch.returnDate}
+                      {formatVietnamInstant(timing.startAtUtc)} → {formatVietnamInstant(timing.endAtUtc)}
                     </p>
                     <p className="mt-0.5 text-slate-600">
                       Sức chứa: {sch.totalCapacity} khách (tối thiểu {sch.minimumCapacity ?? 1})
@@ -250,8 +252,8 @@ export function TourPreviewModal({ open, onClose, preview }: TourPreviewModalPro
                         ].filter(Boolean).join(' · ')}
                       </p>
                     )}
-                    {sch.registrationDeadlineDate && (
-                      <p className="mt-0.5 text-slate-600">Hạn đăng ký: {sch.registrationDeadlineDate}</p>
+                    {timing.effectiveDeadlineAtUtc && (
+                      <p className="mt-0.5 text-slate-600">Ngừng nhận khách: {formatVietnamInstant(timing.effectiveDeadlineAtUtc)}</p>
                     )}
                     {sch.meetingPoint && (
                       <p className="mt-0.5 text-slate-600">Điểm đón: {sch.meetingPoint}</p>

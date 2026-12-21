@@ -217,7 +217,10 @@ export function OperatorContractPage() {
   if (isWorkspace) {
     return (
       <PartnerWorkspaceLayout activeTab="contract" operatorName={context?.fullName ?? undefined}>
-        <PageContentContainer>{pageContent}</PageContentContainer>
+        <PageContentContainer>
+          <h1 className="mb-6 text-2xl font-bold text-brand-textPrimary">Hợp đồng đối tác</h1>
+          {pageContent}
+        </PageContentContainer>
       </PartnerWorkspaceLayout>
     );
   }

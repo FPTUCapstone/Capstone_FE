@@ -41,7 +41,7 @@ export const couponVi = {
       actions: 'Thao tác',
       usagesCount: '{count} đã dùng',
       usagesLimit: '{limit} tối đa',
-      occupiedCount: '{count} đã dùng',
+      occupiedCount: '{count} đã dùng / giữ chỗ',
       unlimited: 'Không giới hạn',
       allTours: 'Tất cả gói tour',
       toursCount: '{count} gói tour áp dụng',
@@ -218,7 +218,9 @@ export const couponVi = {
     deactivateDesc:
       'Mã sẽ chuyển sang trạng thái Tạm ngưng và ngừng áp dụng cho các đơn đặt tour mới.',
     deactivateNotice:
-      'Lưu ý: Đã có {count} đơn đặt tour áp dụng mã này. Mức giảm giá của các đơn trước đó hoàn toàn không bị ảnh hưởng.',
+      'Lưu ý: Đã dùng hoặc giữ {count} lượt cho mã này. Mức giảm giá của các đơn trước đó hoàn toàn không bị ảnh hưởng.',
+    exhaustedNotice: 'Không còn lượt trống. Hãy điều chỉnh hạn mức để có thêm lượt sử dụng.',
+    exhaustedActivationNotice: 'Kích hoạt lại vẫn chưa cho phép khách sử dụng vì mọi lượt đã dùng hoặc đang được giữ. Hãy điều chỉnh hạn mức hoặc chờ lượt giữ được giải phóng.',
     activateDesc:
       'Mã sẽ tự động mở lại (Đang áp dụng hoặc Sắp diễn ra tùy theo ngày bắt đầu) để du khách sử dụng khi thanh toán.',
     cancelBtn: 'Hủy',

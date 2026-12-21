@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useId, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BookingDetailView, BookingListItemDto } from '../types/bookingLifecycle';
 import { BookingStatusBadge, CheckInStatusBadge } from './OperatorBookingStatusBadge';
@@ -44,6 +44,7 @@ export function BookingDetailPanel({
   onClose,
   onOpenCancelDialog,
 }: BookingDetailPanelProps) {
+  const [renderNow] = useState(Date.now);
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -134,6 +135,7 @@ export function BookingDetailPanel({
 
   // Cancellation follows the BE decision (`canCancel`), which mirrors UC-41; the browser does
   // not recompute eligibility. The live cancellation and UC-42 follow-up are now integrated.
+  const tripEnded = basics.status === 'Completed' || (booking !== null && Date.parse(booking.schedule.endAtUtc) <= renderNow);
   const isCancellable = booking !== null && booking.canCancel;
 
   const cancelBlockedTooltip =
@@ -200,7 +202,7 @@ export function BookingDetailPanel({
                   </div>
                   <div>
                     <span className="text-slate-400 block">{bookingEn.detail.checkInStatus}:</span>
-                    <CheckInStatusBadge status={basics.checkInStatus} />
+                    {tripEnded && basics.checkInStatus === 'NotCheckedIn' ? 'Không ghi nhận check-in' : <CheckInStatusBadge status={basics.checkInStatus} />}
                   </div>
                   <div>
                     <span className="text-slate-400 block">{bookingEn.detail.createdAt}:</span>
@@ -259,7 +261,7 @@ export function BookingDetailPanel({
               )}
               <div>
                 <span className="text-slate-400 block">{bookingEn.detail.checkInStatus}:</span>
-                <CheckInStatusBadge status={booking.checkInStatus} />
+                {tripEnded && booking.checkInStatus === 'NotCheckedIn' ? 'Không ghi nhận check-in' : <CheckInStatusBadge status={booking.checkInStatus} />}
                 {booking.checkedInAtUtc && (
                   <span className="mt-0.5 block text-[10px] text-slate-500">
                     {bookingEn.detail.checkedInAt}: {formatVietnamDateTime(booking.checkedInAtUtc)}
@@ -270,8 +272,12 @@ export function BookingDetailPanel({
                 <div>
                   <span className="text-slate-400 block">{bookingEn.detail.ticketCode}:</span>
                   <span className="font-semibold text-slate-800">
-                    {booking.ticket.ticketCode} ({TICKET_STATUS_LABELS[booking.ticket.status] ?? booking.ticket.status})
+                    {booking.ticket.ticketCode}
+                    {(!tripEnded || booking.ticket.status !== 'Valid') && (
+                      <> ({TICKET_STATUS_LABELS[booking.ticket.status] ?? booking.ticket.status})</>
+                    )}
                   </span>
+                  {tripEnded && <span className="block text-slate-600">Chuyến đã kết thúc</span>}
                 </div>
               )}
               <div>

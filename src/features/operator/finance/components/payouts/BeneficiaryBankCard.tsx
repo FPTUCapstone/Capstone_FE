@@ -19,7 +19,7 @@ const EMPTY_DRAFT: BeneficiaryBankAccountInput = {
   accountNumber: '',
 };
 
-export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankCardProps) {
+export function BeneficiaryBankCard({ bankInfo, onUpdateBank, isLoading = false }: BeneficiaryBankCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   // The account number field always starts empty: the server never returns the full number,
   // so there is nothing to prefill it with (UC-46 FE spec: edit form does not prefill it).
@@ -81,7 +81,7 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankC
           <p className="mt-0.5 text-xs text-slate-500">{financeEn.payouts.bank.subtitle}</p>
         </div>
 
-        {!isEditing && (
+        {!isEditing && !isLoading && (
           <button
             type="button"
             onClick={handleStartEdit}
@@ -167,6 +167,15 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankC
             </button>
           </div>
         </form>
+      ) : isLoading ? (
+        <div role="status" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[financeEn.payouts.bank.accountHolder, financeEn.payouts.bank.bankName, financeEn.payouts.bank.accountNumber].map((label) => (
+            <div key={label} className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+              <span className="text-[11px] font-semibold text-slate-400">{label}</span>
+              <p className="mt-1 text-xs font-medium text-slate-400">Đang tải…</p>
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
