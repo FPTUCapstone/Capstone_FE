@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PoiApiError } from '../types/poi';
 import {
@@ -8,6 +8,7 @@ import {
   fetchNearbyCity,
   fetchDiscovery,
   fetchPois,
+  sendPoiNotInterested,
 } from '../services/poiApi';
 import { getPoiCategoryLabel } from '../utils/poiCategoryVisuals';
 import { ExplorePoisPage } from './ExplorePoisPage';
@@ -39,6 +40,7 @@ vi.mock('../services/poiApi', () => ({
   fetchPoiCities: vi.fn(),
   fetchNearbyCity: vi.fn(),
   fetchDiscovery: vi.fn(),
+  sendPoiNotInterested: vi.fn(),
 }));
 
 const session = vi.hoisted(() => ({ role: null as string | null }));
@@ -124,6 +126,8 @@ describe('ExplorePoisPage', () => {
     });
     session.role = null;
     vi.mocked(fetchNearbyCity).mockResolvedValue(null);
+    vi.mocked(sendPoiNotInterested).mockReset();
+    vi.mocked(sendPoiNotInterested).mockResolvedValue(undefined);
   });
 
   it('localizes canonical POI category names without guessing unknown category labels', () => {
@@ -710,6 +714,95 @@ describe('ExplorePoisPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Thử lại gợi ý' }));
     await screen.findByText('Phù hợp với sở thích văn hóa của bạn');
     expect(fetchDiscovery).toHaveBeenCalledTimes(2);
+  });
+
+  it('invites guests to sign in from "Dành cho bạn" without loading personal data', async () => {
+    currentSearch = 'city=Huế';
+    render(<ExplorePoisPage />);
+    await screen.findByRole('heading', { name: '2 địa điểm tại Huế' });
+    push.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dành cho bạn' }));
+
+    expect(push).toHaveBeenCalledTimes(1);
+    const target = push.mock.calls[0][0] as string;
+    expect(target.startsWith('/sign-in?returnUrl=')).toBe(true);
+    const returnUrl = new URL(decodeURIComponent(target.split('returnUrl=')[1]), 'https://tripmate.test');
+    expect(returnUrl.pathname).toBe('/pois');
+    expect(returnUrl.searchParams.get('feed')).toBe('personalized');
+    expect(returnUrl.searchParams.get('city')).toBe('Huế');
+    expect(fetchDiscovery).not.toHaveBeenCalled();
+  });
+
+  it('does not offer "Dành cho bạn" to signed-in roles other than Traveler', async () => {
+    session.role = 'TourOperator';
+    currentSearch = 'city=Huế';
+    render(<ExplorePoisPage />);
+    await screen.findByRole('heading', { name: '2 địa điểm tại Huế' });
+    expect(screen.queryByRole('button', { name: 'Dành cho bạn' })).toBeNull();
+  });
+
+  describe('"Không quan tâm"', () => {
+    async function renderPersonalized() {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      session.role = 'Traveler';
+      currentSearch = 'city=Huế';
+      const view = render(<ExplorePoisPage />);
+      await screen.findByText('Phù hợp với sở thích văn hóa của bạn');
+      return view;
+    }
+
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('is offered only on promoted places', async () => {
+      await renderPersonalized();
+      expect(screen.getByRole('button', { name: 'Không quan tâm Chùa Linh Ứng' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Không quan tâm Bãi biển Mỹ Khê' })).toBeNull();
+    });
+
+    it('hides the place at once and sends one dislike after the undo window', async () => {
+      await renderPersonalized();
+      fireEvent.click(screen.getByRole('button', { name: 'Không quan tâm Chùa Linh Ứng' }));
+
+      expect(screen.queryByTestId('poi-card-2')).toBeNull();
+      expect(screen.getByText('Đã ẩn «Chùa Linh Ứng» khỏi gợi ý.')).toBeTruthy();
+      expect(sendPoiNotInterested).not.toHaveBeenCalled();
+
+      await act(async () => { vi.advanceTimersByTime(5000); });
+
+      expect(sendPoiNotInterested).toHaveBeenCalledTimes(1);
+      expect(sendPoiNotInterested).toHaveBeenCalledWith(2, 'tok');
+      expect(screen.queryByText('Đã ẩn «Chùa Linh Ứng» khỏi gợi ý.')).toBeNull();
+      expect(screen.queryByTestId('poi-card-2')).toBeNull();
+    });
+
+    it('restores the place and sends nothing on "Hoàn tác"', async () => {
+      await renderPersonalized();
+      fireEvent.click(screen.getByRole('button', { name: 'Không quan tâm Chùa Linh Ứng' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+
+      expect(screen.getByTestId('poi-card-2')).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(5000); });
+      expect(sendPoiNotInterested).not.toHaveBeenCalled();
+    });
+
+    it('keeps the place hidden and shows no error when the request fails', async () => {
+      vi.mocked(sendPoiNotInterested).mockRejectedValue(new Error('offline'));
+      await renderPersonalized();
+      fireEvent.click(screen.getByRole('button', { name: 'Không quan tâm Chùa Linh Ứng' }));
+      await act(async () => { vi.advanceTimersByTime(5000); });
+
+      expect(sendPoiNotInterested).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('poi-card-2')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('sends a pending dismissal when the traveler leaves the page', async () => {
+      const view = await renderPersonalized();
+      fireEvent.click(screen.getByRole('button', { name: 'Không quan tâm Chùa Linh Ứng' }));
+      view.unmount();
+      expect(sendPoiNotInterested).toHaveBeenCalledWith(2, 'tok');
+    });
   });
 
   it('keeps browsing working when the city list is unavailable', async () => {
