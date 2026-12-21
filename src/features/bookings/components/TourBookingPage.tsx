@@ -18,13 +18,64 @@ interface TourBookingPageProps {
   id: string;
 }
 
-export function TourBookingPage({ id }: TourBookingPageProps) {
-  const params = useSearchParams();
-  const handoffKey = JSON.stringify([id, ...['scheduleId', 'adults', 'children', 'infants'].map(key => params.getAll(key))]);
-  return <TourBookingContent key={handoffKey} id={id} />;
+const handoffParams = ['scheduleId', 'adults', 'children', 'infants'];
+
+interface ManualParty {
+  tourId: string;
+  scheduleId: string;
+  adults: number;
+  children: number;
+  infants: number;
 }
 
-function TourBookingContent({ id }: TourBookingPageProps) {
+function readManualParty(id: string, scheduleId: string | undefined): ManualParty | undefined {
+  const party = window.history.state?.tripMateBookingParty as ManualParty | undefined;
+  if (!party || party.tourId !== id || party.scheduleId !== scheduleId) return;
+  const counts = [party.adults, party.children, party.infants];
+  if (counts.every(count => Number.isSafeInteger(count) && count >= 0)
+      && party.adults >= 1 && counts.reduce((sum, count) => sum + count, 0) > 50) return party;
+}
+
+function bookingHandoffKey(id: string, params: Pick<URLSearchParams, 'getAll'>) {
+  return JSON.stringify([id, ...handoffParams.map(key => params.getAll(key))]);
+}
+
+export function TourBookingPage({ id }: TourBookingPageProps) {
+  const params = useSearchParams();
+  const handoffKey = bookingHandoffKey(id, params);
+  const [localUpdate, setLocalUpdate] = useState<{ from: string; to: string; contentKey: string } | null>(null);
+  const isLocalUpdate = localUpdate && (localUpdate.from === handoffKey || localUpdate.to === handoffKey);
+  const contentKey = isLocalUpdate ? localUpdate.contentKey : handoffKey;
+  if (localUpdate && !isLocalUpdate) setLocalUpdate(null);
+  else if (localUpdate && localUpdate.to === handoffKey && localUpdate.from !== handoffKey) {
+    setLocalUpdate({ ...localUpdate, from: handoffKey });
+  }
+
+  const updateSelection = (scheduleId: string, adults: number, children: number, infants: number) => {
+    const next = new URLSearchParams(params.toString());
+    next.set('scheduleId', scheduleId);
+    const largeManualParty = adults + children + infants > 50;
+    if (!largeManualParty) {
+      next.set('adults', String(adults));
+      next.set('children', String(children));
+      next.set('infants', String(infants));
+    } else {
+      for (const key of handoffParams.slice(1)) next.delete(key);
+    }
+    const nextKey = bookingHandoffKey(id, next);
+    setLocalUpdate({ from: handoffKey, to: nextKey, contentKey });
+    // The regular assisted-booking URL remains bounded. Larger manually entered parties
+    // belong to this browser history entry and can be restored on reload without altering the handoff contract.
+    window.history.replaceState(largeManualParty ? {
+      tripMateBookingParty: { tourId: id, scheduleId, adults, children, infants },
+    } : null, '', `${ROUTES.tourBooking(id)}?${next}${window.location.hash}`);
+  };
+  return <TourBookingContent key={contentKey} id={id} onSelectionChange={updateSelection} />;
+}
+
+function TourBookingContent({ id, onSelectionChange }: TourBookingPageProps & {
+  onSelectionChange: (scheduleId: string, adults: number, children: number, infants: number) => void;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status, context } = useWebSession();
@@ -207,18 +258,28 @@ function TourBookingContent({ id }: TourBookingPageProps) {
     );
   }
 
+  // Only read entry-local browser state after the tour loads on the client. An explicit URL
+  // composition always follows the existing assisted booking validation instead.
+  const manualParty = handoffParams.slice(1).every(key => !searchParams.has(key))
+    ? readManualParty(id, scheduleId) : undefined;
+  const maxRemainingSlots = Math.max(0, ...tour.schedules.map(schedule => schedule.remainingSlots));
+  const restoredParty = manualParty && manualParty.adults + manualParty.children + manualParty.infants <= maxRemainingSlots
+    ? manualParty : undefined;
+
   return (
     <div className="min-h-screen bg-[#f8fafc]">
             <main className="pb-16 pt-4">
         <TourBookingView
           tour={tour}
           initialScheduleId={scheduleId}
-          initialAdultCount={validComposition ? initialAdultCount : undefined}
-          initialChildCount={validComposition ? dependentCounts[0] : undefined}
-          initialInfantCount={validComposition ? dependentCounts[1] : undefined}
+          initialAdultCount={restoredParty?.adults ?? (validComposition ? initialAdultCount : undefined)}
+          initialChildCount={restoredParty?.children ?? (validComposition ? dependentCounts[0] : undefined)}
+          initialInfantCount={restoredParty?.infants ?? (validComposition ? dependentCounts[1] : undefined)}
+          partyResetNotice={Boolean(manualParty && !restoredParty)}
           isDemo={isDemo}
           userContext={context}
           profilePhone={profilePhone}
+          onSelectionChange={onSelectionChange}
         />
       </main>
     </div>

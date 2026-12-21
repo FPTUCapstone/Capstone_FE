@@ -14,6 +14,7 @@ import { formatDateDisplay, formatDateTimeVietnam, formatVndPrice, localizeTourC
 import { summarizeTourCancellation } from '../utils/tourRouteMap';
 import { summarizeTourItinerary, TourItinerarySection } from './TourItinerarySection';
 import { ROUTES } from '@/lib/routes';
+import { isBookableSchedule, scheduleAvailabilityText, scheduleBookingBlockLabel } from '../utils/scheduleAvailability';
 import {
   canAccessTravelerActions,
   getRoleDisplayLabel,
@@ -32,10 +33,7 @@ interface TourDetailViewProps {
  * A departure can be chosen when the server says it is bookable (real data). Demo fixtures carry no such flag, so
  * they fall back to the old rule. Unknown capacity and closed registration are never selectable.
  */
-function isSelectable(schedule: TourScheduleDto): boolean {
-  if (schedule.bookable !== undefined) return schedule.bookable;
-  return schedule.status === 'Available' && schedule.remainingSlots > 0;
-}
+const isSelectable = isBookableSchedule;
 
 /** Whether enough travellers have paid for the operator to run the departure. */
 function departureGuaranteeLabel(schedule: TourScheduleDto): { text: string; guaranteed: boolean } | null {
@@ -46,10 +44,7 @@ function departureGuaranteeLabel(schedule: TourScheduleDto): { text: string; gua
 }
 
 function scheduleAvailabilityLabel(schedule: TourScheduleDto): { text: string; warning: boolean } {
-  if (isSelectable(schedule)) return { text: `Còn ${schedule.remainingSlots} chỗ`, warning: false };
-  if (schedule.status === 'Scheduled') return { text: 'Chưa xác định số chỗ', warning: true };
-  if (schedule.status === 'SoldOut' || schedule.remainingSlots <= 0) return { text: 'Hết chỗ', warning: true };
-  return { text: 'Đã đóng đăng ký', warning: true };
+  return { text: scheduleAvailabilityText(schedule), warning: !isSelectable(schedule) };
 }
 
 export function TourDetailView({ tour, onBackToResults, isAuthenticated, userContext }: TourDetailViewProps) {
@@ -1021,7 +1016,9 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                   disabled
                   className="w-full cursor-not-allowed rounded-xl bg-[#E8EDE9] px-4 py-3 text-sm font-bold text-[#5B6E69]"
                 >
-                  {hasAvailableSchedules ? 'Lịch này đã hết chỗ' : 'Tạm hết chỗ'}
+                  {selectedSchedule?.bookingBlockedReason
+                    ? scheduleBookingBlockLabel(selectedSchedule)
+                    : hasAvailableSchedules ? 'Lịch này đã hết chỗ' : 'Tạm hết chỗ'}
                 </button>
               )}
 

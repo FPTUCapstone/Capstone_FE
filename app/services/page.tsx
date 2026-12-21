@@ -12,11 +12,13 @@ export const metadata: Metadata = {
 export default async function ServicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; itineraryId?: string }>;
+  searchParams: Promise<{ category?: string; itineraryId?: string; q?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const category: CommercialCategory =
     params.category === 'Restaurant' ? 'Restaurant' : 'Vehicle';
   const itineraryId = positiveId(params.itineraryId) ?? undefined;
-  return <CommercialServicesCatalog category={category} itineraryId={itineraryId} />;
+  return <CommercialServicesCatalog category={category} itineraryId={itineraryId}
+    initialQuery={typeof params.q === 'string' ? params.q.trim() : ''}
+    initialPage={positiveId(params.page) ?? 1} />;
 }

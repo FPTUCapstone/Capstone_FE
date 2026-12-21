@@ -70,6 +70,7 @@ export interface TourScheduleDto {
   meetingLongitude?: number | null;
   /** Server decision: available capacity and registration still open (BR-59, BR-60). */
   bookable?: boolean;
+  bookingBlockedReason?: string | null;
 }
 
 export interface TourItineraryStopDto {

@@ -42,6 +42,18 @@ beforeEach(() => {
   });
 });
 
+it('shows booking-specific stop dates across midnight', async () => {
+  const booking = detail('commerceBooking', '9001');
+  if (booking.kind !== 'commerceBooking') throw new Error('fixture');
+  const saved = { ...booking, schedule: { ...booking.schedule, startAtUtc: '2026-10-01T15:00:00Z', endAtUtc: '2026-10-01T18:00:00Z' },
+    stops: [{ sequenceNo: 1, poiId: '1', poiName: 'Saved booked stop',
+    plannedArrivalUtc: '2026-10-01T16:45:00Z', plannedDepartureUtc: '2026-10-01T17:15:00Z' }] };
+  fetchTripDetailMock.mockResolvedValue(saved);
+  show(saved);
+  expect(await screen.findByText('Saved booked stop')).toBeTruthy();
+  expect(screen.getByText(/01\/10\/2026 23:45.*02\/10\/2026 00:15/)).toBeTruthy();
+});
+
 describe('TripDetailDialog — loading and accessibility', () => {
   it('requests the (kind, id) pair with the demo flag and a signal, and shows a loading state first', async () => {
     let resolve: (value: TripDetail) => void = () => undefined;

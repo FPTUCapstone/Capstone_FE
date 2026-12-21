@@ -46,6 +46,7 @@ export function CanonicalTripReviewPage({ reference }: { reference: ReviewableRe
   const [publishDisplayName, setPublishDisplayName] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [published, setPublished] = useState(false);
   const [busy, setBusy] = useState(true);
 
   const load = async (
@@ -80,6 +81,50 @@ export function CanonicalTripReviewPage({ reference }: { reference: ReviewableRe
   const editable = Boolean(current && context?.editableFields.length);
   const readOnly = Boolean(current && !editable);
 
+  const dirty = Boolean(context && !published && !readOnly && (
+    rating !== (current?.overallRating ?? 0) || title !== (current?.title ?? '') ||
+    content !== (current?.content ?? '') || publishDisplayName !== (current?.publishDisplayName ?? true) ||
+    files.length > 0
+  ));
+
+  useEffect(() => {
+    if (!dirty) return;
+    const confirmLeave = () => window.confirm('Đánh giá chưa được lưu. Bạn muốn bỏ bản nháp và rời trang?');
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    const guardTraversal = (event: Event) => {
+      const move = event as Event & {
+        navigationType: string;
+        hashChange: boolean;
+        destination: { sameDocument: boolean };
+      };
+      if (move.navigationType === 'traverse' && move.destination.sameDocument && !move.hashChange &&
+          event.cancelable && !event.defaultPrevented && !confirmLeave()) event.preventDefault();
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const guard = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+          event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>('a[href]');
+      if (!link || link.target === '_blank' || link.hasAttribute('download') ||
+          link.getAttribute('href')?.startsWith('#')) return;
+      if (!confirmLeave()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    navigation?.addEventListener('navigate', guardTraversal);
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', guard, true);
+    return () => {
+      navigation?.removeEventListener('navigate', guardTraversal);
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', guard, true);
+    };
+  }, [dirty]);
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (rating < 1 || rating > 5 || !title.trim() || !content.trim()) {
@@ -93,6 +138,7 @@ export function CanonicalTripReviewPage({ reference }: { reference: ReviewableRe
       setFiles([]);
       if (current) { await load(); setMessage('Đã cập nhật đánh giá.'); }
       else {
+        setPublished(true);
         setMessage('Đã đăng đánh giá. Đang quay lại Lịch sử chuyến đi…');
         window.setTimeout(() => router.push(ROUTES.account.trips), 800);
       }

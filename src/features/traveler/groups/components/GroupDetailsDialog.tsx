@@ -65,6 +65,8 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
   const canManage = kind === 'group' && !closed && owner?.status === 'Active' && ownMember?.isHost === true
     && (!!chatGroup || owner.role === 'Traveler');
   const canInvite = canManage && !chatGroup && !!onInvite;
+  const hasLocationSection = kind === 'group' && !chatGroup && !!onLocation;
+  const hasControlsColumn = canEditAvatar || canInvite || canManage || hasLocationSection;
   const panel = management?.key === key ? management : null;
   useEffect(() => {
     if (!panel || !canManage) return;
@@ -215,82 +217,86 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
     }
   }
   return <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="group-details-title" aria-busy={saving} className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 text-brand-textPrimary">
-    <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-xl">
-      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-brand-border p-4">
-        <div className="flex min-w-0 items-center gap-3"><GroupAvatar title={title} avatarUrl={resolvedAvatarUrl} sizeClass="size-12" textClass="text-base" /><div className="min-w-0"><h2 id="group-details-title" className="text-base font-bold">Thông tin nhóm</h2><p className="mt-1 break-words text-sm text-brand-textSecondary">{title}</p></div></div>
+    <div className={`flex max-h-[calc(100dvh-2rem)] w-full ${hasControlsColumn ? 'max-w-3xl' : 'max-w-md'} flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-xl`}>
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-brand-border px-5 py-4">
+        <div className="flex min-w-0 items-center gap-3"><GroupAvatar title={title} avatarUrl={resolvedAvatarUrl} sizeClass="size-12" textClass="text-base" /><div className="min-w-0"><h2 id="group-details-title" className="text-base font-bold">Thông tin nhóm</h2><p className="mt-0.5 break-words text-sm text-brand-textSecondary">{title}</p></div></div>
         <button type="button" className={`${button} shrink-0 disabled:opacity-50`} disabled={saving} onClick={() => { if (!leaving.current) onClose(); }} aria-label="Đóng thông tin nhóm">Đóng</button>
       </header>
-      <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
         {closed && <p role="status" className="text-sm text-brand-textSecondary">Nhóm đã đóng. Lịch sử trò chuyện được giữ lại.</p>}
-        {canEditAvatar && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-border p-3">
-          <label className={`${button} cursor-pointer ${saving ? 'pointer-events-none opacity-50' : ''}`}>
-            <span>{resolvedAvatarUrl ? 'Đổi ảnh nhóm' : 'Chọn ảnh nhóm'}</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={saving} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void handleAvatarChange(file); }} />
-          </label>
-          {resolvedAvatarUrl && <button type="button" className={button} disabled={saving} onClick={() => void handleRemoveAvatar()}>Xóa ảnh</button>}
-          {avatarError?.key === key && <p role="alert" className="w-full text-sm text-red-700">{avatarError.message}</p>}
-        </div>}
-        {canInvite && <button type="button" className={`${button} w-full`} disabled={saving} onClick={() => { if (!leaving.current) onInvite?.(); }}>Mã mời / QR vào nhóm</button>}
-        {canManage && <section ref={managementRef} tabIndex={-1} className="space-y-3 rounded-xl border border-brand-border p-3 focus-visible:outline-2 focus-visible:outline-brand-teal" aria-labelledby="group-management-title"
-          aria-describedby={panel && panel.action !== 'rename' ? 'group-management-confirmation' : undefined}>
-          <h3 id="group-management-title" className="text-sm font-semibold">Quản lý nhóm</h3>
-          {!chatGroup && <p className="text-xs leading-relaxed text-brand-textSecondary">Nhóm du lịch đóng theo vòng đời chuyến đi; không giải tán tại đây để giữ lịch sử và quyền truy cập lịch trình.</p>}
-          {!panel ? <div className="flex flex-wrap gap-2">
-            <button type="button" className={button} disabled={saving} onClick={() => openManagement({ key, action: 'rename' })}>Đổi tên nhóm</button>
-            {chatGroup && <button type="button" className={`${button} border-red-200 text-red-700 hover:bg-red-50`} disabled={saving} onClick={() => openManagement({ key, action: 'dissolve' })}>Giải tán nhóm</button>}
-          </div> : <form className="space-y-3" noValidate onSubmit={event => { event.preventDefault(); void confirmManagement(); }}>
-            {panel.action === 'rename' ? <div className="space-y-2">
-              <label htmlFor="group-management-name" className="block text-sm font-semibold">Tên nhóm</label>
-              <input id="group-management-name" className={`${button} w-full bg-white text-brand-textPrimary`} value={name} required maxLength={nameLimit} disabled={saving}
-                aria-invalid={!!nameError} aria-describedby={`group-management-name-help${nameError ? ' group-management-name-error' : ''}`}
-                onChange={event => { if (!leaving.current) setName(event.target.value); }} />
-              <p id="group-management-name-help" className="text-xs text-brand-textSecondary">Tên bắt buộc, tối đa {nameLimit} ký tự; khoảng trắng đầu và cuối sẽ được bỏ.</p>
-              {nameError && <p id="group-management-name-error" className="text-sm text-red-700">{nameError}</p>}
-            </div> : panel.action === 'remove' ? <div id="group-management-confirmation" className="space-y-2 break-words text-sm">
-              <p>Xóa “{panel.member.displayName}” khỏi nhóm “{title}”?</p>
-              <p className="text-brand-textSecondary">Thành viên này sẽ mất quyền truy cập trò chuyện của nhóm.</p>
-            </div> : <div id="group-management-confirmation" className="space-y-2 break-words text-sm">
-              <p>Giải tán nhóm “{title}”?</p>
-              <p className="text-brand-textSecondary">Nhóm sẽ đóng và không thể tiếp tục trò chuyện. Lịch sử trò chuyện vẫn được giữ lại. Thao tác này không hủy bất kỳ đơn đặt chỗ hay lịch trình nào.</p>
+        <div className={hasControlsColumn ? 'grid grid-cols-1 gap-4 md:grid-cols-12 md:items-start' : 'space-y-4'}>
+          {hasControlsColumn && <div className="space-y-3 md:col-span-6">
+            {canEditAvatar && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-border p-3.5">
+              <label className={`${button} cursor-pointer ${saving ? 'pointer-events-none opacity-50' : ''}`}>
+                <span>{resolvedAvatarUrl ? 'Đổi ảnh nhóm' : 'Chọn ảnh nhóm'}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={saving} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void handleAvatarChange(file); }} />
+              </label>
+              {resolvedAvatarUrl && <button type="button" className={button} disabled={saving} onClick={() => void handleRemoveAvatar()}>Xóa ảnh</button>}
+              {avatarError?.key === key && <p role="alert" className="w-full text-sm text-red-700">{avatarError.message}</p>}
             </div>}
-            {managementError?.key === key && <div className="space-y-2">
-              <p role="alert" className="text-sm text-red-700">{managementError.message}</p>
-              <button type="button" className={button} disabled={saving} onClick={() => {
-                if (leaving.current) return;
-                setRevision(value => value + 1);
-                onChanged?.();
-              }}>Tải lại thông tin nhóm</button>
-            </div>}
-            {saving && <p role="status" className="text-sm text-brand-textSecondary">Đang lưu… Vui lòng chờ xác nhận.</p>}
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={button} disabled={saving} onClick={() => { if (!leaving.current) { setManagement(null); setManagementError(null); } }}>Hủy</button>
-              <button type="submit" className={`${button} disabled:opacity-50`} disabled={saving || (panel.action === 'rename' && !!nameError)}
-                aria-describedby={panel.action === 'rename' ? undefined : 'group-management-confirmation'}>
-                {panel.action === 'rename' ? 'Lưu tên nhóm' : panel.action === 'remove' ? 'Xác nhận xóa thành viên' : 'Xác nhận giải tán nhóm'}
-              </button>
-            </div>
-          </form>}
-          {managementNotice?.key === key && <p role="status" className="break-words text-sm text-brand-textSecondary">{managementNotice.message}</p>}
-        </section>}
-        <section aria-labelledby="group-members-title">
-          <h3 id="group-members-title" className="text-sm font-semibold">Thành viên{current && !current.loading && !current.error ? ` (${current.members.length})` : ''}</h3>
-          {!current || current.loading ? <p role="status" className="mt-3 text-sm text-brand-textSecondary">Đang tải thành viên…</p>
-            : current.error ? <div role="alert" className="mt-3 space-y-2 text-sm text-red-700"><p>{current.error}</p><button type="button" className={button} disabled={saving} onClick={() => setRevision(value => value + 1)}>Thử lại</button></div>
-              : <><ul className="mt-3 space-y-2">{current.members.map(member => <li key={member.memberId} className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-border p-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-lightTeal font-semibold text-brand-teal" aria-hidden="true">{member.displayName.trim().slice(0, 1).toLocaleUpperCase('vi')}</span>
-                <span className="min-w-0 flex-1 break-words text-sm font-medium">{member.displayName}</span>
-                {member.isHost && <span className="shrink-0 text-xs text-brand-textSecondary">Trưởng nhóm</span>}
-                {canManage && member.memberId !== owner?.userId && !member.isHost && <button type="button" className={`${button} disabled:opacity-50`} disabled={saving}
-                  aria-label={`Xóa ${member.displayName} khỏi nhóm`} onClick={() => openManagement({ key, action: 'remove', member })}>Xóa khỏi nhóm</button>}
-              </li>)}</ul>{!current.members.length && <p className="mt-3 text-sm text-brand-textSecondary">Chưa có thành viên để hiển thị.</p>}</>}
-        </section>
-        {kind === 'group' && !chatGroup && onLocation && <section className="rounded-xl bg-brand-lightTeal p-3" aria-labelledby="group-location-title">
-          <h3 id="group-location-title" className="text-sm font-semibold text-brand-teal">Chia sẻ vị trí trong nhóm</h3>
-          <p className="mt-1 text-xs leading-relaxed text-brand-textSecondary">Thành viên là du khách đang hoạt động trong nhóm này có thể xem vị trí bạn tự nguyện chia sẻ. Tắt chia sẻ hoặc đưa ứng dụng xuống nền để ngừng gửi vị trí.</p>
-          <button type="button" className={button} disabled={saving || closed} onClick={() => { if (!leaving.current && !closed) onLocation?.(); }}>Thiết lập và xem vị trí</button>
-        </section>}
+            {canInvite && <button type="button" className={`${button} w-full`} disabled={saving} onClick={() => { if (!leaving.current) onInvite?.(); }}>Mã mời / QR vào nhóm</button>}
+            {canManage && <section ref={managementRef} tabIndex={-1} className="space-y-3 rounded-xl border border-brand-border p-3.5 focus-visible:outline-2 focus-visible:outline-brand-teal" aria-labelledby="group-management-title"
+              aria-describedby={panel && panel.action !== 'rename' ? 'group-management-confirmation' : undefined}>
+              <h3 id="group-management-title" className="text-sm font-semibold">Quản lý nhóm</h3>
+              {!chatGroup && <p className="text-xs leading-relaxed text-brand-textSecondary">Nhóm du lịch đóng theo vòng đời chuyến đi; không giải tán tại đây để giữ lịch sử và quyền truy cập lịch trình.</p>}
+              {!panel ? <div className="flex flex-wrap gap-2">
+                <button type="button" className={button} disabled={saving} onClick={() => openManagement({ key, action: 'rename' })}>Đổi tên nhóm</button>
+                {chatGroup && <button type="button" className={`${button} border-red-200 text-red-700 hover:bg-red-50`} disabled={saving} onClick={() => openManagement({ key, action: 'dissolve' })}>Giải tán nhóm</button>}
+              </div> : <form className="space-y-3" noValidate onSubmit={event => { event.preventDefault(); void confirmManagement(); }}>
+                {panel.action === 'rename' ? <div className="space-y-2">
+                  <label htmlFor="group-management-name" className="block text-sm font-semibold">Tên nhóm</label>
+                  <input id="group-management-name" className={`${button} w-full bg-white text-brand-textPrimary`} value={name} required maxLength={nameLimit} disabled={saving}
+                    aria-invalid={!!nameError} aria-describedby={`group-management-name-help${nameError ? ' group-management-name-error' : ''}`}
+                    onChange={event => { if (!leaving.current) setName(event.target.value); }} />
+                  <p id="group-management-name-help" className="text-xs text-brand-textSecondary">Tên bắt buộc, tối đa {nameLimit} ký tự; khoảng trắng đầu và cuối sẽ được bỏ.</p>
+                  {nameError && <p id="group-management-name-error" className="text-sm text-red-700">{nameError}</p>}
+                </div> : panel.action === 'remove' ? <div id="group-management-confirmation" className="space-y-2 break-words text-sm">
+                  <p>Xóa “{panel.member.displayName}” khỏi nhóm “{title}”?</p>
+                  <p className="text-brand-textSecondary">Thành viên này sẽ mất quyền truy cập trò chuyện của nhóm.</p>
+                </div> : <div id="group-management-confirmation" className="space-y-2 break-words text-sm">
+                  <p>Giải tán nhóm “{title}”?</p>
+                  <p className="text-brand-textSecondary">Nhóm sẽ đóng và không thể tiếp tục trò chuyện. Lịch sử trò chuyện vẫn được giữ lại. Thao tác này không hủy bất kỳ đơn đặt chỗ hay lịch trình nào.</p>
+                </div>}
+                {managementError?.key === key && <div className="space-y-2">
+                  <p role="alert" className="text-sm text-red-700">{managementError.message}</p>
+                  <button type="button" className={button} disabled={saving} onClick={() => {
+                    if (leaving.current) return;
+                    setRevision(value => value + 1);
+                    onChanged?.();
+                  }}>Tải lại thông tin nhóm</button>
+                </div>}
+                {saving && <p role="status" className="text-sm text-brand-textSecondary">Đang lưu… Vui lòng chờ xác nhận.</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={button} disabled={saving} onClick={() => { if (!leaving.current) { setManagement(null); setManagementError(null); } }}>Hủy</button>
+                  <button type="submit" className={`${button} disabled:opacity-50`} disabled={saving || (panel.action === 'rename' && !!nameError)}
+                    aria-describedby={panel.action === 'rename' ? undefined : 'group-management-confirmation'}>
+                    {panel.action === 'rename' ? 'Lưu tên nhóm' : panel.action === 'remove' ? 'Xác nhận xóa thành viên' : 'Xác nhận giải tán nhóm'}
+                  </button>
+                </div>
+              </form>}
+              {managementNotice?.key === key && <p role="status" className="break-words text-sm text-brand-textSecondary">{managementNotice.message}</p>}
+            </section>}
+            {hasLocationSection && <section className="rounded-xl bg-brand-lightTeal p-3.5" aria-labelledby="group-location-title">
+              <h3 id="group-location-title" className="text-sm font-semibold text-brand-teal">Chia sẻ vị trí trong nhóm</h3>
+              <p className="mt-1 text-xs leading-relaxed text-brand-textSecondary">Thành viên là du khách đang hoạt động trong nhóm này có thể xem vị trí bạn tự nguyện chia sẻ. Tắt chia sẻ hoặc đưa ứng dụng xuống nền để ngừng gửi vị trí.</p>
+              <button type="button" className={`${button} mt-3 bg-white`} disabled={saving || closed} onClick={() => { if (!leaving.current && !closed) onLocation?.(); }}>Thiết lập và xem vị trí</button>
+            </section>}
+          </div>}
+          <section aria-labelledby="group-members-title" className={hasControlsColumn ? 'rounded-xl border border-brand-border p-3.5 md:col-span-6' : ''}>
+            <h3 id="group-members-title" className="text-sm font-semibold">Thành viên{current && !current.loading && !current.error ? ` (${current.members.length})` : ''}</h3>
+            {!current || current.loading ? <p role="status" className="mt-3 text-sm text-brand-textSecondary">Đang tải thành viên…</p>
+              : current.error ? <div role="alert" className="mt-3 space-y-2 text-sm text-red-700"><p>{current.error}</p><button type="button" className={button} disabled={saving} onClick={() => setRevision(value => value + 1)}>Thử lại</button></div>
+                : <><ul className={`mt-3 space-y-2 ${hasControlsColumn ? 'md:max-h-[380px] md:overflow-y-auto md:pr-1' : ''}`}>{current.members.map(member => <li key={member.memberId} className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-border p-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-lightTeal font-semibold text-brand-teal" aria-hidden="true">{member.displayName.trim().slice(0, 1).toLocaleUpperCase('vi')}</span>
+                  <span className="min-w-0 flex-1 break-words text-sm font-medium">{member.displayName}</span>
+                  {member.isHost && <span className="shrink-0 text-xs text-brand-textSecondary">Trưởng nhóm</span>}
+                  {canManage && member.memberId !== owner?.userId && !member.isHost && <button type="button" className={`${button} disabled:opacity-50`} disabled={saving}
+                    aria-label={`Xóa ${member.displayName} khỏi nhóm`} onClick={() => openManagement({ key, action: 'remove', member })}>Xóa khỏi nhóm</button>}
+                </li>)}</ul>{!current.members.length && <p className="mt-3 text-sm text-brand-textSecondary">Chưa có thành viên để hiển thị.</p>}</>}
+          </section>
+        </div>
       </div>
-        {canOfferLeave && <section className="max-h-[55dvh] shrink-0 space-y-3 overflow-y-auto border-t border-brand-border p-4" aria-labelledby="group-leave-title">
+        {canOfferLeave && <section className="max-h-[55dvh] shrink-0 space-y-3 overflow-y-auto border-t border-brand-border px-5 py-3.5" aria-labelledby="group-leave-title">
           <h3 id="group-leave-title" className="sr-only">Rời nhóm</h3>
           {!current && <p role="status" className="text-xs text-brand-textSecondary">Đang xác nhận tư cách thành viên…</p>}
           {confirming ? <>
@@ -320,7 +326,7 @@ export function GroupDetailsDialog({ thread, onClose, onInvite, onLocation, onLe
               <button type="button" autoFocus className={`${button} disabled:opacity-50`} disabled={saving} onClick={() => { if (!leaving.current) setConfirmationKey(null); }}>Hủy</button>
               <button type="button" className={`${button} disabled:opacity-50`} disabled={saving || !canConfirmLeave} aria-describedby="group-leave-confirmation" onClick={() => { void confirmLeave(); }}>{saving ? 'Đang rời nhóm…' : 'Xác nhận rời nhóm'}</button>
             </div>
-          </> : <button type="button" className={`${button} w-full border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-50`} disabled={saving || !canLeave} onClick={() => { if (!leaving.current) { setManagement(null); setConfirmationKey(key); } }}>Rời nhóm</button>}
+          </> : <div className={hasControlsColumn ? 'flex justify-end' : ''}><button type="button" className={`${button} ${hasControlsColumn ? 'w-full sm:w-auto sm:min-w-36' : 'w-full'} border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-50`} disabled={saving || !canLeave} onClick={() => { if (!leaving.current) { setManagement(null); setConfirmationKey(key); } }}>Rời nhóm</button></div>}
         </section>}
     </div>
   </div>;

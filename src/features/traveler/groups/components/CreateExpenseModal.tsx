@@ -36,6 +36,7 @@ export function CreateExpenseModal({
 
   const amountNum = /^(?:\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+)$/.test(totalAmount.trim())
     ? Number(totalAmount.trim().replace(/[.,]/g, '')) : Number.NaN;
+  const invalidAmount = totalAmount.trim() !== '' && (!Number.isSafeInteger(amountNum) || amountNum <= 0);
   const count = Math.max(memberCount, 1);
   const perPerson = Math.floor(amountNum / count);
 
@@ -52,7 +53,7 @@ export function CreateExpenseModal({
       return;
     }
     if (!Number.isSafeInteger(amountNum) || amountNum <= 0 || !Number.isSafeInteger(memberCount) || memberCount < 1) {
-      setError('Vui lòng nhập số tiền VND nguyên dương hợp lệ.');
+      if (!invalidAmount) setError('Vui lòng nhập số tiền VND nguyên dương hợp lệ.');
       return;
     }
     if (!/^\d{6,30}$/.test(payerBankAccount.trim())) {
@@ -147,18 +148,16 @@ export function CreateExpenseModal({
               type="text"
               inputMode="numeric"
               value={totalAmount}
-              onKeyDown={e => {
-                if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && !/[\d.,]/.test(e.key)) e.preventDefault();
-              }}
+              aria-invalid={invalidAmount}
+              aria-describedby={invalidAmount ? 'expense-amount-error' : undefined}
               onChange={(e) => {
-                const raw = e.target.value.trim();
-                if (!/^[\d.,]*$/.test(raw)) return;
-                setTotalAmount(raw);
+                setTotalAmount(e.target.value);
                 setError(null);
               }}
               placeholder="VD: 600.000"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-[#103B39] placeholder:text-slate-400 focus:border-[#103B39] focus:outline-none focus:ring-2 focus:ring-[#103B39]/20"
             />
+            {invalidAmount && <p id="expense-amount-error" role="alert" className="mt-1 text-xs text-rose-800">Vui lòng nhập số tiền VND nguyên dương hợp lệ.</p>}
             {Number.isSafeInteger(amountNum) && amountNum > 0 && Number.isSafeInteger(memberCount) && memberCount > 0 && (
               <p className="mt-1 text-[11px] text-teal-800 font-medium">
                 Chia đều {count} người: <b>từ {perPerson.toLocaleString('vi-VN')} đ / người</b>. Phần lẻ được chia thêm 1 đ cho từng thành viên theo thứ tự ID để tổng khớp chính xác.

@@ -330,6 +330,7 @@ export function parseTripDetail(body: string): TripDetail {
       detail.cancellation = cancellation(source.cancellation);
     }
     if (source.refund !== undefined && source.refund !== null) detail.refund = refund(source.refund);
+    if (source.stops != null) detail.stops = array(source.stops).map(stop);
     return detail;
   }
 

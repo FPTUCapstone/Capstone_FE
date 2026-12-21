@@ -8,7 +8,7 @@ export interface DirectConversation {
 }
 export interface DirectMessage {
   messageId: number; conversationId: number; senderUserId: number; senderName: string;
-  content: string; createdAtUtc: string; clientMessageId: string; isReadByOther: boolean;
+  content: string; createdAtUtc: string; clientMessageId: string; isReadByOther: boolean; recalled?: boolean;
 }
 export interface DirectPage { items: DirectConversation[]; nextBeforeConversationId: number | null }
 const id = (v: unknown) => Number.isSafeInteger(v) && Number(v) > 0;

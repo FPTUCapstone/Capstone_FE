@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { serviceHref, type CatalogNavigation } from './catalogNavigation';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -122,21 +123,20 @@ function AttributeChips({ item }: { item: CommercialServiceListItem }) {
   );
 }
 
-export function CommercialServicesCatalog({ category, itineraryId }: { category: CommercialCategory; itineraryId?: number }) {
-  return <CommercialServicesCatalogContent key={category} category={category} itineraryId={itineraryId} />;
+export function CommercialServicesCatalog(props: CatalogNavigation & { category: CommercialCategory }) {
+  return <CommercialServicesCatalogContent key={JSON.stringify([props.category, props.initialQuery, props.initialPage])} {...props} />;
 }
 
 function CommercialServicesCatalogContent({
   category,
   itineraryId,
-}: {
-  category: CommercialCategory;
-  itineraryId?: number;
-}) {
+  initialQuery = '',
+  initialPage = 1,
+}: CatalogNavigation & { category: CommercialCategory }) {
   const isVehicle = category === 'Vehicle';
-  const [searchInput, setSearchInput] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState(initialQuery);
+  const [searchTerm, setSearchTerm] = useState(initialQuery);
+  const [page, setPage] = useState(initialPage);
   const [items, setItems] = useState<ServiceCardItem[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
@@ -189,16 +189,23 @@ function CommercialServicesCatalogContent({
     return () => controller.abort();
   }, [category, searchTerm, page, origin, radiusKm]);
 
+  function rememberSearch(search: string, targetPage: number) {
+    const url = serviceHref({ itineraryId, initialQuery: search, initialPage: targetPage }, category);
+    window.history.replaceState(null, '', url + window.location.hash);
+  }
+
   function changeQuery(search: string, targetPage: number) {
     if (search === searchTerm && targetPage === page) return;
     setError('');
     setLoading(true);
+    rememberSearch(search, targetPage);
     setSearchTerm(search);
     setPage(targetPage);
   }
 
   function changePage(target: number) {
     if (target === page) return;
+    if (!origin) rememberSearch(searchTerm, target);
     setError('');
     setLoading(true);
     setPage(target);
@@ -229,6 +236,7 @@ function CommercialServicesCatalogContent({
     locateSeq.current += 1;
     setNearbyStatus('idle');
     if (!origin) return;
+    rememberSearch(searchTerm, 1);
     reload(() => {
       setOrigin(undefined);
       setRadiusKm(NEARBY_DEFAULT_RADIUS_KM);
@@ -244,6 +252,7 @@ function CommercialServicesCatalogContent({
       setRadiusKm(NEARBY_DEFAULT_RADIUS_KM);
       reload(() => {
         setOrigin(undefined);
+        rememberSearch(next, 1);
         setSearchTerm(next);
       });
       return;
@@ -292,7 +301,7 @@ function CommercialServicesCatalogContent({
             ? 'Đang tải danh sách dịch vụ...'
             : origin
               ? `Tìm thấy ${totalCount} ${kindLabel} trong bán kính ${radiusKm} km`
-              : `Tìm thấy ${totalCount} ${kindLabel} đang mở nhận yêu cầu`
+              : `Tìm thấy ${totalCount} ${kindLabel}`
         }
       >
         {origin ? (
@@ -339,7 +348,7 @@ function CommercialServicesCatalogContent({
       ) : (
         <ul aria-label="Danh sách dịch vụ" className={TRAVEL_SERVICE_CATALOG_GRID}>
           {items.map((item) => {
-            const detailHref = itineraryId ? `/services/${item.id}?itineraryId=${itineraryId}` : `/services/${item.id}`;
+            const detailHref = serviceHref(origin ? { itineraryId } : { itineraryId, initialQuery: searchTerm, initialPage: page }, item.id);
             const unitLabel = PRICE_UNIT_LABELS[item.priceUnit] ?? '';
 
             return (

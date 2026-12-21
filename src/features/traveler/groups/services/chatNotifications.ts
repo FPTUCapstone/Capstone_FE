@@ -4,7 +4,7 @@ import { getApiBase } from '@/lib/apiBase';
 import { getChatBffBasePath } from './travelGroupApi';
 
 /** Events invalidate authenticated reads; they are never rendered as trusted message data. */
-export function subscribeToChatChanges(userId: number, notify: () => void): () => void {
+export function subscribeToChatChanges(userId: number, notify: (change?: 'friendship' | 'actions' | 'reconcile') => void): () => void {
   if (getChatBffBasePath()) {
     return () => undefined;
   }
@@ -19,7 +19,9 @@ export function subscribeToChatChanges(userId: number, notify: () => void): () =
     for (const event of ['MessageReceived', 'MessageUpdated', 'ConversationChanged', 'MembershipChanged', 'BroadcastAcknowledged', 'RollCallCheckedIn', 'ExpensePaymentUpdated', 'PollVoteRecorded']) {
       c.on(event, () => { if (!stopped && AuthStorage.getContext()?.userId === userId) notify(); });
     }
-    c.onreconnected(() => { if (!stopped) notify(); });
+    c.on('FriendshipChanged', () => { if (!stopped && AuthStorage.getContext()?.userId === userId) notify('friendship'); });
+    c.on('MessageActionChanged', () => { if (!stopped && AuthStorage.getContext()?.userId === userId) notify('actions'); });
+    c.onreconnected(() => { if (!stopped) notify('reconcile'); });
     void c.start().catch(() => { /* Authenticated polling/focus reload remains available. */ });
     return c;
   });

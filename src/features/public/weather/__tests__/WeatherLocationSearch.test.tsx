@@ -30,6 +30,19 @@ describe('WeatherLocationSearch', () => {
     vi.restoreAllMocks();
   });
 
+  it('resolves unaccented city input and ranks an exact city above unrelated places', async () => {
+    vi.useFakeTimers();
+    vi.mocked(placeSearchApi.suggestAddresses).mockResolvedValue([
+      { id: 'poi', name: 'Hà Nội', fullAddress: 'Huế' },
+      { id: 'city', name: 'Hà Nội', fullAddress: 'Việt Nam' },
+    ]);
+    render(<WeatherLocationSearch onSelectLocation={vi.fn()} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'HA  NOI' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(placeSearchApi.suggestAddresses).toHaveBeenCalledWith('Hà Nội', 'session-1');
+    expect(screen.getAllByRole('option')[0].textContent).toContain('Việt Nam');
+  });
+
   it('hides the search bar completely when Mapbox token is not configured', () => {
     vi.mocked(placeSearchApi.isAddressSearchAvailable).mockReturnValue(false);
 

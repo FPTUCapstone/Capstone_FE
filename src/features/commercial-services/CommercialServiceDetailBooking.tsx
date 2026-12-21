@@ -3,6 +3,7 @@
 import { ReturnTerms, readPolicy } from './ReturnTerms';
 
 import Link from 'next/link';
+import { serviceHref, type CatalogNavigation } from './catalogNavigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { useWebSession } from '@/features/auth/session/useWebSession';
@@ -138,19 +139,19 @@ function vietnamLocalInputToIso(localValue: string): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
-export function CommercialServiceDetailBooking({ serviceId, itineraryId }: { serviceId: number; itineraryId?: number }) {
+export function CommercialServiceDetailBooking({ serviceId, itineraryId, ...filters }: CatalogNavigation & { serviceId: number }) {
   const session = useWebSession();
   return <CommercialServiceDetailBookingContent
     key={JSON.stringify([serviceId, itineraryId, session.context?.role, session.context?.userId ?? session.context?.email])}
     serviceId={serviceId}
     itineraryId={itineraryId}
+    {...filters}
     session={session}
   />;
 }
 
-function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session }: {
+function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session, ...filters }: CatalogNavigation & {
   serviceId: number;
-  itineraryId?: number;
   session: ReturnType<typeof useWebSession>;
 }) {
   const { status: sessionStatus, context } = session;
@@ -356,7 +357,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
       <main className={`${TRAVEL_SERVICE_CONTAINER} py-8`}>
         <div className="mb-5 flex items-center gap-2 text-xs font-semibold text-[#5B6E69]">
           <Link
-            href={itineraryId ? `/services?category=${activeTab}&itineraryId=${itineraryId}` : `/services?category=${activeTab}`}
+            href={serviceHref({ itineraryId, ...filters }, activeTab)}
             className="inline-flex items-center gap-1 hover:text-[#174B4A] hover:underline"
           >
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">

@@ -18,7 +18,6 @@ type DisplayMessage = ChatMessage & { sources?: ChatSource[]; actions?: ChatActi
 const TRAVELER_STARTER_PROMPTS = [
   { label: '📸 Địa điểm đẹp ở Đà Nẵng', prompt: 'Gợi ý giúp mình vài địa điểm check-in đẹp ở Đà Nẵng' },
   { label: '🗺️ Tour nổi bật', prompt: 'Tìm giúp mình các tour nổi bật hiện nay' },
-  { label: '💳 Chính sách hoàn tiền', prompt: 'Chính sách hoàn tiền đặt tour hoạt động như thế nào?' },
 ] as const;
 
 const OPERATOR_STARTER_PROMPTS = [
@@ -387,7 +386,7 @@ function SupportChatPanel({ accessToken, allowItinerary, avoidMessenger }: { acc
   const starterPrompts = allowItinerary ? TRAVELER_STARTER_PROMPTS : OPERATOR_STARTER_PROMPTS;
 
   return (
-    <div data-support-position="right" data-messenger-active={avoidMessenger} className={`pointer-events-none fixed bottom-4 right-4 max-w-[calc(100vw-2rem)] font-sans text-[#1C2928] ${open ? 'z-[60]' : 'z-[45]'}`}>
+    <div data-support-position="right" data-messenger-active={avoidMessenger} className={`pointer-events-none fixed bottom-4 right-4 max-w-[calc(100vw-2rem)] font-sans text-[#1C2928] ${open ? 'z-[60]' : 'z-[45] [body:has([data-compare-tray])_&]:bottom-36'}`}>
       {open ? (
         <section id={id} aria-label="Cuộc trò chuyện hỗ trợ" onKeyDown={(event) => {
           if (event.key === 'Escape') { event.stopPropagation(); close(); }
@@ -438,28 +437,42 @@ function SupportChatPanel({ accessToken, allowItinerary, avoidMessenger }: { acc
             }}>Bỏ</button>
           </div> : null}
           <div ref={logRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#F7F5EF] px-3.5 py-4" data-lenis-prevent>
-            {!messages.length && !pending ? (
-              <div className="mb-3 rounded-2xl border border-[#DCE2DD] bg-white p-4 text-center shadow-2xs">
-                <div className="mx-auto mb-2.5 flex size-11 items-center justify-center rounded-xl bg-[#E8F0EA] text-[#174B4A]" aria-hidden="true">
-                  <span className="material-symbols-outlined !text-[24px]">support_agent</span>
-                </div>
-                <p className="text-sm font-bold text-[#1C2928]">TripMate có thể giúp gì cho bạn?</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">Hãy hỏi về tour, đơn đặt tour, hoàn tiền hoặc lịch trình.</p>
-                <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                  {starterPrompts.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      disabled={error?.status === 401}
-                      onClick={() => void submit(requestFor(item.prompt, selectedContext))}
-                      className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-1 text-[11.5px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] hover:text-[#174B4A] disabled:opacity-50"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+            <article className="mb-4 flex items-start gap-2" aria-label="Lời chào từ trợ lý TripMate">
+              <span className="mt-5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-[#C5D9CE] bg-[#E8F0EA] text-[#174B4A]" aria-hidden="true">
+                <span className="material-symbols-outlined !text-[15px]">smart_toy</span>
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col items-start">
+                <p className="mb-1 flex items-center gap-1.5 px-0.5 text-[11px] font-bold text-[#174B4A]">
+                  <span>Hỗ trợ TripMate</span>
+                  <span className="rounded-full border border-[#C5D9CE] bg-[#E8F0EA] px-1.5 py-0.5 text-[9.5px] font-bold leading-none text-[#174B4A]">
+                    AI
+                  </span>
+                </p>
+                <div className="w-full rounded-2xl rounded-tl-xs border border-[#DCE2DD] bg-white px-3.5 py-3 text-sm text-[#1C2928] shadow-xs">
+                  <p className="font-semibold leading-relaxed text-[#1C2928]">
+                    Xin chào! Mình là trợ lý AI của TripMate. Mình có thể giúp gì cho bạn hôm nay?
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
+                    Hãy hỏi về tour, đơn đặt tour, hoàn tiền hoặc lịch trình.
+                  </p>
+                  {!messages.length && !pending ? (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {starterPrompts.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          disabled={error?.status === 401}
+                          onClick={() => void submit(requestFor(item.prompt, selectedContext))}
+                          className="rounded-full border border-[#DCE2DD] bg-[#F7F5EF] px-2.5 py-1 text-[11.5px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] hover:text-[#174B4A] disabled:opacity-50"
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
-            ) : null}
+            </article>
             <div role="log" aria-label="Nội dung trò chuyện" aria-live="polite" aria-relevant="additions text" className="space-y-4">
               {messages.map((message, index) => (
                 message.role === 'user' ? (
