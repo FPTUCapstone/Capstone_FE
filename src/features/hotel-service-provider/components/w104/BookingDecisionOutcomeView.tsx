@@ -474,7 +474,10 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
     booking.status
   );
   const prepaid = isPrepaid(booking);
-  const canCancel = booking.status === 'AwaitingPayment' || (beforeUse && booking.status === 'Confirmed');
+  // TM-253: the server decides (no cancellation once the use started or while an issue awaits Staff); an older
+  // backend without the flag keeps the previous client rule.
+  const canCancel = booking.canCancel
+    ?? (booking.status === 'AwaitingPayment' || (beforeUse && booking.status === 'Confirmed'));
   const amountPaid = booking.amountPaid ?? 0;
   const refundStatus = booking.refundStatus ?? 'None';
   const policyLabel = booking.paymentPolicy === 'Deposit' ? pay.policyDeposit : pay.policyFull;

@@ -69,7 +69,7 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
         emptyHint: 'Tạo loại phòng đầu tiên để du khách có thể nhận báo giá và đặt phòng.', list: 'Danh sách loại phòng',
         facility: 'Cơ sở lưu trú', name: 'Tên loại phòng', description: 'Mô tả', price: 'Giá mỗi đêm (VND)', rooms: 'Số phòng',
         roomsHint: 'Số phòng tối đa của loại này; một yêu cầu không thể đặt vượt số này.', status: 'Trạng thái bán', on: 'Đang bán', off: 'Tạm ngưng bán',
-        tax: 'Giá đã gồm thuế', roomType: 'Hạng phòng', beds: 'Số giường', cancellation: 'Chính sách hủy', perNight: '/ đêm', roomsUnit: 'phòng',
+        tax: 'Giá đã gồm thuế', roomType: 'Hạng phòng', beds: 'Số giường', cancellation: 'Lưu ý cho khách (không thay đổi mức hoàn tiền)', perNight: '/ đêm', roomsUnit: 'phòng',
         create: 'Tạo loại phòng', save: 'Lưu loại phòng', saving: 'Đang lưu…', edit: 'Chỉnh sửa', newRoom: 'Thêm loại phòng mới',
         noPoi: 'Tài khoản chưa có cơ sở lưu trú liên kết. Vui lòng liên hệ TripMate để được liên kết cơ sở.',
         needName: 'Vui lòng nhập tên loại phòng.', needPrice: `Giá mỗi đêm phải từ 0 đến ${MAX_PRICE.toLocaleString('vi-VN')} VND.`,
