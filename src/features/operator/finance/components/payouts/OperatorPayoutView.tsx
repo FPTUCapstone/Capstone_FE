@@ -82,14 +82,14 @@ export function OperatorPayoutView() {
     void loadBank();
   }, [loadBank]);
 
-  const handleUpdateBank = async (updated: BeneficiaryBankAccountInput) => {
+  const handleUpdateBank = async (updated: BeneficiaryBankAccountInput): Promise<{ success: boolean; message?: string }> => {
     const result = await updateBeneficiaryBankAccount(updated, { isDemo, demoActorUserId: actorUserId });
     if (result.success) {
       showToast(financeEn.payouts.bank.savedSuccess);
       await loadBank();
-      return true;
+      return { success: true };
     }
-    return false;
+    return { success: false, message: result.message };
   };
 
   return (

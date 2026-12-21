@@ -453,6 +453,11 @@ export function CancellationPolicySelect({
           <p className="mt-1 text-xs text-slate-600">{display.description}</p>
         )}
         <PolicyRulesList rules={single.rules} />
+        {!value && (
+          <p className="mt-2 text-[11px] font-medium text-amber-800">
+            Chính sách mặc định này sẽ được áp dụng sau khi bạn bấm Lưu.
+          </p>
+        )}
       </div>
     );
   }

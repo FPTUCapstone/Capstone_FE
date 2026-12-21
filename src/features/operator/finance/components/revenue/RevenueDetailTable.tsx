@@ -63,16 +63,22 @@ export function RevenueDetailTable({
                   <th scope="col" className="px-4 py-3 text-right">
                     {financeEn.revenue.detailTable.colParticipants}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right">
+                  <th scope="col" className="px-3 py-3 text-right">
                     {financeEn.revenue.detailTable.colGross}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right">
+                  <th scope="col" className="px-3 py-3 text-right">
+                    Giảm giá
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
                     {financeEn.revenue.detailTable.colRefunded}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right">
+                  <th scope="col" className="px-3 py-3 text-right">
+                    Doanh số thuần
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
                     {financeEn.revenue.detailTable.colCommission}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right">
+                  <th scope="col" className="px-3 py-3 text-right">
                     {financeEn.revenue.detailTable.colNet}
                   </th>
                 </tr>
@@ -94,16 +100,24 @@ export function RevenueDetailTable({
                     <td className="px-4 py-3.5 text-right tabular-nums font-medium">
                       {tour.participantsCount}
                     </td>
-                    <td className="px-4 py-3.5 text-right tabular-nums font-medium text-emerald-700">
+                    <td className="px-3 py-3.5 text-right tabular-nums font-medium text-emerald-700 whitespace-nowrap">
                       {formatVndCurrency(tour.grossRevenue)}
                     </td>
-                    <td className="px-4 py-3.5 text-right tabular-nums font-medium text-rose-600">
+                    <td className="px-3 py-3.5 text-right tabular-nums font-medium text-slate-600 whitespace-nowrap">
+                      {formatVndCurrency(tour.discountsGiven ?? 0)}
+                    </td>
+                    <td className="px-3 py-3.5 text-right tabular-nums font-medium text-rose-600 whitespace-nowrap">
                       {formatVndCurrency(tour.refundedAmount)}
                     </td>
-                    <td className="px-4 py-3.5 text-right tabular-nums font-medium text-amber-700">
+                    <td className="px-3 py-3.5 text-right tabular-nums font-semibold text-[#1C2928] whitespace-nowrap">
+                      {formatVndCurrency(
+                        tour.netSales ?? Math.max(0, tour.grossRevenue - (tour.discountsGiven ?? 0) - tour.refundedAmount),
+                      )}
+                    </td>
+                    <td className="px-3 py-3.5 text-right tabular-nums font-medium text-amber-700 whitespace-nowrap">
                       {formatVndCurrency(tour.commission)}
                     </td>
-                    <td className="px-4 py-3.5 text-right tabular-nums font-bold text-[#174B4A]">
+                    <td className="px-3 py-3.5 text-right tabular-nums font-bold text-[#174B4A] whitespace-nowrap">
                       {formatVndCurrency(tour.netAmount)}
                     </td>
                   </tr>
