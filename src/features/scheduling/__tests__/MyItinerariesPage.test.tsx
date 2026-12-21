@@ -102,6 +102,23 @@ describe('MyItinerariesPage (/itineraries)', () => {
     expect(container.querySelectorAll('main .material-symbols-outlined')).toHaveLength(0);
   });
 
+  it('lets the status filter pills wrap instead of scrolling sideways with a hidden scrollbar (QA-07)', async () => {
+    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValueOnce({
+      items: [trip()],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+    });
+
+    render(<MyItinerariesPage />);
+
+    const pills = await screen.findByRole('group', { name: 'Lọc lịch trình theo trạng thái' });
+    const classes = pills.className.split(/\s+/);
+    expect(classes).toContain('flex-wrap');
+    expect(classes).not.toContain('overflow-x-auto');
+    expect(classes).not.toContain('flex-nowrap');
+  });
+
   it('shows the cost and how late a trip is on its card (QA 2026-12-18, BUG-22)', async () => {
     vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValueOnce({
       items: [

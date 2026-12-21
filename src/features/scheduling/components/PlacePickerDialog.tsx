@@ -247,6 +247,8 @@ interface PlacePickerDialogProps {
   /** Ranks and limits catalog places around this point (e.g. must-see places within the radius). */
   near?: GeoPoint | null;
   radiusKm?: number | null;
+  /** What the search radius is measured from, for the header ('điểm xuất phát' when omitted). */
+  radiusCenterLabel?: string;
   /** Leave restaurants out (must-see places, Review 2 D2). */
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
@@ -279,6 +281,7 @@ export function PlacePickerDialog({
   loadStays,
   near,
   radiusKm,
+  radiusCenterLabel = 'điểm xuất phát',
   excludeFoodAndDrink = false,
   excludeAccommodation = false,
   plannedDays = [],
@@ -1282,7 +1285,7 @@ export function PlacePickerDialog({
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-[#5B6E69]">
-                  {radiusKm && near ? <span>Tìm trong {Math.round(radiusKm)} km quanh điểm xuất phát</span> : null}
+                  {radiusKm && near ? <span>Tìm trong {Math.round(radiusKm)} km quanh {radiusCenterLabel}</span> : null}
                   {tripHoursLabel ? (
                     <span>
                       Lịch: <strong className="text-[#174B4A]">{tripHoursLabel}</strong>

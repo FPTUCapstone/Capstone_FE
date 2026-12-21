@@ -1,11 +1,14 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
+
 import {
   addDaysToVietnamDate,
   formatTripDateSpanFromStart,
   formatTripDurationVi,
   validateTripDayWindow,
 } from '../types/schedulingTypes';
+import { QUICK_DEPARTURE_TIMES, QUICK_END_TIMES, TimeInputField } from './TimeInputField';
 
 export interface TripDayHoursEntry {
   startTime: string;
@@ -36,6 +39,25 @@ export function TripDayHoursEditor({
   onChangeDay,
   onApplyDay1ToAll,
 }: TripDayHoursEditorProps) {
+  const [openField, setOpenField] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openField) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpenField(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenField(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openField]);
+
   const dateSpan = formatTripDateSpanFromStart(startDate, dayCount);
   const rows = Array.from({ length: dayCount }, (_, index) => {
     const entry = dayHours[index] ?? { startTime: '08:00', endTime: '20:00' };
@@ -45,7 +67,7 @@ export function TripDayHoursEditor({
   });
 
   return (
-    <div className="mt-4 space-y-3">
+    <div ref={rootRef} className="mt-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold text-[#1C2928]">Khung giờ từng ngày</p>
@@ -98,48 +120,37 @@ export function TripDayHoursEditor({
               </div>
 
               <div className="mt-2 grid grid-cols-2 gap-2.5">
-                <div>
-                  <label
-                    htmlFor={`trip-day-${dayNo}-start`}
-                    className="mb-1 block text-[11px] font-semibold text-[#5B6E69]"
-                  >
-                    Giờ bắt đầu Ngày {dayNo}
-                  </label>
-                  <input
-                    id={`trip-day-${dayNo}-start`}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={5}
-                    placeholder="08:00"
-                    disabled={disabled}
-                    value={entry.startTime}
-                    onChange={(e) =>
-                      onChangeDay(index, { ...entry, startTime: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20 disabled:opacity-60"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor={`trip-day-${dayNo}-end`}
-                    className="mb-1 block text-[11px] font-semibold text-[#5B6E69]"
-                  >
-                    Giờ kết thúc Ngày {dayNo}
-                  </label>
-                  <input
-                    id={`trip-day-${dayNo}-end`}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={5}
-                    placeholder="20:00"
-                    disabled={disabled}
-                    value={entry.endTime}
-                    onChange={(e) =>
-                      onChangeDay(index, { ...entry, endTime: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-[#DCE2DD] bg-white px-3 py-1.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-hidden focus:ring-2 focus:ring-[#174B4A]/20 disabled:opacity-60"
-                  />
-                </div>
+                <TimeInputField
+                  id={`trip-day-${dayNo}-start`}
+                  label={`Giờ bắt đầu Ngày ${dayNo}`}
+                  clockLabel={`Mở bảng chọn thời gian bắt đầu Ngày ${dayNo}`}
+                  popoverLabel={`Bảng chọn giờ bắt đầu Ngày ${dayNo}`}
+                  placeholder="08:00"
+                  value={entry.startTime}
+                  quickTimes={QUICK_DEPARTURE_TIMES}
+                  disabled={disabled}
+                  compact
+                  align="left"
+                  isOpen={openField === `${index}-start`}
+                  onOpen={() => setOpenField(`${index}-start`)}
+                  onClose={() => setOpenField(null)}
+                  onChange={(next) => onChangeDay(index, { ...entry, startTime: next })}
+                />
+                <TimeInputField
+                  id={`trip-day-${dayNo}-end`}
+                  label={`Giờ kết thúc Ngày ${dayNo}`}
+                  clockLabel={`Mở bảng chọn thời gian kết thúc Ngày ${dayNo}`}
+                  popoverLabel={`Bảng chọn giờ kết thúc Ngày ${dayNo}`}
+                  placeholder="20:00"
+                  value={entry.endTime}
+                  quickTimes={QUICK_END_TIMES}
+                  disabled={disabled}
+                  compact
+                  isOpen={openField === `${index}-end`}
+                  onOpen={() => setOpenField(`${index}-end`)}
+                  onClose={() => setOpenField(null)}
+                  onChange={(next) => onChangeDay(index, { ...entry, endTime: next })}
+                />
               </div>
 
               {errorMessage && (
