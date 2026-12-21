@@ -19,6 +19,7 @@ import { ROUTES } from '@/lib/routes';
 import {
   answerServiceSuggestion,
   cancelTravelerServiceBooking,
+  CommercialServiceApiError,
   commercialServiceRequest,
   completeMockServicePayment,
   createTravelerServicePayment,
@@ -111,24 +112,31 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
 }) {
   const session = useWebSession();
   const router = useRouter();
-  const [focusTab, setFocusTab] = useState<MyRequestsTab | null>(null);
-  const [focusMissing, setFocusMissing] = useState(false);
+  const [focusRevision, retryFocus] = useState(0);
+  const focusKey = focusBookingId && session.status === 'authenticated' && session.context?.role === 'Traveler'
+    ? JSON.stringify([session.context.userId ?? session.context.email, focusBookingId, focusRevision])
+    : null;
+  const [focus, setFocus] = useState<{ key: string; tab?: MyRequestsTab; error?: 'missing' | 'retry' } | null>(null);
+  const activeFocus = focus?.key === focusKey ? focus : null;
+  const focusTab = activeFocus?.tab;
 
   useEffect(() => {
-    if (!focusBookingId || session.status !== 'authenticated' || session.context?.role !== 'Traveler') return;
+    if (!focusBookingId || !focusKey) return;
     const controller = new AbortController();
     getTravelerServiceBooking(focusBookingId, controller.signal)
       .then((item) => {
         if (controller.signal.aborted) return;
-        setFocusMissing(false);
-        setFocusTab(requestsTabOf(categoryOf(item)));
+        setFocus({ key: focusKey, tab: requestsTabOf(categoryOf(item)) });
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         // 404 also covers a booking that belongs to another traveler: say nothing more than "not found".
-        if (!controller.signal.aborted) setFocusMissing(true);
+        if (!controller.signal.aborted) setFocus({
+          key: focusKey,
+          error: err instanceof CommercialServiceApiError && [403, 404].includes(err.status) ? 'missing' : 'retry',
+        });
       });
     return () => controller.abort();
-  }, [focusBookingId, session.status, session.context?.role]);
+  }, [focusBookingId, focusKey]);
 
   useEffect(() => {
     if (focusTab && focusTab !== tab) router.replace(myRequestsHref(focusTab, itineraryId, focusBookingId), { scroll: false });
@@ -137,7 +145,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
   const [hotelRevision, setHotelRevision] = useState(0);
   const activeMeta = REQUEST_TABS.find((t) => t.key === tab) ?? REQUEST_TABS[0];
   const listKey = (category: ServiceBookingCategory) =>
-    JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, category]);
+    JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, category, focusRevision]);
 
   return (
     <div className="min-h-screen bg-[#F7F5EF]">
@@ -201,7 +209,15 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
           })}
         </nav>
 
-        {focusMissing ? (
+        {activeFocus?.error === 'retry' && (
+          <div role="alert" className="mt-4 rounded-xl bg-[#FEF3E2] px-4 py-3 text-sm text-[#92400E]">
+            Chưa tải được yêu cầu.{' '}
+            <button type="button" className="font-semibold underline" onClick={() => retryFocus(value => value + 1)}>
+              Tải lại yêu cầu #{focusBookingId}
+            </button>
+          </div>
+        )}
+        {activeFocus?.error === 'missing' ? (
           <p role="status" className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FEF3E2] px-4 py-3 text-sm font-semibold text-[#92400E]">
             Không tìm thấy yêu cầu #{focusBookingId} trong tài khoản này. Hãy kiểm tra bạn đã đăng nhập đúng tài khoản.
           </p>
@@ -826,10 +842,13 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
 
 function TravelerSlip({ item, onChange }: { item: TravelerServiceBookingItem; onChange: () => void }) {
   const [state, set] = useState<import('./ServiceOps').UseState>();
+  const [recordRevision, reloadRecord] = useState(0);
+  const [changeRevision, reloadChanges] = useState(0);
   return <>
     <ServiceConfirmationSlip item={item} useStateData={state} />
     {['Confirmed','Completed'].includes(item.status) && item.hasServiceUse &&
-      <ServiceOps onChange={onChange} role="traveler" id={item.id} onState={set}/>}
-    {item.status === 'Confirmed' && item.hasServiceUse && <ServiceChanges role="traveler" id={item.id} onChanged={onChange}/>}
+      <ServiceOps key={recordRevision} onChange={() => { reloadChanges(v => v + 1); onChange(); }} role="traveler" id={item.id} onState={set}/>}
+    {item.status === 'Confirmed' && item.hasServiceUse && <ServiceChanges key={'changes-' + changeRevision} role="traveler" id={item.id}
+      onChanged={() => { set(undefined); reloadRecord(v => v + 1); onChange(); }}/>}
   </>;
 }

@@ -40,6 +40,7 @@ export function ServiceOps({ role, id, onState, onChange }: { onChange?: (row: R
   const [rows, setRows] = useState<Row[]>([]);
   const [revision, refresh] = useState(0);
   const [failed, fail] = useState(false);
+  const [warning, setWarning] = useState('');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   useEffect(() => {
@@ -53,8 +54,12 @@ export function ServiceOps({ role, id, onState, onChange }: { onChange?: (row: R
     }).catch(() => { if (alive) fail(true); });
     return () => { alive = false; };
   }, [role,id,revision,onState,page,search]);
-  if (failed) return <button type="button" onClick={() => refresh(v=>v+1)}>Tải lại biên bản dịch vụ</button>;
+  if (failed) return <>
+    {warning && <p role="alert" className="my-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{warning}</p>}
+    <button type="button" onClick={() => { setWarning(''); refresh(v=>v+1); }}>Tải lại biên bản dịch vụ</button>
+  </>;
   return <>
+    {warning && <p role="alert" className="my-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{warning}</p>}
     {role === 'admin' && !id && <div className="my-3 flex flex-wrap items-center gap-3 text-sm">
       <label>Tìm mã đơn <input aria-label="Tìm mã đơn" className="ml-1 rounded border px-2 py-1" placeholder="SR-123"
         onKeyDown={e => { if (e.key === 'Enter') { setPage(1); setSearch((e.target as HTMLInputElement).value.trim()); } }}/></label>
@@ -64,7 +69,10 @@ export function ServiceOps({ role, id, onState, onChange }: { onChange?: (row: R
     </div>}
     {role === 'admin' && !id && rows.length === 0 && <p className="text-sm text-slate-600">Không có vụ việc dịch vụ cần xử lý.</p>}
     {rows.map(row => <UseCard key={row.id + row.version} row={row} role={role}
-      reload={() => refresh(v=>v+1)} update={next => {
+      reload={() => { setWarning(''); refresh(v=>v+1); }}
+      onError={msg => { setWarning(msg); refresh(v=>v+1); }}
+      update={next => {
+        setWarning('');
         if (role === "admin") refresh(v=>v+1);
         setRows(list => list.flatMap(item => item.id !== next.id ? [item] : role === 'admin' ? [] : [next]));
         onState?.(next.state);
@@ -123,7 +131,7 @@ function LineEditor({ lines, onChange }: { lines: BillLine[]; onChange: (lines: 
   </fieldset>;
 }
 
-function UseCard({ row, role, reload, update }: { row: Row; role: Role; reload: () => void; update: (r: Row) => void }) {
+function UseCard({ row, role, reload, onError, update }: { row: Row; role: Role; reload: () => void; onError: (msg: string) => void; update: (r: Row) => void }) {
   const [action, select] = useState('');
   const [note, describe] = useState('');
   const [amount, enter] = useState('');
@@ -178,7 +186,11 @@ function UseCard({ row, role, reload, update }: { row: Row; role: Role; reload: 
       const [next] = await call(role,row.id,{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({version:row.version,action,note,amount:value,...(itemised ? { lines } : {})})});
       update(next);
-    } catch (err) { warn(opsError(err, 'Chưa ghi nhận. Kiểm tra số tiền, mã giao dịch và tải lại nếu đơn đã thay đổi.')); }
+    } catch (err) {
+      const message = opsError(err, 'Chưa ghi nhận. Kiểm tra số tiền, mã giao dịch và tải lại nếu đơn đã thay đổi.');
+      warn(message);
+      onError(message);
+    }
     finally { wait(false); }
   };
   const stage = (restaurant ? restaurantStages[s.stage] : undefined) ?? stages[s.stage] ?? s.stage;
