@@ -74,6 +74,8 @@ type ViewMode = 'list' | 'map';
 
 const countFormatter = new Intl.NumberFormat('vi-VN');
 
+const CITY_PROMPT = 'Chọn một thành phố để ưu tiên địa điểm theo sở thích.';
+
 function resultHeading(data: PagedPois, filters: PoiSearchState, feed: PoiFeed, area: boolean) {
   const count = countFormatter.format(data.totalCount);
   const city = filters.city ? ' tại ' + filters.city : '';
@@ -336,6 +338,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     const MIN_SCROLLABLE_FOR_COMPACT = 260;
     const scroll = () => {
       const y = window.scrollY;
+      if (y <= EXIT_COMPACT_Y && window.innerWidth >= 1024) setPanelOpen(false);
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       setCompact((prev) => {
         if (prev) return y > EXIT_COMPACT_Y;
@@ -409,8 +412,9 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
       return;
     }
     if (feed === 'personalized' && !filters.city) {
-      setPanelOpen(true);
-      setLocationMessage('Chọn một thành phố để ưu tiên địa điểm theo sở thích.');
+      // The full desktop toolbar already exposes the city tabs beside the inline filters.
+      setPanelOpen(compact || window.innerWidth < 1024);
+      setLocationMessage(CITY_PROMPT);
       toolbar.current?.scrollIntoView?.({ block: 'start' });
       return;
     }
@@ -583,7 +587,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
               </nav>
             }
           />
-          {locationMessage ? (
+          {locationMessage && !(filters.city && locationMessage === CITY_PROMPT) ? (
             <div className="mb-4 rounded-xl border border-[#B2D6C4] bg-[#E8F0EA] px-4 py-2.5 text-sm font-semibold text-[#103B39]" role="status">
               {locationMessage}
             </div>
