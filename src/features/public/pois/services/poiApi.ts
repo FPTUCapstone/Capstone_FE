@@ -394,25 +394,3 @@ export async function fetchPoiRecommendations(
   }
   return parsePoiRecommendations(body);
 }
-
-/**
- * "Không quan tâm" on a place promoted in "Dành cho bạn": an explicit dislike from Explore, so the ranking stops
- * promoting it. Signed-in Travelers only. 201 is a new event, 200 a replay of the same clientEventId.
- */
-export async function sendPoiNotInterested(poiId: number, accessToken: string): Promise<void> {
-  const { status } = await requestBackendJson(`${getApiBase()}/recommendation-feedback`, {
-    method: 'POST',
-    accessToken,
-    jsonBody: {
-      clientEventId: crypto.randomUUID(),
-      eventType: 'Dislike',
-      poiId,
-      itineraryId: null,
-      source: 'Explore',
-    },
-    networkError: () => new PoiApiError('Không thể gửi phản hồi gợi ý.', 0),
-  });
-  if (status !== 200 && status !== 201) {
-    throw new PoiApiError('Không thể gửi phản hồi gợi ý.', status);
-  }
-}

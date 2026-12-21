@@ -26,11 +26,9 @@ export interface PoiCardProps {
   rank?: number;
   /** Explain the rank from the place's own rating and review count (popular sort only). */
   showRankReason?: boolean;
-  /** "Không quan tâm": offered only on a promoted place (it has a reason) that the traveler has not saved. */
-  onNotInterested?: (poi: PoiSummary) => void;
 }
 
-export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSelected = false, onSelect, onOpenDetail, rank, onNotInterested }: PoiCardProps) {
+export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSelected = false, onSelect, onOpenDetail, rank }: PoiCardProps) {
   const categoryVisual = getPoiCategoryVisual(poi.categoryName);
   const categoryLabel = getPoiCategoryLabel(poi.categoryName);
   const opening = getPoiOpeningDisplay(poi, now);
@@ -39,7 +37,6 @@ export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSele
       : poi.estimatedVisitCost === 0 ? 'Miễn phí' : `Chi phí dự kiến: ${new Intl.NumberFormat('vi-VN').format(poi.estimatedVisitCost)} VNĐ/người`
     : 'Chưa cập nhật giá';
   const personalReason = poi.recommendationReason?.trim() || null;
-  const canDismiss = Boolean(onNotInterested && personalReason && !favorites?.isFavorite(poi.id));
 
   function handleCardClick() {
     onSelect?.(poi);
@@ -235,20 +232,6 @@ export function PoiCard({ poi, now = null, favorites, itinerary, onHover, isSele
             );
           })() : poi.averageRating === null && poi.reviewCount === 0 ? (
             <span className="text-xs text-[#6B7D77]">Chưa có đánh giá</span>
-          ) : null}
-          {canDismiss ? (
-            <button
-              type="button"
-              aria-label={`Không quan tâm ${poi.name}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                onNotInterested?.(poi);
-              }}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#5B6E69] transition-colors hover:bg-[#F3F4F1] hover:text-[#1C2928] focus-visible:ring-2 focus-visible:ring-brand-teal sm:min-h-8"
-            >
-              <span aria-hidden="true">⊘</span>
-              Không quan tâm
-            </button>
           ) : null}
           {onOpenDetail ? (
             <button
