@@ -158,12 +158,32 @@ describe('Travel service catalogs share one layout', () => {
     expect(spy).toHaveBeenNthCalledWith(2, '/stays?query=&acceptingRequests=true&beforeId=5371');
   });
 
-  it('does not highlight a duplicate category tab in TravelServicesTabs on the requests page', () => {
-    render(<TravelServicesTabs active="Vehicle" mode="requests" />);
+  it('omits duplicate category tabs in TravelServicesTabs on the requests page and links back to the catalog', () => {
+    render(<TravelServicesTabs active="Vehicle" mode="requests" itineraryId={4} />);
     const nav = screen.getByRole('navigation', { name: 'Danh mục dịch vụ du lịch' });
     for (const label of ['Lưu trú', 'Thuê xe', 'Nhà hàng']) {
-      expect(within(nav).getByRole('link', { name: label }).getAttribute('aria-current')).toBeNull();
+      expect(within(nav).queryByRole('link', { name: label })).toBeNull();
     }
+    const backToCatalog = within(nav).getByRole('link', { name: /Danh mục dịch vụ/i });
+    expect(backToCatalog.getAttribute('href')).toBe('/services?category=Vehicle&itineraryId=4');
+    expect(screen.getByRole('link', { name: /Yêu cầu của tôi/i }).getAttribute('aria-current')).toBe('page');
+
+    cleanup();
+    render(<TravelServicesTabs active="stays" mode="requests" />);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Danh mục dịch vụ du lịch' }))
+        .getByRole('link', { name: /Danh mục dịch vụ/i })
+        .getAttribute('href'),
+    ).toBe('/stays');
+  });
+
+  it('renders all three category tabs with active state in TravelServicesTabs catalog mode', () => {
+    render(<TravelServicesTabs active="Restaurant" itineraryId={4} />);
+    const nav = screen.getByRole('navigation', { name: 'Danh mục dịch vụ du lịch' });
+    expect(within(nav).getByRole('link', { name: 'Lưu trú' }).getAttribute('aria-current')).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Thuê xe' }).getAttribute('aria-current')).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Nhà hàng' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: /Yêu cầu của tôi/i }).getAttribute('aria-current')).toBeNull();
   });
 
   it('renders the vehicle catalog with the shared hero and card list', async () => {
