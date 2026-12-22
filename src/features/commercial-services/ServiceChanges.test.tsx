@@ -148,4 +148,28 @@ describe('Change requests', () => {
     await waitFor(() => expect(commercialServiceRequest).toHaveBeenCalled());
     expect(container.querySelector('section')).toBeNull();
   });
+
+  it('formats and validates a provider custom quote in VND before enabling proposal submission', async () => {
+    vi.mocked(workflowRequest)
+      .mockResolvedValueOnce(view())
+      .mockResolvedValueOnce(view({ changes: [{ change: change({ amount: 4750500 }), actions: ['withdraw'] }], mode: null }));
+    render(<ServiceChanges role="provider" id={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đề xuất thay đổi' }));
+
+    const amountInput = screen.getByLabelText(/Giá mới do đối tác báo/i) as HTMLInputElement;
+    const sendButton = screen.getByRole('button', { name: 'Gửi đề xuất' }) as HTMLButtonElement;
+
+    fireEvent.change(amountInput, { target: { value: '100000.5' } });
+    expect(sendButton.disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toMatch(/số nguyên VND/i);
+
+    fireEvent.change(amountInput, { target: { value: '4.750.500 ₫' } });
+    expect(amountInput.value).toBe('4.750.500');
+    expect(sendButton.disabled).toBe(false);
+
+    fireEvent.click(sendButton);
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalledTimes(2));
+    const [, init] = vi.mocked(workflowRequest).mock.calls[1];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ amount: 4750500 });
+  });
 });

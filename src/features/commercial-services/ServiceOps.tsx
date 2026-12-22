@@ -2,11 +2,16 @@
 
 import { ReturnTerms, type LatePolicy } from './ReturnTerms';
 import { useEffect, useState } from 'react';
+import { VndAmountInput } from '@/components/ui/VndAmountInput';
+import { validateVndAmount } from '@/lib/vndInput';
 import { CommercialServiceApiError, commercialServiceRequest, formatVnd, formatVietnamDateTime } from './commercialServiceApi';
 import { WorkflowError, workflowRequest } from '@/features/hotel-service-provider/services/workflowClient';
 
+const MAX_OPS_AMOUNT = 9_999_999_999;
+
 type Entry = { action: string; at: string; role: string; note: string; amount: number };
 export type BillLine = { name: string; kind: 'item' | 'surcharge' | 'discount' | 'damage'; quantity: number; unitPrice: number };
+type BillLineDraft = { name: string; kind: BillLine['kind']; quantity: number; unitPriceText: string };
 export type UseState = { stage: string; vehicle: boolean; security: number; balance: number; deduction: number;
   delivery?: string; issue?: string; entries: Entry[]; restaurant?: boolean; bill?: number; lines?: BillLine[] | null;
   due?: number; reported?: boolean; collected?: number; outstanding?: number; added?: number; guests?: number | null; latePolicy?: LatePolicy | null; lateFee?: number };
@@ -114,20 +119,46 @@ function Lines({ lines }: { lines: BillLine[] }) {
   </table>;
 }
 
-function LineEditor({ lines, onChange }: { lines: BillLine[]; onChange: (lines: BillLine[]) => void }) {
-  const set = (i: number, patch: Partial<BillLine>) => onChange(lines.map((line, j) => j === i ? { ...line, ...patch } : line));
+function validateLineUnitPrice(raw: string) {
+  return validateVndAmount(raw, {
+    label: 'Đơn giá',
+    required: true,
+    min: 0,
+    max: MAX_OPS_AMOUNT,
+  });
+}
+
+function LineEditor({ lines, onChange }: { lines: BillLineDraft[]; onChange: (lines: BillLineDraft[]) => void }) {
+  const set = (i: number, patch: Partial<BillLineDraft>) => onChange(lines.map((line, j) => j === i ? { ...line, ...patch } : line));
+  const computedTotal = lines.reduce((sum, line) => {
+    const unitPrice = validateLineUnitPrice(line.unitPriceText).value ?? 0;
+    return sum + lineTotal({ name: line.name, kind: line.kind, quantity: line.quantity, unitPrice });
+  }, 0);
   return <fieldset className="space-y-2">
     <legend className="font-semibold">Bảng kê (tổng do máy chủ kiểm tra lại)</legend>
-    {lines.map((line, i) => <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_0.6fr_1fr_auto]">
-      <input aria-label={'Tên khoản ' + (i + 1)} className="rounded border p-2" maxLength={120} value={line.name} onChange={e => set(i, { name: e.target.value })}/>
-      <select aria-label={'Loại khoản ' + (i + 1)} className="rounded border p-2" value={line.kind} onChange={e => set(i, { kind: e.target.value as BillLine['kind'] })}>
-        {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-      <input aria-label={'Số lượng ' + (i + 1)} type="number" min={1} step={1} className="rounded border p-2" value={line.quantity} onChange={e => set(i, { quantity: Number(e.target.value) })}/>
-      <input aria-label={'Đơn giá ' + (i + 1)} type="number" min={0} step={1000} className="rounded border p-2" value={line.unitPrice} onChange={e => set(i, { unitPrice: Number(e.target.value) })}/>
-      <button type="button" className="underline" onClick={() => onChange(lines.filter((_, j) => j !== i))}>Xóa</button>
-    </div>)}
-    <button type="button" className="underline" onClick={() => onChange([...lines, { name: '', kind: 'item', quantity: 1, unitPrice: 0 }])}>Thêm khoản</button>
-    <p className="font-semibold">Tổng {formatVnd(lines.reduce((sum, line) => sum + lineTotal(line), 0))}</p>
+    {lines.map((line, i) => {
+      const priceValidation = validateLineUnitPrice(line.unitPriceText);
+      const priceError = line.unitPriceText.trim() !== '' ? priceValidation.error : null;
+      return <div key={i} className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[2fr_1fr_0.6fr_1.2fr_auto]">
+        <input aria-label={'Tên khoản ' + (i + 1)} className="rounded border p-2" maxLength={120} value={line.name} onChange={e => set(i, { name: e.target.value })}/>
+        <select aria-label={'Loại khoản ' + (i + 1)} className="rounded border p-2" value={line.kind} onChange={e => set(i, { kind: e.target.value as BillLine['kind'] })}>
+          {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        <input aria-label={'Số lượng ' + (i + 1)} type="number" min={1} step={1} className="rounded border p-2" value={line.quantity} onChange={e => set(i, { quantity: Number(e.target.value) })}/>
+        <VndAmountInput
+          aria-label={'Đơn giá ' + (i + 1)}
+          wrapperClassName=""
+          inputClassName="w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"
+          placeholder="0"
+          value={line.unitPriceText}
+          error={priceError}
+          announceError={false}
+          onValueChange={(next) => set(i, { unitPriceText: next })}
+        />
+        <button type="button" className="py-2 underline" onClick={() => onChange(lines.filter((_, j) => j !== i))}>Xóa</button>
+      </div>;
+    })}
+    <button type="button" className="underline" onClick={() => onChange([...lines, { name: '', kind: 'item', quantity: 1, unitPriceText: '0' }])}>Thêm khoản</button>
+    <p className="font-semibold">Tổng {formatVnd(computedTotal)}</p>
   </fieldset>;
 }
 
@@ -135,7 +166,7 @@ function UseCard({ row, role, reload, onError, update }: { row: Row; role: Role;
   const [action, select] = useState('');
   const [note, describe] = useState('');
   const [amount, enter] = useState('');
-  const [lines, setLines] = useState<BillLine[]>([]);
+  const [lines, setLines] = useState<BillLineDraft[]>([]);
   const [busy, wait] = useState(false);
   const [error, warn] = useState('');
   const s = row.state;
@@ -164,27 +195,43 @@ function UseCard({ row, role, reload, onError, update }: { row: Row; role: Role;
     } : {}),
   };
   const itemised = action === 'bill' || (action === 'finish' && stay);
-  const total = lines.reduce((sum, line) => sum + lineTotal(line), 0);
+  const resolvedLines: BillLine[] = lines.map((line) => ({
+    name: line.name,
+    kind: line.kind,
+    quantity: line.quantity,
+    unitPrice: validateLineUnitPrice(line.unitPriceText).value ?? -1,
+  }));
+  const invalidLinePrices = lines.some((line) => validateLineUnitPrice(line.unitPriceText).error !== null);
+  const total = resolvedLines.reduce((sum, line) => sum + lineTotal({ ...line, unitPrice: Math.max(0, line.unitPrice) }), 0);
   const money = !itemised && (action === 'start' || action === 'repay' || (action === 'finish' && s.security > 0) || action === 'assess'
     || action === 'collect' || action === 'collected');
   const fixed = action === 'start' ? s.balance + s.security : action === 'repay' ? s.security - s.deduction
     : action === 'collect' || action === 'collected' ? due : null;
   const limit = action === 'assess' ? (restaurant || stay ? bill : Math.max(bill, s.deduction)) : s.security;
-  const value = itemised ? total : fixed ?? Number(amount);
+  const amountLabel = action === 'assess' && (restaurant || stay || bill > 0) ? 'Số tiền chốt' : 'Số tiền khấu trừ';
+  const amountValidation = money && fixed === null
+    ? validateVndAmount(amount, {
+        label: amountLabel,
+        required: true,
+        min: 0,
+        max: Math.floor(Math.max(0, limit)),
+      })
+    : { value: null, error: null };
+  const value = itemised ? total : !money ? 0 : fixed ?? (amountValidation.value ?? Number.NaN);
   const optional = ['deliver','withdraw','agree','receive','received','collect'].includes(action);
   const needsBasis = ['assess','collected','uphold','overturn'].includes(action) || (role === 'admin' && action === 'unpaid')
     || (action === 'finish' && value > 0) || (action === 'bill' && value !== row.totalPrice);
   const minNote = optional ? 0 : needsBasis ? 15 : 5;
-  const duplicateLateFee = action === 'finish' && itemised && !!s.latePolicy && lines.some(line =>
+  const duplicateLateFee = action === 'finish' && itemised && !!s.latePolicy && resolvedLines.some(line =>
     lineTotal(line) > 0 && /(?:trả(?:\s+(?:phòng|xe))?|phí)\s+(?:trễ|muộn)|late[\s-]*(?:check[\s-]*out|return|fee)/iu.test(line.name));
   const invalid = busy || duplicateLateFee || note.trim().length < minNote || !Number.isFinite(value) || value < 0
-    || (itemised && ((action === 'bill' && lines.length === 0) || lines.some(line => !line.name.trim() || line.quantity <= 0 || line.unitPrice < 0)))
-    || (money && fixed === null && (amount === '' || value > limit));
+    || (itemised && ((action === 'bill' && lines.length === 0) || invalidLinePrices || resolvedLines.some(line => !line.name.trim() || !Number.isInteger(line.quantity) || line.quantity <= 0 || line.unitPrice < 0)))
+    || (money && fixed === null && (amountValidation.error !== null || amountValidation.value === null));
   const submit = async () => {
     wait(true);
     try {
       const [next] = await call(role,row.id,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({version:row.version,action,note,amount:value,...(itemised ? { lines } : {})})});
+        body:JSON.stringify({version:row.version,action,note,amount:value,...(itemised ? { lines: resolvedLines } : {})})});
       update(next);
     } catch (err) {
       const message = opsError(err, 'Chưa ghi nhận. Kiểm tra số tiền, mã giao dịch và tải lại nếu đơn đã thay đổi.');
@@ -223,7 +270,7 @@ function UseCard({ row, role, reload, onError, update }: { row: Row; role: Role;
     </div>)}
     <div className="flex flex-wrap gap-2">{row.actions.map(a=><button key={a} data-action={a} disabled={busy}
       type="button" className="rounded-lg bg-teal-900 px-3 py-2 font-semibold text-white"
-      onClick={()=>{select(a);describe('');enter('');warn('');setLines(a==='bill'||(a==='finish'&&stay)?[{ name: a==='bill'?'':'Phụ thu', kind: a==='bill'?'item':'surcharge', quantity: 1, unitPrice: 0 }]:[]);}}>{labels[a] ?? a}</button>)}
+      onClick={()=>{select(a);describe('');enter('');warn('');setLines(a==='bill'||(a==='finish'&&stay)?[{ name: a==='bill'?'':'Phụ thu', kind: a==='bill'?'item':'surcharge', quantity: 1, unitPriceText: '0' }]:[]);}}>{labels[a] ?? a}</button>)}
       <button type="button" disabled={busy} className="underline" onClick={reload}>Cập nhật biên bản</button></div>
     {action && <div className="space-y-2 rounded-lg bg-white p-3">
       <strong>{labels[action] ?? action}</strong>
@@ -247,8 +294,21 @@ function UseCard({ row, role, reload, onError, update }: { row: Row; role: Role;
         <textarea className="block w-full rounded border p-2" maxLength={600} value={note} onChange={e=>describe(e.target.value)}/></label>}
       {money && (fixed !== null
         ? <p>Số tiền: <strong>{formatVnd(fixed)}</strong></p>
-        : <label className="block">{action==='assess'&&(restaurant||stay||bill>0)?'Số tiền chốt, tối đa':'Khấu trừ tối đa'} {formatVnd(limit)}
-          <input type="number" step="0.01" min={0} max={limit} className="block w-full rounded border p-2" value={amount} onChange={e=>enter(e.target.value)}/></label>)}
+        : <div>
+            <label htmlFor={`ops-amount-${row.id}`} className="block">
+              {action==='assess'&&(restaurant||stay||bill>0)?'Số tiền chốt, tối đa':'Khấu trừ tối đa'} {formatVnd(limit)}
+            </label>
+            <VndAmountInput
+              id={`ops-amount-${row.id}`}
+              wrapperClassName="mt-1"
+              inputClassName="block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"
+              placeholder="0"
+              value={amount}
+              error={amount.trim() !== '' ? amountValidation.error : null}
+              announceError={!error}
+              onValueChange={enter}
+            />
+          </div>)}
       {error && <p role="alert">{error}</p>}
       <button type="button" data-save className="rounded bg-teal-900 px-3 py-2 text-white disabled:opacity-40" disabled={invalid} onClick={submit}>Xác nhận ghi nhận</button>
       <button type="button" className="ml-3" disabled={busy} onClick={()=>select('')}>Đóng</button>

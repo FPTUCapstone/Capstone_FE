@@ -1,9 +1,11 @@
 'use client';
 
-import { LateFeeFields, feeAttributes, feeFields } from './LateFeeFields';
+import { LateFeeFields, feeFields, validateLateFeeFields } from './LateFeeFields';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { VndAmountInput } from '@/components/ui/VndAmountInput';
+import { formatVndInputValue, validateVndAmount } from '@/lib/vndInput';
 import { HotelRoomsManager } from './HotelRoomsManager';
 import { PaymentPolicyPanel } from './PaymentPolicyPanel';
 import { ROUTES } from '@/lib/routes';
@@ -74,8 +76,11 @@ interface ServiceFormState {
   reservationType: string;
 }
 
+const MAX_SERVICE_PRICE = 999_999_999;
 const INPUT_CLASS =
   'mt-1 block w-full rounded-xl border border-[#D5DDD8] bg-white px-3.5 py-2.5 text-xs font-medium text-[#1C2928] placeholder:text-[#7C8E89] transition focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20 disabled:bg-[#F5F7F6] disabled:cursor-not-allowed';
+const MONEY_INPUT_CLASS =
+  'block w-full rounded-xl border border-[#D5DDD8] bg-white px-3.5 py-2.5 text-xs font-medium text-[#1C2928] placeholder:text-[#7C8E89] transition focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20 disabled:bg-[#F5F7F6] disabled:cursor-not-allowed';
 const BTN_PRIMARY =
   'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-50';
 const BTN_SECONDARY =
@@ -127,13 +132,13 @@ function serviceToFormState(service: ProviderManagedService, fallbackPoiId?: num
     poiId: service.poiId ? String(service.poiId) : fallbackPoiId ? String(fallbackPoiId) : '',
     name: service.name,
     description: service.description ?? '',
-    priceAmount: String(service.priceAmount),
+    priceAmount: formatVndInputValue(service.priceAmount),
     priceUnit: service.priceUnit,
     capacity: service.capacity != null ? String(service.capacity) : '',
     availabilityStatus: service.availabilityStatus === 'Unavailable' ? 'Unavailable' : 'Available',
     priceIncludesTax: service.priceIncludesTax,
     refundableDepositAmount:
-      service.refundableDepositAmount != null ? String(service.refundableDepositAmount) : '',
+      service.refundableDepositAmount != null ? formatVndInputValue(service.refundableDepositAmount) : '',
     coverImageUrl: service.coverImageUrl ?? '',
     fulfilmentLocationLabel: service.fulfilmentLocationLabel ?? '',
     pickupOrArrivalInstructions: service.pickupOrArrivalInstructions ?? '',
@@ -172,6 +177,7 @@ export function ProviderServicesManager() {
 
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState('');
   const [savedNotice, setSavedNotice] = useState<{ text: string; serviceId: number } | null>(null);
 
@@ -217,6 +223,38 @@ export function ProviderServicesManager() {
   const isVehicle = category === 'Vehicle';
   const isRestaurant = category === 'Restaurant';
 
+  const priceValidation = validateVndAmount(form.priceAmount, {
+    label: 'Giá tham khảo',
+    required: true,
+    min: isRestaurant ? 0 : 1,
+    max: MAX_SERVICE_PRICE,
+  });
+  const depositValidation = validateVndAmount(form.refundableDepositAmount, {
+    label: 'Tiền cọc hoàn lại',
+    required: false,
+    min: 0,
+    max: MAX_SERVICE_PRICE,
+  });
+  const lateFeeValidation = isVehicle
+    ? validateLateFeeFields(form.fees)
+    : { attributes: {}, errors: { rate: null, grace: null, cap: null }, firstError: null };
+
+  const priceError = submitted || form.priceAmount.trim() !== '' ? priceValidation.error : null;
+  const depositError = form.refundableDepositAmount.trim() !== '' ? depositValidation.error : null;
+  const activeAlertKey = formError
+    ? null
+    : priceError
+    ? 'price'
+    : depositError
+    ? 'deposit'
+    : lateFeeValidation.errors.rate
+    ? 'rate'
+    : lateFeeValidation.errors.grace
+    ? 'grace'
+    : lateFeeValidation.errors.cap
+    ? 'cap'
+    : null;
+
   const activeImagePreview = previewUrl || form.coverImageUrl || null;
 
   const priceUnits = useMemo(
@@ -237,6 +275,7 @@ export function ProviderServicesManager() {
     setEditingId(null);
     setForm(defaultFormState(category, profile?.linkedPois[0]?.poiId));
     clearPendingFile();
+    setSubmitted(false);
     setFormError('');
     setSavedNotice(null);
   }
@@ -245,6 +284,7 @@ export function ProviderServicesManager() {
     setEditingId(service.id);
     setForm(serviceToFormState(service, profile?.linkedPois[0]?.poiId));
     clearPendingFile();
+    setSubmitted(false);
     setFormError('');
     setSavedNotice(null);
   }
@@ -320,10 +360,14 @@ export function ProviderServicesManager() {
     return (await response.json()) as ProviderManagedService;
   }
 
-  function buildPayload() {
+  function buildPayload(
+    priceAmount: number,
+    refundableDepositAmount: number | null,
+    feeAttrs: Record<string, number>
+  ) {
     const attributes: Record<string, unknown> = {};
     if (isVehicle) {
-      Object.assign(attributes, feeAttributes(form.fees));
+      Object.assign(attributes, feeAttrs);
       if (form.transmission.trim()) attributes.transmission = form.transmission.trim();
       const seatsNum = Number.parseInt(form.seats, 10);
       if (Number.isFinite(seatsNum) && seatsNum > 0) attributes.seats = seatsNum;
@@ -335,26 +379,18 @@ export function ProviderServicesManager() {
       if (form.reservationType.trim()) attributes.reservationType = form.reservationType.trim();
     }
 
-    if (isVehicle && !feeAttributes(form.fees)) {
-      setFormError('Kiểm tra phí trả trễ, thời gian miễn phí (0–1.440 phút) và mức trần.');
-      return;
-    }
-    const price = Number(form.priceAmount);
     const capacity = form.capacity.trim() ? Number.parseInt(form.capacity, 10) : null;
-    const deposit = form.refundableDepositAmount.trim()
-      ? Number(form.refundableDepositAmount)
-      : null;
 
     return {
       poiId: Number(form.poiId),
       name: form.name.trim(),
       description: form.description.trim() || null,
-      priceAmount: Number.isFinite(price) ? price : -1,
+      priceAmount,
       priceUnit: form.priceUnit,
       capacity: capacity !== null && Number.isFinite(capacity) ? capacity : null,
       availabilityStatus: form.availabilityStatus,
       priceIncludesTax: form.priceIncludesTax,
-      refundableDepositAmount: deposit !== null && Number.isFinite(deposit) ? deposit : null,
+      refundableDepositAmount,
       coverImageUrl: form.coverImageUrl.trim() || null,
       fulfilmentLocationLabel: form.fulfilmentLocationLabel.trim() || null,
       pickupOrArrivalInstructions: form.pickupOrArrivalInstructions.trim() || null,
@@ -365,6 +401,7 @@ export function ProviderServicesManager() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitted(true);
     setFormError('');
     setSavedNotice(null);
 
@@ -378,9 +415,7 @@ export function ProviderServicesManager() {
       setFormError('Vui lòng nhập tên dịch vụ.');
       return;
     }
-    const price = Number(form.priceAmount);
-    if (form.priceAmount.trim() === '' || !Number.isFinite(price) || price < 0 || price > 999999999) {
-      setFormError('Vui lòng nhập mức giá hợp lệ (0 – 999.999.999 VND).');
+    if (priceValidation.error || priceValidation.value === null) {
       return;
     }
     if (form.capacity.trim() !== '') {
@@ -392,12 +427,11 @@ export function ProviderServicesManager() {
         return;
       }
     }
-    if (form.refundableDepositAmount.trim() !== '') {
-      const dep = Number(form.refundableDepositAmount);
-      if (!Number.isFinite(dep) || dep < 0 || dep > 999999999) {
-        setFormError('Tiền cọc hoàn lại không hợp lệ.');
-        return;
-      }
+    if (depositValidation.error) {
+      return;
+    }
+    if (isVehicle && !lateFeeValidation.attributes) {
+      return;
     }
     if (form.coverImageUrl.trim() && !/^https:\/\/\S+$/i.test(form.coverImageUrl.trim())) {
       setFormError(
@@ -408,7 +442,11 @@ export function ProviderServicesManager() {
 
     setSaving(true);
     try {
-      const payload = buildPayload();
+      const payload = buildPayload(
+        priceValidation.value,
+        depositValidation.value,
+        lateFeeValidation.attributes ?? {}
+      );
       const isEdit = editingId !== null;
       const response = await fetch(
         isEdit
@@ -456,6 +494,7 @@ export function ProviderServicesManager() {
       }
       setEditingId(saved.id);
       setForm(serviceToFormState(saved, profile?.linkedPois[0]?.poiId));
+      setSubmitted(false);
       clearPendingFile();
       setSavedNotice({
         serviceId: saved.id,
@@ -824,6 +863,7 @@ export function ProviderServicesManager() {
 
         {/* Right Column: Create / Edit Service Form */}
         <form
+          noValidate
           onSubmit={handleSubmit}
           className="rounded-2xl border-2 border-[#C8D6CE] bg-white p-5 sm:p-6 shadow-xs space-y-5 lg:col-span-7"
         >
@@ -1051,18 +1091,20 @@ export function ProviderServicesManager() {
                 {'Giá tham khảo (VND)'}{' '}
                 <span className="text-[#E02D4D]">*</span>
               </label>
-              <input
+              <VndAmountInput
                 id="service-price"
-                type="number"
-                min={0}
-                max={999999999}
-                step={1000}
                 required
                 value={form.priceAmount}
-                onChange={(e) => setForm((prev) => ({ ...prev, priceAmount: e.target.value }))}
-                placeholder="150000"
+                onValueChange={(next) => {
+                  setForm((prev) => ({ ...prev, priceAmount: next }));
+                  setFormError('');
+                }}
+                placeholder="VD: 150.000"
                 disabled={saving}
-                className={INPUT_CLASS}
+                wrapperClassName="mt-1"
+                inputClassName={MONEY_INPUT_CLASS}
+                error={priceError}
+                announceError={activeAlertKey === 'price'}
               />
             </div>
 
@@ -1108,19 +1150,19 @@ export function ProviderServicesManager() {
               <label htmlFor="service-deposit" className="block text-xs font-bold text-[#1C2928]">
                 Tiền cọc hoàn lại (VND, tùy chọn)
               </label>
-              <input
+              <VndAmountInput
                 id="service-deposit"
-                type="number"
-                min={0}
-                max={999999999}
-                step={10000}
                 value={form.refundableDepositAmount}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, refundableDepositAmount: e.target.value }))
-                }
-                placeholder="0"
+                onValueChange={(next) => {
+                  setForm((prev) => ({ ...prev, refundableDepositAmount: next }));
+                  setFormError('');
+                }}
+                placeholder="Không thu cọc"
                 disabled={saving}
-                className={INPUT_CLASS}
+                wrapperClassName="mt-1"
+                inputClassName={MONEY_INPUT_CLASS}
+                error={depositError}
+                announceError={activeAlertKey === 'deposit'}
               />
             </div>
 
@@ -1139,7 +1181,23 @@ export function ProviderServicesManager() {
           </div>
 
           {/* Category-Specific Attributes */}
-          {isVehicle && <LateFeeFields unit="xe" fields={form.fees} disabled={saving} onChange={fees => setForm(prev => ({ ...prev, fees }))}/>}
+          {isVehicle && (
+            <LateFeeFields
+              unit="xe"
+              fields={form.fees}
+              disabled={saving}
+              errors={lateFeeValidation.errors}
+              announceErrorField={
+                activeAlertKey === 'rate' || activeAlertKey === 'grace' || activeAlertKey === 'cap'
+                  ? activeAlertKey
+                  : null
+              }
+              onChange={(fees) => {
+                setForm((prev) => ({ ...prev, fees }));
+                setFormError('');
+              }}
+            />
+          )}
           {isVehicle && (
             <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-[#F7F8F6] p-4">
               <p className="text-xs font-extrabold text-[#1C2928]">

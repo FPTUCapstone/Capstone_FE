@@ -177,4 +177,74 @@ describe('ProviderServicesManager', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xóa ảnh/i }));
     expect(urlInput.value).toBe('');
   });
+
+  it('allows full non-round VND prices and blocks invalid vehicle late-fee terms before calling the server', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({
+          providerId: 10,
+          businessName: 'Da Nang Motorbike Hub',
+          category: 'Vehicle',
+          contactEmail: 'hub@example.com',
+          contactPhone: '0901234567',
+          linkedPois: [
+            { poiId: 42, name: 'Cửa hàng xe Đà Nẵng', address: '123 Bạch Đằng', category: 'Vehicle', primaryImageUrl: null },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            id: 88,
+            poiId: 42,
+            poiName: 'Cửa hàng xe Đà Nẵng',
+            name: 'Honda Lead',
+            category: 'Vehicle',
+            description: null,
+            priceAmount: 150500,
+            currencyCode: 'VND',
+            priceUnit: 'PerDay',
+            priceIncludesTax: false,
+            refundableDepositAmount: 55000,
+            capacity: 5,
+            availabilityStatus: 'Available',
+            coverImageUrl: null,
+            fulfilmentLocationLabel: null,
+            pickupOrArrivalInstructions: null,
+            cancellationPolicySummary: null,
+            attributes: { lateFeePerHour: 40000, lateGraceMinutes: 15, lateFeeCap: 120000, licenseRequired: false },
+            futureOpenSlotCount: 0,
+            lastUpdatedAtUtc: '2026-12-07T08:00:00Z',
+          },
+          { status: 201 }
+        )
+      );
+
+    render(<ProviderServicesManager />);
+    await screen.findByText('Da Nang Motorbike Hub');
+
+    fireEvent.change(screen.getByLabelText(/Tên gói dịch vụ/i), { target: { value: 'Honda Lead' } });
+    fireEvent.change(screen.getByLabelText(/Giá tham khảo/i), { target: { value: '150.500' } });
+    fireEvent.change(screen.getByLabelText(/Tiền cọc hoàn lại/i), { target: { value: '55.000' } });
+    fireEvent.change(screen.getByLabelText(/Phí mỗi giờ/i), { target: { value: '40.000' } });
+    fireEvent.change(screen.getByLabelText(/Mức trần/i), { target: { value: '20.000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo dịch vụ ngay/i }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Mức trần phải lớn hơn hoặc bằng phí mỗi giờ/i);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fireEvent.change(screen.getByLabelText(/Miễn phí \(phút/i), { target: { value: '15' } });
+    fireEvent.change(screen.getByLabelText(/Mức trần/i), { target: { value: '120.000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Tạo dịch vụ ngay/i }));
+
+    expect(await screen.findByText(/Đã tạo dịch vụ "Honda Lead"/i)).toBeDefined();
+    const postCall = fetchMock.mock.calls.find(([url, init]) => url === '/api/provider/commercial-services' && init?.method === 'POST');
+    expect(postCall).toBeDefined();
+    expect(JSON.parse(String(postCall?.[1]?.body))).toMatchObject({
+      priceAmount: 150500,
+      refundableDepositAmount: 55000,
+      attributes: { lateFeePerHour: 40000, lateGraceMinutes: 15, lateFeeCap: 120000 },
+    });
+  });
 });
