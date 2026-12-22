@@ -111,4 +111,15 @@ describe('PartnerSidebar', () => {
     rerender(<PartnerSidebar activeTab="messages" isDemo={true} />);
     expect(link().getAttribute('aria-current')).toBe('page');
   });
+
+  it('keeps Kết nối payOS and omits the duplicate Tài khoản nhận tiền tab', () => {
+    render(<PartnerSidebar activeTab="dashboard" />);
+
+    const payosLink = screen.getByRole('link', { name: /Kết nối payOS/i });
+    expect(payosLink.getAttribute('href')).toBe('/partner/payment-settings');
+
+    expect(screen.queryByRole('link', { name: /Tài khoản nhận tiền/i })).toBeNull();
+    const hrefs = screen.getAllByRole('link').map((el) => el.getAttribute('href'));
+    expect(hrefs).not.toContain('/partner/payouts');
+  });
 });
