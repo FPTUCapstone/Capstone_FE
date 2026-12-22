@@ -68,12 +68,12 @@ export function PartyStaffReviewPanel({ complaintId, party }: { complaintId: num
   if (loading) return <p role="status" className="mt-5 text-sm text-brand-textSecondary">Đang tải kết quả nhân viên xem xét…</p>;
   if (!review && !error) return null;
   return <section className="mt-5 space-y-4 rounded-2xl border border-brand-border bg-white p-5" aria-label="Nhân viên xem xét khiếu nại">
-    <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold text-brand-textPrimary">Kết quả xử lý khiếu nại</h2><ActionButton type="button" variant="outline" disabled={saving} onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Tải lại</ActionButton></div>
+    <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold text-brand-textPrimary">Tiến trình &amp; kết quả xử lý</h2><ActionButton type="button" variant="outline" disabled={saving} onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Tải lại</ActionButton></div>
     {error ? <FeedbackAlert tone="error">{error}</FeedbackAlert> : null}
     {notice ? <FeedbackAlert tone="success">{notice}</FeedbackAlert> : null}
     {review ? <div className={`rounded-xl border p-4 ${review.isClosed ? 'border-emerald-200 bg-emerald-50' : 'border-brand-border bg-brand-lightTeal'}`} role="status">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="font-bold text-brand-textPrimary">{review.isClosed ? 'Đã hoàn tiền · Khiếu nại đã đóng' : refundDecided ? 'Đã duyệt hoàn tiền' : decision?.action === 'Reject' ? 'Khiếu nại đã được từ chối' : review.status === 'AwaitingStaffEvidence' ? 'Đang chờ bổ sung bằng chứng' : 'Staff đang xem xét khiếu nại'}</p>
+        <div><p className="font-bold text-brand-textPrimary">{review.isClosed ? 'Đã hoàn tiền · Khiếu nại đã đóng' : refundDecided ? 'Đã duyệt hoàn tiền' : decision?.action === 'Reject' ? 'Khiếu nại đã được từ chối' : review.status === 'AwaitingStaffEvidence' ? 'Đang chờ bổ sung bằng chứng' : 'Nhân viên TripMate đang xem xét khiếu nại'}</p>
           <p className="mt-1 text-sm text-brand-textSecondary">{review.isClosed ? 'Bạn đã hoàn tất quá trình hoàn tiền. Hồ sơ được giữ lại để tra cứu.' : refundDecided ? 'Mức hoàn đã được quyết định. Theo dõi tiến trình chuyển tiền tại Chi tiết hoàn tiền.' : 'Xem tiến trình xử lý và các yêu cầu liên quan bên dưới.'}</p></div>
         {refundDecided && decision?.amount != null ? <p className="ml-auto text-right text-xl font-extrabold tabular-nums text-brand-teal">{decision.amount.toLocaleString('vi-VN')} ₫<span className="mt-1 block text-xs font-normal text-brand-textSecondary">{review.isClosed ? 'Số tiền đã hoàn' : 'Số tiền được duyệt'}</span></p> : null}
       </div>

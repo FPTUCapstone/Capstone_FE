@@ -24,6 +24,8 @@ export type ExistingPostTripComplaint = Readonly<{
   submittedAtUtc: string;
   responseDeadlineUtc: string;
   evidence: readonly ComplaintEvidence[];
+  canEscalateToStaff?: boolean;
+  rejectionReason?: string | null;
 }>;
 
 export type PostTripComplaintContext = Readonly<{
