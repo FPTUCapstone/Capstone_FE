@@ -401,7 +401,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       ).toBe(false);
     });
 
-    it('searches must-see places inside the chosen radius around the exploration area (QA-12)', async () => {
+    it('finds must-see places at any distance, whatever the radius slider says', async () => {
       render(<CreateSchedulingRequestForm />);
       await chooseStartAndArea();
       fireEvent.change(document.getElementById('radius-slider') as HTMLInputElement, {
@@ -417,11 +417,24 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
 
       expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          radiusKm: 2,
+          radiusKm: null,
           near: expect.objectContaining({ latitude: CHAM_MUSEUM.latitude }),
         }),
       );
-      expect(within(dialog).getByText('Tìm trong 2 km quanh khu vực khám phá')).toBeDefined();
+      expect(within(dialog).queryByText(/Tìm trong/)).toBeNull();
+      expect(
+        within(dialog).getByText('Không giới hạn khoảng cách · số km tính từ khu vực khám phá'),
+      ).toBeDefined();
+    });
+
+    it('says the radius only limits suggested places, not the ones the traveler picks', () => {
+      render(<CreateSchedulingRequestForm />);
+
+      const slider = screen.getByLabelText(/Bán kính tìm kiếm điểm tham quan xung quanh/);
+      const hint = document.getElementById(slider.getAttribute('aria-describedby') ?? '');
+      expect(hint?.textContent).toBe(
+        'Chỉ áp dụng cho điểm TripMate tự gợi ý. Địa điểm bạn tự chọn không bị giới hạn khoảng cách.',
+      );
     });
 
     it('keeps 100 km around the start point for the exploration area picker (QA-12)', async () => {
@@ -866,7 +879,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(screen.queryByRole('button', { name: /Tăng thời lượng lên \d+ giờ/i })).toBeNull();
     });
 
-    it('allows a search radius up to 100 km and the must-see search uses the same radius (QA-12)', async () => {
+    it('sends a search radius up to 100 km without applying it to the must-see search', async () => {
       const createSpy = vi
         .spyOn(schedulingApi, 'createSchedulingRequest')
         .mockResolvedValueOnce(mockSuccessResponse);
@@ -883,7 +896,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
         expect.objectContaining({
           near: expect.objectContaining({ latitude: CHAM_MUSEUM.latitude, longitude: CHAM_MUSEUM.longitude }),
-          radiusKm: 100,
+          radiusKm: null,
         }),
       );
 

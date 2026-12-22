@@ -19,7 +19,7 @@ Status: **approved by the developer** with the decisions D1–D3 below. Plan: `p
 ## Decisions
 
 - **D1 (Q1, QA-19b): A.** Going to 1 day starts the one-day window from Day 1's hours when they are a valid window; otherwise the current one-day window stays.
-- **D2 (Q2, QA-12): B.** The "places to visit" (`mandatory`) picker searches with the slider's radius, so POIs farther than R are not listed, and its header says how far it searches. The exploration picker keeps 100 km around the start point.
+- **D2 (Q2, QA-12): B.** The "places to visit" (`mandatory`) picker searches with the slider's radius, so POIs farther than R are not listed, and its header says how far it searches. The exploration picker keeps 100 km around the start point. **Superseded on 2026-12-22:** this contradicted the UC-10 phase 1 rule (Capstone_BE `specs/UC-10-trip-planning-phase1-spec.md`: the radius only bounds what the system suggests). The `mandatory` picker has no radius limit again; its header says so and names what the distances are measured from.
 - **D3 (Q3, QA-21): A.** Closed as accepted. No change to `SupportChat`.
 - Approved without a question: QA-19a banner, QA-07 wrap, keep "Hoàn tác" for the removed POI.
 - Developer's call on wording, refined by me: the header of the `mandatory` picker names the centre that the search really uses. The centre is `explorationPoi ?? startPoint` (the same one the radius map shows as "Tâm ★"), so the header reads "Tìm trong {R} km quanh khu vực khám phá", or "… quanh điểm xuất phát" when no exploration area is chosen.

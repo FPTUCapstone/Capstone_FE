@@ -2093,6 +2093,7 @@ export function CreateSchedulingRequestForm({
                       const newRadius = Number(e.target.value);
                       setSearchRadiusKm(newRadius);
                     }}
+                    aria-describedby="radius-slider-hint"
                     className="mt-2 h-2 w-full cursor-pointer accent-[#174B4A]"
                   />
                   <div className="mt-1 flex justify-between text-[11px] text-[#5B6E69]">
@@ -2100,6 +2101,9 @@ export function CreateSchedulingRequestForm({
                     <span>50 km (Ngoại ô)</span>
                     <span>{MAX_SEARCH_RADIUS_KM} km (Liên tỉnh)</span>
                   </div>
+                  <p id="radius-slider-hint" className="mt-2 text-xs text-[#5B6E69]">
+                    Chỉ áp dụng cho điểm TripMate tự gợi ý. Địa điểm bạn tự chọn không bị giới hạn khoảng cách.
+                  </p>
                   {radiusWarning(searchRadiusKm) && (
                     <p role="status" className="mt-2 rounded-lg border border-[#D97706]/30 bg-[#FEF3E2] px-3 py-2 text-xs text-[#92400E]">
                       {radiusWarning(searchRadiusKm)}
@@ -2256,15 +2260,13 @@ export function CreateSchedulingRequestForm({
                 ? explorationPoi ?? startPoint
                 : startPoint
           }
-          radiusKm={
-            pickerTarget === 'exploration' && startPoint
-              ? 100
-              : pickerTarget === 'mandatory'
-                ? searchRadiusKm
-                : null
-          }
-          radiusCenterLabel={
-            pickerTarget === 'mandatory' && explorationPoi ? 'khu vực khám phá' : undefined
+          // The slider only bounds what TripMate suggests; a place the traveler picks is never too far
+          // (UC-10 phase 1), so the must-see picker gets no radius.
+          radiusKm={pickerTarget === 'exploration' && startPoint ? 100 : null}
+          distanceFromLabel={
+            pickerTarget !== 'exploration' && pickerTarget !== 'end' && explorationPoi
+              ? 'khu vực khám phá'
+              : undefined
           }
           chosenPoiIds={
             pickerTarget === 'exploration' || pickerTarget === 'mandatory'
