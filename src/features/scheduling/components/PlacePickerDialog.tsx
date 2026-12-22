@@ -87,10 +87,11 @@ export function buildPoiHoursBadge(
 
   const openMin = parseHmMinutes(poi.todayOpenTime);
   const closeLabel = fmt5(poi.todayCloseTime!);
+  const estimated = poi.openingHoursStatus === 'Estimated' ? ' (ước tính)' : '';
   const rangeLabel =
-    openMin !== null && poi.todayOpenTime
+    (openMin !== null && poi.todayOpenTime
       ? `${fmt5(poi.todayOpenTime)}–${closeLabel}`
-      : `Đóng ${closeLabel}`;
+      : `Đóng ${closeLabel}`) + estimated;
 
   const wStart = parseHmMinutes(plannedStartTime);
   const wEnd = parseHmMinutes(plannedEndTime);

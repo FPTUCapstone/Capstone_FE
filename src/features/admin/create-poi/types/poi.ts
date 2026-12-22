@@ -1,5 +1,7 @@
 export type PoiStatus = 'Active' | 'Inactive';
 export type EnvironmentSetting = 'Indoor' | 'Outdoor' | 'Mixed';
+/** Published hours, or a TripMate planning window (UC-52 batch C). */
+export type OpeningHoursStatus = 'Verified' | 'Estimated';
 
 export interface OperatingScheduleDay {
   day_of_week: number; // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
@@ -21,6 +23,8 @@ export interface PoiFormData {
   has_shelter: boolean;
   tags: number[];
   operating_schedule: OperatingScheduleDay[];
+  /** Absent means Verified. */
+  opening_hours_status?: OpeningHoursStatus;
 }
 
 export interface PoiCategoryOption {
@@ -73,6 +77,7 @@ export interface CreatePoiRequest {
   confirmDuplicate: boolean;
   estimatedVisitCost?: number;
   commercialSourceUrl?: string;
+  openingHoursStatus?: OpeningHoursStatus;
 }
 
 export interface PoiResponse extends Omit<CreatePoiRequest, 'confirmDuplicate' | 'averageVisitDurationMinutes'> {

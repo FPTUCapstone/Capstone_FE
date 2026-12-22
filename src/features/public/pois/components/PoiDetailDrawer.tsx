@@ -319,6 +319,9 @@ export function PoiDetailDrawer({ poi, now = null, favorites, itinerary, onClose
               {detail.openingHours.length > 0 ? (
                 <section className="mt-5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B6E69]">Giờ mở cửa</h3>
+                  {detail.openingHoursStatus === 'Estimated' ? (
+                    <p className="mt-1 text-[11px] font-semibold text-[#7A5A1E]">Giờ mở cửa ước tính</p>
+                  ) : null}
                   <dl className="mt-2 divide-y divide-[#F0F2EF] rounded-xl border border-[#ECEEEB] bg-white px-3 text-xs">
                     {VIETNAM_DAYS_ORDER.map(({ dayOfWeek, label }) => {
                       const entry = hoursMap.get(dayOfWeek);

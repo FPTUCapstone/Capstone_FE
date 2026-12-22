@@ -301,6 +301,9 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
               {detail.isVerified === false ? (
                 <p className="mt-2 text-xs font-semibold text-[#7A3E34]">Giờ mở cửa chưa được xác minh</p>
               ) : null}
+              {detail.openingHoursStatus === 'Estimated' && hasOpeningHours ? (
+                <p className="mt-2 text-xs font-semibold text-[#7A5A1E]">Giờ mở cửa ước tính: địa điểm không công bố giờ, TripMate tự đặt khung giờ này để lập lịch.</p>
+              ) : null}
               {!hasOpeningHours ? (
                 <p className="mt-4 text-sm text-[#68767c]">Chưa có thông tin giờ mở cửa. Vui lòng kiểm tra trước khi đến.</p>
               ) : <div className="mt-4 space-y-1">

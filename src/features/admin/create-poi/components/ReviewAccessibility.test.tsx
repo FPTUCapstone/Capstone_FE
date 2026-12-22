@@ -17,6 +17,21 @@ describe('Create POI reviewed controls', () => {
     expect(onChange).toHaveBeenCalledWith('has_shelter', true);
   });
 
+  it('asks where the hours come from once hours are entered, Verified by default (UC-52 batch C)', () => {
+    const onChange = vi.fn();
+    const empty = render(<OpeningHoursSection formData={createEmptyPoiForm()} errors={{}} onChange={onChange} />);
+    expect(screen.queryByText('Nguồn giờ mở cửa')).toBeNull();
+    empty.unmount();
+
+    const formData = createEmptyPoiForm();
+    formData.operating_schedule = [{ day_name: 'Monday', day_of_week: 1, is_open: true, open_time: '05:00', close_time: '23:00' }];
+    render(<OpeningHoursSection formData={formData} errors={{}} onChange={onChange} />);
+
+    expect((screen.getByRole('radio', { name: 'Đã xác minh' }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Ước tính' }));
+    expect(onChange).toHaveBeenCalledWith('opening_hours_status', 'Estimated');
+  });
+
   it('connects a day-level schedule error to both time inputs', () => {
     const formData = createEmptyPoiForm();
     formData.operating_schedule = [{ day_name: 'Monday', day_of_week: 1, is_open: true, open_time: '18:00', close_time: '09:00' }];
