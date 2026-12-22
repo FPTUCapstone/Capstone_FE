@@ -63,6 +63,7 @@ export function AdminSidebar({
         { href: ROUTES.admin.staffPostTripComplaints, label: 'Khiếu nại sau tour', icon: 'support_agent' },
         { href: ROUTES.admin.tourOperatorApplications, label: 'Hồ sơ nhà điều hành', icon: 'assignment_ind' },
         { href: ROUTES.admin.tourReviews, label: 'Kiểm duyệt tour', icon: 'rate_review' },
+        { href: ROUTES.admin.tourMarketPrices, label: 'So sánh giá tour', icon: 'compare_arrows' },
         { href: ROUTES.admin.createServiceProvider, label: 'Tạo nhà cung cấp dịch vụ', icon: 'person_add' },
         { href: ROUTES.admin.tourCommissionStatements, label: 'Đối soát hoa hồng TO', icon: 'receipt_long' },
         { href: ROUTES.admin.commissionReconciliation, label: 'Đối soát hoa hồng', icon: 'account_balance_wallet' },
@@ -109,6 +110,7 @@ export function AdminSidebar({
       title: 'Danh mục & kiểm duyệt',
       items: [
         { href: ROUTES.admin.pois, label: 'Dữ liệu địa điểm', icon: 'location_on' },
+        { href: ROUTES.admin.tourMarketPrices, label: 'So sánh giá tour', icon: 'compare_arrows' },
       ],
     },
     {

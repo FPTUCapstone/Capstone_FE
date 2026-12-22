@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { TourMarketPriceSummaryDto } from '../types/marketPrice';
 import type { TourSearchItemDto } from '../types/tour';
 import { TourCard } from './TourCard';
 
@@ -19,35 +20,49 @@ const tour: TourSearchItemDto = {
   thumbnailUrl: null,
 };
 
-describe('TourCard compare and match', () => {
-  it('shows no compare box or match badge unless asked to', () => {
+const cheaperSummary: TourMarketPriceSummaryDto = {
+  referenceCount: 2,
+  lowestExternalPrice: 900000,
+  highestExternalPrice: 1000000,
+  averageExternalPrice: 950000,
+  lowestExternalPricePerDay: 450000,
+  averageExternalPricePerDay: 475000,
+  savingsVsLowestVnd: 100000,
+  savingsVsLowestPercent: 11.1,
+  savingsVsAverageVnd: 150000,
+  savingsVsAveragePercent: 15.8,
+  position: 'Cheaper',
+  lastObservedAtUtc: '2026-12-22T09:00:00Z',
+};
+
+describe('TourCard external market price comparison and match', () => {
+  it('shows no market compare trigger or match badge unless asked to', () => {
     render(<TourCard tour={tour} />);
 
     expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /So sánh giá/ })).toBeNull();
     expect(screen.queryByText(/Phù hợp/)).toBeNull();
   });
 
-  it('offers a labelled compare box that reports the choice', () => {
-    const onToggle = vi.fn();
-    render(<TourCard tour={tour} compare={{ selected: false, disabled: false, onToggle }} />);
+  it('renders a market savings badge and triggers external price comparison modal', () => {
+    const onCompare = vi.fn();
+    render(<TourCard tour={tour} marketPrice={{ summary: cheaperSummary, onCompare }} />);
 
-    const box = screen.getByRole('checkbox', { name: 'So sánh tour Hội An 2 ngày' }) as HTMLInputElement;
-    expect(box.checked).toBe(false);
-    fireEvent.click(box);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByText('Rẻ hơn nơi khác ~15.8%')).toBeTruthy();
 
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    const button = screen.getByRole('button', { name: 'So sánh giá tour Hội An 2 ngày với nơi khác' });
+    fireEvent.click(button);
+    expect(onCompare).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a chosen tour as checked', () => {
-    render(<TourCard tour={tour} compare={{ selected: true, disabled: false, onToggle: vi.fn() }} />);
+  it('still offers the quick compare button when a tour has no stored external references yet', () => {
+    const onCompare = vi.fn();
+    render(<TourCard tour={tour} marketPrice={{ summary: undefined, onCompare }} />);
 
-    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
-  });
-
-  it('disables the box when the limit is reached', () => {
-    render(<TourCard tour={tour} compare={{ selected: false, disabled: true, onToggle: vi.fn() }} />);
-
-    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('Đối chiếu giá nơi khác')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh giá tour Hội An 2 ngày với nơi khác' }));
+    expect(onCompare).toHaveBeenCalledTimes(1);
   });
 
   it('shows how well the tour matches the Traveler', () => {
