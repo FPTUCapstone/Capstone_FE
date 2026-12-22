@@ -11,6 +11,7 @@ import { getRoleWorkspaceDestination } from '@/features/auth/routing/roleNavigat
 import { ROUTES } from '@/lib/routes';
 
 import {
+  deleteDraftItinerary,
   getItineraryById,
   getTripById,
   type ItineraryListSort,
@@ -38,8 +39,25 @@ import {
   type TripFilter,
 } from '../utils/myItinerariesPresentation';
 import { formatMinutes } from '../utils/itineraryPresentation';
+import { ShareItineraryToChatDialog } from './ShareItineraryToChatDialog';
 
 const PAGE_SIZE = 20;
+
+/** Row actions of DN-04: share a copy into a chat, delete a draft. */
+interface TripActions {
+  onShare: (trip: ItinerarySummaryDto) => void;
+  onDelete: (trip: ItinerarySummaryDto) => void;
+}
+
+/** The owner shares a single-day itinerary; a whole multi-day trip has no one itinerary to share. */
+function canShareTrip(trip: ItinerarySummaryDto): boolean {
+  return trip.canManage && classifyTripRowKind(trip) !== 'full-multi-day';
+}
+
+/** Mirrors the server: only the owner's draft that is not a day of a multi-day trip. */
+function canDeleteTrip(trip: ItinerarySummaryDto): boolean {
+  return trip.canManage && trip.status === 'Draft' && trip.tripId == null && trip.openNavigationSessionId === null;
+}
 
 const FILTER_OPTIONS: Array<{ key: TripFilter; label: string }> = [
   { key: 'all', label: 'Tất cả' },
@@ -63,6 +81,10 @@ export function MyItinerariesPage() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<TripFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sharing, setSharing] = useState<ItinerarySummaryDto | null>(null);
+  const [deleting, setDeleting] = useState<ItinerarySummaryDto | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -127,6 +149,33 @@ export function MyItinerariesPage() {
     setIsLoading(true);
     setError(null);
     setRequest((previous) => ({ page, sort: nextSort, attempt: previous.attempt + 1 }));
+  };
+
+  const tripActions: TripActions = {
+    onShare: setSharing,
+    onDelete: (trip) => {
+      setDeleteError(null);
+      setDeleting(trip);
+    },
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteDraftItinerary(deleting.itineraryId, { accessToken });
+      const removedId = deleting.itineraryId;
+      setTrips((previous) => previous.filter((item) => item.itineraryId !== removedId));
+      setTotalCount((count) => Math.max(0, count - 1));
+      setDeleting(null);
+    } catch (failure) {
+      setDeleteError(
+        failure instanceof ItineraryHttpError ? failure.message : 'Không thể xóa bản nháp. Vui lòng thử lại sau.',
+      );
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleSortChange = (nextSort: ItineraryListSort) => {
@@ -334,7 +383,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {live.map((trip) => (
-                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} accessToken={accessToken} />
+                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} accessToken={accessToken} actions={tripActions} />
                     ))}
                   </div>
                 </section>
@@ -348,7 +397,7 @@ export function MyItinerariesPage() {
                   />
                   <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {upcoming.map((trip) => (
-                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} accessToken={accessToken} />
+                      <FeaturedTripCard key={tripRowIdentityKey(trip)} trip={trip} accessToken={accessToken} actions={tripActions} />
                     ))}
                   </div>
                 </section>
@@ -365,6 +414,7 @@ export function MyItinerariesPage() {
                     <DateGroupedTripList
                       trips={drafts}
                       accessToken={accessToken}
+                      actions={tripActions}
                       hideDraftBadge
                       newestKey={tripRowIdentityKey(drafts[0])}
                     />
@@ -379,7 +429,7 @@ export function MyItinerariesPage() {
                     title={`Lịch sử · Đã qua (${archive.length})`}
                   />
                   <div className="mt-3">
-                    <DateGroupedTripList trips={archive} accessToken={accessToken} />
+                    <DateGroupedTripList trips={archive} accessToken={accessToken} actions={tripActions} />
                   </div>
                 </section>
               )}
@@ -425,6 +475,7 @@ export function MyItinerariesPage() {
                 <DateGroupedTripList
                   trips={filteredTrips}
                   accessToken={accessToken}
+                  actions={tripActions}
                   forceExpandAll={normalizedSearch.length > 0}
                   newestKey={
                     request.sort === 'newest' && filter === 'all' && normalizedSearch.length === 0
@@ -464,6 +515,23 @@ export function MyItinerariesPage() {
           <p>© 2026 TripMate. Nền tảng du lịch thông minh Việt Nam.</p>
         </div>
       </footer>
+
+      {sharing ? (
+        <ShareItineraryToChatDialog
+          itineraryId={sharing.itineraryId}
+          title={formatTripDisplayTitle(sharing)}
+          onClose={() => setSharing(null)}
+        />
+      ) : null}
+      {deleting ? (
+        <DeleteDraftDialog
+          title={formatTripDisplayTitle(deleting)}
+          busy={isDeleting}
+          error={deleteError}
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setDeleting(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -491,12 +559,14 @@ function SectionHeading({
 function DateGroupedTripList({
   trips,
   accessToken,
+  actions,
   newestKey,
   hideDraftBadge = false,
   forceExpandAll = false,
 }: {
   trips: ItinerarySummaryDto[];
   accessToken?: string;
+  actions?: TripActions;
   newestKey?: string;
   hideDraftBadge?: boolean;
   forceExpandAll?: boolean;
@@ -543,6 +613,7 @@ function DateGroupedTripList({
                       hideDraftBadge={hideDraftBadge}
                       isNewest={newestKey !== undefined && identity === newestKey}
                       accessToken={accessToken}
+                      actions={actions}
                     />
                   );
                 })}
@@ -555,7 +626,15 @@ function DateGroupedTripList({
   );
 }
 
-function FeaturedTripCard({ trip, accessToken }: { trip: ItinerarySummaryDto; accessToken?: string }) {
+function FeaturedTripCard({
+  trip,
+  accessToken,
+  actions,
+}: {
+  trip: ItinerarySummaryDto;
+  accessToken?: string;
+  actions?: TripActions;
+}) {
   const rowKind = classifyTripRowKind(trip);
   const displayTitle = formatTripDisplayTitle(trip);
   const routePreview = formatRoutePreview(trip.previewStopNames, trip.stopCount);
@@ -647,6 +726,12 @@ function FeaturedTripCard({ trip, accessToken }: { trip: ItinerarySummaryDto; ac
         </div>
       </Link>
 
+      {actions && (canShareTrip(trip) || canDeleteTrip(trip)) ? (
+        <div className="flex justify-end gap-1.5 border-t border-[#ECEFE9] px-5 py-2">
+          <TripActionButtons trip={trip} actions={actions} />
+        </div>
+      ) : null}
+
       {hasMultiDay ? (
         <div className="border-t border-[#ECEFE9] bg-[#FAF9F5]">
           <button
@@ -671,12 +756,14 @@ function TicketTripRow({
   inDateGroup = false,
   hideDraftBadge = false,
   accessToken,
+  actions,
 }: {
   trip: ItinerarySummaryDto;
   isNewest?: boolean;
   inDateGroup?: boolean;
   hideDraftBadge?: boolean;
   accessToken?: string;
+  actions?: TripActions;
 }) {
   const rowKind = classifyTripRowKind(trip);
   const displayTitle = formatTripDisplayTitle(trip);
@@ -802,6 +889,7 @@ function TicketTripRow({
                 <span aria-hidden="true">{breakdown.open ? '▴' : '▾'}</span>
               </button>
             ) : null}
+            {actions ? <TripActionButtons trip={trip} actions={actions} /> : null}
             <Link
               href={ROUTES.itinerary(trip.itineraryId)}
               className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-[#DCE2DD] bg-[#FAF9F5] px-3 py-1.5 text-xs font-semibold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#174B4A] hover:text-white"
@@ -825,6 +913,85 @@ function TicketTripRow({
   return (
     <div className="overflow-hidden rounded-2xl border border-[#DCE2DD] bg-white shadow-2xs transition-all hover:border-[#174B4A]/45 hover:shadow-sm">
       {content}
+    </div>
+  );
+}
+
+function TripActionButtons({ trip, actions }: { trip: ItinerarySummaryDto; actions: TripActions }) {
+  const displayTitle = formatTripDisplayTitle(trip);
+  return (
+    <>
+      {canShareTrip(trip) ? (
+        <button
+          type="button"
+          onClick={() => actions.onShare(trip)}
+          aria-label={`Chia sẻ ${displayTitle}`}
+          className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#174B4A] transition hover:border-[#174B4A]/45 hover:bg-[#E8F0EA]"
+        >
+          Chia sẻ
+        </button>
+      ) : null}
+      {canDeleteTrip(trip) ? (
+        <button
+          type="button"
+          onClick={() => actions.onDelete(trip)}
+          aria-label={`Xóa bản nháp ${displayTitle}`}
+          className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-400 hover:bg-rose-50"
+        >
+          Xóa
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+function DeleteDraftDialog({
+  title,
+  busy,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  busy: boolean;
+  error: string | null;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-draft-title"
+        aria-describedby="delete-draft-body"
+        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
+      >
+        <h2 id="delete-draft-title" className="text-base font-bold text-[#1C2928]">Xóa bản nháp?</h2>
+        <p id="delete-draft-body" className="mt-2 text-sm text-[#5B6E69]">
+          Bản nháp <strong className="text-[#1C2928]">{title}</strong> và mọi phiên bản của nó sẽ bị xóa, không
+          khôi phục được. Bản sao đã gửi vào tin nhắn vẫn giữ nguyên.
+        </p>
+        {error ? <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p> : null}
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className="rounded-xl border border-[#DCE2DD] px-4 py-2 text-sm font-semibold text-[#1C2928]"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {busy ? 'Đang xóa…' : 'Xóa vĩnh viễn'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

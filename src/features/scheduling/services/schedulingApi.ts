@@ -775,6 +775,34 @@ export async function closeFillPrompt(
   );
 }
 
+/** DN-04: the owner deletes a draft with every version of it. 422 when it is past the draft stage or linked. */
+export async function deleteDraftItinerary(
+  itineraryId: number,
+  options?: { accessToken?: string },
+): Promise<void> {
+  if (!isValidItineraryId(itineraryId)) {
+    throw new ItineraryHttpError(404, 'Không tìm thấy lịch trình.', 'itinerary.invalid_id');
+  }
+
+  const response = await requestJson(`${getApiBase()}/itineraries/${itineraryId}`, {
+    method: 'DELETE',
+    accessToken: options?.accessToken ?? AuthStorage.getContext()?.accessToken,
+    networkError: networkUnavailable,
+  });
+  if (response.status >= 200 && response.status < 300) return;
+
+  const errorCode = bodyRecord(response.body).errorCode;
+  throw new ItineraryHttpError(
+    response.status,
+    response.status === 422
+      ? 'Chỉ xóa được bản nháp chưa gắn với chuyến đi, đặt chỗ, nhóm hay chuyến nhiều ngày.'
+      : response.status === 404
+        ? 'Bản nháp không còn tồn tại.'
+        : 'Không thể xóa bản nháp. Vui lòng thử lại sau.',
+    typeof errorCode === 'string' ? errorCode : 'itinerary.delete_failed',
+  );
+}
+
 export function adjustItineraryItems(
   itineraryId: number,
   orderedVisitPoiIds: number[],

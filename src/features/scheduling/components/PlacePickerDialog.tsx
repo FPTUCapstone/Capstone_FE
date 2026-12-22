@@ -17,6 +17,7 @@ import { calculateDistanceKm } from '../utils/schedulingGeometry';
 import {
   AddressCandidate,
   createAddressSession,
+  DA_NANG_BBOX,
   GeoPoint,
   isAddressSearchAvailable,
   PlaceSearchError,
@@ -256,6 +257,8 @@ interface PlacePickerDialogProps {
   excludeAccommodation?: boolean;
   /** The trip's hours per day; entries that are not "HH:mm" are ignored. */
   plannedDays?: readonly PlannedDayHours[];
+  /** The trip day ("YYYY-MM-DD"): opening hours are that day's instead of today's (DN-01). */
+  visitDate?: string;
   /** Places already on the list: marked, and not pickable again except as a new main place. */
   chosenPoiIds?: readonly number[];
   onSelect: (place: PickedPlace) => void;
@@ -288,6 +291,7 @@ export function PlacePickerDialog({
   excludeFoodAndDrink = false,
   excludeAccommodation = false,
   plannedDays = [],
+  visitDate,
   chosenPoiIds = [],
   onSelect,
   onConfirmFavorites,
@@ -397,9 +401,10 @@ export function PlacePickerDialog({
         radiusKm,
         ...(excludeFoodAndDrink ? { excludeFoodAndDrink: true } : {}),
         ...(excludeAccommodation ? { excludeAccommodation: true } : {}),
+        ...(visitDate ? { visitDate } : {}),
       }),
       showAddresses
-        ? suggestAddresses(q, sessionRef.current, near)
+        ? suggestAddresses(q, sessionRef.current, near, DA_NANG_BBOX)
         : Promise.resolve<AddressCandidate[]>([]),
     ]);
     if (generation !== searchGeneration.current) return;
@@ -462,6 +467,7 @@ export function PlacePickerDialog({
         pageSize: FAVORITES_PAGE_SIZE,
         ...(excludeFoodAndDrink ? { excludeFoodAndDrink: true } : {}),
         ...(excludeAccommodation ? { excludeAccommodation: true } : {}),
+        ...(visitDate ? { visitDate } : {}),
       });
       if (generation !== favoritesGeneration.current) return;
       setFavoritesPage(pageToLoad);

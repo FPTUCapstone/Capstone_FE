@@ -1419,7 +1419,8 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     expect(searchInput.value).toBe('Sơn Trà');
     await waitFor(() => {
       expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenCalledWith(
-        expect.objectContaining({ query: 'Sơn Trà' }),
+        // DN-01: the places' hours are those of the trip day, tomorrow by default.
+        expect.objectContaining({ query: 'Sơn Trà', visitDate: getVietnamTomorrowDateString() }),
       );
     });
   });

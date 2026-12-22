@@ -605,6 +605,35 @@ describe('PlacePickerDialog', () => {
       return onSelect;
     };
 
+    it('asks for the hours of the trip day in search and favorites (DN-01)', async () => {
+      vi.mocked(placeSearchApi.searchSelectablePoisPage).mockResolvedValue({
+        items: [], totalCount: 0, hiddenFavoriteCount: 0,
+      });
+      renderPicker({ allowFavorites: true, visitDate: '2026-12-28' });
+
+      await screen.findByText('Chợ đêm');
+      expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenCalledWith(
+        expect.objectContaining({ visitDate: '2026-12-28' }),
+      );
+      fireEvent.click(screen.getByRole('tab', { name: /Yêu thích/i }));
+      await vi.waitFor(() =>
+        expect(vi.mocked(placeSearchApi.searchSelectablePoisPage)).toHaveBeenCalledWith(
+          expect.objectContaining({ favoritesOnly: true, visitDate: '2026-12-28' }),
+        ),
+      );
+    });
+
+    it('keeps address suggestions inside Đà Nẵng (DN-04)', async () => {
+      vi.mocked(placeSearchApi.isAddressSearchAvailable).mockReturnValue(true);
+      const suggest = vi.spyOn(placeSearchApi, 'suggestAddresses').mockResolvedValue([]);
+      renderPicker({ allowAddresses: true, initialQuery: 'Hòa Bắc' });
+
+      await vi.waitFor(() =>
+        expect(suggest).toHaveBeenCalledWith('Hòa Bắc', expect.any(String), undefined, placeSearchApi.DA_NANG_BBOX),
+      );
+      vi.mocked(placeSearchApi.isAddressSearchAvailable).mockReturnValue(false);
+    });
+
     it('shows the hours of a multi-day trip and accepts a place that fits one of the days', async () => {
       renderPicker({
         plannedDays: [{ startTime: '08:00', endTime: '16:00' }, { startTime: '09:00', endTime: '21:00' }],
