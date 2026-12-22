@@ -23,7 +23,17 @@ function complaint(value: unknown): ExistingPostTripComplaint | null {
     if (!item || !evidenceId || typeof item.fileName !== 'string' || typeof item.contentType !== 'string' || typeof item.sizeBytes !== 'number' || !Number.isSafeInteger(item.sizeBytes) || item.sizeBytes < 0) return null;
     return { evidenceId, fileName: item.fileName, contentType: item.contentType, sizeBytes: item.sizeBytes };
   });
-  return evidence.some((entry) => entry === null) ? null : { complaintId, status: source.status, reasonCategory: source.reasonCategory, reasonDetail: source.reasonDetail, submittedAtUtc, responseDeadlineUtc, evidence: evidence as ExistingPostTripComplaint['evidence'] };
+  return evidence.some((entry) => entry === null) ? null : {
+    complaintId,
+    status: source.status,
+    reasonCategory: source.reasonCategory,
+    reasonDetail: source.reasonDetail,
+    submittedAtUtc,
+    responseDeadlineUtc,
+    evidence: evidence as ExistingPostTripComplaint['evidence'],
+    canEscalateToStaff: source.canEscalateToStaff === true,
+    rejectionReason: textOrNull(source.rejectionReason),
+  };
 }
 
 export function parsePostTripComplaintContext(payload: unknown): PostTripComplaintContext {

@@ -18,4 +18,31 @@ describe('post-trip complaint response parsing', () => {
   it('parses the authenticated traveler complaint list', () => {
     expect(parseMyPostTripComplaints([{ complaintId: 1, bookingId: 12, bookingCode: 'BK-12', tourTitle: 'Hue tour', status: 'AwaitingOperatorResponse', reasonCategory: 'Other', submittedAtUtc: date, responseDeadlineUtc: date, evidenceCount: 1 }])[0]?.bookingId).toBe('12');
   });
+  it('parses escalation eligibility and rejection reason on rejected complaints', () => {
+    const context = parsePostTripComplaintContext({
+      data: {
+        bookingId: 12,
+        bookingCode: 'BK-12',
+        tourTitle: 'Hue tour',
+        endAtUtc: date,
+        submissionDeadlineUtc: date,
+        canSubmit: false,
+        canAmendEvidence: false,
+        ineligibilityReason: 'complaint.already_exists',
+        complaint: {
+          complaintId: 9,
+          status: 'Rejected',
+          reasonCategory: 'Other',
+          reasonDetail: 'Details',
+          submittedAtUtc: date,
+          responseDeadlineUtc: date,
+          evidence: [],
+          canEscalateToStaff: true,
+          rejectionReason: 'Khong du bang chung',
+        },
+      },
+    });
+    expect(context.complaint?.canEscalateToStaff).toBe(true);
+    expect(context.complaint?.rejectionReason).toBe('Khong du bang chung');
+  });
 });
