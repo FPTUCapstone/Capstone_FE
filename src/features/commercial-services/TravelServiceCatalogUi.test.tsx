@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CommercialServicesCatalog } from './CommercialServicesCatalog';
 import * as commercialServiceApi from './commercialServiceApi';
+import { TravelServicesTabs } from './TravelServicesTabs';
 import { StayCatalog } from '@/features/stays/TravelerStays';
 import * as stayApi from '@/features/stays/stayApi';
 
@@ -109,19 +110,60 @@ describe('Travel service catalogs share one layout', () => {
     expect(within(cards[1]).getByRole('link', { name: 'Xem thông tin' }).getAttribute('href')).toBe('/stays/377?itineraryId=4');
   });
 
-  it('filters stays by request status from the results bar and clears the filter', async () => {
-    vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce([OPEN_STAY, CLOSED_STAY]);
+  it('filters stays by request status via the server query and clears the filter', async () => {
+    const spy = vi.spyOn(stayApi, 'stayRequest')
+      .mockResolvedValueOnce([OPEN_STAY, CLOSED_STAY])
+      .mockResolvedValueOnce([OPEN_STAY])
+      .mockResolvedValueOnce([OPEN_STAY, CLOSED_STAY]);
     render(<StayCatalog />);
     await screen.findByText('Phố Cổ Riverside Homestay');
 
     const filters = screen.getByRole('group', { name: 'Lọc theo trạng thái nhận yêu cầu' });
     fireEvent.click(within(filters).getByRole('button', { name: 'Đang nhận yêu cầu' }));
+    expect(await screen.findByText('Đang hiển thị 1 cơ sở lưu trú')).toBeDefined();
     expect(screen.queryByText('Khách sạn Cố Đô Huế')).toBeNull();
-    expect(screen.getByText('Đang hiển thị 1 cơ sở lưu trú')).toBeDefined();
+    expect(spy).toHaveBeenNthCalledWith(
+      2,
+      '/stays?query=&acceptingRequests=true',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
-    expect(screen.getByText('Khách sạn Cố Đô Huế')).toBeDefined();
+    expect(await screen.findByText('Khách sạn Cố Đô Huế')).toBeDefined();
     expect(within(filters).getByRole('button', { name: 'Tất cả' }).getAttribute('aria-pressed')).toBe('true');
+    expect(spy).toHaveBeenNthCalledWith(
+      3,
+      '/stays?query=',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it('preserves acceptingRequests=true when loading the next stays page', async () => {
+    const page1 = Array.from({ length: 30 }, (_, i) => ({ ...OPEN_STAY, poiId: 5400 - i, name: `Open ${5400 - i}` }));
+    const a25 = { ...OPEN_STAY, poiId: 5240, name: 'A25 Hotel - Đà Nẵng' };
+    const spy = vi.spyOn(stayApi, 'stayRequest')
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce([a25]);
+
+    render(<StayCatalog initialStatus="open" />);
+    expect(await screen.findByText('Open 5400')).toBeDefined();
+    expect(spy).toHaveBeenNthCalledWith(
+      1,
+      '/stays?query=&acceptingRequests=true',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Xem thêm cơ sở lưu trú/i }));
+    expect(await screen.findByText('A25 Hotel - Đà Nẵng')).toBeDefined();
+    expect(spy).toHaveBeenNthCalledWith(2, '/stays?query=&acceptingRequests=true&beforeId=5371');
+  });
+
+  it('does not highlight a duplicate category tab in TravelServicesTabs on the requests page', () => {
+    render(<TravelServicesTabs active="Vehicle" mode="requests" />);
+    const nav = screen.getByRole('navigation', { name: 'Danh mục dịch vụ du lịch' });
+    for (const label of ['Lưu trú', 'Thuê xe', 'Nhà hàng']) {
+      expect(within(nav).getByRole('link', { name: label }).getAttribute('aria-current')).toBeNull();
+    }
   });
 
   it('renders the vehicle catalog with the shared hero and card list', async () => {
