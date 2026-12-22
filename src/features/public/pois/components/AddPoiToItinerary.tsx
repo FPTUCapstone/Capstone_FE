@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 
 import { ActionButton } from '@/components/ui/ActionButton';
+import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
 import {
   getItineraryById,
   ItineraryHttpError,
@@ -9,6 +11,11 @@ import {
   updateItineraryStops,
   type ItinerarySummaryDto,
 } from '@/features/scheduling/services/schedulingApi';
+import {
+  ACCEPTED_EDIT_TITLE,
+  ACCEPTED_EDIT_WARNING,
+  DRAFT_AGAIN_AFTER_SAVE,
+} from '@/features/scheduling/utils/itineraryAcceptedCopy';
 import { currentStops } from '@/features/scheduling/utils/itineraryStops';
 import { ROUTES } from '@/lib/routes';
 
@@ -25,6 +32,8 @@ export function AddPoiToItinerary({ poiId, accessToken, compact = false }: { poi
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [savedWasAccepted, setSavedWasAccepted] = useState(false);
+  const [askAccepted, setAskAccepted] = useState(false);
 
   async function loadPage(nextPage: number) {
     setOpened(true);
@@ -47,7 +56,7 @@ export function AddPoiToItinerary({ poiId, accessToken, compact = false }: { poi
     }
   }
 
-  async function addPoi() {
+  async function addPoi(confirmed = false) {
     if (!selectedId || saving) return;
     setSaving(true);
     setError(null);
@@ -67,9 +76,15 @@ export function AddPoiToItinerary({ poiId, accessToken, compact = false }: { poi
         setError('Lịch trình đã có tối đa 20 điểm dừng.');
         return;
       }
+      // Saving into an accepted itinerary makes a draft version, so ask first (the same question as its page).
+      if (itinerary.status === 'Active' && !confirmed) {
+        setAskAccepted(true);
+        return;
+      }
       const saved = await updateItineraryStops(itinerary.itineraryId, [...stops, { poiId }], {
         accessToken, requireCurrentVersion: true,
       });
+      setSavedWasAccepted(itinerary.status === 'Active');
       setSavedId(saved.itineraryId);
     } catch (failure) {
       setError(failure instanceof ItineraryHttpError && failure.code === 'itinerary.version_changed'
@@ -87,7 +102,7 @@ export function AddPoiToItinerary({ poiId, accessToken, compact = false }: { poi
         onClick={compact ? (event) => event.stopPropagation() : undefined}
         className={compact ? 'text-xs font-medium text-[#006B5F]' : 'mt-4 text-sm text-brand-teal'}
       >
-        Đã thêm địa điểm.{' '}
+        Đã thêm địa điểm.{savedWasAccepted ? ` ${DRAFT_AGAIN_AFTER_SAVE}` : ''}{' '}
         <Link href={ROUTES.itinerary(savedId)} className="font-bold underline">Xem lịch trình đã cập nhật</Link>
       </p>
     );
@@ -117,6 +132,23 @@ export function AddPoiToItinerary({ poiId, accessToken, compact = false }: { poi
       onClick={compact ? (event) => event.stopPropagation() : undefined}
       className={compact ? 'order-last mt-2.5 w-full space-y-2 border-t border-[#ECEEEB] pt-2.5' : 'mt-4 space-y-3'}
     >
+      {askAccepted && createPortal(
+        <ConfirmationDialog
+          title={ACCEPTED_EDIT_TITLE}
+          cancelLabel="Hủy"
+          confirmLabel="Lưu thay đổi"
+          pendingLabel="Đang lưu..."
+          pending={saving}
+          onCancel={() => setAskAccepted(false)}
+          onConfirm={() => {
+            setAskAccepted(false);
+            void addPoi(true);
+          }}
+        >
+          <p className="font-semibold text-amber-900">{ACCEPTED_EDIT_WARNING}</p>
+        </ConfirmationDialog>,
+        document.body,
+      )}
       {loading && <p role="status" className={compact ? 'text-xs text-[#5B6E69]' : 'text-sm'}>Đang tải lịch trình…</p>}
       {error && <p role="alert" className={compact ? 'text-xs text-rose-700' : 'text-sm text-rose-700'}>{error}</p>}
       {page > 0 && !hasMore && itineraries.length === 0 && (

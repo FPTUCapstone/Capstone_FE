@@ -162,3 +162,130 @@ describe('ViewSuggestedItineraryPage — editing an accepted itinerary (QA U01)'
     expect(screen.queryByText(REOPENED)).toBeNull();
   });
 });
+
+describe('ViewSuggestedItineraryPage — every save path of an accepted itinerary asks first (QA-11)', () => {
+  const ASK = 'Sửa lịch đã chốt?';
+  const restaurant = {
+    poiId: 501,
+    name: 'Bếp Hến',
+    category: 'Food & Drink',
+    thumbnailUrl: null,
+    address: null,
+    costKind: 'AverageSpend' as const,
+    estimatedCost: 120000,
+    distanceFromPreviousMeters: 1800,
+    detourMinutes: 12,
+    distanceSource: 'Road' as const,
+    estimatedArrival: '2026-10-20T11:10:00+07:00',
+    openAtArrival: true,
+    closesAt: '21:00',
+    fitsItinerary: true,
+    unfitReason: null,
+    unfitPoiId: null,
+    overflowMinutes: null,
+    overflowVnd: null,
+    tripadvisor: null,
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Each path: how the traveler reaches the save, from a loaded itinerary. */
+  const paths: Array<{ name: string; arrange?: () => void; trigger: () => Promise<void> | void }> = [
+    {
+      name: 'reorder ("Lưu thứ tự mới")',
+      trigger: () => {
+        if (!screen.queryByRole('button', { name: 'Lưu thứ tự mới' })) {
+          fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa thứ tự/ }));
+          fireEvent.click(screen.getByRole('button', { name: 'Di chuyển Bãi biển Non Nước lên' }));
+        }
+        fireEvent.click(screen.getByRole('button', { name: 'Lưu thứ tự mới' }));
+      },
+    },
+    {
+      name: 'add a restaurant',
+      arrange: () => {
+        vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValue({
+          itineraryId: 789,
+          kind: 'Food',
+          searchRadiusKm: 15,
+          items: [restaurant],
+        });
+      },
+      trigger: async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Chọn quán' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Chọn Bếp Hến' }));
+      },
+    },
+    {
+      name: 'replace a place',
+      arrange: () => {
+        vi.spyOn(schedulingApi, 'getItinerarySuggestions').mockResolvedValue({
+          itineraryId: 789,
+          kind: 'Replace',
+          searchRadiusKm: 15,
+          items: [{ ...restaurant, poiId: 600, name: 'Chùa Linh Ứng', costKind: 'AdmissionTicket' as const }],
+        });
+      },
+      trigger: async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Thao tác với Ngũ Hành Sơn' }));
+        fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Thay địa điểm' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Chọn Chùa Linh Ứng' }));
+      },
+    },
+    {
+      name: 'remove a place',
+      trigger: () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Thao tác với Ngũ Hành Sơn' }));
+        fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Bỏ khỏi lịch' }));
+        fireEvent.click(
+          within(screen.getByRole('dialog', { name: 'Vì sao bạn bỏ điểm này?' })).getByRole('button', {
+            name: 'Không thích',
+          }),
+        );
+      },
+    },
+    {
+      name: 'change a stay ("Xếp lại lịch")',
+      trigger: () => {
+        fireEvent.change(screen.getByLabelText('Thời gian dừng tại Ngũ Hành Sơn (phút)'), {
+          target: { value: '45' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Xếp lại lịch' }));
+      },
+    },
+  ];
+
+  it.each(paths)('$name: asks, saves nothing on Hủy, saves once on confirm', async ({ arrange, trigger }) => {
+    arrange?.();
+    const update = vi.spyOn(schedulingApi, 'updateItineraryStops').mockResolvedValue(draftVersion);
+    await renderLoaded(accepted);
+
+    await trigger();
+    const dialog = await screen.findByRole('dialog', { name: ASK });
+    expect(within(dialog).getByText(WARNING)).toBeDefined();
+    expect(update).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog', { name: ASK })).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+
+    await trigger();
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: ASK })).getByRole('button', { name: 'Lưu thay đổi' }),
+    );
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  });
+
+  it.each(paths)('$name: a draft itinerary saves without asking', async ({ arrange, trigger }) => {
+    arrange?.();
+    const update = vi.spyOn(schedulingApi, 'updateItineraryStops').mockResolvedValue(draftVersion);
+    await renderLoaded(itinerary);
+
+    await trigger();
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: ASK })).toBeNull();
+  });
+});

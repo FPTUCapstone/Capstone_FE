@@ -41,6 +41,7 @@ import {
 import { mergeExplanations } from '../utils/explanationRefresh';
 import { formatTripDisplayTitle } from '../utils/myItinerariesPresentation';
 import { handOffEdit, LastItineraryEdit, takeEditHandoff } from '../utils/itineraryEditHandoff';
+import { ACCEPTED_EDIT_TITLE, ACCEPTED_EDIT_WARNING } from '../utils/itineraryAcceptedCopy';
 import { useExplanationRefresh } from './useExplanationRefresh';
 import { useItineraryWeatherTips } from './useItineraryWeatherTips';
 import { usePreTripCheck } from './usePreTripCheck';
@@ -2052,7 +2053,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
           const { run } = pendingConfirm;
           return (
             <ConfirmationDialog
-              title="Sửa lịch đã chốt?"
+              title={ACCEPTED_EDIT_TITLE}
               cancelLabel="Hủy"
               confirmLabel="Lưu thay đổi"
               pendingLabel="Đang lưu..."
@@ -2063,9 +2064,7 @@ export function ViewSuggestedItineraryPage({ itineraryId }: ViewSuggestedItinera
                 run();
               }}
             >
-              <p className="font-semibold text-amber-900">
-                Lịch trình này đã được chấp nhận. Lưu thay đổi thì lịch trở về bản nháp và bạn cần chấp nhận lại.
-              </p>
+              <p className="font-semibold text-amber-900">{ACCEPTED_EDIT_WARNING}</p>
             </ConfirmationDialog>
           );
         }
