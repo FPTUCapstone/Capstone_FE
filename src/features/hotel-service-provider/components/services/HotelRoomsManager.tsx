@@ -1,8 +1,10 @@
 'use client';
 
-import { LateFeeFields, feeAttributes, feeFields } from './LateFeeFields';
+import { LateFeeFields, feeFields, validateLateFeeFields } from './LateFeeFields';
 
 import { useMemo, useState, type FormEvent } from 'react';
+import { VndAmountInput } from '@/components/ui/VndAmountInput';
+import { formatVndInputValue, validateVndAmount } from '@/lib/vndInput';
 import { formatVnd } from '../../utils/formatters';
 import { PaymentPolicyPanel } from './PaymentPolicyPanel';
 
@@ -33,6 +35,7 @@ const MAX_PRICE = 999_999_999;
 const MAX_ROOMS = 10_000;
 const FIELD = 'mt-1.5 block w-full rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/10 disabled:opacity-60';
 const FILTER_FIELD = 'mt-1 block w-full rounded-xl border border-[#BFC9C3] bg-white px-3 py-2 text-xs font-medium text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/15';
+const MONEY_FIELD = 'block w-full rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2.5 text-sm text-[#1C2928] placeholder:text-[#7C8E89] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/10 disabled:opacity-60';
 const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#174B4A] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-60';
 
 function normalizeSearchText(value: string): string {
@@ -50,9 +53,10 @@ const blank = (poiId?: number): FormState => ({
   priceIncludesTax: false, roomType: '', beds: '', cancellation: '',
 });
 const fromRoom = (room: HotelRoom, fallbackPoi?: number): FormState => ({
-  fees: feeFields(room.attributes ?? {}), security: room.attributes?.hotelSecurityEnabled === true ? String(room.refundableDepositAmount ?? '') : '',
+  fees: feeFields(room.attributes ?? {}),
+  security: room.attributes?.hotelSecurityEnabled === true ? formatVndInputValue(room.refundableDepositAmount) : '',
   poiId: room.poiId ? String(room.poiId) : fallbackPoi ? String(fallbackPoi) : '', name: room.name, description: room.description ?? '',
-  price: String(room.priceAmount), rooms: room.capacity != null ? String(room.capacity) : '', availability: room.availabilityStatus === 'Unavailable' ? 'Unavailable' : 'Available',
+  price: formatVndInputValue(room.priceAmount), rooms: room.capacity != null ? String(room.capacity) : '', availability: room.availabilityStatus === 'Unavailable' ? 'Unavailable' : 'Available',
   priceIncludesTax: room.priceIncludesTax, roomType: typeof room.attributes?.roomType === 'string' ? room.attributes.roomType : '',
   beds: room.attributes?.beds != null ? String(room.attributes.beds) : '', cancellation: room.cancellationPolicySummary ?? '',
 });
@@ -67,6 +71,7 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
   const [selectedPoiId, setSelectedPoiId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [form, setForm] = useState<FormState>(() => blank(pois[0]?.poiId));
+  const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -79,7 +84,7 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
         tax: 'Giá đã gồm thuế', roomType: 'Hạng phòng', beds: 'Số giường', cancellation: 'Lưu ý cho khách (không thay đổi mức hoàn tiền)', perNight: '/ đêm', roomsUnit: 'phòng',
         create: 'Tạo loại phòng', save: 'Lưu loại phòng', saving: 'Đang lưu…', edit: 'Chỉnh sửa', editing: 'Đang chỉnh sửa', newRoom: 'Thêm loại phòng mới',
         noPoi: 'Tài khoản chưa có cơ sở lưu trú liên kết. Vui lòng liên hệ TripMate để được liên kết cơ sở.',
-        needName: 'Vui lòng nhập tên loại phòng.', needPrice: `Giá mỗi đêm phải từ 0 đến ${MAX_PRICE.toLocaleString('vi-VN')} VND.`,
+        needName: 'Vui lòng nhập tên loại phòng.',
         needRooms: `Số phòng phải là số nguyên từ 1 đến ${MAX_ROOMS.toLocaleString('vi-VN')}.`, needBeds: 'Số giường phải là số nguyên từ 1 trở lên.',
         saveFail: 'Không thể lưu loại phòng. Vui lòng kiểm tra lại thông tin.', created: (n: string) => `Đã tạo loại phòng "${n}". Bạn có thể đặt chính sách thanh toán bên dưới.`,
         updated: (n: string) => `Đã cập nhật loại phòng "${n}".`,
@@ -158,40 +163,77 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
     setSearchQuery('');
   }
 
+  const priceValidation = validateVndAmount(form.price, {
+    label: 'Giá mỗi đêm',
+    required: true,
+    min: 1,
+    max: MAX_PRICE,
+  });
+  const securityValidation = validateVndAmount(form.security, {
+    label: 'Tiền bảo đảm',
+    required: false,
+    min: 1,
+    max: MAX_PRICE,
+  });
+  const lateFeeValidation = validateLateFeeFields(form.fees);
+
+  const priceError = submitted || form.price.trim() !== '' ? priceValidation.error : null;
+  const securityError = form.security.trim() !== '' ? securityValidation.error : null;
+  const activeAlertKey = error
+    ? null
+    : priceError
+    ? 'price'
+    : securityError
+    ? 'security'
+    : lateFeeValidation.errors.rate
+    ? 'rate'
+    : lateFeeValidation.errors.grace
+    ? 'grace'
+    : lateFeeValidation.errors.cap
+    ? 'cap'
+    : null;
+
   function startCreate() {
-    setEditingId(null); setForm(blank(defaultCreatePoiId())); setError(''); setNotice('');
+    setEditingId(null); setForm(blank(defaultCreatePoiId())); setSubmitted(false); setError(''); setNotice('');
   }
   function startEdit(room: HotelRoom) {
-    setEditingId(room.id); setForm(fromRoom(room, pois[0]?.poiId)); setError(''); setNotice('');
+    setEditingId(room.id); setForm(fromRoom(room, pois[0]?.poiId)); setSubmitted(false); setError(''); setNotice('');
   }
   const change = <K extends keyof FormState>(key: K, value: FormState[K]) => { setForm((current) => ({ ...current, [key]: value })); setError(''); };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    setSubmitted(true);
     const name = form.name.trim();
-    const price = Number(form.price);
     const count = Number(form.rooms);
     const beds = form.beds.trim() === '' ? null : Number(form.beds);
     if (!name) return setError(t.needName);
-    if (form.price.trim() === '' || !Number.isFinite(price) || price < 0 || price > MAX_PRICE) return setError(t.needPrice);
+    if (priceValidation.error || priceValidation.value === null) {
+      setError('');
+      return;
+    }
     if (form.rooms.trim() === '' || !Number.isInteger(count) || count < 1 || count > MAX_ROOMS) return setError(t.needRooms);
     if (beds !== null && (!Number.isInteger(beds) || beds < 1)) return setError(t.needBeds);
+    if (securityValidation.error) {
+      setError('');
+      return;
+    }
+    if (!lateFeeValidation.attributes) {
+      setError('');
+      return;
+    }
 
-    const fees = feeAttributes(form.fees);
-    if (!fees) return setError('Kiểm tra mức phí, số phút miễn phí (0–1.440) và mức trần.');
-    const security = form.security.trim() ? Number(form.security) : null;
-    if (security !== null && (!Number.isInteger(security) || security < 1 || security > MAX_PRICE))
-      return setError('Tiền bảo đảm phải là số nguyên từ 1 đến 999.999.999 VND hoặc để trống.');
+    const security = securityValidation.value;
     const existing = rooms.find(room => room.id === editingId);
     const attributes: Record<string, unknown> = { ...existing?.attributes };
     for (const key of ['roomType','beds','lateFeePerHour','lateGraceMinutes','lateFeeCap','hotelSecurityEnabled']) delete attributes[key];
-    Object.assign(attributes, fees);
+    Object.assign(attributes, lateFeeValidation.attributes);
     if (security !== null) attributes.hotelSecurityEnabled = true;
     if (form.roomType.trim()) attributes.roomType = form.roomType.trim();
     if (beds !== null) attributes.beds = beds;
     const payload = {
-      poiId: Number(form.poiId), name, description: form.description.trim() || null, priceAmount: price, priceUnit: 'PerNight', capacity: count,
+      poiId: Number(form.poiId), name, description: form.description.trim() || null, priceAmount: priceValidation.value, priceUnit: 'PerNight', capacity: count,
       availabilityStatus: form.availability, priceIncludesTax: form.priceIncludesTax, refundableDepositAmount: security,
       coverImageUrl: existing?.coverImageUrl ?? null, fulfilmentLocationLabel: existing?.fulfilmentLocationLabel ?? null,
       pickupOrArrivalInstructions: existing?.pickupOrArrivalInstructions ?? null, cancellationPolicySummary: form.cancellation.trim() || null,
@@ -225,6 +267,7 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
       }
       setEditingId(saved.id);
       setForm(fromRoom(saved, pois[0]?.poiId));
+      setSubmitted(false);
       setNotice(isEdit ? t.updated(saved.name) : t.created(saved.name));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t.saveFail);
@@ -456,7 +499,16 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="hotel-room-price" className="block text-xs font-bold text-[#1C2928]">{t.price} <span className="text-[#E02D4D]">*</span></label>
-                <input id="hotel-room-price" type="number" inputMode="numeric" className={FIELD} value={form.price} disabled={saving} onChange={(event) => change('price', event.target.value)} />
+                <VndAmountInput
+                  id="hotel-room-price"
+                  inputClassName={MONEY_FIELD}
+                  placeholder="VD: 1.200.000"
+                  value={form.price}
+                  disabled={saving}
+                  error={priceError}
+                  announceError={activeAlertKey === 'price'}
+                  onValueChange={(next) => change('price', next)}
+                />
               </div>
               <div>
                 <label htmlFor="hotel-room-count" className="block text-xs font-bold text-[#1C2928]">{t.rooms} <span className="text-[#E02D4D]">*</span></label>
@@ -483,12 +535,33 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
                 {t.tax}
               </label>
             </div>
-            <label className="block text-xs font-bold text-slate-900">Bảo đảm hoàn lại mỗi phòng (VND)
-              <input className={FIELD} type="number" min={1} max={MAX_PRICE} placeholder="Không thu bảo đảm"
-                value={form.security} disabled={saving} onChange={event => change('security', event.target.value)}/>
-            </label>
-            <p className="text-xs text-slate-600">Thu khi nhận phòng, một lần cho cả kỳ ở. Hoàn số dư sau khi chốt biên bản trả phòng. Để trống nếu không thu.</p>
-            <LateFeeFields fields={form.fees} onChange={next => change('fees', next)} disabled={saving} unit="phòng"/>
+            <div>
+              <label htmlFor="hotel-room-security" className="block text-xs font-bold text-slate-900">Bảo đảm hoàn lại mỗi phòng (VND)</label>
+              <VndAmountInput
+                id="hotel-room-security"
+                inputClassName={MONEY_FIELD}
+                placeholder="Không thu bảo đảm"
+                value={form.security}
+                disabled={saving}
+                error={securityError}
+                announceError={activeAlertKey === 'security'}
+                aria-describedby="hotel-room-security-hint"
+                onValueChange={(next) => change('security', next)}
+              />
+              <p id="hotel-room-security-hint" className="mt-1.5 text-xs text-slate-600">Thu khi nhận phòng, một lần cho cả kỳ ở. Hoàn số dư sau khi chốt biên bản trả phòng. Để trống nếu không thu.</p>
+            </div>
+            <LateFeeFields
+              fields={form.fees}
+              onChange={(next) => change('fees', next)}
+              disabled={saving}
+              unit="phòng"
+              errors={lateFeeValidation.errors}
+              announceErrorField={
+                activeAlertKey === 'rate' || activeAlertKey === 'grace' || activeAlertKey === 'cap'
+                  ? activeAlertKey
+                  : null
+              }
+            />
             <div>
               <label htmlFor="hotel-room-desc" className="block text-xs font-bold text-[#1C2928]">{t.description}</label>
               <textarea id="hotel-room-desc" className={`${FIELD} min-h-[72px]`} maxLength={1000} value={form.description} disabled={saving} onChange={(event) => change('description', event.target.value)} />

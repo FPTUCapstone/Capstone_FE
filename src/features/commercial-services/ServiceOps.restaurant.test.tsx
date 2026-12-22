@@ -130,4 +130,32 @@ describe('Not-served report for stays and rentals', () => {
     expect(screen.queryByRole('button', { name: 'Đã nhận và thanh toán đúng' })).toBeNull();
     expect(commercialServiceRequest).toHaveBeenCalledTimes(3);
   });
+
+  it('formats VND deduction input and blocks values exceeding the security limit', async () => {
+    vi.mocked(workflowRequest)
+      .mockResolvedValueOnce([row(state({ restaurant: false, vehicle: true, stage: 'Active', security: 500000 }), ['finish'])])
+      .mockResolvedValueOnce([row(state({ restaurant: false, vehicle: true, stage: 'Condition', security: 500000, deduction: 150500 }), [])]);
+    render(<ServiceOps role="provider" id={42} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lập biên bản trả xe' }));
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Tình trạng khi trả/i }), {
+      target: { value: 'Xước nhẹ chắn bùn trước khi bàn giao lại' },
+    });
+    const amountInput = screen.getByLabelText(/Khấu trừ tối đa/i) as HTMLInputElement;
+    const saveButton = screen.getByRole('button', { name: 'Xác nhận ghi nhận' }) as HTMLButtonElement;
+
+    fireEvent.change(amountInput, { target: { value: '600.000' } });
+    expect(amountInput.value).toBe('600.000');
+    expect(saveButton.disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toMatch(/tối đa là 500\.000 VND/i);
+
+    fireEvent.change(amountInput, { target: { value: '150.500' } });
+    expect(amountInput.value).toBe('150.500');
+    expect(saveButton.disabled).toBe(false);
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalledTimes(2));
+    const [, init] = vi.mocked(workflowRequest).mock.calls[1];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ action: 'finish', amount: 150500 });
+  });
 });
