@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notifyServiceBookingRefresh } from '@/features/commercial-services/serviceBookingSync';
 import { getNotificationInbox, markNotificationRead, NotificationsApiError } from './notificationsApi';
 import { subscribeToNotificationChanges } from './notificationRealtime';
 import type { NotificationInboxItem } from './types';
@@ -54,6 +55,8 @@ export function useNotificationInbox({ enabled = true, consoleSessionKey }: {
   const hasLoadedMore = useRef(false);
   const unreadOverflow = useRef(false);
   const sessionUnavailable = useRef(false);
+  const serviceNoticeInitialized = useRef(false);
+  const maxSeenServiceNoticeId = useRef(0);
   const refreshRef = useRef<(beforeId?: number, polling?: boolean) => Promise<void>>(async () => undefined);
 
   const reportError = useCallback((failure: unknown) => {
@@ -96,6 +99,24 @@ export function useNotificationInbox({ enabled = true, consoleSessionKey }: {
       setUnreadCount(Math.max(unreadVisible, unreadOverflow.current ? 10 : 0));
       sessionUnavailable.current = false;
       setError(null);
+      if (!beforeId) {
+        const serviceItems = page.items.filter((item) => item.relatedEntityType === 'ServiceBooking');
+        const maxId = serviceItems.reduce((highest, item) => Math.max(highest, item.id), 0);
+        if (!serviceNoticeInitialized.current) {
+          serviceNoticeInitialized.current = true;
+          maxSeenServiceNoticeId.current = maxId;
+        } else if (maxId > maxSeenServiceNoticeId.current) {
+          const fresh = serviceItems.filter((item) => item.id > maxSeenServiceNoticeId.current);
+          maxSeenServiceNoticeId.current = maxId;
+          const bookingIds = new Set(
+            fresh.map((item) => item.relatedEntityId).filter((id): id is number => typeof id === 'number'),
+          );
+          notifyServiceBookingRefresh(
+            bookingIds.size === 1 ? [...bookingIds][0] : undefined,
+            'notification-realtime',
+          );
+        }
+      }
     } catch (failure) {
       if (!signal.aborted && revision.current === request) reportError(failure);
     } finally {
@@ -143,6 +164,11 @@ export function useNotificationInbox({ enabled = true, consoleSessionKey }: {
       unsubscribeRealtime?.();
     };
   }, [consoleSessionKey, enabled, refresh]);
+
+  useEffect(() => {
+    serviceNoticeInitialized.current = false;
+    maxSeenServiceNoticeId.current = 0;
+  }, [consoleSessionKey, enabled]);
 
   const markRead = useCallback(async (notificationId: number) => {
     const signal = controller.current?.signal;

@@ -5,6 +5,7 @@ import type { AuthRole } from '@/features/auth/session/authSession';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { ROUTES } from '@/lib/routes';
 import { myRequestsHref } from '@/features/commercial-services/myRequestsHref';
+import { notifyServiceBookingRefresh } from '@/features/commercial-services/serviceBookingSync';
 import { OPERATOR_TOUR_ROUTES } from '@/features/operator/tours/routes';
 import { NotificationBell } from './NotificationBell';
 import { useNotificationInbox } from './useNotificationInbox';
@@ -66,6 +67,9 @@ export function WorkspaceNotificationBell({ role, consoleSessionKey }: { role: A
 
   async function open(item: NotificationInboxItem) {
     if (!item.isRead && !await inbox.markRead(item.id)) return;
+    if (item.relatedEntityType === 'ServiceBooking') {
+      notifyServiceBookingRefresh(item.relatedEntityId ?? undefined, 'notification-click');
+    }
     const href = resolveNotificationHref(role, item);
     if (href) router.push(href);
   }

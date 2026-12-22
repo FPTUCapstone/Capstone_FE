@@ -10,15 +10,28 @@ import { ProviderBookingService } from '../services/providerBookingService';
 
 import { testBooking } from './testBooking';
 import { WorkflowError } from '../services/workflowClient';
+import { notifyServiceBookingRefresh } from '@/features/commercial-services/serviceBookingSync';
 
 vi.mock('../services/providerBookingService', () => ({ ProviderBookingService: { getBookingRequestById: vi.fn(), submitDecision: vi.fn(), recordOutcome: vi.fn(), cancelBooking: vi.fn(), confirmRefund: vi.fn() } }));
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('@/features/commercial-services/ServiceOps', () => ({
-  ServiceOps: ({ onChange }: { onChange: (row: unknown) => void }) =>
-    <button onClick={() => onChange({ version: 'v2', state: { stage: 'Closed' } })}>Close record</button>,
+  ServiceOps: ({ onChange, onReload, refreshSignal }: { onChange: (row: unknown) => void; onReload?: () => void; refreshSignal?: number | string }) => (
+    <div>
+      <span data-testid="provider-ops-signal">{String(refreshSignal ?? '')}</span>
+      <button onClick={() => onChange({ version: 'v2', state: { stage: 'Closed' } })}>Close record</button>
+      <button onClick={onReload}>Reload ops</button>
+    </div>
+  ),
 }));
-vi.mock('@/features/commercial-services/ServiceChanges', () => ({ ServiceChanges: () => <p>Change booking</p> }));
+vi.mock('@/features/commercial-services/ServiceChanges', () => ({
+  ServiceChanges: ({ refreshSignal }: { refreshSignal?: number | string }) => (
+    <div>
+      <p>Change booking</p>
+      <span data-testid="provider-changes-signal">{String(refreshSignal ?? '')}</span>
+    </div>
+  ),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => navigation }));
 
 const renderView = () => render(<ToastProvider><BookingDecisionOutcomeView id="9" /></ToastProvider>);
@@ -411,5 +424,39 @@ describe('TM-231 acceptance F2: money received for a booking that could not be c
     const panel = within((await screen.findByRole('heading', { name: 'Thanh toán trực tuyến' })).closest('section')!);
     expect(panel.getByText('Đã thu · chờ hoàn tiền')).toBeDefined();
     expect(panel.queryByText('Chưa thanh toán')).toBeNull();
+  });
+});
+
+describe('Provider W104 realtime sync and service-record clarity', () => {
+  it('reloads the booking when a realtime refresh arrives and clarifies service-record completion', async () => {
+    load({
+      ...testBooking,
+      id: '9',
+      status: 'Confirmed',
+      serviceCategory: 'Hotel',
+      serviceName: 'Phòng Deluxe Hướng Sông Hàn',
+      serviceOption: 'Phòng Deluxe Hướng Sông Hàn',
+      quantity: 1,
+      useStage: 'Ready',
+      noShowAvailableAtUtc: '2099-12-24T05:00:00Z',
+    });
+    renderView();
+    await screen.findByText('Change booking');
+
+    // Does not repeat identical serviceName and serviceOption in the hero subtitle and uses Hotel unit.
+    const heroSubtitle = screen.getByText(/1 phòng/).closest('p');
+    expect(heroSubtitle?.textContent).toContain('Phòng Deluxe Hướng Sông Hàn · 1 phòng');
+    expect(heroSubtitle?.textContent).not.toContain('Phòng Deluxe Hướng Sông Hàn · Phòng Deluxe Hướng Sông Hàn');
+
+    // Clarifies that completion runs through Biên bản dịch vụ when useStage is present.
+    expect(screen.getByText(/hoàn tất tự động thông qua quy trình Biên bản dịch vụ/i)).toBeDefined();
+
+    // Realtime notification hint triggers a reload and propagates signal to ServiceOps/ServiceChanges.
+    const beforeSignal = screen.getByTestId('provider-changes-signal').textContent;
+    await act(async () => {
+      notifyServiceBookingRefresh(9, 'notification-realtime');
+    });
+    await waitFor(() => expect(ProviderBookingService.getBookingRequestById).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('provider-changes-signal').textContent).not.toBe(beforeSignal);
   });
 });

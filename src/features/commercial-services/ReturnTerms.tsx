@@ -16,10 +16,20 @@ export function ReturnTerms({ terms, quantity, vehicle = false }: { terms?: Term
   if (!terms || (!terms.policy && !terms.securityPerUnit)) return null;
   const { securityPerUnit, policy } = terms;
   const unit = vehicle ? 'xe' : 'phòng';
-  return <div className="space-y-1 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs leading-relaxed text-teal-950">
-    {securityPerUnit > 0 && <p><strong>Bảo đảm khi nhận {unit} {formatVnd(securityPerUnit * quantity)}</strong>
-      {' '}({formatVnd(securityPerUnit)} mỗi {unit}). Thu riêng tại chỗ, hoàn phần còn lại sau khi hai bên đối chiếu.</p>}
-    {policy && <p>Trả trễ được miễn {policy.graceMinutes} phút. Sau đó tính {formatVnd(policy.perHour)} cho mỗi giờ bắt đầu trên mỗi {unit}
-      {policy.cap ? ', tối đa ' + formatVnd(policy.cap) + ' mỗi ' + unit : ''}. Bạn có thể phản đối biên bản trước khi quyết toán.</p>}
-  </div>;
+  return (
+    <div className="space-y-1 rounded-xl border border-[#C2D6CC] bg-[#F2F7F4] p-3 text-xs leading-relaxed text-[#1C2928]">
+      {securityPerUnit > 0 && (
+        <p>
+          <strong className="text-[#174B4A]">Bảo đảm khi nhận {unit} {formatVnd(securityPerUnit * quantity)}</strong>{' '}
+          ({formatVnd(securityPerUnit)} mỗi {unit}). Thu riêng tại chỗ, hoàn phần còn lại sau khi hai bên đối chiếu.
+        </p>
+      )}
+      {policy && (
+        <p>
+          Trả trễ được miễn {policy.graceMinutes} phút. Sau đó tính {formatVnd(policy.perHour)} cho mỗi giờ bắt đầu trên mỗi {unit}
+          {policy.cap ? ', tối đa ' + formatVnd(policy.cap) + ' mỗi ' + unit : ''}. Bạn có thể phản đối biên bản trước khi quyết toán.
+        </p>
+      )}
+    </div>
+  );
 }

@@ -172,4 +172,70 @@ describe('Change requests', () => {
     const [, init] = vi.mocked(workflowRequest).mock.calls[1];
     expect(JSON.parse(String(init?.body))).toMatchObject({ amount: 4750500 });
   });
+
+  it('refreshes in place on refreshSignal, clears stale waiting notice, and confirms accepted change needs no extra step', async () => {
+    const options = [
+      { id: 2, name: 'Phòng Standard Giường Đôi', priceAmount: 650000, priceUnit: 'PerNight' },
+      { id: 3, name: 'Phòng Deluxe Hướng Sông Hàn', priceAmount: 1100000, priceUnit: 'PerNight' },
+    ];
+    const pendingChange = change({
+      serviceId: 3,
+      serviceName: 'Phòng Deluxe Hướng Sông Hàn',
+      oldServiceId: 2,
+      oldAmount: 650000,
+      amount: 3300000,
+      status: 'Pending',
+    });
+    const acceptedChange = { ...pendingChange, status: 'Accepted', due: 3300000, decidedAt: '2026-12-22T09:53:00Z' };
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce(view({ options, serviceId: 2, serviceName: 'Phòng Standard Giường Đôi', totalPrice: 650000 }))
+      .mockResolvedValueOnce(view({
+        version: 'v2', options, serviceId: 2, serviceName: 'Phòng Standard Giường Đôi', totalPrice: 650000,
+        mode: null, changes: [{ change: pendingChange, actions: ['withdraw'] }],
+      }))
+      .mockResolvedValueOnce(view({
+        version: 'v3', options, serviceId: 3, serviceName: 'Phòng Deluxe Hướng Sông Hàn', totalPrice: 3300000,
+        mode: 'any', changes: [{ change: acceptedChange, actions: [] }],
+      }));
+
+    const { rerender } = render(<ServiceChanges role="traveler" id={7} refreshSignal={0} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đề xuất thay đổi' }));
+    fireEvent.change(screen.getByLabelText('Loại phòng'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất' }));
+
+    expect(await screen.findByText(/Đã gửi đề xuất/)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Rút đề xuất' })).toBeDefined();
+    expect(screen.getByText(/Phòng Standard Giường Đôi →/)).toBeDefined();
+
+    rerender(<ServiceChanges role="traveler" id={7} refreshSignal={1} />);
+
+    expect(await screen.findByText(/Không cần thao tác thêm cho đề xuất này/)).toBeDefined();
+    expect(screen.queryByText(/Đã gửi đề xuất/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rút đề xuất' })).toBeNull();
+    expect(screen.getByText(`Còn phải trả tại chỗ khi áp dụng: ${formatVnd(3300000)}.`, { normalizer: text => text })).toBeDefined();
+  });
+
+  it('keeps an open proposal form intact when a background refresh sees a newer booking version', async () => {
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce(view({ version: 'v1' }))
+      .mockResolvedValueOnce(view({ version: 'v2', totalPrice: 4000000 }));
+
+    const { rerender } = render(<ServiceChanges role="traveler" id={7} refreshSignal={0} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đề xuất thay đổi' }));
+    fireEvent.change(screen.getByLabelText('Ghi chú cho bên còn lại'), { target: { value: 'Đang nhập dở' } });
+
+    rerender(<ServiceChanges role="traveler" id={7} refreshSignal={1} />);
+
+    expect(await screen.findByText(/Đơn vừa có cập nhật mới/)).toBeDefined();
+    expect((screen.getByLabelText('Ghi chú cho bên còn lại') as HTMLTextAreaElement).value).toBe('Đang nhập dở');
+  });
+
+  it('calls onReload when the user clicks the manual refresh button', async () => {
+    const onReload = vi.fn();
+    vi.mocked(commercialServiceRequest).mockResolvedValue(view());
+    render(<ServiceChanges role="traveler" id={7} onReload={onReload} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Tải lại/ }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(commercialServiceRequest).toHaveBeenCalledTimes(2));
+  });
 });
