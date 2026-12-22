@@ -642,3 +642,81 @@ describe('PlacePickerDialog', () => {
     });
   });
 });
+
+describe('PlacePickerDialog — emptyHint (QA-08)', () => {
+  const HINT = 'Điểm kết thúc cần là địa điểm có trong TripMate.';
+  const near = { latitude: 16.054, longitude: 108.202 };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function renderDialog(emptyHint?: string) {
+    return render(
+      <PlacePickerDialog
+        title="Chọn điểm kết thúc"
+        allowAddresses={false}
+        near={near}
+        radiusKm={100}
+        emptyHint={emptyHint}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+  }
+
+  async function searchFor(text: string) {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tên địa điểm' }), {
+      target: { value: text },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+  }
+
+  it('shows the hint after a typed search finds nothing', async () => {
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([]);
+    renderDialog(HINT);
+
+    await searchFor('Sân bay Quốc tế Đà Nẵng');
+
+    expect(await screen.findByText('Không có địa điểm phù hợp.')).toBeDefined();
+    expect(screen.getByText(HINT)).toBeDefined();
+  });
+
+  it('does not show the hint when nothing was typed', async () => {
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([]);
+    renderDialog(HINT);
+
+    expect(await screen.findByText('Không có địa điểm phù hợp.')).toBeDefined();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it('does not show the hint when the search has results', async () => {
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue(mockPois);
+    renderDialog(HINT);
+
+    await searchFor('Cầu');
+
+    expect(await screen.findByText('Cầu Rồng')).toBeDefined();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it('does not show the hint when the search fails', async () => {
+    vi.mocked(placeSearchApi.searchSelectablePois).mockRejectedValue(new Error('offline'));
+    renderDialog(HINT);
+
+    await searchFor('Sân bay');
+
+    await screen.findByRole('region', { name: 'Địa điểm tham quan' });
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it('never shows a hint when the prop is not given', async () => {
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([]);
+    renderDialog();
+
+    await searchFor('Sân bay Quốc tế Đà Nẵng');
+
+    expect(await screen.findByText('Không có địa điểm phù hợp.')).toBeDefined();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+});

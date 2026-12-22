@@ -1559,3 +1559,51 @@ describe('CreateSchedulingRequestForm pending explanation handoff (UC-10)', () =
     }
   });
 });
+
+describe('CreateSchedulingRequestForm — end-point search hint (QA-08)', () => {
+  const END_HINT =
+    'Điểm kết thúc cần là địa điểm có trong TripMate. Địa chỉ tự do hiện chỉ hỗ trợ ở Điểm xuất phát.';
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([CHAM_MUSEUM, MY_KHE]);
+  });
+
+  async function searchWithNoResult(dialog: HTMLElement) {
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([]);
+    fireEvent.change(within(dialog).getByRole('searchbox'), {
+      target: { value: 'Sân bay Quốc tế Đà Nẵng' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tìm' }));
+    await flush();
+  }
+
+  it('shows the hint in the end-point picker after a search with no result', async () => {
+    render(<CreateSchedulingRequestForm />);
+    await chooseStartAndArea();
+    fireEvent.click(screen.getByLabelText(/Quay về điểm xuất phát khi kết thúc hành trình/));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm kết thúc:/ }));
+    const dialog = screen.getByRole('dialog');
+    await searchWithNoResult(dialog);
+
+    expect(within(dialog).getByText(END_HINT)).toBeDefined();
+  });
+
+  it('does not show the hint in the start-point picker', async () => {
+    render(<CreateSchedulingRequestForm />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn điểm xuất phát/i }));
+    const dialog = screen.getByRole('dialog');
+    await searchWithNoResult(dialog);
+
+    expect(within(dialog).queryByText(END_HINT)).toBeNull();
+  });
+});

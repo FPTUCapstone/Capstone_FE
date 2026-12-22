@@ -638,3 +638,152 @@ describe('CreateSchedulingRequestForm — validation banner and day-count hours 
     expect((screen.getByLabelText('Giờ kết thúc') as HTMLInputElement).value).toBe('12:00');
   });
 });
+
+describe('CreateSchedulingRequestForm — multi-day 422 shortcuts (QA-10)', { timeout: 20_000 }, () => {
+  const INFEASIBLE = {
+    code: 'planning.constraints_infeasible',
+    message: 'Các địa điểm đã chọn vượt quá ngân sách của chuyến đi.',
+    status: 422,
+  };
+
+  function draftOf(overrides: Record<string, unknown> = {}) {
+    savePlanDraft(7, {
+      startPoint: { label: 'Sân bay Đà Nẵng', latitude: 16.054, longitude: 108.202 },
+      hotelStartLabel: null,
+      selectedStayPoiId: null,
+      explorationPoi: {
+        label: MOCK_POIS[0].name,
+        latitude: MOCK_POIS[0].latitude,
+        longitude: MOCK_POIS[0].longitude,
+        poi: MOCK_POIS[0],
+      },
+      endPoi: null,
+      mandatoryPois: [MOCK_POIS[0]],
+      startDate: '2099-05-20',
+      startTime: '08:00',
+      endTime: '16:00',
+      searchRadiusKm: 10,
+      returnToStart: true,
+      restPreference: 'Auto',
+      budgetVnd: 100_000,
+      dayCount: 3,
+      ...overrides,
+    } as never);
+  }
+
+  async function submitAndFail(error: Record<string, unknown>, dayCount = 3) {
+    vi.spyOn(schedulingApi, 'createTrip').mockRejectedValueOnce(error);
+    render(<CreateSchedulingRequestForm userId={7} />);
+    fireEvent.click(screen.getByRole('button', { name: `Tạo lịch trình ${dayCount} ngày` }));
+    await flush();
+  }
+
+  async function nextFrame() {
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    vi.spyOn(preferencesApi, 'getTravelPreferences').mockRejectedValue(new Error('offline'));
+    vi.spyOn(featureFlags, 'isMultiDayTripsEnabled').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('"Tăng ngân sách" opens the collapsed optional section and focuses the budget field', async () => {
+    draftOf();
+    await submitAndFail(INFEASIBLE);
+
+    expect(screen.queryByLabelText(/Ngân sách dự kiến cho cả chuyến/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tăng ngân sách' }));
+    await flush();
+    await nextFrame();
+
+    const budget = screen.getByLabelText(/Ngân sách dự kiến cho cả chuyến/i);
+    expect(document.activeElement).toBe(budget);
+  });
+
+  it('"Bỏ bớt điểm muốn ghé" opens the optional section and focuses the places block', async () => {
+    draftOf();
+    await submitAndFail(INFEASIBLE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ bớt điểm muốn ghé' }));
+    await flush();
+    await nextFrame();
+
+    const block = document.getElementById('mandatory-pois');
+    expect(block).not.toBeNull();
+    expect(document.activeElement).toBe(block);
+  });
+
+  it('shows "Chỉnh giờ Ngày 2" when the answer names day 2, and focuses that day\'s start field', async () => {
+    draftOf();
+    await submitAndFail({ ...INFEASIBLE, dayNo: 2 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh giờ Ngày 2' }));
+    await nextFrame();
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Giờ bắt đầu Ngày 2'));
+  });
+
+  it('shows no day button when dayNo is outside the day count', async () => {
+    draftOf();
+    await submitAndFail({ ...INFEASIBLE, dayNo: 5 });
+
+    expect(screen.queryByRole('button', { name: /Chỉnh giờ Ngày/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tăng ngân sách' })).toBeDefined();
+  });
+
+  it('shows only the buttons that apply: no budget and no places means no shortcut buttons', async () => {
+    draftOf({ budgetVnd: '', mandatoryPois: [] });
+    await submitAndFail(INFEASIBLE);
+
+    expect(screen.getByRole('alert').textContent).toContain('vượt quá ngân sách');
+    expect(screen.queryByRole('button', { name: 'Tăng ngân sách' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bỏ bớt điểm muốn ghé' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Chỉnh giờ Ngày/i })).toBeNull();
+  });
+
+  it('shows no shortcut buttons for a 422 that is not about constraints (lodging unavailable)', async () => {
+    draftOf();
+    await submitAndFail({
+      code: 'trip.lodging_unavailable',
+      message: 'Cơ sở lưu trú đã chọn hiện không khả dụng.',
+      status: 422,
+    });
+
+    expect(screen.getByRole('alert').textContent).toContain('Cơ sở lưu trú');
+    expect(screen.queryByRole('button', { name: 'Tăng ngân sách' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bỏ bớt điểm muốn ghé' })).toBeNull();
+  });
+
+  it('shows no shortcut buttons for other failures such as 503', async () => {
+    draftOf();
+    await submitAndFail({
+      code: 'planning.generation_temporarily_unavailable',
+      message: 'Quá tải.',
+      status: 503,
+    });
+
+    expect(screen.queryByRole('button', { name: 'Tăng ngân sách' })).toBeNull();
+  });
+
+  it('replaces the shortcut banner when a later submit fails validation', async () => {
+    draftOf();
+    await submitAndFail(INFEASIBLE);
+    expect(screen.getByRole('button', { name: 'Tăng ngân sách' })).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu Ngày 1'), { target: { value: '99:99' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo lịch trình 3 ngày' }));
+    await flush();
+
+    expect(screen.queryByRole('button', { name: 'Tăng ngân sách' })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Thông tin chưa hợp lệ');
+  });
+});
