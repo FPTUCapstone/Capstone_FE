@@ -159,3 +159,51 @@ describe('Not-served report for stays and rentals', () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ action: 'finish', amount: 150500 });
   });
 });
+
+describe('ServiceOps lifecycle stepper, next-step guidance, and sync', () => {
+  it('shows hotel check-in progress stepper, exact early check-in guidance from startsAt, and refreshes parent via onReload', async () => {
+    const onReload = vi.fn();
+    const stayReady = {
+      ...row(state({ restaurant: false, stage: 'Ready', balance: 3300000, security: 500000, guests: 2 }), []),
+      startsAt: '2026-12-23T07:00:00Z',
+      endsAt: '2026-12-26T05:00:00Z',
+    };
+    vi.mocked(workflowRequest).mockResolvedValue([stayReady]);
+
+    render(<ServiceOps role="provider" id={42} onReload={onReload} />);
+
+    const stepper = await screen.findByRole('list', { name: 'Tiến trình biên bản dịch vụ' });
+    expect(stepper.textContent).toContain('Nhận phòng');
+    expect(stepper.textContent).toContain('Trả tiền bảo đảm');
+    expect(stepper.textContent).toContain('Hoàn tất');
+    expect(screen.getByText(/00:00 ngày 23\/12\/2026/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tải lại trạng thái/ }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalledTimes(2));
+  });
+
+  it('tells the traveler no extra action is needed before check-in and updates in place on refreshSignal', async () => {
+    const stayReady = {
+      ...row(state({ restaurant: false, stage: 'Ready', balance: 650000, security: 300000, guests: 2 }), []),
+      version: 'v1',
+      startsAt: '2026-12-23T07:00:00Z',
+    };
+    const stayUpdated = {
+      ...row(state({ restaurant: false, stage: 'Ready', balance: 3300000, security: 500000, guests: 2 }), []),
+      version: 'v2',
+      name: 'Phòng Deluxe Hướng Sông Hàn',
+      startsAt: '2026-12-23T07:00:00Z',
+    };
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce([stayReady])
+      .mockResolvedValueOnce([stayUpdated]);
+
+    const { rerender } = render(<ServiceOps role="traveler" id={42} refreshSignal={0} />);
+    expect(await screen.findByText(/chưa cần thao tác gì thêm lúc này/)).toBeDefined();
+
+    rerender(<ServiceOps role="traveler" id={42} refreshSignal={1} />);
+    expect(await screen.findByText(/Phòng Deluxe Hướng Sông Hàn/)).toBeDefined();
+    expect(screen.getByText(/3\.800\.000/)).toBeDefined();
+  });
+});

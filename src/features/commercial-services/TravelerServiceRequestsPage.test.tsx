@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notifyServiceBookingRefresh } from './serviceBookingSync';
 
 vi.mock('@/features/auth/session/useWebSession', () => ({
   useWebSession: () => ({ status: 'authenticated', context: { userId: 10, role: 'Traveler', fullName: 'Mai', email: 'mai@x.vn', accessToken: 't' } }),
@@ -8,7 +9,12 @@ const routerReplace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: routerReplace, push: vi.fn() }) }));
 vi.mock('./TravelServicesTabs', () => ({ TravelServicesTabs: () => null }));
 vi.mock('./ServiceChanges', () => ({
-  ServiceChanges: ({ onChanged }: { onChanged: () => void }) => <button onClick={onChanged}>Apply change</button>,
+  ServiceChanges: ({ onChanged, refreshSignal }: { onChanged?: () => void; refreshSignal?: number | string }) => (
+    <div>
+      <span data-testid="changes-signal">{String(refreshSignal ?? 0)}</span>
+      <button onClick={onChanged}>Apply change</button>
+    </div>
+  ),
 }));
 vi.mock('@/features/stays/TravelerStays', () => ({ StayRequestList: () => <p>Danh sách hỏi phòng</p> }));
 vi.mock('./commercialServiceApi', async (importOriginal) => ({
@@ -450,5 +456,49 @@ describe('Traveler Web: opening a booking from a notification (TM-253 review §4
     render(<TravelerServiceRequestsPage tab="Vehicle" focusBookingId={99} />);
     expect(await screen.findByText(/Không tìm thấy yêu cầu #99/)).toBeDefined();
     expect(screen.queryByText('SR-99')).toBeNull();
+  });
+
+  it('auto-refreshes booking, ServiceOps, and ServiceChanges when a realtime notification arrives for the displayed booking', async () => {
+    const before = item({
+      id: 240,
+      requestCode: 'SR-240',
+      status: 'Confirmed',
+      serviceCategory: 'Hotel',
+      serviceName: 'Phòng Standard Giường Đôi',
+      estimatedAmount: 650000,
+      hasServiceUse: true,
+    });
+    const after = { ...before, serviceName: 'Phòng Deluxe Hướng Sông Hàn', estimatedAmount: 3300000 };
+    vi.mocked(getTravelerServiceBooking).mockResolvedValueOnce(before).mockResolvedValue(after);
+    vi.mocked(listTravelerServiceBookings).mockResolvedValueOnce([before]).mockResolvedValue([after]);
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce([{ id: 240, name: before.serviceName, version: 'v1', actions: [], state: { stage: 'Ready', entries: [], balance: 650000, security: 300000 } }])
+      .mockResolvedValue([{ id: 240, name: after.serviceName, version: 'v2', actions: [], state: { stage: 'Ready', entries: [], balance: 3300000, security: 500000 } }]);
+
+    render(<TravelerServiceRequestsPage tab="stays" focusBookingId={240} />);
+    expect(await screen.findByRole('heading', { name: 'Phòng Standard Giường Đôi' })).toBeDefined();
+    expect(screen.getByTestId('changes-signal').textContent).toBe('0');
+
+    await act(async () => {
+      notifyServiceBookingRefresh(240, 'notification-realtime');
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Phòng Deluxe Hướng Sông Hàn' })).toBeDefined();
+    expect(screen.getByTestId('changes-signal').textContent).toBe('1');
+    expect(commercialServiceRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads both booking list and ServiceChanges when clicking manual refresh in ServiceOps', async () => {
+    const stay = item({ id: 240, requestCode: 'SR-240', status: 'Confirmed', serviceCategory: 'Hotel', hasServiceUse: true });
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([stay]);
+    vi.mocked(commercialServiceRequest).mockResolvedValue([
+      { id: 240, name: 'Phòng Deluxe', version: 'v1', actions: [], state: { stage: 'Ready', entries: [], balance: 3300000, security: 500000 } },
+    ]);
+
+    render(<TravelerServiceRequestsPage tab="stays" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Tải lại trạng thái/ }));
+
+    await waitFor(() => expect(listTravelerServiceBookings).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('changes-signal').textContent).toBe('1');
   });
 });

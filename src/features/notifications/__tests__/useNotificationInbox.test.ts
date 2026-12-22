@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { subscribeServiceBookingRefresh } from '@/features/commercial-services/serviceBookingSync';
 import { useNotificationInbox } from '../useNotificationInbox';
 import * as notificationsApi from '../notificationsApi';
 import * as notificationRealtime from '../notificationRealtime';
@@ -262,5 +263,53 @@ describe('useNotificationInbox', () => {
     });
 
     expect(subscribeSpy).not.toHaveBeenCalled();
+  });
+
+  it('broadcasts a service booking refresh only when a newer ServiceBooking notification arrives after initial load', async () => {
+    let emitChange: (() => void) | undefined;
+    vi.spyOn(notificationRealtime, 'subscribeToNotificationChanges').mockImplementation((cb) => {
+      emitChange = cb;
+      return vi.fn();
+    });
+
+    const initialBookingNotice = {
+      ...mockItem,
+      id: 10,
+      type: 'ServiceBookingRequestUpdated',
+      title: 'Cập nhật đặt dịch vụ · SR-240',
+      relatedEntityType: 'ServiceBooking',
+      relatedEntityId: 240,
+    };
+    const acceptedChangeNotice = {
+      ...initialBookingNotice,
+      id: 11,
+      title: 'Thay đổi đơn đã được chấp nhận',
+    };
+    let currentItems = [initialBookingNotice];
+    vi.spyOn(notificationsApi, 'getNotificationInbox').mockImplementation(async () => ({
+      items: currentItems,
+      nextBeforeId: null,
+    }));
+
+    const listener = vi.fn();
+    const off = subscribeServiceBookingRefresh(listener);
+    try {
+      renderHook(() => useNotificationInbox());
+      await act(async () => {
+        await Promise.resolve();
+      });
+      // Initial mount must not emit spurious refresh hints.
+      expect(listener).not.toHaveBeenCalled();
+
+      currentItems = [acceptedChangeNotice, initialBookingNotice];
+      await act(async () => {
+        emitChange?.();
+        await Promise.resolve();
+      });
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith({ bookingId: 240, source: 'notification-realtime' });
+    } finally {
+      off();
+    }
   });
 });

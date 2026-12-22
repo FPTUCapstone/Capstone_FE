@@ -36,6 +36,7 @@ import {
   type TravelerServiceBookingItem,
 } from './commercialServiceApi';
 import { myRequestsHref, type MyRequestsTab } from './myRequestsHref';
+import { subscribeServiceBookingRefresh, subscribeTabReturnRefresh } from './serviceBookingSync';
 import { hasConfirmationSlip, ServiceConfirmationSlip } from './ServiceConfirmationSlip';
 import { TravelServicesTabs } from './TravelServicesTabs';
 import { errorText } from '@/lib/vietnameseText';
@@ -143,6 +144,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
   }, [focusTab, tab, itineraryId, focusBookingId, router]);
 
   const [hotelRevision, setHotelRevision] = useState(0);
+  const [manualRefreshSignal, setManualRefreshSignal] = useState(0);
   const activeMeta = REQUEST_TABS.find((t) => t.key === tab) ?? REQUEST_TABS[0];
   const listKey = (category: ServiceBookingCategory) =>
     JSON.stringify([session.status, session.context?.role, session.context?.userId ?? session.context?.email, itineraryId, category, focusRevision]);
@@ -159,15 +161,29 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
               Theo dõi phản hồi của nhà cung cấp cho các yêu cầu Lưu trú, Thuê xe và Đặt bàn nhà hàng ở cùng một nơi.
             </p>
           </div>
-          <Link
-            href={browseHref(tab, itineraryId)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              add
-            </span>
-            {activeMeta.browseLabel}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {session.status === 'authenticated' && session.context?.role === 'Traveler' && (
+              <button
+                type="button"
+                onClick={() => setManualRefreshSignal((value) => value + 1)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  refresh
+                </span>
+                Làm mới
+              </button>
+            )}
+            <Link
+              href={browseHref(tab, itineraryId)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[#174B4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#103B39]"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                add
+              </span>
+              {activeMeta.browseLabel}
+            </Link>
+          </div>
         </div>
 
         {itineraryId ? (
@@ -234,6 +250,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
                 category="Hotel"
                 paymentReturn={paymentReturn}
                 focusBookingId={focusBookingId}
+                externalRefreshSignal={manualRefreshSignal}
                 heading="Đặt phòng"
                 hideWhenEmpty
               />
@@ -247,6 +264,7 @@ export function TravelerServiceRequestsPage({ tab, itineraryId, paymentReturn, f
               category={tab}
               paymentReturn={paymentReturn}
               focusBookingId={focusBookingId}
+              externalRefreshSignal={manualRefreshSignal}
             />
           )}
         </div>
@@ -265,18 +283,23 @@ function categoryOf(item: TravelerServiceBookingItem): ServiceBookingCategory {
   return item.serviceCategory === 'Vehicle' || item.serviceCategory === 'Restaurant' ? item.serviceCategory : 'Hotel';
 }
 
-function CommercialRequestList({ session: { status: sessionStatus, context }, itineraryId, category, paymentReturn, focusBookingId, heading, hideWhenEmpty }: {
+function CommercialRequestList({ session: { status: sessionStatus, context }, itineraryId, category, paymentReturn, focusBookingId, externalRefreshSignal = 0, heading, hideWhenEmpty }: {
   session: ReturnType<typeof useWebSession>;
   itineraryId?: number;
   category: ServiceBookingCategory;
   paymentReturn?: PaymentReturn;
   focusBookingId?: number;
+  externalRefreshSignal?: number;
   /** Optional section title, used when the list shares a tab with another list. */
   heading?: string;
   /** Render nothing when there is no booking (and nothing to report) instead of the empty state. */
   hideWhenEmpty?: boolean;
 }) {
   const [items, setItems] = useState<TravelerServiceBookingItem[]>([]);
+  const itemsRef = useRef<TravelerServiceBookingItem[]>([]);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
   useEffect(() => {
     if (category !== 'Hotel' || !items.length) return;
     const target = window.location.hash.slice(1);
@@ -291,6 +314,43 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
   const [busyId, setBusyId] = useState<number | null>(null);
   const [cancelTarget, setCancelTarget] = useState<TravelerServiceBookingItem | null>(null);
   const [revision, setRevision] = useState(0);
+  const [syncSignal, setSyncSignal] = useState(0);
+  const lastExternalSignal = useRef(externalRefreshSignal);
+
+  useEffect(() => {
+    if (externalRefreshSignal === lastExternalSignal.current) return;
+    lastExternalSignal.current = externalRefreshSignal;
+    setRevision((value) => value + 1);
+    setSyncSignal((value) => value + 1);
+  }, [externalRefreshSignal]);
+
+  // Auto-sync the booking list, ServiceOps, and ServiceChanges on realtime notifications, notification clicks,
+  // or returning to this tab after the provider acts in another window.
+  useEffect(() => {
+    if (sessionStatus !== 'authenticated' || context?.role !== 'Traveler') return;
+    const unsubscribeSync = subscribeServiceBookingRefresh((event) => {
+      if (
+        event.bookingId !== undefined &&
+        event.bookingId !== focusBookingId &&
+        !itemsRef.current.some((row) => row.id === event.bookingId)
+      ) {
+        return;
+      }
+      setRevision((value) => value + 1);
+      setSyncSignal((value) => value + 1);
+      if (event.source === 'notification-click' && event.bookingId !== undefined) {
+        document.getElementById(`service-booking-${event.bookingId}`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      }
+    });
+    const unsubscribeReturn = subscribeTabReturnRefresh(() => {
+      setRevision((value) => value + 1);
+      setSyncSignal((value) => value + 1);
+    });
+    return () => {
+      unsubscribeSync();
+      unsubscribeReturn();
+    };
+  }, [sessionStatus, context?.role, focusBookingId]);
   // One idempotency key per answer until it succeeds, so a retry after a network error never books twice.
   const suggestionKeys = useRef(new Map<string, string>());
   const [suggestionTarget, setSuggestionTarget] = useState<{ item: TravelerServiceBookingItem; answer: 'accept' | 'decline' } | null>(null);
@@ -709,10 +769,10 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                           </p>
                         ) : null}
 
-                        {hasConfirmationSlip(item) ? <TravelerSlip item={item} onChange={() => setRevision(v=>v+1)} />
+                        {hasConfirmationSlip(item) ? <TravelerSlip item={item} syncSignal={syncSignal} onChange={() => setRevision(v => v + 1)} />
                           // A recorded no-show has no slip, but its service record is where the traveler contests it.
                           : item.status === 'NoShow' && item.hasServiceUse
-                            ? <ServiceOps role="traveler" id={item.id} onChange={() => setRevision(v=>v+1)} /> : null}
+                            ? <ServiceOps role="traveler" id={item.id} refreshSignal={syncSignal} onChange={() => setRevision(v => v + 1)} onReload={() => setRevision(v => v + 1)} /> : null}
 
                         {item.itineraryId || canCancel(item) || awaitingPayment ? (
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF2F0] pt-3">
@@ -840,15 +900,30 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
   );
 }
 
-function TravelerSlip({ item, onChange }: { item: TravelerServiceBookingItem; onChange: () => void }) {
+function TravelerSlip({ item, syncSignal, onChange }: { item: TravelerServiceBookingItem; syncSignal: number; onChange: () => void }) {
   const [state, set] = useState<import('./ServiceOps').UseState>();
   const [recordRevision, reloadRecord] = useState(0);
   const [changeRevision, reloadChanges] = useState(0);
   return <>
     <ServiceConfirmationSlip item={item} useStateData={state} />
-    {['Confirmed','Completed'].includes(item.status) && item.hasServiceUse &&
-      <ServiceOps key={recordRevision} onChange={() => { reloadChanges(v => v + 1); onChange(); }} role="traveler" id={item.id} onState={set}/>}
-    {item.status === 'Confirmed' && item.hasServiceUse && <ServiceChanges key={'changes-' + changeRevision} role="traveler" id={item.id}
-      onChanged={() => { set(undefined); reloadRecord(v => v + 1); onChange(); }}/>}
+    {['Confirmed', 'Completed'].includes(item.status) && item.hasServiceUse && (
+      <ServiceOps
+        role="traveler"
+        id={item.id}
+        refreshSignal={syncSignal + recordRevision}
+        onChange={() => { reloadChanges(v => v + 1); onChange(); }}
+        onReload={() => { reloadChanges(v => v + 1); onChange(); }}
+        onState={set}
+      />
+    )}
+    {item.status === 'Confirmed' && item.hasServiceUse && (
+      <ServiceChanges
+        role="traveler"
+        id={item.id}
+        refreshSignal={syncSignal + changeRevision}
+        onChanged={() => { set(undefined); reloadRecord(v => v + 1); onChange(); }}
+        onReload={() => { reloadRecord(v => v + 1); onChange(); }}
+      />
+    )}
   </>;
 }

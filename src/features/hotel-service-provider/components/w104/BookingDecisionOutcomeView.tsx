@@ -3,6 +3,7 @@ import { ServiceOps } from '@/features/commercial-services/ServiceOps';
 import { ServiceChanges } from '@/features/commercial-services/ServiceChanges';
 import { VndAmountInput } from '@/components/ui/VndAmountInput';
 import { formatVndInputValue, validateVndAmount } from '@/lib/vndInput';
+import { subscribeServiceBookingRefresh, subscribeTabReturnRefresh } from '@/features/commercial-services/serviceBookingSync';
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -132,8 +133,10 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
 
   const [booking, setBooking] = useState<BookingRequestItem | null>(null);
   const [suggestedLocal, setSuggestedLocal] = useState('');
-  // Bumped after an accepted change so the booking (time, count, price) is read again.
+  // Bumped after an accepted change or external notification so the booking, ServiceOps, and ServiceChanges stay in sync.
   const [reload, setReload] = useState(0);
+  const [opsSync, setOpsSync] = useState(0);
+  const [changesSync, setChangesSync] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -198,6 +201,23 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       activeViewId.current = null;
     };
   }, [id, res.messages.MSG127, reload]);
+
+  useEffect(() => {
+    const refreshAll = () => {
+      setReload((v) => v + 1);
+      setOpsSync((v) => v + 1);
+      setChangesSync((v) => v + 1);
+    };
+    const unsubscribeSync = subscribeServiceBookingRefresh((event) => {
+      if (event.bookingId !== undefined && String(event.bookingId) !== String(id)) return;
+      refreshAll();
+    });
+    const unsubscribeReturn = subscribeTabReturnRefresh(refreshAll);
+    return () => {
+      unsubscribeSync();
+      unsubscribeReturn();
+    };
+  }, [id]);
 
   async function handleCopyText(value: string, label: string) {
     try {
@@ -346,7 +366,14 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         notFoundDesc: 'Không thể truy xuất dữ liệu cho yêu cầu đặt dịch vụ này.',
         returnList: 'Quay lại danh sách yêu cầu',
         submittedPrefix: 'Gửi lúc',
-        unitsLabel: (qty: number) => `${qty} suất / đơn vị`,
+        unitsLabel: (qty: number, category?: string) =>
+          category === 'Hotel'
+            ? `${qty} phòng`
+            : category === 'Vehicle' || category === 'VehicleRental'
+            ? `${qty} xe`
+            : category === 'Restaurant'
+            ? `${qty} khách`
+            : `${qty} suất / đơn vị`,
         slaLabel: 'Hạn phản hồi 24 giờ',
         sectionService: 'Thông tin đặt chỗ & Dịch vụ',
         fieldService: 'Dịch vụ / Cơ sở',
@@ -515,14 +542,30 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
           <span>{ui.returnList}</span>
         </Link>
 
-        {booking.submittedAt && (
-          <span className="text-xs text-[#5B6E69]">
-            {ui.submittedPrefix}{' '}
-            <strong className="font-mono font-semibold text-[#1C2928]">
-              {formatDateTime(booking.submittedAt)}
-            </strong>
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {booking.submittedAt && (
+            <span className="text-xs text-[#5B6E69]">
+              {ui.submittedPrefix}{' '}
+              <strong className="font-mono font-semibold text-[#1C2928]">
+                {formatDateTime(booking.submittedAt)}
+              </strong>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setReload((v) => v + 1);
+              setOpsSync((v) => v + 1);
+              setChangesSync((v) => v + 1);
+            }}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-[#DCE2DD] bg-white px-3 py-1.5 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+          >
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+              refresh
+            </span>
+            <span>Làm mới</span>
+          </button>
+        </div>
       </div>
 
       {/* Hero Order Header Card + 4-Step Lifecycle Stepper */}
@@ -537,10 +580,10 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
             </div>
             <p className="mt-1.5 text-[13px] text-[#5B6E69]">
               <strong className="font-bold text-[#1C2928]">{booking.serviceName}</strong>
-              {booking.serviceOption && booking.serviceOption !== '—' && (
+              {booking.serviceOption && booking.serviceOption !== '—' && booking.serviceOption !== booking.serviceName && (
                 <> · {booking.serviceOption}</>
               )}{' '}
-              · {ui.unitsLabel(booking.quantity)} ·{' '}
+              · {ui.unitsLabel(booking.quantity, booking.serviceCategory)} ·{' '}
               <strong className="tabular-nums text-[#1C2928]">
                 {formatDate(booking.requestedDate)}
               </strong>
@@ -636,12 +679,14 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 </dt>
                 <dd className="text-sm font-bold text-[#1C2928]">{booking.serviceName}</dd>
               </div>
-              <div>
-                <dt className="mb-0.5 text-[11.5px] font-semibold text-[#5B6E69]">
-                  {ui.fieldOption}
-                </dt>
-                <dd className="text-sm font-bold text-[#1C2928]">{booking.serviceOption}</dd>
-              </div>
+              {booking.serviceOption && booking.serviceOption !== '—' && booking.serviceOption !== booking.serviceName && (
+                <div>
+                  <dt className="mb-0.5 text-[11.5px] font-semibold text-[#5B6E69]">
+                    {ui.fieldOption}
+                  </dt>
+                  <dd className="text-sm font-bold text-[#1C2928]">{booking.serviceOption}</dd>
+                </div>
+              )}
               <div>
                 <dt className="mb-0.5 text-[11.5px] font-semibold text-[#5B6E69]">{ui.fieldDate}</dt>
                 <dd className="text-sm font-bold tabular-nums text-[#1C2928]">
@@ -655,7 +700,15 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                 </dd>
               </div>
               <div>
-                <dt className="mb-0.5 text-[11.5px] font-semibold text-[#5B6E69]">{ui.fieldQty}</dt>
+                <dt className="mb-0.5 text-[11.5px] font-semibold text-[#5B6E69]">
+                  {booking.serviceCategory === 'Hotel'
+                    ? 'Số phòng'
+                    : booking.serviceCategory === 'Vehicle' || booking.serviceCategory === 'VehicleRental'
+                    ? 'Số lượng xe'
+                    : booking.serviceCategory === 'Restaurant'
+                    ? 'Số khách'
+                    : ui.fieldQty}
+                </dt>
                 <dd>
                   <span className="inline-flex items-center rounded-lg border border-[#DCE2DD] bg-[#F1F4F1] px-2.5 py-0.5 text-xs font-bold text-[#1C2928]">
                     {booking.quantity}
@@ -720,10 +773,24 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
             </section>
           )}
 
-          {['Confirmed','Completed','NoShow'].includes(booking.status) && booking.useStage &&
-            <ServiceOps key={'record-' + booking.rowVersion} role="provider" id={Number(booking.id)} onChange={() => setReload(v => v + 1)}/>}
-          {booking.status === 'Confirmed' && booking.useStage &&
-            <ServiceChanges key={'changes-' + booking.rowVersion} role="provider" id={Number(booking.id)} onChanged={() => setReload(v => v + 1)}/>}
+          {['Confirmed', 'Completed', 'NoShow'].includes(booking.status) && booking.useStage && (
+            <ServiceOps
+              role="provider"
+              id={Number(booking.id)}
+              refreshSignal={`${booking.rowVersion}:${opsSync}`}
+              onChange={() => { setReload(v => v + 1); setChangesSync(v => v + 1); }}
+              onReload={() => { setReload(v => v + 1); setChangesSync(v => v + 1); }}
+            />
+          )}
+          {booking.status === 'Confirmed' && booking.useStage && (
+            <ServiceChanges
+              role="provider"
+              id={Number(booking.id)}
+              refreshSignal={`${booking.rowVersion}:${changesSync}`}
+              onChanged={() => { setReload(v => v + 1); setOpsSync(v => v + 1); }}
+              onReload={() => { setReload(v => v + 1); setOpsSync(v => v + 1); }}
+            />
+          )}
           {/* TM-231 S4: refund owed to the traveler, paid by the provider and confirmed with a transfer reference */}
           {refundStatus !== 'None' && (
             <section aria-labelledby="w104-refund-title" className="rounded-2xl border border-[#DCE2DD] bg-white p-5 sm:p-6 shadow-xs">
@@ -1060,11 +1127,16 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                   >
                     lock_clock
                   </span>
-                  <div>
+                  <div className="space-y-1">
                     <h3 className="mb-0.5 font-bold text-[#1C2928]">{ui.outcomeLockedTitle}</h3>
                     <p className="leading-relaxed">
                       {ui.outcomeLockedBody(opensAt, !!booking.useStage)}
                     </p>
+                    {booking.useStage && (
+                      <p className="leading-relaxed text-[#475569]">
+                        Đơn này hoàn tất tự động thông qua quy trình Biên bản dịch vụ ở cột bên trái (nhận → trả → quyết toán). Mục này chỉ dùng để ghi nhận khách vắng mặt khi đến hạn.
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : (
