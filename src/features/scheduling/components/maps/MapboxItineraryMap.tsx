@@ -191,10 +191,15 @@ export function MapboxItineraryMap({
       if (!map) return;
       const wanted = selectedLegRef.current;
       const leg = wanted ? modelRef.current.legs.find((entry) => entry.id === wanted) ?? null : null;
-      const line = leg ? roadsRef.current.get(leg.id) ?? [leg.from, leg.to] : null;
+      const roadLine = leg ? roadsRef.current.get(leg.id) ?? null : null;
+      const line = leg ? roadLine ?? [leg.from, leg.to] : null;
+      const isRoad = leg ? roadLine !== null : true;
       const changed = (leg?.id ?? null) !== appliedLegRef.current;
       appliedLegRef.current = leg?.id ?? null;
       dimRoute(map, leg !== null);
+      if (map.getLayer?.('itinerary-selected-line')) {
+        map.setPaintProperty('itinerary-selected-line', 'line-dasharray', isRoad ? undefined : [2, 1.5]);
+      }
       (map.getSource(SELECTED_SOURCE) as GeoSource | undefined)?.setData?.(selectedData(line));
       legEndsRef.current = leg ? new Set([leg.fromKey, leg.toKey]) : new Set();
       applyHighlight(markersRef.current, highlightRef.current, legEndsRef.current);

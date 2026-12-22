@@ -108,20 +108,37 @@ export function clearRoadLegCache(): void {
   }
 }
 
-async function requestRoad(leg: RoadLeg, token: string): Promise<LngLat[]> {
-  const coordinates = `${leg.from[0]},${leg.from[1]};${leg.to[0]},${leg.to[1]}`;
+async function fetchProfileCoordinates(
+  profile: RoadLeg['profile'],
+  coordinates: string,
+  token: string,
+): Promise<LngLat[]> {
   const search = new URLSearchParams({
     geometries: 'geojson',
     overview: 'full',
     alternatives: 'false',
     access_token: token,
   });
-  const response = await fetch(`${DIRECTIONS_BASE}/${leg.profile}/${coordinates}?${search}`);
+  const response = await fetch(`${DIRECTIONS_BASE}/${profile}/${coordinates}?${search}`);
   if (!response.ok) throw new DirectionsError(response.status);
   const body = (await response.json()) as { routes?: Array<{ geometry?: { coordinates?: unknown } }> };
   const line = body.routes?.[0]?.geometry?.coordinates;
   if (!isLine(line)) throw new DirectionsError(null);
   return line.map(([lng, lat]) => [lng, lat]);
+}
+
+async function requestRoad(leg: RoadLeg, token: string): Promise<LngLat[]> {
+  const coordinates = `${leg.from[0]},${leg.from[1]};${leg.to[0]},${leg.to[1]}`;
+  try {
+    return await fetchProfileCoordinates(leg.profile, coordinates, token);
+  } catch (error) {
+    // Some coastal/mountain roads (e.g., Sơn Trà peninsula) have no OSM pedestrian tags so `mapbox/walking`
+    // answers HTTP 200 with NoRoute while `mapbox/driving` follows the actual road. Fall back only on NoRoute.
+    if (leg.profile === 'walking' && error instanceof DirectionsError && error.status === null) {
+      return await fetchProfileCoordinates('driving', coordinates, token);
+    }
+    throw error;
+  }
 }
 
 export function fetchRoadLeg(leg: RoadLeg, token: string): Promise<LngLat[] | null> {
