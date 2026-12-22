@@ -1,6 +1,8 @@
 'use client';
 import { ServiceOps } from '@/features/commercial-services/ServiceOps';
 import { ServiceChanges } from '@/features/commercial-services/ServiceChanges';
+import { VndAmountInput } from '@/components/ui/VndAmountInput';
+import { formatVndInputValue, validateVndAmount } from '@/lib/vndInput';
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -144,12 +146,15 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
   // Outcome states
   const [actualAmountInput, setActualAmountInput] = useState('');
   const [actualAmountError, setActualAmountError] = useState('');
-  const actualAmount = Number(actualAmountInput);
+  const actualAmountValidation = validateVndAmount(actualAmountInput, {
+    label: 'Tổng số tiền thực tế đã thu',
+    required: true,
+    min: 1,
+    max: 9_999_999_999,
+  });
+  const actualAmount = actualAmountValidation.value ?? Number.NaN;
   const isActualAmountValid =
-    Number.isFinite(actualAmount) &&
-    actualAmount > 0 &&
-    actualAmount <= 9_999_999_999.99 &&
-    Math.round(actualAmount * 100) / 100 === actualAmount;
+    actualAmountValidation.error === null && actualAmountValidation.value !== null;
   const [isCompletedModalOpen, setIsCompletedModalOpen] = useState(false);
   const [isNoShowModalOpen, setIsNoShowModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -170,7 +175,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
         if (data) {
           setBooking(data);
           if (data.estimatedAmount) {
-            setActualAmountInput(String(data.estimatedAmount));
+            setActualAmountInput(formatVndInputValue(data.estimatedAmount));
           }
         } else {
           setErrorMessage(
@@ -297,7 +302,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       return;
     }
     if (!isActualAmountValid) {
-      setActualAmountError(res.messages.MSG143);
+      setActualAmountError(actualAmountValidation.error ?? res.messages.MSG143);
       return;
     }
     void submit(
@@ -490,7 +495,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
       ? pay.statusReceivedPendingRefund
       : pay.statusUnpaid;
 
-  const parsedActualAmount = Number(actualAmountInput) || 0;
+  const parsedActualAmount = actualAmountValidation.value ?? 0;
   const previewCommission = Math.floor(parsedActualAmount / 10);
   const estimatedCommission = Math.floor((booking.estimatedAmount || 0) / 10);
   const sla = isPending ? formatRemainingSla(booking.responseDeadlineUtc, now) : null;
@@ -1080,29 +1085,22 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                           *
                         </span>
                       </label>
-                      <input
+                      <VndAmountInput
                         id="w104-actual-amount"
-                        type="number"
-                        inputMode="decimal"
-                        min="0.01"
-                        max="9999999999.99"
-                        step="0.01"
-                        aria-invalid={!!actualAmountError}
+                        wrapperClassName=""
                         value={actualAmountInput}
-                        onChange={(e) => {
-                          setActualAmountInput(e.target.value);
+                        onValueChange={(next) => {
+                          setActualAmountInput(next);
                           if (actualAmountError) setActualAmountError('');
                         }}
+                        error={
+                          actualAmountError ||
+                          (actualAmountInput.trim() !== '' ? actualAmountValidation.error : null)
+                        }
                         placeholder={res.w104.outcomeSection.actualAmountPlaceholder}
-                        className={`min-h-11 w-full rounded-xl border bg-white px-3 py-2 font-mono text-sm font-bold text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20 ${
-                          actualAmountError ? 'border-[#DC2626]' : 'border-[#DCE2DD]'
-                        }`}
+                        inputClassName="min-h-11 w-full rounded-xl border border-[#DCE2DD] bg-white px-3 py-2 font-mono text-sm font-bold text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/20"
+                        errorClassName="mt-1 font-sans text-xs text-[#DC2626]"
                       />
-                      {actualAmountError && (
-                        <p className="mt-1 font-sans text-xs text-[#DC2626]" role="alert">
-                          {actualAmountError}
-                        </p>
-                      )}
                     </div>
 
                     <div className="flex items-center justify-between rounded-lg border border-[#DCE2DD] bg-white px-3 py-2.5 text-xs">
@@ -1124,7 +1122,7 @@ export function BookingDecisionOutcomeView({ id }: BookingDecisionOutcomeViewPro
                       type="button"
                       onClick={() => {
                         if (!prepaid && !isActualAmountValid) {
-                          setActualAmountError(res.messages.MSG143);
+                          setActualAmountError(actualAmountValidation.error ?? res.messages.MSG143);
                           return;
                         }
                         setIsCompletedModalOpen(true);

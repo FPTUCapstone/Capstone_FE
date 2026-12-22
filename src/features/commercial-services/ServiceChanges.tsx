@@ -2,9 +2,13 @@
 
 import { ReturnTerms, type Terms } from './ReturnTerms';
 import { useEffect, useState } from 'react';
+import { VndAmountInput } from '@/components/ui/VndAmountInput';
+import { validateVndAmount } from '@/lib/vndInput';
 import { commercialServiceRequest, formatVnd, formatVietnamDateTime, PRICE_UNIT_LABELS } from './commercialServiceApi';
 import { workflowRequest } from '@/features/hotel-service-provider/services/workflowClient';
 import { opsError } from './ServiceOps';
+
+const MAX_CHANGE_AMOUNT = 9_999_999_999;
 
 type Change = { id: number; by: 'traveler' | 'provider'; at: string; expiresAt: string; status: string; start: string; end: string | null;
   quantity: number; serviceId: number; serviceName: string; amount: number; oldStart: string; oldEnd: string | null; oldQuantity: number;
@@ -80,6 +84,15 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
   const guestCount = Number(form.guests);
   const invalidGuests = hotel && !extend && (form.guests !== '' || view.guests != null)
     && (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 50);
+  const amountValidation = role === 'provider'
+    ? validateVndAmount(form.amount, {
+        label: 'Giá mới do đối tác báo',
+        required: false,
+        min: 0,
+        max: MAX_CHANGE_AMOUNT,
+      })
+    : { value: null, error: null };
+  const invalidAmount = Boolean(amountValidation.error);
 
   const startForm = () => {
     setForm({ start: hotel ? toVietnamLocal(view.startsAt).slice(0, 10) : toVietnamLocal(view.startsAt),
@@ -112,7 +125,7 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
       expectedTerms: selected?.terms?.code,
       expectedPriceAmount: quote?.priceAmount, expectedPriceUnit: quote?.priceUnit,
       guests: hotel && !extend && form.guests !== '' ? guestCount : undefined,
-      amount: role === 'provider' && form.amount !== '' ? Number(form.amount) : null, note: form.note }) }),
+      amount: role === 'provider' ? amountValidation.value : null, note: form.note }) }),
   'Đã gửi đề xuất. Bên còn lại có tối đa 24 giờ để trả lời; đơn hiện tại được giữ nguyên trong thời gian này.');
   const decide = () => confirm && run(() => request<View>(role, id, `/${confirm.change.id}`, { method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -180,11 +193,26 @@ export function ServiceChanges({ role, id, onChanged }: { role: Role; id: number
           {view.options.filter(option => option.id !== view.serviceId).map(option =>
             <option key={option.id} value={option.id}>{option.name} · {formatVnd(option.priceAmount)}{PRICE_UNIT_LABELS[option.priceUnit] ?? '/' + option.priceUnit}</option>)}</select></label>}
       <ReturnTerms terms={selected?.terms} quantity={form.quantity} vehicle={view.category === 'Vehicle'}/>
-      {role === 'provider' && <label className="block">Giá mới do đối tác báo (để trống để tính tự động)
-        <input type="number" min={0} step={1000} className="block w-full rounded border p-2" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })}/></label>}
+      {role === 'provider' && (
+        <div>
+          <label htmlFor={`change-amount-${id}`} className="block">
+            Giá mới do đối tác báo (để trống để tính tự động)
+          </label>
+          <VndAmountInput
+            id={`change-amount-${id}`}
+            wrapperClassName="mt-1"
+            inputClassName="block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900 placeholder:text-slate-400"
+            placeholder="VD: 1.500.000"
+            value={form.amount}
+            error={amountValidation.error}
+            announceError={!error}
+            onValueChange={(next) => setForm({ ...form, amount: next })}
+          />
+        </div>
+      )}
       <label className="block">Ghi chú cho bên còn lại
         <textarea className="block w-full rounded border p-2" maxLength={600} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })}/></label>
-      <button type="button" data-send disabled={busy || !form.start || !Number.isInteger(form.quantity) || form.quantity < 1 || invalidGuests} className="rounded bg-indigo-900 px-3 py-2 text-white disabled:opacity-40" onClick={propose}>Gửi đề xuất</button>
+      <button type="button" data-send disabled={busy || !form.start || !Number.isInteger(form.quantity) || form.quantity < 1 || invalidGuests || invalidAmount} className="rounded bg-indigo-900 px-3 py-2 text-white disabled:opacity-40" onClick={propose}>Gửi đề xuất</button>
       <button type="button" className="ml-3" disabled={busy} onClick={() => setOpen(false)}>Đóng</button>
     </div>}
   </section>;

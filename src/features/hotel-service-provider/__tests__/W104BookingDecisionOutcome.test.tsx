@@ -89,7 +89,7 @@ describe('UC79–80 request decisions and outcomes', () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 
-  it.each(['10000000000', '123.456'])('rejects unsupported actual amount %s before sending an outcome', async amount => {
+  it.each(['10000000000', '123.45', '0', '-1000'])('rejects unsupported actual amount %s before sending an outcome', async amount => {
     vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking, status: 'Confirmed' });
     renderView();
     await screen.findByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i });
@@ -97,7 +97,35 @@ describe('UC79–80 request decisions and outcomes', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(ProviderBookingService.recordOutcome).not.toHaveBeenCalled();
-    expect(screen.getByText(/nằm ngoài phạm vi cho phép/i)).toBeDefined();
+    expect(screen.getByRole('alert')).toBeDefined();
+  });
+
+  it('formats Vietnamese VND input for actual amount and submits the exact integer', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking, status: 'Confirmed' });
+    vi.mocked(ProviderBookingService.recordOutcome).mockResolvedValue({
+      ...testBooking,
+      status: 'Completed',
+      actualAmount: 123456,
+      commissionAmount: 12345,
+    });
+    renderView();
+    await screen.findByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i });
+    const amountInput = screen.getByLabelText(/Tổng số tiền thực tế đã thu/i) as HTMLInputElement;
+    expect(amountInput.value).toBe('100.000');
+
+    fireEvent.change(amountInput, { target: { value: '123.456' } });
+    expect(amountInput.value).toBe('123.456');
+
+    fireEvent.click(screen.getByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận hoàn thành/i }));
+
+    await waitFor(() =>
+      expect(ProviderBookingService.recordOutcome).toHaveBeenCalledWith('9', {
+        outcome: 'Completed',
+        actualAmount: 123456,
+        rowVersion: testBooking.rowVersion,
+      })
+    );
   });
 
   it('closes manual outcomes at the automatic-completion deadline', async () => {

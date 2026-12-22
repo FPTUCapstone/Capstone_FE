@@ -1,15 +1,18 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { VndAmountInput } from '@/components/ui/VndAmountInput';
 import { formatVnd } from '@/features/hotel-service-provider/utils/formatters';
+import { formatVndInputValue, validateVndAmount } from '@/lib/vndInput';
 import {
-  createStayOffer, formatStayDate, OFFER_MAX_PRICE, OFFER_NOTE_MAX_LENGTH, offerErrorText, stayRequest,
+  countStayNights, createStayOffer, formatStayDate, OFFER_MAX_PRICE, OFFER_NOTE_MAX_LENGTH, offerErrorText, stayRequest,
   type ServiceOffer, type StayInquiry,
 } from './stayApi';
 
 interface Room { id: number; poiId: number | null; name: string; category: string; priceAmount: number; capacity: number | null; availabilityStatus: string }
 
 const FIELD = 'mt-1.5 block w-full rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-3 focus:ring-[#174B4A]/10';
+const PRICE_FIELD = 'block w-full rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2.5 text-sm text-[#1C2928] placeholder:text-[#7C8E89] focus:border-[#174B4A] focus:outline-none focus:ring-3 focus:ring-[#174B4A]/10 disabled:opacity-60';
 
 /** TM-231 S5: answer an inquiry with a priced offer for one of the hotel's open rooms of the same facility. */
 export function OfferComposer({
@@ -23,6 +26,7 @@ export function OfferComposer({
   const [price, setPrice] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -40,21 +44,48 @@ export function OfferComposer({
   }, [inquiry.poiId, retry]);
 
   const room = rooms?.find((item) => String(item.id) === roomId);
+  const nights = countStayNights(inquiry.arrival, inquiry.departure);
+  const roomsNum = Number(quantity);
+  const validRoomsCount = quantity.trim() !== '' && Number.isInteger(roomsNum) && roomsNum >= 1;
+  const suggestedTotal =
+    room && validRoomsCount && nights > 0 && room.priceAmount > 0
+      ? Math.round(room.priceAmount * roomsNum * nights)
+      : null;
+  const canSuggest =
+    suggestedTotal !== null && suggestedTotal >= 1 && suggestedTotal <= OFFER_MAX_PRICE;
+
+  const priceValidation = validateVndAmount(price, {
+    label: 'Tổng giá',
+    required: true,
+    min: 1,
+    max: OFFER_MAX_PRICE,
+  });
+  const priceError = submitted || price.trim() !== '' ? priceValidation.error : null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    setSubmitted(true);
     const rooms_ = Number(quantity);
-    const total = Number(price);
     if (!room) return setError('Vui lòng chọn phòng cho báo giá.');
-    if (!Number.isInteger(rooms_) || rooms_ < 1) return setError('Số phòng phải là số nguyên từ 1 trở lên.');
-    if (room.capacity !== null && rooms_ > room.capacity) return setError(`Loại phòng này chỉ có tối đa ${room.capacity} phòng.`);
-    if (price.trim() === '' || !Number.isInteger(total) || total < 1 || total > OFFER_MAX_PRICE) {
-      return setError('Tổng giá phải là số nguyên VND lớn hơn 0 và không quá 9.999.999.999.');
+    if (quantity.trim() === '' || !Number.isInteger(rooms_) || rooms_ < 1) {
+      return setError('Số phòng phải là số nguyên từ 1 trở lên.');
+    }
+    if (room.capacity !== null && rooms_ > room.capacity) {
+      return setError(`Loại phòng này chỉ có tối đa ${room.capacity} phòng.`);
+    }
+    if (priceValidation.error || priceValidation.value === null) {
+      setError('');
+      return;
     }
     setBusy(true); setError('');
     try {
-      onSent(await createStayOffer(inquiry.id, { serviceId: room.id, quantity: rooms_, totalPrice: total, note }));
+      onSent(await createStayOffer(inquiry.id, {
+        serviceId: room.id,
+        quantity: rooms_,
+        totalPrice: priceValidation.value,
+        note,
+      }));
     } catch (reason) {
       setError(offerErrorText(reason));
     } finally { setBusy(false); }
@@ -99,7 +130,38 @@ export function OfferComposer({
             </div>
             <div>
               <label htmlFor={`offer-price-${inquiry.id}`} className="block text-xs font-bold text-[#1C2928]">Tổng giá (VND) <span className="text-[#E02D4D]">*</span></label>
-              <input id={`offer-price-${inquiry.id}`} type="number" min={1} step={1} className={FIELD} value={price} disabled={busy} onChange={(event) => { setPrice(event.target.value); setError(''); }} />
+              <VndAmountInput
+                id={`offer-price-${inquiry.id}`}
+                inputClassName={PRICE_FIELD}
+                placeholder="VD: 1.500.000"
+                value={price}
+                disabled={busy}
+                error={priceError}
+                announceError={!error}
+                onValueChange={(next) => { setPrice(next); setError(''); }}
+                helperText={
+                  canSuggest ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5B6E69]">
+                      <span>
+                        Gợi ý theo đơn giá phòng:{' '}
+                        <strong className="font-semibold text-[#1C2928]">{formatVnd(suggestedTotal)}</strong>{' '}
+                        ({roomsNum} phòng × {nights} đêm)
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setPrice(formatVndInputValue(suggestedTotal));
+                          setError('');
+                        }}
+                        className="cursor-pointer font-bold text-[#174B4A] hover:underline disabled:opacity-50"
+                      >
+                        Áp dụng
+                      </button>
+                    </div>
+                  ) : undefined
+                }
+              />
             </div>
           </div>
           <div>

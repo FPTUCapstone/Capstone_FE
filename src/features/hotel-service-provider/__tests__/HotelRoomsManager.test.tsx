@@ -77,7 +77,9 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
   it.each([
     ['no name', { name: '', price: '1000000', rooms: '2' }],
     ['no price', { name: 'A', price: '', rooms: '2' }],
+    ['a zero price', { name: 'A', price: '0', rooms: '2' }],
     ['a negative price', { name: 'A', price: '-1', rooms: '2' }],
+    ['a decimal price', { name: 'A', price: '1200000.5', rooms: '2' }],
     ['a price over the maximum', { name: 'A', price: '1000000000', rooms: '2' }],
     ['no room count', { name: 'A', price: '1000000', rooms: '' }],
     ['zero rooms', { name: 'A', price: '1000000', rooms: '0' }],
@@ -98,7 +100,7 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
     expect(screen.getByText('Chính sách phòng 5')).toBeDefined();
     expect((screen.getByLabelText(/Tên loại phòng/) as HTMLInputElement).value).toBe('Deluxe Ocean');
-    expect((screen.getByLabelText(/Giá mỗi đêm/) as HTMLInputElement).value).toBe('1200000');
+    expect((screen.getByLabelText(/Giá mỗi đêm/) as HTMLInputElement).value).toBe('1.200.000');
     expect((screen.getByLabelText(/Số phòng/) as HTMLInputElement).value).toBe('4');
     expect(screen.queryByLabelText(/ảnh/i)).toBeNull();
     set(/Tên loại phòng/, 'Deluxe Ocean 2'); set(/Số phòng/, '6');
@@ -145,5 +147,43 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
     render(<HotelRoomsManager pois={[]} initialRooms={[]} />);
     expect(screen.getByText(/chưa có cơ sở lưu trú liên kết/i)).toBeDefined();
     expect((screen.getByRole('button', { name: 'Tạo loại phòng' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('formats and submits full VND values across nightly price, security deposit, and late fees', async () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[room({
+      priceAmount: 5800000,
+      refundableDepositAmount: 1500000,
+      attributes: { roomType: 'Suite', beds: 1, hotelSecurityEnabled: true, lateFeePerHour: 400000, lateGraceMinutes: 30, lateFeeCap: 1600000 },
+    })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
+    expect((screen.getByLabelText(/Giá mỗi đêm/) as HTMLInputElement).value).toBe('5.800.000');
+    expect((screen.getByLabelText(/Bảo đảm hoàn lại mỗi phòng/) as HTMLInputElement).value).toBe('1.500.000');
+    expect((screen.getByLabelText(/Phí mỗi giờ/) as HTMLInputElement).value).toBe('400.000');
+    expect((screen.getByLabelText(/Mức trần/) as HTMLInputElement).value).toBe('1.600.000');
+
+    set(/Giá mỗi đêm/, '6.250.500');
+    set(/Bảo đảm hoàn lại mỗi phòng/, '1,750,000');
+    set(/Phí mỗi giờ/, '450.000 ₫');
+    set(/Mức trần/, '1.800.000');
+    submit();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({
+      priceAmount: 6250500,
+      refundableDepositAmount: 1750000,
+      attributes: { hotelSecurityEnabled: true, lateFeePerHour: 450000, lateGraceMinutes: 30, lateFeeCap: 1800000 },
+    });
+  });
+
+  it('blocks a late-fee cap lower than the hourly late fee before calling the server', () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[]} />);
+    set(/Tên loại phòng/, 'Suite');
+    set(/Giá mỗi đêm/, '5.800.000');
+    set(/Số phòng/, '2');
+    set(/Phí mỗi giờ/, '400.000');
+    set(/Mức trần/, '200.000');
+    submit();
+    expect(screen.getByRole('alert').textContent).toMatch(/Mức trần phải lớn hơn hoặc bằng phí mỗi giờ/i);
+    expect(calls).toHaveLength(0);
   });
 });
