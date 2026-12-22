@@ -11,7 +11,7 @@ const { loadPoiDetailMock, submitPoiUpdateMock, loadCatalogueMock } = vi.hoisted
 
 vi.mock('./services/update-poi-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./services/update-poi-api')>();
-  return { ...actual, loadPoiDetail: loadPoiDetailMock, submitPoiUpdate: submitPoiUpdateMock };
+  return { ...actual, loadPoiDetail: loadPoiDetailMock, submitPoiUpdate: submitPoiUpdateMock, loadOpeningExceptions: async () => [] };
 });
 vi.mock('@/features/admin/create-poi/services/poi-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/admin/create-poi/services/poi-api')>();

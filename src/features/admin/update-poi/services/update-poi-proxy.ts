@@ -48,7 +48,7 @@ const validId = (id: string) => /^[1-9]\d{0,17}$/.test(id);
  * `updatedAtUtc` is an opaque 7-digit string: bodies are only JSON-parsed and re-serialised,
  * never converted to Date or number, so the string survives byte for byte.
  */
-async function forward(path: string, token: string, method: 'GET' | 'PUT' | 'POST', request: Request, body?: string | FormData): Promise<Response> {
+async function forward(path: string, token: string, method: 'GET' | 'PUT' | 'POST' | 'DELETE', request: Request, body?: string | FormData): Promise<Response> {
   try {
     const upstream = await fetchBackend(path, {
       method,
@@ -85,6 +85,30 @@ export async function proxyGuide(request: Request, id: string, operation?: { rev
   return operation
     ? forward(path + '/' + operation.revisionId + '/' + operation.action, auth.token, 'POST', request, JSON.stringify(guard))
     : forward(path, auth.token, 'PUT', request, JSON.stringify({ ...guard, payload, evidence }));
+}
+
+const validDate = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date);
+
+/** Special days of a POI (UC-52 batch D): list, add or replace one date, remove one date. */
+export async function proxyOpeningExceptions(request: Request, id: string, date?: string): Promise<Response> {
+  if (request.method !== 'GET' && !isSameOriginRequest(request)) return accessRequired(403);
+  const auth = await authorize();
+  if ('response' in auth) return auth.response;
+  if (!validId(id) || (date !== undefined && !validDate(date))) return notFound();
+  const path = `/api/v1/admin/pois/${id}/opening-exceptions`;
+  if (date === undefined) return forward(path, auth.token, 'GET', request);
+  if (request.method === 'DELETE') return forward(`${path}/${date}`, auth.token, 'DELETE', request);
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) return jsonNoStore({}, 415);
+  const data: unknown = await request.json().catch(() => null);
+  if (!isRecord(data)) return jsonNoStore({}, 400);
+  // Forward only the contract fields.
+  const body = {
+    isClosed: data.isClosed === true,
+    openTime: data.openTime ?? null,
+    closeTime: data.closeTime ?? null,
+    note: data.note ?? null,
+  };
+  return forward(`${path}/${date}`, auth.token, 'PUT', request, JSON.stringify(body));
 }
 
 export async function proxyPoiDetail(request: Request, id: string): Promise<Response> {

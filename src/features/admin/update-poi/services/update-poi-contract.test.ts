@@ -34,6 +34,7 @@ describe('update-poi contract', () => {
       ],
       tagIds: [1, 4], expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, confirmDuplicate: false, referenceSnapshotToken: null,
       openingHoursStatus: 'Verified',
+      openingBreaks: [],
     });
     expect(request).not.toHaveProperty('id');
     expect(request).not.toHaveProperty('status');
@@ -46,6 +47,17 @@ describe('update-poi contract', () => {
     const legacy: AdminPoiDetail = { ...detail };
     delete legacy.openingHoursStatus;
     expect(detailToForm(legacy).opening_hours_status).toBe('Verified');
+  });
+
+  it('prefills and sends back the lunch break of a day (UC-52 batch D)', () => {
+    const withBreak = detailToForm({
+      ...detail,
+      openingBreaks: [{ dayOfWeek: 0, breakStart: '11:30:00', breakEnd: '13:30:00' }],
+    });
+    expect(withBreak.operating_schedule[0]).toMatchObject({ break_start: '11:30', break_end: '13:30' });
+    expect(toUpdatePoiRequest(withBreak, detail.updatedAtUtc, none).openingBreaks).toEqual([
+      { dayOfWeek: 0, breakStart: '11:30:00', breakEnd: '13:30:00' },
+    ]);
   });
 
   it('keeps non-zero seconds in times instead of silently truncating them', () => {

@@ -5,6 +5,7 @@ import { ADMIN_POI_DETAIL_JSON, UPDATED_AT_VERBATIM } from './fixtures/admin-poi
 const { loadDetail, save, loadCatalogue } = vi.hoisted(() => ({ loadDetail: vi.fn(), save: vi.fn(), loadCatalogue: vi.fn() }));
 vi.mock('./services/update-poi-api', async (original) => ({
   ...await original<typeof import('./services/update-poi-api')>(), loadPoiDetail: loadDetail, submitPoiUpdate: save,
+  loadOpeningExceptions: async () => [],
 }));
 vi.mock('@/features/admin/create-poi/services/poi-api', async (original) => ({
   ...await original<typeof import('@/features/admin/create-poi/services/poi-api')>(), loadCatalogue,

@@ -14,7 +14,14 @@ import {
   ADMIN_SESSION_SECRET_ENV,
   createAdminSessionSeal,
 } from '@/lib/server/adminSession';
-import { proxyGuide, proxyPoiContactUpdate, proxyPoiDetail, proxyPoiUpdate, proxyPoiVisitTipsUpdate } from './update-poi-proxy';
+import {
+  proxyGuide,
+  proxyOpeningExceptions,
+  proxyPoiContactUpdate,
+  proxyPoiDetail,
+  proxyPoiUpdate,
+  proxyPoiVisitTipsUpdate,
+} from './update-poi-proxy';
 
 const SECRET = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8').toString('base64url');
 const URL_ = 'http://localhost:3001/api/admin/pois/42';
@@ -122,6 +129,34 @@ describe('proxyPoiVisitTipsUpdate (PUT /visit-tips)', () => {
     expect((await proxyPoiVisitTipsUpdate(put({}, { origin: 'https://evil.example', 'content-type': 'application/json' }), '42')).status).toBe(403);
     cookiesMock.mockResolvedValue({ get: () => undefined });
     expect((await proxyPoiVisitTipsUpdate(put({}), '42')).status).toBe(401);
+    expect(fetchBackendMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('proxyOpeningExceptions (UC-52 batch D)', () => {
+  const list = { items: [{ date: '2027-02-06', isClosed: true, openTime: null, closeTime: null, note: 'Tết' }] };
+
+  it('lists, saves only the contract fields, and deletes one date', async () => {
+    fetchBackendMock.mockResolvedValue(upstream(list, 200));
+    expect((await proxyOpeningExceptions(new Request(`${URL_}/opening-exceptions`), '42')).status).toBe(200);
+    expect(fetchBackendMock.mock.calls[0][0]).toBe('/api/v1/admin/pois/42/opening-exceptions');
+
+    fetchBackendMock.mockResolvedValue(upstream(list, 200));
+    await proxyOpeningExceptions(put({ isClosed: true, note: 'Tết', poiId: 999 }), '42', '2027-02-06');
+    expect(fetchBackendMock.mock.calls[1][0]).toBe('/api/v1/admin/pois/42/opening-exceptions/2027-02-06');
+    expect(JSON.parse(fetchBackendMock.mock.calls[1][1].body)).toEqual({ isClosed: true, openTime: null, closeTime: null, note: 'Tết' });
+
+    fetchBackendMock.mockResolvedValue(upstream({ items: [] }, 200));
+    const removed = new Request(`${URL_}/opening-exceptions/2027-02-06`, { method: 'DELETE', headers: { origin: 'http://localhost:3001' } });
+    expect((await proxyOpeningExceptions(removed, '42', '2027-02-06')).status).toBe(200);
+    expect(fetchBackendMock.mock.calls[2][1].method).toBe('DELETE');
+  });
+
+  it('rejects a malformed date, a foreign origin and a missing session before the backend', async () => {
+    expect((await proxyOpeningExceptions(put({ isClosed: true }), '42', '06-02-2027')).status).toBe(404);
+    expect((await proxyOpeningExceptions(put({}, { origin: 'https://evil.example', 'content-type': 'application/json' }), '42', '2027-02-06')).status).toBe(403);
+    cookiesMock.mockResolvedValue({ get: () => undefined });
+    expect((await proxyOpeningExceptions(new Request(`${URL_}/opening-exceptions`), '42')).status).toBe(401);
     expect(fetchBackendMock).not.toHaveBeenCalled();
   });
 });

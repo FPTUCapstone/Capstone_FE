@@ -180,6 +180,11 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     ...(value.openingHoursStatus === 'Verified' || value.openingHoursStatus === 'Estimated'
       ? { openingHoursStatus: value.openingHoursStatus }
       : {}),
+    ...(Array.isArray(value.openingBreaks) ? { openingBreaks: value.openingBreaks.flatMap(parseOpeningBreak) } : {}),
+    ...(Array.isArray(value.upcomingOpeningExceptions)
+      ? { upcomingOpeningExceptions: value.upcomingOpeningExceptions.flatMap(parseOpeningException) }
+      : {}),
+    ...(typeof value.isOnBreakNow === 'boolean' ? { isOnBreakNow: value.isOnBreakNow } : {}),
     phoneNumber: typeof value.phoneNumber === 'string' && value.phoneNumber.trim() ? value.phoneNumber.trim() : null,
     websiteUrl: typeof value.websiteUrl === 'string' && value.websiteUrl.trim() ? value.websiteUrl.trim() : null,
     googleMapsUrl: typeof value.googleMapsUrl === 'string' ? value.googleMapsUrl : null,
@@ -188,6 +193,29 @@ export function parsePoiDetail(value: unknown): PoiDetail {
     estimatedVisitCost: typeof value.estimatedVisitCost === 'number' ? value.estimatedVisitCost : null,
     costKind: COST_KINDS.includes(value.costKind as CostKind) ? (value.costKind as CostKind) : null,
   };
+}
+
+const clock = (value: unknown): value is string => typeof value === 'string' && /^\d{2}:\d{2}(:\d{2})?$/.test(value);
+
+function parseOpeningBreak(value: unknown): NonNullable<PoiDetail['openingBreaks']> {
+  return isRecord(value) && typeof value.dayOfWeek === 'number' && clock(value.breakStart) && clock(value.breakEnd)
+    ? [{ dayOfWeek: value.dayOfWeek, breakStart: value.breakStart, breakEnd: value.breakEnd }]
+    : [];
+}
+
+function parseOpeningException(value: unknown): NonNullable<PoiDetail['upcomingOpeningExceptions']> {
+  if (!isRecord(value) || typeof value.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.date)
+    || typeof value.isClosed !== 'boolean') return [];
+  const openTime = clock(value.openTime) ? value.openTime : null;
+  const closeTime = clock(value.closeTime) ? value.closeTime : null;
+  if (!value.isClosed && (openTime === null || closeTime === null)) return [];
+  return [{
+    date: value.date,
+    isClosed: value.isClosed,
+    openTime,
+    closeTime,
+    note: typeof value.note === 'string' && value.note.trim() ? value.note.trim() : null,
+  }];
 }
 
 async function readResponse(response: Response): Promise<unknown> {

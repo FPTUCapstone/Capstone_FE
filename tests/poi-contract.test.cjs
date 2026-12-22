@@ -9,7 +9,19 @@ test('flat BE contract uses real IDs, zero coordinates, trimmed text and TimeOnl
   const data = valid();
   data.environment_setting = 'Mixed'; data.avg_visit_duration_minutes = '90'; data.has_shelter = true;
   assert.deepEqual(validatePoiForm(data), {});
-  assert.deepEqual(toCreatePoiRequest(data), { name: 'A', categoryId: 12, latitude: 0, longitude: 180, address: null, description: null, indoorOutdoor: 'Mixed', averageVisitDurationMinutes: 90, hasShelter: true, tagIds: [41], openingHours: [{ dayOfWeek: 1, openTime: '07:00:00', closeTime: '17:30:00', isClosed: false }], openingHoursStatus: 'Verified', confirmDuplicate: false });
+  assert.deepEqual(toCreatePoiRequest(data), { name: 'A', categoryId: 12, latitude: 0, longitude: 180, address: null, description: null, indoorOutdoor: 'Mixed', averageVisitDurationMinutes: 90, hasShelter: true, tagIds: [41], openingHours: [{ dayOfWeek: 1, openTime: '07:00:00', closeTime: '17:30:00', isClosed: false }], openingHoursStatus: 'Verified', openingBreaks: [], confirmDuplicate: false });
+});
+test('lunch breaks must lie inside the open hours and are sent per open day (UC-52 batch D)', () => {
+  const data = valid();
+  data.operating_schedule[0].break_start = '11:30'; data.operating_schedule[0].break_end = '13:30';
+  assert.deepEqual(validatePoiForm(data), {});
+  assert.deepEqual(toCreatePoiRequest(data).openingBreaks, [{ dayOfWeek: 1, breakStart: '11:30:00', breakEnd: '13:30:00' }]);
+  for (const [start, end] of [['06:00', '08:00'], ['12:00', '18:00'], ['13:00', '12:00'], ['11:30', '']]) {
+    const bad = valid(); bad.operating_schedule[0].break_start = start; bad.operating_schedule[0].break_end = end;
+    assert.ok(validatePoiForm(bad)['operating_schedule.1']);
+  }
+  const closed = valid(); closed.operating_schedule[0].is_open = false; closed.operating_schedule[0].break_start = '11:30'; closed.operating_schedule[0].break_end = '13:30';
+  assert.deepEqual(toCreatePoiRequest(closed).openingBreaks, []);
 });
 test('the opening hours status defaults to Verified and sends Estimated as chosen (UC-52 batch C)', () => {
   assert.equal(createEmptyPoiForm().opening_hours_status, 'Verified');

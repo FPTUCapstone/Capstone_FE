@@ -1,4 +1,4 @@
-import type { CreatePoiRequest, PoiFormData, ValidationErrors } from '../types/poi';
+import type { CreatePoiRequest, OperatingScheduleDay, PoiFormData, PoiOpeningBreak, ValidationErrors } from '../types/poi';
 
 const isBlank = (value: string | number) => String(value).trim() === '';
 const isPositiveInt32 = (value: number) => Number.isInteger(value) && value > 0 && value <= 2147483647;
@@ -62,8 +62,25 @@ export function validatePoiForm(data: PoiFormData): ValidationErrors {
     const key = `operating_schedule.${day.day_of_week}`;
     if (!Number.isInteger(day.day_of_week) || day.day_of_week < 0 || day.day_of_week > 6) errors[key] = 'Chọn ngày hợp lệ trong tuần.';
     else if (day.is_open && (!validTime(day.open_time) || !validTime(day.close_time) || timeOnly(day.open_time) >= timeOnly(day.close_time))) errors[key] = `${weekdayNames[day.day_of_week]}: giờ mở cửa phải sớm hơn giờ đóng cửa trong cùng ngày.`;
+    else if (day.is_open && hasBreak(day) && !breakFits(day)) errors[key] = `${weekdayNames[day.day_of_week]}: giờ nghỉ trưa phải có đủ giờ bắt đầu và kết thúc, nằm trong giờ mở cửa.`;
   }
   return errors;
+}
+
+const hasBreak = (day: OperatingScheduleDay) => Boolean(day.break_start?.trim() || day.break_end?.trim());
+// Strictly inside the open hours of that day (UC-52 batch D, B1).
+const breakFits = (day: OperatingScheduleDay) => {
+  const start = day.break_start ?? '';
+  const end = day.break_end ?? '';
+  return validTime(start) && validTime(end)
+    && timeOnly(day.open_time) < timeOnly(start) && timeOnly(start) < timeOnly(end) && timeOnly(end) < timeOnly(day.close_time);
+};
+
+/** The breaks of the open days, as the API wants them. */
+export function toOpeningBreaks(schedule: OperatingScheduleDay[]): PoiOpeningBreak[] {
+  return schedule
+    .filter(day => day.is_open && hasBreak(day))
+    .map(day => ({ dayOfWeek: day.day_of_week, breakStart: timeOnly(day.break_start ?? ''), breakEnd: timeOnly(day.break_end ?? '') }));
 }
 
 // Form state can use UI names; only this flat DTO crosses the API boundary.
@@ -78,13 +95,14 @@ export function toCreatePoiRequest(data: PoiFormData, confirmDuplicate = false):
     hasShelter: data.has_shelter, tagIds: [...data.tags],
     openingHours: data.operating_schedule.map(h => ({ dayOfWeek: h.day_of_week, openTime: h.is_open ? timeOnly(h.open_time) : null, closeTime: h.is_open ? timeOnly(h.close_time) : null, isClosed: !h.is_open })),
     openingHoursStatus: data.opening_hours_status ?? 'Verified',
+    openingBreaks: toOpeningBreaks(data.operating_schedule),
     confirmDuplicate,
   };
 }
 
 export function mapPoiErrors(errors: Record<string, string[]>, data: PoiFormData): ValidationErrors {
   const mapped: ValidationErrors = {};
-  const names: Record<string, string> = { categoryId: 'category_id', indoorOutdoor: 'environment_setting', averageVisitDurationMinutes: 'avg_visit_duration_minutes', hasShelter: 'has_shelter', tagIds: 'tags', openingHours: 'operating_schedule', openingHoursStatus: 'opening_hours_status' };
+  const names: Record<string, string> = { categoryId: 'category_id', indoorOutdoor: 'environment_setting', averageVisitDurationMinutes: 'avg_visit_duration_minutes', hasShelter: 'has_shelter', tagIds: 'tags', openingHours: 'operating_schedule', openingHoursStatus: 'opening_hours_status', openingBreaks: 'operating_schedule' };
   for (const [rawKey, messages] of Object.entries(errors)) {
     const key = rawKey.replace(/^\$\./, '');
     const nested = /^openingHours\[(\d+)\]/.exec(key);

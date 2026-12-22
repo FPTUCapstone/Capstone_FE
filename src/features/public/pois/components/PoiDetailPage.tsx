@@ -201,7 +201,7 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
               <span className="rounded-full bg-brand-surface px-3 py-2 text-brand-textSecondary">Chưa xác minh giờ phục vụ</span>
             ) : today ? (
               <span className={`rounded-full px-3 py-2 ${detail.isOpenNow ? 'bg-[#d9f3ed] text-[#174B4A]' : 'bg-[#e8edef] text-[#4f5e65]'}`}>
-                {detail.isOpenNow ? '● Đang mở cửa' : '○ Đang đóng cửa'}
+                {detail.isOpenNow ? '● Đang mở cửa' : detail.isOnBreakNow ? '◐ Đang nghỉ trưa' : '○ Đang đóng cửa'}
                 {nextOpeningChange ? <span className="font-semibold"> · {nextOpeningChange}</span> : null}
               </span>
             ) : (
@@ -309,8 +309,11 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
               ) : <div className="mt-4 space-y-1">
                 {DAYS.map((day, dayOfWeek) => {
                   const item = hours.get(dayOfWeek);
+                  const pause = detail.openingBreaks?.find((entry) => entry.dayOfWeek === dayOfWeek);
                   const hoursLabel = item && !item.isClosed && item.openTime !== null && item.closeTime !== null
-                    ? `${item.openTime.slice(0, 5)}–${item.closeTime.slice(0, 5)}`
+                    ? pause
+                      ? `${item.openTime.slice(0, 5)}–${pause.breakStart.slice(0, 5)}, ${pause.breakEnd.slice(0, 5)}–${item.closeTime.slice(0, 5)}`
+                      : `${item.openTime.slice(0, 5)}–${item.closeTime.slice(0, 5)}`
                     : null;
                   const closed = hoursLabel === null;
                   return (
@@ -321,6 +324,22 @@ function Detail({ id, initialDetail }: PoiDetailPageProps) {
                   );
                 })}
               </div>}
+              {detail.upcomingOpeningExceptions?.length ? (
+                <div className="mt-4">
+                  <h3 className="text-sm font-black">Lịch nghỉ đặc biệt</h3>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {detail.upcomingOpeningExceptions.map((day) => (
+                      <li key={day.date} className="flex flex-wrap justify-between gap-2 rounded-xl bg-white px-3 py-2">
+                        <span className="font-bold">{day.date.split('-').reverse().join('/')}</span>
+                        <span className={day.isClosed ? 'text-[#7A3E34]' : 'text-[#174B4A]'}>
+                          {day.isClosed ? 'Đóng cửa' : `${day.openTime?.slice(0, 5)}–${day.closeTime?.slice(0, 5)}`}
+                          {day.note ? ` · ${day.note}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </section>
 
             {detail.phoneNumber || detail.websiteUrl ? (

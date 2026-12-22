@@ -129,6 +129,12 @@ export interface PoiDetail extends Omit<PoiSummary, 'thumbnailUrl' | 'distanceKm
   isVerified?: boolean;
   /** Estimated = a TripMate planning window, not published hours (UC-52 batch C); absent on older backends. */
   openingHoursStatus?: 'Verified' | 'Estimated';
+  /** Weekday lunch breaks (UC-52 batch D); absent on older backends. */
+  openingBreaks?: { dayOfWeek: number; breakStart: string; breakEnd: string }[];
+  /** Special days of the next weeks, oldest first (UC-52 batch D). */
+  upcomingOpeningExceptions?: { date: string; isClosed: boolean; openTime: string | null; closeTime: string | null; note: string | null }[];
+  /** True during today's lunch break (UC-52 batch D). */
+  isOnBreakNow?: boolean;
   /** Public contact details; null when unknown (and absent on older backends). */
   phoneNumber?: string | null;
   websiteUrl?: string | null;
