@@ -9,6 +9,7 @@ import {
   updateItineraryStops,
   type ItinerarySummaryDto,
 } from '@/features/scheduling/services/schedulingApi';
+import { DRAFT_AGAIN_AFTER_SAVE } from '@/features/scheduling/utils/itineraryAcceptedCopy';
 import { currentStops } from '@/features/scheduling/utils/itineraryStops';
 
 const PAGE_SIZE = 50;
@@ -27,6 +28,13 @@ export interface QuickAddFeedback {
   undo?: () => void;
 }
 
+/** An add into an accepted itinerary that waits for the traveler's answer (saving makes it a draft). */
+export interface PendingActiveAdd {
+  itineraryId: number;
+  poi: QuickAddPoiTarget;
+  title: string | null;
+}
+
 export interface QuickAddItineraryController {
   itineraries: ItinerarySummaryDto[];
   loadingList: boolean;
@@ -41,6 +49,7 @@ export interface QuickAddItineraryController {
   pickerPoi: QuickAddPoiTarget | null;
   busyPoiId: number | null;
   feedback: QuickAddFeedback | null;
+  pendingActiveAdd: PendingActiveAdd | null;
   quickAddPoi: (poi: QuickAddPoiTarget) => Promise<void>;
   selectItineraryAndAdd: (itineraryId: number) => Promise<void>;
   openSwitcher: () => void;
@@ -49,6 +58,8 @@ export interface QuickAddItineraryController {
   retryList: () => Promise<void>;
   clearActiveItinerary: () => void;
   dismissFeedback: () => void;
+  confirmActiveAdd: () => Promise<void>;
+  cancelActiveAdd: () => void;
 }
 
 function formatTripLabel(trip: Pick<ItinerarySummaryDto, 'itineraryId' | 'title' | 'tripId' | 'dayNo' | 'dayCount'>): string {
@@ -104,6 +115,7 @@ export function useQuickAddItinerary(accessToken?: string): QuickAddItineraryCon
   const [pickerPoi, setPickerPoi] = useState<QuickAddPoiTarget | null>(null);
   const [busyPoiId, setBusyPoiId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<QuickAddFeedback | null>(null);
+  const [pendingActiveAdd, setPendingActiveAdd] = useState<PendingActiveAdd | null>(null);
 
   const tokenRef = useRef(accessToken);
   useEffect(() => {
@@ -210,7 +222,7 @@ export function useQuickAddItinerary(accessToken?: string): QuickAddItineraryCon
   }, []);
 
   const addStopToItinerary = useCallback(
-    async (itineraryId: number, poi: QuickAddPoiTarget, knownTitle?: string | null) => {
+    async (itineraryId: number, poi: QuickAddPoiTarget, knownTitle?: string | null, confirmed = false) => {
       const token = tokenRef.current;
       if (!token) return;
       setBusyPoiId(poi.id);
@@ -251,7 +263,13 @@ export function useQuickAddItinerary(accessToken?: string): QuickAddItineraryCon
           });
           return;
         }
+        // Saving into an accepted itinerary makes a draft version, so ask first (the same question as its page).
+        if (itinerary.status === 'Active' && !confirmed) {
+          setPendingActiveAdd({ itineraryId: itinerary.itineraryId, poi, title });
+          return;
+        }
         const nextStops = [...stops, { poiId: poi.id }];
+        const wasAccepted = itinerary.status === 'Active';
         const saved = await updateItineraryStops(itinerary.itineraryId, nextStops, {
           accessToken: token,
           requireCurrentVersion: true,
@@ -260,7 +278,9 @@ export function useQuickAddItinerary(accessToken?: string): QuickAddItineraryCon
         setAddedPoiIds(new Set(nextStops.map((stop) => stop.poiId)));
         setFeedback({
           kind: 'added',
-          message: `Đã thêm “${poi.name}”`,
+          message: wasAccepted
+            ? `Đã thêm “${poi.name}”. ${DRAFT_AGAIN_AFTER_SAVE}`
+            : `Đã thêm “${poi.name}”`,
           itineraryId: saved.itineraryId,
           undo: () => {
             void removeStopFromItinerary(saved.itineraryId, poi);
@@ -355,6 +375,17 @@ export function useQuickAddItinerary(accessToken?: string): QuickAddItineraryCon
     setFeedback(null);
   }, []);
 
+  const cancelActiveAdd = useCallback(() => {
+    setPendingActiveAdd(null);
+  }, []);
+
+  const confirmActiveAdd = useCallback(async () => {
+    const pending = pendingActiveAdd;
+    if (!pending) return;
+    setPendingActiveAdd(null);
+    await addStopToItinerary(pending.itineraryId, pending.poi, pending.title, true);
+  }, [pendingActiveAdd, addStopToItinerary]);
+
   const signedIn = Boolean(accessToken);
 
   return {
@@ -371,6 +402,7 @@ export function useQuickAddItinerary(accessToken?: string): QuickAddItineraryCon
     pickerPoi: signedIn ? pickerPoi : null,
     busyPoiId: signedIn ? busyPoiId : null,
     feedback: signedIn ? feedback : null,
+    pendingActiveAdd: signedIn ? pendingActiveAdd : null,
     quickAddPoi,
     selectItineraryAndAdd,
     openSwitcher,
@@ -379,6 +411,8 @@ export function useQuickAddItinerary(accessToken?: string): QuickAddItineraryCon
     retryList,
     clearActiveItinerary,
     dismissFeedback,
+    confirmActiveAdd,
+    cancelActiveAdd,
   };
 }
 
