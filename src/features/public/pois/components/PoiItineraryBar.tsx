@@ -3,7 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
+import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
 import type { ItinerarySummaryDto } from '@/features/scheduling/services/schedulingApi';
+import {
+  ACCEPTED_EDIT_TITLE,
+  ACCEPTED_EDIT_WARNING,
+} from '@/features/scheduling/utils/itineraryAcceptedCopy';
 import { ROUTES } from '@/lib/routes';
 import type { QuickAddItineraryController } from './useQuickAddItinerary';
 
@@ -107,6 +112,9 @@ export function PoiItineraryBar({ itinerary, defaultCity }: PoiItineraryBarProps
     pickerOpen,
     pickerPoi,
     feedback,
+    pendingActiveAdd,
+    confirmActiveAdd,
+    cancelActiveAdd,
     selectItineraryAndAdd,
     openSwitcher,
     closePicker,
@@ -400,6 +408,19 @@ export function PoiItineraryBar({ itinerary, defaultCity }: PoiItineraryBarProps
             ) : null}
           </div>
         </div>
+      ) : null}
+
+      {pendingActiveAdd ? (
+        <ConfirmationDialog
+          title={ACCEPTED_EDIT_TITLE}
+          cancelLabel="Hủy"
+          confirmLabel="Lưu thay đổi"
+          pending={false}
+          onCancel={cancelActiveAdd}
+          onConfirm={() => void confirmActiveAdd()}
+        >
+          <p className="font-semibold text-amber-900">{ACCEPTED_EDIT_WARNING}</p>
+        </ConfirmationDialog>
       ) : null}
 
       {activeItineraryId !== null || feedback ? (

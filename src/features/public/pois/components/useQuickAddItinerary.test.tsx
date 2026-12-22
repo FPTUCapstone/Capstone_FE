@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -139,5 +139,131 @@ describe('useQuickAddItinerary + PoiItineraryBar', () => {
     const link = await screen.findByRole('link', { name: /Tạo lịch trình mới/ });
     expect(link.getAttribute('href')).toBe('/plan?poiId=101&city=%C4%90%C3%A0+N%E1%BA%B5ng');
     await waitFor(() => expect(listMyItineraries).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('quick add into an accepted itinerary (QA-11)', () => {
+  const ASK = 'Sửa lịch đã chốt?';
+  const WARNING =
+    'Lịch trình này đã được chấp nhận. Lưu thay đổi thì lịch trở về bản nháp và bạn cần chấp nhận lại.';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  afterEach(cleanup);
+
+  /** One itinerary (id 55). Saving into it makes version 56, which is a Draft. */
+  function arrange(initialStatus: 'Active' | 'Draft') {
+    vi.mocked(listMyItineraries).mockResolvedValue({
+      items: [
+        {
+          itineraryId: 55,
+          title: 'Đà Nẵng 2 ngày',
+          tripId: 9,
+          dayNo: 1,
+          dayCount: 2,
+          validFrom: '2026-12-18T08:00:00+07:00',
+          stopCount: 0,
+          previewStopNames: [],
+          canManage: true,
+          schedulingRequestId: 77,
+          openNavigationSessionId: null,
+          status: initialStatus,
+        } as never,
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+    });
+    const stops: { poiId: number }[] = [];
+    let saved = false;
+    vi.mocked(getItineraryById).mockImplementation(async () => ({
+      itineraryId: saved ? 56 : 55,
+      title: 'Đà Nẵng 2 ngày',
+      canManage: true,
+      isNavigationInProgress: false,
+      schedulingRequestId: 77,
+      status: saved ? 'Draft' : initialStatus,
+      items: stops.map((stop, idx) => ({ kind: 'Visit', poiId: stop.poiId, sortOrder: idx + 1 })),
+    } as never));
+    vi.mocked(updateItineraryStops).mockImplementation(async (_id, nextStops) => {
+      stops.length = 0;
+      stops.push(...nextStops);
+      saved = true;
+      return { itineraryId: 56 } as never;
+    });
+  }
+
+  async function pickItineraryFor(button: string) {
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    fireEvent.click(await screen.findByRole('button', { name: /Ngày 1/ }));
+  }
+
+  it('asks first and saves nothing while the question is open', async () => {
+    arrange('Active');
+    render(<TestHarness />);
+
+    await pickItineraryFor('Add 101');
+
+    const dialog = await screen.findByRole('dialog', { name: ASK });
+    expect(within(dialog).getByText(WARNING)).toBeTruthy();
+    expect(updateItineraryStops).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing on Hủy, keeps the chosen itinerary, and asks again next time', async () => {
+    arrange('Active');
+    render(<TestHarness />);
+    await pickItineraryFor('Add 101');
+
+    fireEvent.click(within(await screen.findByRole('dialog', { name: ASK })).getByRole('button', { name: 'Hủy' }));
+
+    expect(screen.queryByRole('dialog', { name: ASK })).toBeNull();
+    expect(updateItineraryStops).not.toHaveBeenCalled();
+    expect(screen.getByText('Đang thêm vào:')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add 101' }));
+    expect(await screen.findByRole('dialog', { name: ASK })).toBeTruthy();
+  });
+
+  it('saves once on confirm and says the plan is a draft again, with the bar link to it', async () => {
+    arrange('Active');
+    render(<TestHarness />);
+    await pickItineraryFor('Add 101');
+
+    fireEvent.click(within(await screen.findByRole('dialog', { name: ASK })).getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(
+      await screen.findByText('Đã thêm “Đèo Hải Vân”. Lịch trình đã về bản nháp, hãy mở để chấp nhận lại.'),
+    ).toBeTruthy();
+    expect(updateItineraryStops).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link', { name: 'Xem lịch trình →' })).toBeTruthy();
+  });
+
+  it('does not ask again for the next place, because the saved version is a draft', async () => {
+    arrange('Active');
+    render(<TestHarness />);
+    await pickItineraryFor('Add 101');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: ASK })).getByRole('button', { name: 'Lưu thay đổi' }));
+    await screen.findByText(/Đã thêm “Đèo Hải Vân”/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add 102' }));
+
+    expect(await screen.findByText('Đã thêm “Cầu Rồng”')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: ASK })).toBeNull();
+    expect(updateItineraryStops).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds to a draft itinerary without asking and keeps the plain message', async () => {
+    arrange('Draft');
+    render(<TestHarness />);
+
+    await pickItineraryFor('Add 101');
+
+    const message = await screen.findByText(/Đã thêm “Đèo Hải Vân”/);
+    expect(screen.queryByRole('dialog', { name: ASK })).toBeNull();
+    expect(message.textContent).not.toContain('bản nháp');
+    expect(updateItineraryStops).toHaveBeenCalledTimes(1);
   });
 });
