@@ -146,4 +146,118 @@ describe('HotelRoomsManager (TM-231, hotel rooms)', () => {
     expect(screen.getByText(/chưa có cơ sở lưu trú liên kết/i)).toBeDefined();
     expect((screen.getByRole('button', { name: 'Tạo loại phòng' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('shows the owning hotel on each card, filters by facility with room counts, and handles an empty facility', () => {
+    const multiPois = [
+      { poiId: 101, name: 'A25 Hotel - Đà Nẵng' },
+      { poiId: 202, name: 'Vinpearl Resort Nam Hội An' },
+      { poiId: 303, name: 'Sala Danang Beach Hotel' },
+    ];
+    const rooms = [
+      room({ id: 1, poiId: 101, poiName: 'A25 Hotel - Đà Nẵng', name: 'Phòng Standard Giường Đôi' }),
+      room({ id: 2, poiId: 101, poiName: null, name: 'Phòng Deluxe Hướng Sông Hàn' }),
+      room({ id: 3, poiId: 202, poiName: 'Vinpearl Resort Nam Hội An', name: 'Villa 3 Phòng Ngủ Hồ Bơi Riêng' }),
+    ];
+
+    render(<HotelRoomsManager pois={multiPois} initialRooms={rooms} />);
+
+    const list = within(screen.getByRole('list', { name: 'Danh sách loại phòng' }));
+    expect(list.getAllByText('A25 Hotel - Đà Nẵng')).toHaveLength(2);
+    expect(list.getByText('Vinpearl Resort Nam Hội An')).toBeDefined();
+
+    const filter = screen.getByLabelText('Lọc theo cơ sở lưu trú') as HTMLSelectElement;
+    expect(within(filter).getByRole('option', { name: 'Tất cả cơ sở (3)' })).toBeDefined();
+    expect(within(filter).getByRole('option', { name: 'A25 Hotel - Đà Nẵng (2)' })).toBeDefined();
+    expect(within(filter).getByRole('option', { name: 'Vinpearl Resort Nam Hội An (1)' })).toBeDefined();
+    expect(within(filter).getByRole('option', { name: 'Sala Danang Beach Hotel (0)' })).toBeDefined();
+
+    fireEvent.change(filter, { target: { value: '101' } });
+    const filteredList = within(screen.getByRole('list', { name: 'Danh sách loại phòng' }));
+    expect(filteredList.getByText('Phòng Standard Giường Đôi')).toBeDefined();
+    expect(filteredList.getByText('Phòng Deluxe Hướng Sông Hàn')).toBeDefined();
+    expect(filteredList.queryByText('Villa 3 Phòng Ngủ Hồ Bơi Riêng')).toBeNull();
+
+    // Pre-selects the filtered facility in the create form.
+    expect((screen.getByLabelText('Cơ sở lưu trú') as HTMLSelectElement).value).toBe('101');
+
+    // Empty state for a facility that has no rooms yet.
+    fireEvent.change(filter, { target: { value: '303' } });
+    expect(screen.getByText('Cơ sở này chưa có loại phòng nào')).toBeDefined();
+    expect(screen.queryByRole('list', { name: 'Danh sách loại phòng' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả cơ sở' }));
+    expect(within(screen.getByRole('list', { name: 'Danh sách loại phòng' })).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('hides the facility filter when the provider manages only one facility', () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} />);
+    expect(screen.queryByLabelText('Lọc theo cơ sở lưu trú')).toBeNull();
+  });
+
+  it('searches rooms by room name or facility name and clears filters cleanly', () => {
+    const multiPois = [
+      { poiId: 101, name: 'A25 Hotel - Đà Nẵng' },
+      { poiId: 202, name: 'Vinpearl Resort Nam Hội An' },
+    ];
+    const rooms = [
+      room({ id: 1, poiId: 101, poiName: 'A25 Hotel - Đà Nẵng', name: 'Phòng Standard Giường Đôi' }),
+      room({ id: 2, poiId: 202, poiName: 'Vinpearl Resort Nam Hội An', name: 'Villa Hồ Bơi Riêng' }),
+    ];
+
+    render(<HotelRoomsManager pois={multiPois} initialRooms={rooms} />);
+
+    fireEvent.change(screen.getByLabelText('Tìm kiếm loại phòng'), { target: { value: 'da nang' } });
+    const daNangList = within(screen.getByRole('list', { name: 'Danh sách loại phòng' }));
+    expect(daNangList.getByText('Phòng Standard Giường Đôi')).toBeDefined();
+    expect(daNangList.queryByText('Villa Hồ Bơi Riêng')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Tìm kiếm loại phòng'), { target: { value: 'vinpearl' } });
+    const list = within(screen.getByRole('list', { name: 'Danh sách loại phòng' }));
+    expect(list.getByText('Villa Hồ Bơi Riêng')).toBeDefined();
+    expect(list.queryByText('Phòng Standard Giường Đôi')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(within(screen.getByRole('list', { name: 'Danh sách loại phòng' })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('keeps a newly created room visible when created for a facility outside the active filter', async () => {
+    const multiPois = [
+      { poiId: 101, name: 'A25 Hotel - Đà Nẵng' },
+      { poiId: 202, name: 'Vinpearl Resort Nam Hội An' },
+    ];
+    reply = {
+      status: 201,
+      body: room({ id: 99, poiId: 202, poiName: 'Vinpearl Resort Nam Hội An', name: 'Ocean Villa' }),
+    };
+
+    render(
+      <HotelRoomsManager
+        pois={multiPois}
+        initialRooms={[room({ id: 1, poiId: 101, poiName: 'A25 Hotel - Đà Nẵng', name: 'Standard Room' })]}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Lọc theo cơ sở lưu trú'), { target: { value: '101' } });
+    fireEvent.change(screen.getByLabelText('Cơ sở lưu trú'), { target: { value: '202' } });
+    set(/Tên loại phòng/, 'Ocean Villa');
+    set(/Giá mỗi đêm/, '5000000');
+    set(/Số phòng/, '2');
+    submit();
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect((screen.getByLabelText('Lọc theo cơ sở lưu trú') as HTMLSelectElement).value).toBe('202');
+    expect(within(screen.getByRole('list', { name: 'Danh sách loại phòng' })).getByText('Ocean Villa')).toBeDefined();
+  });
+
+  it('explains where to configure payment policy in create mode and shows active editing state', () => {
+    render(<HotelRoomsManager pois={pois} initialRooms={[room()]} />);
+
+    expect(screen.getByRole('heading', { name: 'Tạo loại phòng mới' })).toBeDefined();
+    expect(screen.getByText(/Chính sách thanh toán.*Chỉnh sửa/i)).toBeDefined();
+    expect(screen.queryByText(/Chính sách phòng/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa Deluxe Ocean/ }));
+    expect(screen.getByRole('heading', { name: /Chỉnh sửa loại phòng/ })).toBeDefined();
+    expect(screen.getByText('Chính sách phòng 5')).toBeDefined();
+  });
 });
