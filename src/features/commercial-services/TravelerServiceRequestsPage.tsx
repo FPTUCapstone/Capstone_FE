@@ -1,6 +1,7 @@
 'use client';
 import { ServiceOps } from '@/features/commercial-services/ServiceOps';
-import { ServiceChanges } from '@/features/commercial-services/ServiceChanges';
+import { ServiceChanges, type ServiceChangesSummary } from '@/features/commercial-services/ServiceChanges';
+import { withoutPostcode } from '@/lib/address';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -313,6 +314,8 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [cancelTarget, setCancelTarget] = useState<TravelerServiceBookingItem | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'action' | 'confirmed' | 'history'>('all');
+  const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
   const [revision, setRevision] = useState(0);
   const [syncSignal, setSyncSignal] = useState(0);
   const lastExternalSignal = useRef(externalRefreshSignal);
@@ -632,198 +635,318 @@ function CommercialRequestList({ session: { status: sessionStatus, context }, it
                 </div>
               ) : (
                 <>
-                  {items.map((item) => {
-                    const isVehicle = item.serviceCategory === 'Vehicle';
-                    const isHotel = item.serviceCategory === 'Hotel';
-                    const awaitingPayment = item.status === 'AwaitingPayment' && (item.amountDueOnline ?? 0) > 0;
-                    const prepaid = (item.amountDueOnline ?? 0) > 0;
+                  {items.length > 1 && (() => {
+                    const needsAction = (x: TravelerServiceBookingItem) =>
+                      x.status === 'PendingConfirmation' ||
+                      x.status === 'AwaitingPayment' ||
+                      x.refundStatus === 'Pending' ||
+                      (x.status === 'Rejected' && Boolean(x.suggestedStartAtUtc));
+                    const actionCount = items.filter(needsAction).length;
+                    const confirmedCount = items.filter((x) => x.status === 'Confirmed').length;
+                    const historyCount = items.filter((x) => !needsAction(x) && x.status !== 'Confirmed').length;
+                    const chips: { key: 'all' | 'action' | 'confirmed' | 'history'; label: string; count: number }[] = [
+                      { key: 'all', label: 'Tất cả', count: items.length },
+                      { key: 'action', label: 'Cần xử lý', count: actionCount },
+                      { key: 'confirmed', label: 'Đã xác nhận', count: confirmedCount },
+                      { key: 'history', label: 'Lịch sử', count: historyCount },
+                    ];
                     return (
-                      <article
-                        key={item.id}
-                        id={`service-booking-${item.id}`}
-                        aria-current={item.id === focusBookingId ? 'true' : undefined}
-                        className={`${SURFACE_CARD} scroll-mt-24 p-5 ${item.id === focusBookingId ? 'ring-2 ring-[#174B4A]' : ''}`}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-extrabold text-[#174B4A]">
-                                {item.requestCode}
+                      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc trạng thái đơn">
+                        {chips.map((chip) => {
+                          const activeChip = statusFilter === chip.key;
+                          return (
+                            <button
+                              key={chip.key}
+                              type="button"
+                              aria-pressed={activeChip}
+                              onClick={() => setStatusFilter(chip.key)}
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                                activeChip
+                                  ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                  : 'border-[#DCE2DD] bg-white text-[#5B6E69] hover:border-[#174B4A] hover:text-[#174B4A]'
+                              }`}
+                            >
+                              <span>{chip.label}</span>
+                              <span
+                                className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                                  activeChip ? 'bg-white/20 text-white' : 'bg-[#F2EFE6] text-[#3B4E4A]'
+                                }`}
+                              >
+                                {chip.count}
                               </span>
-                              {item.serviceCategory ? (
-                                <span className="rounded-full bg-[#F2EFE6] px-2.5 py-0.5 text-[11px] font-bold text-[#3B4E4A]">
-                                  {isVehicle ? 'Thuê xe' : isHotel ? 'Lưu trú' : 'Nhà hàng'}
-                                </span>
-                              ) : null}
-                              {item.providerName ? (
-                                <span className="text-xs font-semibold text-[#5B6E69]">
-                                  · {item.providerName}
-                                </span>
-                              ) : null}
-                            </div>
-                            <h2 className="mt-1 text-base font-extrabold text-[#1C2928]">
-                              {item.serviceName}
-                            </h2>
-                          </div>
-                          <StatusPill status={item.status} />
-                        </div>
-
-                        <dl className="mt-3 grid gap-2 text-xs text-[#5B6E69] sm:grid-cols-3">
-                          <div>
-                            <dt className="font-semibold text-[#1C2928]">
-                              {isVehicle ? 'Thời gian thuê' : 'Thời gian đến'}
-                            </dt>
-                            <dd>
-                              {formatVietnamDateTime(item.startsAt)}
-                              {item.endsAt ? ` → ${formatVietnamDateTime(item.endsAt)}` : ''}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold text-[#1C2928]">
-                              {isVehicle ? 'Số lượng xe' : isHotel ? 'Số phòng' : 'Số khách / suất'}
-                            </dt>
-                            <dd>{item.quantity}</dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold text-[#1C2928]">
-                              {item.actualAmount != null ? 'Chi phí thực tế' : prepaid ? 'Tổng tiền' : 'Ước tính'}
-                            </dt>
-                            <dd className="font-bold text-[#174B4A]">
-                              {formatVnd(item.actualAmount ?? item.estimatedAmount)}
-                            </dd>
-                          </div>
-                        </dl>
-
-                        {item.status === 'PendingConfirmation' && item.responseDeadlineUtc ? (
-                          <p className="mt-2 text-xs font-medium text-[#92400E]">
-                            Nhà cung cấp cần phản hồi trước {formatVietnamDateTime(item.responseDeadlineUtc)}.
-                          </p>
-                        ) : null}
-
-                        {awaitingPayment ? (
-                          <p className="mt-2 text-xs font-medium text-[#92400E]">
-                            Cần thanh toán {formatVnd(item.amountDueOnline ?? 0)}
-                            {item.paymentDeadline ? ` trước ${formatVietnamDateTime(item.paymentDeadline)}` : ''} để giữ chỗ.
-                          </p>
-                        ) : null}
-
-                        {item.status === 'Confirmed' && (item.amountPaid ?? 0) > 0 ? (
-                          <p className="mt-2 text-xs font-medium text-[#065F46]">
-                            Đã thanh toán {formatVnd(item.amountPaid ?? 0)} qua payOS.
-                          </p>
-                        ) : null}
-
-                        {item.refundStatus === 'Pending' ? (
-                          <section aria-label="Theo dõi hoàn tiền" className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
-                            <strong>{item.refundDisputedAt ? 'Đã yêu cầu đối soát' : item.refundReference ? 'Chờ bạn kiểm tra tài khoản' : 'Đang chờ đối tác chuyển tiền'}</strong>
-                            <p>Đối tác đang hoàn {formatVnd((item.refundAmount ?? 0) - (item.refundSettled ?? 0))} cho bạn.</p>
-                            {(item.refundSettled ?? 0) > 0 && <p>Đã nhận trước đó {formatVnd(item.refundSettled ?? 0)}</p>}
-                            {item.refundReference && <p className="break-all">Mã giao dịch {item.refundReference} · {formatVnd(item.refundReported ?? 0)}</p>}
-                            {item.refundVersion && <div className="mt-2 flex flex-wrap gap-3">
-                              {(item.refundReported ?? 0) > 0 && <button type="button" disabled={busyId !== null} className="rounded-lg bg-emerald-800 px-3 py-2 text-white" onClick={() => reviewRefund(item, 'received')}>Đã nhận {formatVnd(item.refundReported ?? 0)}</button>}
-                              {!item.refundDisputedAt && <button type="button" disabled={busyId !== null} className="py-2 font-semibold underline" onClick={() => reviewRefund(item, 'dispute')}>Báo chưa nhận đủ tiền</button>}
-                            </div>}
-                          </section>
-                        ) : item.refundStatus === 'Completed' ? (
-                          <p className="mt-2 text-xs font-medium text-[#065F46]">
-                            Đã hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
-                            {item.refundReference ? ` Mã giao dịch: ${item.refundReference}.` : ''}
-                          </p>
-                        ) : null}
-
-                        {item.rejectionReason ? (
-                          <div className="mt-3 rounded-xl border border-[#FECDD3] bg-[#FDECEF] px-3 py-2 text-xs text-[#991B1B]">
-                            <strong>Lý do từ chối:</strong> {item.rejectionReason}
-                          </div>
-                        ) : null}
-
-                        {item.status === 'Rejected' && item.suggestedStartAtUtc ? (
-                          <section aria-label="Giờ nhà cung cấp đề xuất" className="mt-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">
-                            <p>
-                              <strong>Nhà cung cấp đề xuất {formatVietnamDateTime(item.suggestedStartAtUtc)}</strong>
-                              {item.suggestionValidUntilUtc ? ` · Đồng ý trước ${formatVietnamDateTime(item.suggestionValidUntilUtc)}` : ''}
-                            </p>
-                            <p className="mt-1">Cùng số lượng, thời lượng và ghi chú. Giá theo bảng giá hiện tại
-                              {item.suggestedAmount != null ? `: ${formatVnd(item.suggestedAmount)} (trước đây ${formatVnd(item.estimatedAmount)})` : ''}.</p>
-                            <div className="mt-2 flex flex-wrap gap-3">
-                              <button type="button" disabled={busyId !== null} onClick={() => setSuggestionTarget({ item, answer: 'accept' })}
-                                className="rounded-lg bg-[#174B4A] px-3 py-2 font-semibold text-white disabled:opacity-50">Đồng ý giờ này</button>
-                              <button type="button" disabled={busyId !== null} onClick={() => setSuggestionTarget({ item, answer: 'decline' })}
-                                className="py-2 font-semibold underline disabled:opacity-50">Không nhận giờ này</button>
-                            </div>
-                          </section>
-                        ) : null}
-
-                        {item.status === 'Cancelled' && item.cancelledBy ? (
-                          <p className="mt-2 text-xs text-[#5B6E69]">
-                            Đã hủy bởi {CANCELLED_BY_LABELS[item.cancelledBy] ?? item.cancelledBy}.
-                            {item.cancellationReason ? ` Lý do: ${item.cancellationReason}` : ''}
-                          </p>
-                        ) : null}
-
-                        {item.status === 'Cancelled' && item.refundStatus === 'Pending'
-                          && (item.providerContactPhone || item.providerContactEmail) ? (
-                          <p className="mt-2 text-xs text-[#5B6E69]">
-                            Liên hệ nhà cung cấp về khoản hoàn:{' '}
-                            {[item.providerContactPhone, item.providerContactEmail].filter(Boolean).join(' · ')}
-                          </p>
-                        ) : null}
-
-                        {hasConfirmationSlip(item) ? <TravelerSlip item={item} syncSignal={syncSignal} onChange={() => setRevision(v => v + 1)} />
-                          // A recorded no-show has no slip, but its service record is where the traveler contests it.
-                          : item.status === 'NoShow' && item.hasServiceUse
-                            ? <ServiceOps role="traveler" id={item.id} refreshSignal={syncSignal} onChange={() => setRevision(v => v + 1)} onReload={() => setRevision(v => v + 1)} /> : null}
-
-                        {item.itineraryId || canCancel(item) || awaitingPayment ? (
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF2F0] pt-3">
-                          <div className="flex flex-wrap gap-2">
-                            {item.itineraryId ? (
-                              <Link
-                                href={`/itinerary/${item.itineraryId}`}
-                                className="text-xs font-bold text-[#174B4A] hover:underline"
-                              >
-                                Mở lịch trình #{item.itineraryId}
-                              </Link>
-                            ) : null}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            {canCancel(item) ? (
-                              <button
-                                type="button"
-                                disabled={busyId !== null}
-                                onClick={() => setCancelTarget(item)}
-                                className="min-h-10 rounded-xl border border-[#FECDD3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#991B1B] hover:bg-[#FDECEF] disabled:opacity-50"
-                              >
-                                {item.status === 'Confirmed' ? 'Hủy đặt chỗ' : 'Hủy yêu cầu'}
-                              </button>
-                            ) : null}
-                            {awaitingPayment ? (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={busyId !== null}
-                                  onClick={() => void handleCheckPayment(item)}
-                                  className="min-h-10 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1C2928] hover:border-[#174B4A] disabled:opacity-50"
-                                >
-                                  Kiểm tra thanh toán
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busyId !== null}
-                                  onClick={() => void handlePay(item)}
-                                  className="min-h-10 rounded-xl bg-[#174B4A] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#103B39] disabled:opacity-50"
-                                >
-                                  {busyId === item.id ? 'Đang xử lý...' : 'Thanh toán ngay'}
-                                </button>
-                              </>
-                            ) : null}
-                          </div>
-                        </div>
-                        ) : null}
-                      </article>
+                            </button>
+                          );
+                        })}
+                      </div>
                     );
-                  })}
+                  })()}
+
+                  {(() => {
+                    const needsAction = (x: TravelerServiceBookingItem) =>
+                      x.status === 'PendingConfirmation' ||
+                      x.status === 'AwaitingPayment' ||
+                      x.refundStatus === 'Pending' ||
+                      (x.status === 'Rejected' && Boolean(x.suggestedStartAtUtc));
+                    const visibleItems = statusFilter === 'all'
+                      ? items
+                      : statusFilter === 'action'
+                        ? items.filter(needsAction)
+                        : statusFilter === 'confirmed'
+                          ? items.filter((x) => x.status === 'Confirmed')
+                          : items.filter((x) => !needsAction(x) && x.status !== 'Confirmed');
+
+                    if (visibleItems.length === 0) {
+                      return (
+                        <div className={`${SURFACE_CARD} p-6 text-center text-sm text-[#5B6E69]`}>
+                          Không có đơn nào trong nhóm lọc này.{' '}
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter('all')}
+                            className="font-bold text-[#174B4A] underline-offset-2 hover:underline"
+                          >
+                            Xem tất cả ({items.length})
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    return visibleItems.map((item) => {
+                      const isVehicle = item.serviceCategory === 'Vehicle';
+                      const isHotel = item.serviceCategory === 'Hotel';
+                      const awaitingPayment = item.status === 'AwaitingPayment' && (item.amountDueOnline ?? 0) > 0;
+                      const prepaid = (item.amountDueOnline ?? 0) > 0;
+                      const hasSlip = hasConfirmationSlip(item);
+                      const hasNoShowOps = item.status === 'NoShow' && Boolean(item.hasServiceUse);
+                      const hasDetails = hasSlip || hasNoShowOps;
+                      const defaultExpanded = items.length === 1 || item.id === focusBookingId;
+                      const isExpanded = expandedCards[item.id] ?? defaultExpanded;
+                      const placeSummary = item.locationAddress || item.fulfilmentLocationLabel
+                        ? withoutPostcode(String(item.locationAddress || item.fulfilmentLocationLabel))
+                        : null;
+
+                      return (
+                        <article
+                          key={item.id}
+                          id={`service-booking-${item.id}`}
+                          aria-current={item.id === focusBookingId ? 'true' : undefined}
+                          className={`${SURFACE_CARD} scroll-mt-24 p-4 sm:p-5 ${item.id === focusBookingId ? 'ring-2 ring-[#174B4A]' : ''}`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-xs font-extrabold text-[#174B4A]">
+                                  {item.requestCode}
+                                </span>
+                                {item.serviceCategory ? (
+                                  <span className="rounded-full bg-[#F2EFE6] px-2.5 py-0.5 text-[11px] font-bold text-[#3B4E4A]">
+                                    {isVehicle ? 'Thuê xe' : isHotel ? 'Lưu trú' : 'Nhà hàng'}
+                                  </span>
+                                ) : null}
+                                {item.providerName ? (
+                                  <span className="text-xs font-semibold text-[#5B6E69]">
+                                    · {item.providerName}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <h2 className="mt-1 text-base font-extrabold text-[#1C2928]">
+                                {item.serviceName}
+                              </h2>
+                              {placeSummary ? (
+                                <p className="mt-0.5 flex items-center gap-1 text-xs text-[#5B6E69]">
+                                  <span className="material-symbols-outlined text-[14px] text-[#174B4A]" aria-hidden="true">
+                                    location_on
+                                  </span>
+                                  <span className="truncate">{placeSummary}</span>
+                                </p>
+                              ) : null}
+                            </div>
+                            <StatusPill status={item.status} />
+                          </div>
+
+                          <dl className="mt-3 grid gap-2 rounded-xl border border-[#EEF1ED] bg-[#FBF9F4] p-3 text-xs text-[#5B6E69] sm:grid-cols-3">
+                            <div>
+                              <dt className="font-semibold text-[#1C2928]">
+                                {isVehicle ? 'Thời gian thuê' : 'Thời gian đến'}
+                              </dt>
+                              <dd className="mt-0.5 font-medium text-[#1C2928]">
+                                {formatVietnamDateTime(item.startsAt)}
+                                {item.endsAt ? ` → ${formatVietnamDateTime(item.endsAt)}` : ''}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-semibold text-[#1C2928]">
+                                {isVehicle ? 'Số lượng xe' : isHotel ? 'Số phòng' : 'Số khách / suất'}
+                              </dt>
+                              <dd className="mt-0.5 font-medium text-[#1C2928]">{item.quantity}</dd>
+                            </div>
+                            <div>
+                              <dt className="font-semibold text-[#1C2928]">
+                                {item.actualAmount != null ? 'Chi phí thực tế' : prepaid ? 'Tổng tiền' : 'Ước tính'}
+                              </dt>
+                              <dd className="mt-0.5 font-extrabold text-[#174B4A]">
+                                {formatVnd(item.actualAmount ?? item.estimatedAmount)}
+                              </dd>
+                            </div>
+                          </dl>
+
+                          {item.status === 'PendingConfirmation' && item.responseDeadlineUtc ? (
+                            <p className="mt-2.5 text-xs font-medium text-[#92400E]">
+                              Nhà cung cấp cần phản hồi trước {formatVietnamDateTime(item.responseDeadlineUtc)}.
+                            </p>
+                          ) : null}
+
+                          {awaitingPayment ? (
+                            <p className="mt-2.5 rounded-xl border border-[#FDE68A] bg-[#FEF3E2] px-3 py-2 text-xs font-semibold text-[#92400E]">
+                              Cần thanh toán {formatVnd(item.amountDueOnline ?? 0)}
+                              {item.paymentDeadline ? ` trước ${formatVietnamDateTime(item.paymentDeadline)}` : ''} để giữ chỗ.
+                            </p>
+                          ) : null}
+
+                          {item.status === 'Confirmed' && (item.amountPaid ?? 0) > 0 ? (
+                            <p className="mt-2 text-xs font-medium text-[#065F46]">
+                              Đã thanh toán {formatVnd(item.amountPaid ?? 0)} qua payOS.
+                            </p>
+                          ) : null}
+
+                          {item.refundStatus === 'Pending' ? (
+                            <section aria-label="Theo dõi hoàn tiền" className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                              <strong>{item.refundDisputedAt ? 'Đã yêu cầu đối soát' : item.refundReference ? 'Chờ bạn kiểm tra tài khoản' : 'Đang chờ đối tác chuyển tiền'}</strong>
+                              <p>Đối tác đang hoàn {formatVnd((item.refundAmount ?? 0) - (item.refundSettled ?? 0))} cho bạn.</p>
+                              {(item.refundSettled ?? 0) > 0 && <p>Đã nhận trước đó {formatVnd(item.refundSettled ?? 0)}</p>}
+                              {item.refundReference && <p className="break-all">Mã giao dịch {item.refundReference} · {formatVnd(item.refundReported ?? 0)}</p>}
+                              {item.refundVersion && <div className="mt-2 flex flex-wrap gap-3">
+                                {(item.refundReported ?? 0) > 0 && <button type="button" disabled={busyId !== null} className="rounded-lg bg-emerald-800 px-3 py-2 text-white" onClick={() => reviewRefund(item, 'received')}>Đã nhận {formatVnd(item.refundReported ?? 0)}</button>}
+                                {!item.refundDisputedAt && <button type="button" disabled={busyId !== null} className="py-2 font-semibold underline" onClick={() => reviewRefund(item, 'dispute')}>Báo chưa nhận đủ tiền</button>}
+                              </div>}
+                            </section>
+                          ) : item.refundStatus === 'Completed' ? (
+                            <p className="mt-2 text-xs font-medium text-[#065F46]">
+                              Đã hoàn {formatVnd(item.refundAmount ?? 0)} cho bạn.
+                              {item.refundReference ? ` Mã giao dịch: ${item.refundReference}.` : ''}
+                            </p>
+                          ) : null}
+
+                          {item.rejectionReason ? (
+                            <div className="mt-3 rounded-xl border border-[#FECDD3] bg-[#FDECEF] px-3 py-2 text-xs text-[#991B1B]">
+                              <strong>Lý do từ chối:</strong> {item.rejectionReason}
+                            </div>
+                          ) : null}
+
+                          {item.status === 'Rejected' && item.suggestedStartAtUtc ? (
+                            <section aria-label="Giờ nhà cung cấp đề xuất" className="mt-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">
+                              <p>
+                                <strong>Nhà cung cấp đề xuất {formatVietnamDateTime(item.suggestedStartAtUtc)}</strong>
+                                {item.suggestionValidUntilUtc ? ` · Đồng ý trước ${formatVietnamDateTime(item.suggestionValidUntilUtc)}` : ''}
+                              </p>
+                              <p className="mt-1">Cùng số lượng, thời lượng và ghi chú. Giá theo bảng giá hiện tại
+                                {item.suggestedAmount != null ? `: ${formatVnd(item.suggestedAmount)} (trước đây ${formatVnd(item.estimatedAmount)})` : ''}.</p>
+                              <div className="mt-2 flex flex-wrap gap-3">
+                                <button type="button" disabled={busyId !== null} onClick={() => setSuggestionTarget({ item, answer: 'accept' })}
+                                  className="rounded-lg bg-[#174B4A] px-3 py-2 font-semibold text-white disabled:opacity-50">Đồng ý giờ này</button>
+                                <button type="button" disabled={busyId !== null} onClick={() => setSuggestionTarget({ item, answer: 'decline' })}
+                                  className="py-2 font-semibold underline disabled:opacity-50">Không nhận giờ này</button>
+                              </div>
+                            </section>
+                          ) : null}
+
+                          {item.status === 'Cancelled' && item.cancelledBy ? (
+                            <p className="mt-2 text-xs text-[#5B6E69]">
+                              Đã hủy bởi {CANCELLED_BY_LABELS[item.cancelledBy] ?? item.cancelledBy}.
+                              {item.cancellationReason ? ` Lý do: ${item.cancellationReason}` : ''}
+                            </p>
+                          ) : null}
+
+                          {item.status === 'Cancelled' && item.refundStatus === 'Pending'
+                            && (item.providerContactPhone || item.providerContactEmail) ? (
+                            <p className="mt-2 text-xs text-[#5B6E69]">
+                              Liên hệ nhà cung cấp về khoản hoàn:{' '}
+                              {[item.providerContactPhone, item.providerContactEmail].filter(Boolean).join(' · ')}
+                            </p>
+                          ) : null}
+
+                          {item.itineraryId || canCancel(item) || awaitingPayment || hasDetails ? (
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFF2F0] pt-3">
+                              <div className="flex flex-wrap items-center gap-3">
+                                {item.itineraryId ? (
+                                  <Link
+                                    href={`/itinerary/${item.itineraryId}`}
+                                    className="text-xs font-bold text-[#174B4A] hover:underline"
+                                  >
+                                    Mở lịch trình #{item.itineraryId}
+                                  </Link>
+                                ) : null}
+                                {hasDetails ? (
+                                  <button
+                                    type="button"
+                                    aria-expanded={isExpanded}
+                                    onClick={() =>
+                                      setExpandedCards((prev) => ({
+                                        ...prev,
+                                        [item.id]: !isExpanded,
+                                      }))
+                                    }
+                                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-[#C2D6CC] bg-[#F2F7F4] px-3 py-1.5 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+                                  >
+                                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                                      {isExpanded ? 'unfold_less' : 'receipt_long'}
+                                    </span>
+                                    <span>{isExpanded ? 'Thu gọn chi tiết' : 'Xem phiếu & chi tiết'}</span>
+                                  </button>
+                                ) : null}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {canCancel(item) ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyId !== null}
+                                    onClick={() => setCancelTarget(item)}
+                                    className="min-h-9 cursor-pointer rounded-xl border border-[#FECDD3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#991B1B] transition hover:bg-[#FDECEF] disabled:opacity-50"
+                                  >
+                                    {item.status === 'Confirmed' ? 'Hủy đặt chỗ' : 'Hủy yêu cầu'}
+                                  </button>
+                                ) : null}
+                                {awaitingPayment ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={busyId !== null}
+                                      onClick={() => void handleCheckPayment(item)}
+                                      className="min-h-9 cursor-pointer rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] disabled:opacity-50"
+                                    >
+                                      Kiểm tra thanh toán
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyId !== null}
+                                      onClick={() => void handlePay(item)}
+                                      className="min-h-9 cursor-pointer rounded-xl bg-[#174B4A] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#103B39] disabled:opacity-50"
+                                    >
+                                      {busyId === item.id ? 'Đang xử lý...' : 'Thanh toán ngay'}
+                                    </button>
+                                  </>
+                                ) : null}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {hasDetails && isExpanded ? (
+                            hasSlip ? (
+                              <TravelerSlip item={item} syncSignal={syncSignal} onChange={() => setRevision(v => v + 1)} />
+                            ) : hasNoShowOps ? (
+                              <ServiceOps
+                                role="traveler"
+                                id={item.id}
+                                refreshSignal={syncSignal}
+                                onChange={() => setRevision(v => v + 1)}
+                                onReload={() => setRevision(v => v + 1)}
+                              />
+                            ) : null
+                          ) : null}
+                        </article>
+                      );
+                    });
+                  })()}
 
                   {hasMore ? (
                     <div className="pt-2 text-center">
@@ -904,26 +1027,148 @@ function TravelerSlip({ item, syncSignal, onChange }: { item: TravelerServiceBoo
   const [state, set] = useState<import('./ServiceOps').UseState>();
   const [recordRevision, reloadRecord] = useState(0);
   const [changeRevision, reloadChanges] = useState(0);
-  return <>
-    <ServiceConfirmationSlip item={item} useStateData={state} />
-    {['Confirmed', 'Completed'].includes(item.status) && item.hasServiceUse && (
-      <ServiceOps
-        role="traveler"
-        id={item.id}
-        refreshSignal={syncSignal + recordRevision}
-        onChange={() => { reloadChanges(v => v + 1); onChange(); }}
-        onReload={() => { reloadChanges(v => v + 1); onChange(); }}
-        onState={set}
-      />
-    )}
-    {item.status === 'Confirmed' && item.hasServiceUse && (
-      <ServiceChanges
-        role="traveler"
-        id={item.id}
-        refreshSignal={syncSignal + changeRevision}
-        onChanged={() => { set(undefined); reloadRecord(v => v + 1); onChange(); }}
-        onReload={() => { reloadRecord(v => v + 1); onChange(); }}
-      />
-    )}
-  </>;
+  const [activeTab, setActiveTab] = useState<'slip' | 'ops' | 'changes'>('slip');
+  const [changesSummary, setChangesSummary] = useState<ServiceChangesSummary | null>(null);
+
+  const showOps = ['Confirmed', 'Completed'].includes(item.status) && Boolean(item.hasServiceUse);
+  const showChanges = item.status === 'Confirmed' && Boolean(item.hasServiceUse);
+  const showChangesTab = showChanges && (changesSummary === null || changesSummary.hasContent);
+  const resolvedTab: 'slip' | 'ops' | 'changes' =
+    activeTab === 'ops' && !showOps
+      ? 'slip'
+      : activeTab === 'changes' && !showChangesTab
+        ? 'slip'
+        : activeTab;
+
+  const opsNeedsAttention = Boolean(
+    state &&
+      (state.issue || ['Receipt', 'Condition', 'Bill', 'Payment', 'Refund', 'Correct'].includes(state.stage)),
+  );
+  const changesPendingCount = changesSummary?.pendingForMe ?? 0;
+
+  return (
+    <div className="mt-3.5 space-y-3 rounded-xl border border-[#DCE2DD] bg-[#FAFBF9] p-3 sm:p-4">
+      {(showOps || showChangesTab) && (
+        <div
+          role="tablist"
+          aria-label={`Chi tiết ${item.requestCode}`}
+          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={resolvedTab === 'slip'}
+            onClick={() => setActiveTab('slip')}
+            className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              resolvedTab === 'slip'
+                ? 'bg-[#174B4A] text-white shadow-2xs'
+                : 'text-[#5B6E69] hover:bg-[#F7F5EF] hover:text-[#1C2928]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">receipt_long</span>
+            <span>Phiếu xác nhận</span>
+          </button>
+
+          {showOps && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={resolvedTab === 'ops'}
+              onClick={() => setActiveTab('ops')}
+              className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                resolvedTab === 'ops'
+                  ? 'bg-[#174B4A] text-white shadow-2xs'
+                  : 'text-[#5B6E69] hover:bg-[#F7F5EF] hover:text-[#1C2928]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">assignment</span>
+              <span>Biên bản dịch vụ</span>
+              {opsNeedsAttention && (
+                <span className="rounded-full bg-[#FEF3E2] px-1.5 py-0.5 text-[10px] font-extrabold text-[#92400E]">
+                  Cần xử lý
+                </span>
+              )}
+            </button>
+          )}
+
+          {showChangesTab && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={resolvedTab === 'changes'}
+              onClick={() => setActiveTab('changes')}
+              className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                resolvedTab === 'changes'
+                  ? 'bg-[#174B4A] text-white shadow-2xs'
+                  : 'text-[#5B6E69] hover:bg-[#F7F5EF] hover:text-[#1C2928]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">published_with_changes</span>
+              <span>Thay đổi đơn</span>
+              {changesPendingCount > 0 ? (
+                <span className="rounded-full bg-[#FEF3E2] px-1.5 py-0.5 text-[10px] font-extrabold text-[#92400E]">
+                  {changesPendingCount} chờ trả lời
+                </span>
+              ) : changesSummary && changesSummary.totalCount > 0 ? (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    resolvedTab === 'changes' ? 'bg-white/20 text-white' : 'bg-[#F2EFE6] text-[#3B4E4A]'
+                  }`}
+                >
+                  {changesSummary.totalCount}
+                </span>
+              ) : null}
+            </button>
+          )}
+        </div>
+      )}
+
+      {resolvedTab === 'slip' && (opsNeedsAttention || changesPendingCount > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FEF3E2] px-3 py-2 text-xs text-[#92400E]">
+          <span className="font-semibold">
+            {opsNeedsAttention
+              ? 'Biên bản dịch vụ đang cần bạn kiểm tra hoặc xác nhận.'
+              : `Có ${changesPendingCount} đề xuất thay đổi đơn đang chờ bạn phản hồi.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab(opsNeedsAttention ? 'ops' : 'changes')}
+            className="cursor-pointer font-extrabold underline underline-offset-2 hover:text-[#78350F]"
+          >
+            {opsNeedsAttention ? 'Mở Biên bản dịch vụ →' : 'Mở Thay đổi đơn →'}
+          </button>
+        </div>
+      )}
+
+      <div className={resolvedTab === 'slip' ? '' : 'hidden'}>
+        <ServiceConfirmationSlip item={item} useStateData={state} embedded />
+      </div>
+
+      {showOps && (
+        <div className={resolvedTab === 'ops' ? '[&>section]:my-0' : 'hidden'}>
+          <ServiceOps
+            role="traveler"
+            id={item.id}
+            refreshSignal={syncSignal + recordRevision}
+            onChange={() => { reloadChanges(v => v + 1); onChange(); }}
+            onReload={() => { reloadChanges(v => v + 1); onChange(); }}
+            onState={set}
+          />
+        </div>
+      )}
+
+      {showChanges && (
+        <div className={resolvedTab === 'changes' ? '[&>section]:my-0' : 'hidden'}>
+          <ServiceChanges
+            role="traveler"
+            id={item.id}
+            refreshSignal={syncSignal + changeRevision}
+            onSummaryChange={setChangesSummary}
+            onChanged={() => { set(undefined); reloadRecord(v => v + 1); onChange(); }}
+            onReload={() => { reloadRecord(v => v + 1); onChange(); }}
+          />
+        </div>
+      )}
+    </div>
+  );
 }

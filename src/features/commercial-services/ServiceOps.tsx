@@ -737,27 +737,39 @@ function UseCard({
       {!!s.lines?.length && <Lines lines={s.lines} />}
       <Money row={row} />
 
-      {s.entries.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-[#DCE7E1] bg-white p-3">
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">Lịch sử biên bản</h4>
-          <ol className="space-y-2">
-            {s.entries.map((e, i) => (
-              <li key={i} className="border-l-2 border-[#C2D6CC] pl-3 text-xs">
-                <small className="block text-[11px] text-[#5B6E69]">
-                  {formatVietnamDateTime(e.at)} · <strong className="text-[#1C2928]">{actors[e.role] ?? e.role}</strong>
-                </small>
-                <p className="mt-0.5 text-[#1C2928]">
-                  <strong className="font-semibold">
-                    {labels[e.action] ?? (e.action === 'remind' ? 'Nhắc hoàn tất biên bản' : e.action === 'overdue' ? 'Chuyển nhân viên do quá hạn' : e.action === 'change' ? 'Áp dụng thay đổi đơn' : e.action)}
-                  </strong>
-                  {e.amount > 0 && <span className="ml-1 font-mono font-bold text-[#174B4A]">{formatVnd(e.amount)}</span>}
-                  {e.note && <span className="text-[#5B6E69]"> · {e.note}</span>}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      {s.entries.length > 0 && (() => {
+        const recent = s.entries.slice().reverse();
+        const latest = recent[0];
+        const older = recent.slice(1);
+        const renderEntry = (e: Entry, key: number) => (
+          <li key={key} className="border-l-2 border-[#C2D6CC] pl-3 text-xs">
+            <small className="block text-[11px] text-[#5B6E69]">
+              {formatVietnamDateTime(e.at)} · <strong className="text-[#1C2928]">{actors[e.role] ?? e.role}</strong>
+            </small>
+            <p className="mt-0.5 text-[#1C2928]">
+              <strong className="font-semibold">
+                {labels[e.action] ?? (e.action === 'remind' ? 'Nhắc hoàn tất biên bản' : e.action === 'overdue' ? 'Chuyển nhân viên do quá hạn' : e.action === 'change' ? 'Áp dụng thay đổi đơn' : e.action)}
+              </strong>
+              {e.amount > 0 && <span className="ml-1 font-mono font-bold text-[#174B4A]">{formatVnd(e.amount)}</span>}
+              {e.note && <span className="text-[#5B6E69]"> · {e.note}</span>}
+            </p>
+          </li>
+        );
+        return (
+          <div className="space-y-2 rounded-xl border border-[#DCE7E1] bg-white p-3">
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#5B6E69]">Lịch sử biên bản</h4>
+            <ol className="space-y-2">{renderEntry(latest, 0)}</ol>
+            {older.length > 0 && (
+              <details className="pt-1 text-xs">
+                <summary className="cursor-pointer font-bold text-[#174B4A] hover:underline">
+                  Xem thêm {older.length} mốc lịch sử trước đó
+                </summary>
+                <ol className="mt-2 space-y-2">{older.map((e, i) => renderEntry(e, i + 1))}</ol>
+              </details>
+            )}
+          </div>
+        );
+      })()}
 
       {row.actions.length > 0 && (
         <div className="flex flex-wrap gap-2 pt-1">

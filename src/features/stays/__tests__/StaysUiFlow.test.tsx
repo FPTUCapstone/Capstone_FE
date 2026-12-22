@@ -156,12 +156,30 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
     );
   });
 
-  it('lets Hotel Operator send reply or decline with two distinct buttons and switch to listing tab', async () => {
-    const spy = vi
-      .spyOn(stayApi, 'stayRequest')
-      .mockResolvedValueOnce([OPEN_HOTEL])
-      .mockResolvedValueOnce([
-        {
+  it('lets Hotel Operator send reply or decline from unified panel tabs and switch to listing tab', async () => {
+    const spy = vi.spyOn(stayApi, 'stayRequest').mockImplementation(async (path, init) => {
+      if (path === '/api/provider/stays/listings') return [OPEN_HOTEL];
+      if (path === '/api/provider/commercial-services/manage') return [];
+      if (path === '/api/provider/stays/inquiries') {
+        return [
+          {
+            id: 148,
+            poiId: 367,
+            facilityName: OPEN_HOTEL.name,
+            itineraryId: 1,
+            arrival: '2026-11-27',
+            departure: '2026-12-01',
+            guests: 4,
+            contactName: 'Trần Ngọc Mai',
+            contact: '0905678234',
+            note: 'Nhờ tư vấn phòng',
+            status: 'Sent',
+            reply: null,
+          },
+        ];
+      }
+      if (path === '/api/provider/stays/inquiries/148/reply' && init?.method === 'POST') {
+        return {
           id: 148,
           poiId: 367,
           facilityName: OPEN_HOTEL.name,
@@ -172,31 +190,20 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
           contactName: 'Trần Ngọc Mai',
           contact: '0905678234',
           note: 'Nhờ tư vấn phòng',
-          status: 'Sent',
-          reply: null,
-        },
-      ])
-      .mockResolvedValueOnce({
-        id: 148,
-        poiId: 367,
-        facilityName: OPEN_HOTEL.name,
-        itineraryId: 1,
-        arrival: '2026-11-27',
-        departure: '2026-12-01',
-        guests: 4,
-        contactName: 'Trần Ngọc Mai',
-        contact: '0905678234',
-        note: 'Nhờ tư vấn phòng',
-        status: 'Replied',
-        reply: 'Cơ sở còn phòng 27/11–01/12.',
-      });
+          status: 'Replied',
+          reply: 'Cơ sở còn phòng 27/11–01/12.',
+        };
+      }
+      throw new Error(`Unexpected request: ${path}`);
+    });
 
     render(<ProviderStays />);
 
     expect(await screen.findByText('Đối tác lưu trú')).toBeDefined();
     expect(await screen.findByText('Trần Ngọc Mai')).toBeDefined();
 
-    fireEvent.change(screen.getByLabelText(/Nội dung phản hồi hoặc lý do từ chối/i), {
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhắn tư vấn' }));
+    fireEvent.change(screen.getByLabelText(/Nội dung tư vấn cho khách/i), {
       target: { value: 'Cơ sở còn phòng 27/11–01/12.' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Gửi phản hồi/i }));
@@ -213,5 +220,42 @@ describe('Stays UC-31 Coastal Heritage UI flows', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Hồ sơ cơ sở lưu trú/i }));
     expect(await screen.findByText('Đã được nhân viên xác minh')).toBeDefined();
+  });
+
+  it('supports stay quick-night chips, guest stepper, quick note tags, Maps link, and inline errors on StayDetail', async () => {
+    vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce({
+      ...OPEN_HOTEL,
+      address: '188 Cửa Đại, Hội An, Quảng Nam 560000, Việt Nam',
+    });
+
+    render(<StayDetail poiId={367} />);
+
+    expect(await screen.findByText('188 Cửa Đại, Hội An, Quảng Nam, Việt Nam')).toBeDefined();
+    expect(screen.queryByText(/560000/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Mở Google Maps' }).getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=15.8801,108.338',
+    );
+
+    const arrivalInput = screen.getByLabelText(/Ngày nhận dự kiến/i) as HTMLInputElement;
+    const departureInput = screen.getByLabelText(/Ngày trả dự kiến/i) as HTMLInputElement;
+    fireEvent.change(arrivalInput, { target: { value: '2030-06-10' } });
+    fireEvent.click(screen.getByRole('button', { name: '3 đêm' }));
+    expect(departureInput.value).toBe('2030-06-13');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tăng lượng khách' }));
+    expect((screen.getByLabelText(/Số khách/i) as HTMLInputElement).value).toBe('3');
+
+    const earlyChip = screen.getByRole('button', { name: /Nhận phòng sớm/ });
+    const noteInput = screen.getByLabelText(/Ghi chú tùy chọn/i) as HTMLTextAreaElement;
+    fireEvent.click(earlyChip);
+    expect(noteInput.value).toContain('Nhận phòng sớm');
+    fireEvent.click(earlyChip);
+    expect(noteInput.value).not.toContain('Nhận phòng sớm');
+
+    // Invalid contact triggers error inside the form itself
+    fireEvent.change(screen.getByLabelText(/Email hoặc số điện thoại/i), { target: { value: 'bad' } });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi yêu cầu lưu trú/i }));
+    const form = screen.getByRole('button', { name: /Gửi yêu cầu lưu trú/i }).closest('form')!;
+    expect(form.querySelector('[role="alert"]')?.textContent).toContain('email hoặc số điện thoại hợp lệ');
   });
 });

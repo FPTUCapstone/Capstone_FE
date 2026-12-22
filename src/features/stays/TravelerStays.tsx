@@ -34,6 +34,8 @@ import {
   formatStayDate,
   retryKeyForStay,
   STAY_DIRECT_EXCHANGE_NOTICE,
+  stayLocationText,
+  stayMapsHref,
   stayRequest,
   stayRequestsHref,
   StayRequestError,
@@ -509,6 +511,22 @@ export function StayDetail({ poiId, itineraryId }: { poiId: number; itineraryId?
   />;
 }
 
+const STAY_NIGHT_PRESETS = [1, 2, 3, 5] as const;
+
+const STAY_QUICK_NOTES = [
+  'Nhận phòng sớm (nếu trống)',
+  'Trả phòng muộn',
+  'Ưu tiên phòng giường đôi',
+  'Phòng yên tĩnh / tầng cao',
+];
+
+function addDaysIsoDate(dateKey: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return '';
+  const parsed = new Date(`${dateKey}T12:00:00+07:00`);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return new Date(parsed.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 function StayDetailContent({ poiId, itineraryId, session }: {
   poiId: number; itineraryId?: number; session: ReturnType<typeof useWebSession>;
 }) {
@@ -516,7 +534,12 @@ function StayDetailContent({ poiId, itineraryId, session }: {
   const [receipt, setReceipt] = useState<StayInquiry>();
   const [arrival, setArrival] = useState('');
   const [departure, setDeparture] = useState('');
-  const [error, setError] = useState('');
+  const [guestsInput, setGuestsInput] = useState('2');
+  const [note, setNote] = useState('');
+  const parsedGuests = Number(guestsInput);
+  const guests = Number.isFinite(parsedGuests) && parsedGuests >= 1 ? Math.trunc(parsedGuests) : 1;
+  const [loadError, setLoadError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<{ body: string; key: string } | null>(null);
   const submitLock = useRef<AbortController | null>(null);
@@ -526,7 +549,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
     stayRequest<StayFacility>(`/stays/${poiId}`, { signal: controller.signal })
       .then((value) => { if (!controller.signal.aborted) setFacility(value); })
       .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
+        if (!controller.signal.aborted) setLoadError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
       });
     return () => {
       controller.abort();
@@ -542,37 +565,65 @@ function StayDetailContent({ poiId, itineraryId, session }: {
       ? getWorkspaceActionMeta(session.context)
       : null;
 
+  function toggleStayQuickNote(tag: string) {
+    setNote((prev) => {
+      const parts = prev
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const exists = parts.includes(tag);
+      const next = exists ? parts.filter((part) => part !== tag) : [...parts, tag];
+      return next.join('; ').slice(0, 1000);
+    });
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const userId = session.context?.role === 'Traveler' ? session.context.userId : undefined;
     if (submitLock.current || !userId || !facility?.acceptingRequests || receipt) return;
     const values = new FormData(event.currentTarget);
-    const arrival = String(values.get('arrival') ?? '');
-    const departure = String(values.get('departure') ?? '');
-    const guests = Number(values.get('guests'));
+    const submittedArrival = String(values.get('arrival') ?? '');
+    const submittedDeparture = String(values.get('departure') ?? '');
+    const submittedGuests = Number(values.get('guests'));
     const contactName = String(values.get('contactName') ?? '').trim();
     const contact = String(values.get('contact') ?? '').trim();
-    const note = String(values.get('note') ?? '').trim() || null;
-    if (!arrival || arrival < todayInVietnam()) {
-      setError('Ngày nhận phòng phải từ hôm nay theo giờ Việt Nam.');
+    const submittedNote = String(values.get('note') ?? '').trim() || null;
+    if (!submittedArrival || submittedArrival < todayInVietnam()) {
+      setSubmitError('Ngày nhận phòng phải từ hôm nay theo giờ Việt Nam.');
       return;
     }
-    if (!departure || countStayNights(arrival, departure) < 1) {
-      setError('Ngày trả phòng phải sau ngày nhận phòng.');
+    if (!submittedDeparture || countStayNights(submittedArrival, submittedDeparture) < 1) {
+      setSubmitError('Ngày trả phòng phải sau ngày nhận phòng.');
       return;
     }
-    if (!Number.isInteger(guests) || guests < 1 || guests > 2147483647 || !contactName || contactName.length > 150 || (note && note.length > 1000)) {
-      setError('Kiểm tra số khách, tên liên hệ và độ dài ghi chú.');
+    if (
+      !Number.isInteger(submittedGuests) ||
+      submittedGuests < 1 ||
+      submittedGuests > 2147483647 ||
+      !contactName ||
+      contactName.length > 150 ||
+      (submittedNote && submittedNote.length > 1000)
+    ) {
+      setSubmitError('Kiểm tra số khách, tên liên hệ và độ dài ghi chú.');
       return;
     }
     if (contact.length > 254 || !validStayContact(contact)) {
-      setError('Vui lòng nhập email hoặc số điện thoại hợp lệ.');
+      setSubmitError('Vui lòng nhập email hoặc số điện thoại hợp lệ.');
       return;
     }
-    const body = JSON.stringify({ poiId, itineraryId, arrival, departure, guests, contactName, contact, note });
+    const body = JSON.stringify({
+      poiId,
+      itineraryId,
+      arrival: submittedArrival,
+      departure: submittedDeparture,
+      guests: submittedGuests,
+      contactName,
+      contact,
+      note: submittedNote,
+    });
     const controller = new AbortController();
     submitLock.current = controller;
-    setError('');
+    setSubmitError('');
     setBusy(true);
     let attempt: Awaited<ReturnType<typeof retryKeyForStay>> | undefined;
     try {
@@ -597,7 +648,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
         if (reason instanceof StayRequestError && reason.code === 'Stay.FacilityClosed') {
           setFacility({ ...facility, acceptingRequests: false });
         }
-        setError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
+        setSubmitError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -634,7 +685,7 @@ function StayDetailContent({ poiId, itineraryId, session }: {
           )}
         </nav>
 
-        {error && (
+        {loadError && (
           <div
             role="alert"
             className="flex items-center gap-2.5 rounded-2xl border border-[#FECDD3] bg-[#FDECEF] px-4 py-3.5 text-sm font-semibold text-[#991B1B]"
@@ -642,11 +693,11 @@ function StayDetailContent({ poiId, itineraryId, session }: {
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
               error
             </span>
-            <span>{error}</span>
+            <span>{loadError}</span>
           </div>
         )}
 
-        {!facility && !error && (
+        {!facility && !loadError && (
           <div role="status" className="flex items-center justify-center gap-2 py-12 text-sm font-semibold text-[#5B6E69]">
             <span className="material-symbols-outlined animate-spin text-[20px] text-[#174B4A]" aria-hidden="true">
               progress_activity
@@ -687,14 +738,34 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                     </Link>)}
                   </div>
 
-                  {facility.address && (
-                    <p className="flex items-start gap-2 text-sm text-[#5B6E69]">
-                      <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">
-                        location_on
-                      </span>
-                      <span>{facility.address}</span>
-                    </p>
-                  )}
+                  {(facility.address || stayMapsHref({ latitude: facility.latitude, longitude: facility.longitude, address: facility.address })) && (() => {
+                    const cleanAddress = stayLocationText(facility.address);
+                    const facilityMapsHref = stayMapsHref({
+                      latitude: facility.latitude,
+                      longitude: facility.longitude,
+                      address: facility.address,
+                    });
+                    return (
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5B6E69]">
+                        <span className="inline-flex items-start gap-1.5">
+                          <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-[#174B4A]" aria-hidden="true">
+                            location_on
+                          </span>
+                          <span>{cleanAddress ?? 'Vị trí cơ sở'}</span>
+                        </span>
+                        {facilityMapsHref && (
+                          <a
+                            href={facilityMapsHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-bold text-[#174B4A] underline underline-offset-2 hover:text-[#103B39]"
+                          >
+                            Mở Google Maps
+                          </a>
+                        )}
+                      </p>
+                    );
+                  })()}
 
                   {!facility.acceptingRequests && (
                     <div className="flex items-start gap-3 rounded-xl border border-[#CFD8D4] bg-[#EFF2F0] p-4">
@@ -768,9 +839,9 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                   <div className="space-y-4 p-5">
                     {receipt ? (
                       <div role="status" className="space-y-4">
-                        <div className="rounded-xl border border-[#FDE68A] bg-[#FEF3E2] p-4">
+                        <div className="rounded-xl border border-[#A7F3D0] bg-[#E6F7F0] p-4">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#92400E]">
+                            <span className="font-mono text-xs font-bold text-[#065F46]">
                               Yêu cầu #{receipt.id}
                             </span>
                             <InquiryStatusBadge status={receipt.status} />
@@ -778,9 +849,30 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                           <h3 className="mt-2 font-display text-base font-bold text-[#1C2928]">
                             Đã gửi yêu cầu lưu trú tới cơ sở
                           </h3>
-                          <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
+                          <p className="mt-1 text-xs leading-relaxed text-[#3B4E4A]">
                             Yêu cầu của bạn đã được chuyển tới đối tác lưu trú của <strong>{facility.name}</strong>.
                           </p>
+                          <dl className="mt-3 space-y-1 border-t border-[#A7F3D0] pt-2.5 text-xs text-[#1C2928]">
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-[#5B6E69]">Nhận / Trả phòng</dt>
+                              <dd className="font-bold">
+                                {formatStayDate(receipt.arrival)} – {formatStayDate(receipt.departure)}
+                                {countStayNights(receipt.arrival, receipt.departure) > 0
+                                  ? ` (${countStayNights(receipt.arrival, receipt.departure)} đêm)`
+                                  : ''}
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-[#5B6E69]">Số khách</dt>
+                              <dd className="font-bold">{receipt.guests} khách</dd>
+                            </div>
+                            {stayLocationText(facility.address) ? (
+                              <div className="flex justify-between gap-2">
+                                <dt className="text-[#5B6E69]">Địa điểm</dt>
+                                <dd className="text-right font-medium">{stayLocationText(facility.address)}</dd>
+                              </div>
+                            ) : null}
+                          </dl>
                         </div>
 
                         <DirectExchangeNotice />
@@ -800,6 +892,13 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                               Quay lại chi tiết lịch trình
                             </Link>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setReceipt(undefined)}
+                            className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#5B6E69] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+                          >
+                            Gửi thêm yêu cầu khác
+                          </button>
                         </div>
                       </div>
                     ) : session.status === 'restoring' ? (
@@ -807,109 +906,226 @@ function StayDetailContent({ poiId, itineraryId, session }: {
                         Đang tải phiên đăng nhập…
                       </p>
                     ) : session.context?.role === 'Traveler' ? (
-                      <form className="space-y-3.5" onSubmit={submit} noValidate>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div>
-                            <label htmlFor="stay-arrival" className="block text-xs font-bold text-[#1C2928]">
-                              Ngày nhận dự kiến <span className="text-[#E02D4D]">*</span>
-                            </label>
-                            <input
-                              id="stay-arrival"
-                              className={INPUT_CLASS}
-                              required
-                              type="date"
-                              name="arrival"
-                              min={today}
-                              value={arrival}
-                              onChange={(event) => setArrival(event.target.value)}
-                            />
+                      <form className="space-y-4" onSubmit={submit} noValidate>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-extrabold uppercase tracking-wide text-[#174B4A]">
+                              1. Ngày lưu trú &amp; số khách
+                            </p>
+                            {nights > 0 ? (
+                              <span className="rounded-full bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-bold text-[#174B4A]">
+                                {nights} đêm · {guests} khách
+                              </span>
+                            ) : null}
                           </div>
-                          <div>
-                            <label htmlFor="stay-departure" className="block text-xs font-bold text-[#1C2928]">
-                              Ngày trả dự kiến <span className="text-[#E02D4D]">*</span>
+
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label htmlFor="stay-arrival" className="block text-xs font-bold text-[#1C2928]">
+                                Ngày nhận dự kiến <span className="text-[#E02D4D]">*</span>
+                              </label>
+                              <input
+                                id="stay-arrival"
+                                className={INPUT_CLASS}
+                                required
+                                type="date"
+                                name="arrival"
+                                min={today}
+                                value={arrival}
+                                onChange={(event) => {
+                                  const nextArrival = event.target.value;
+                                  setArrival(nextArrival);
+                                  setSubmitError('');
+                                  if (nextArrival && (!departure || departure <= nextArrival)) {
+                                    setDeparture(addDaysIsoDate(nextArrival, 1));
+                                  }
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="stay-departure" className="block text-xs font-bold text-[#1C2928]">
+                                Ngày trả dự kiến <span className="text-[#E02D4D]">*</span>
+                              </label>
+                              <input
+                                id="stay-departure"
+                                className={INPUT_CLASS}
+                                required
+                                type="date"
+                                name="departure"
+                                min={arrival || today}
+                                value={departure}
+                                onChange={(event) => {
+                                  setDeparture(event.target.value);
+                                  setSubmitError('');
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          {arrival ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-semibold text-[#5B6E69]">Chọn nhanh:</span>
+                              {STAY_NIGHT_PRESETS.map((n) => {
+                                const isSelected = nights === n;
+                                return (
+                                  <button
+                                    key={n}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => {
+                                      setDeparture(addDaysIsoDate(arrival, n));
+                                      setSubmitError('');
+                                    }}
+                                    className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                                      isSelected
+                                        ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                        : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A]'
+                                    }`}
+                                  >
+                                    {n} đêm
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+
+                          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-3.5 py-2.5">
+                            <label htmlFor="stay-guests" className="text-xs font-bold text-[#1C2928]">
+                              Số khách <span className="text-[#E02D4D]">*</span>
                             </label>
-                            <input
-                              id="stay-departure"
-                              className={INPUT_CLASS}
-                              required
-                              type="date"
-                              name="departure"
-                              min={arrival || today}
-                              value={departure}
-                              onChange={(event) => setDeparture(event.target.value)}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label="Giảm lượng khách"
+                                disabled={guests <= 1}
+                                onClick={() => setGuestsInput(String(Math.max(1, guests - 1)))}
+                                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
+                              >
+                                −
+                              </button>
+                              <input
+                                id="stay-guests"
+                                className="h-8 w-14 rounded-lg border border-[#BFC9C3] bg-white px-2 text-center text-sm font-extrabold text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
+                                required
+                                min={1}
+                                max={2147483647}
+                                type="number"
+                                name="guests"
+                                value={guestsInput}
+                                onChange={(event) => {
+                                  setGuestsInput(event.target.value);
+                                  setSubmitError('');
+                                }}
+                              />
+                              <button
+                                type="button"
+                                aria-label="Tăng lượng khách"
+                                onClick={() => setGuestsInput(String(guests + 1))}
+                                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928]"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3 border-t border-[#EEF1ED] pt-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-extrabold uppercase tracking-wide text-[#174B4A]">
+                              2. Liên hệ &amp; ghi chú
+                            </p>
+                            {session.context?.fullName || session.context?.email ? (
+                              <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[10px] font-bold text-[#174B4A]">
+                                Lấy từ tài khoản
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label htmlFor="stay-contact-name" className="block text-xs font-bold text-[#1C2928]">
+                                Họ và tên <span className="text-[#E02D4D]">*</span>
+                              </label>
+                              <input
+                                id="stay-contact-name"
+                                className={INPUT_CLASS}
+                                name="contactName"
+                                required
+                                maxLength={150}
+                                defaultValue={session.context?.fullName ?? ''}
+                                placeholder="Nhập họ tên của bạn"
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor="stay-contact" className="block text-xs font-bold text-[#1C2928]">
+                                Email hoặc số điện thoại <span className="text-[#E02D4D]">*</span>
+                              </label>
+                              <input
+                                id="stay-contact"
+                                className={INPUT_CLASS}
+                                name="contact"
+                                required
+                                maxLength={254}
+                                defaultValue={session.context?.email ?? ''}
+                                placeholder="Email hoặc SĐT"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label htmlFor="stay-note" className="block text-xs font-bold text-[#1C2928]">
+                              Ghi chú tùy chọn
+                            </label>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {STAY_QUICK_NOTES.map((tag) => {
+                                const selected = note.includes(tag);
+                                return (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() => toggleStayQuickNote(tag)}
+                                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                      selected
+                                        ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                        : 'border-[#C2D6CC] bg-[#E8F0EA] text-[#174B4A] hover:bg-[#DAE8DF]'
+                                    }`}
+                                  >
+                                    {selected ? '✓ ' : '+ '}
+                                    {tag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <textarea
+                              id="stay-note"
+                              className={`${INPUT_CLASS} min-h-[72px] resize-y`}
+                              name="note"
+                              maxLength={1000}
+                              value={note}
+                              onChange={(event) => setNote(event.target.value)}
+                              placeholder="Ví dụ: Giờ nhận phòng dự kiến, yêu cầu tư vấn phòng phù hợp..."
                             />
                           </div>
                         </div>
 
-                        {nights > 0 && (
-                          <p className="text-xs text-[#5B6E69]">
-                            Khoảng lưu trú dự kiến:{' '}
-                            <strong className="text-[#1C2928]">
-                              {formatStayDate(arrival)} – {formatStayDate(departure)} ({nights} đêm)
+                        {nights > 0 ? (
+                          <div className="flex items-center justify-between rounded-xl border border-[#C2D6CC] bg-[#E8F0EA]/60 px-3.5 py-2 text-xs">
+                            <span className="font-semibold text-[#5B6E69]">Tóm tắt yêu cầu</span>
+                            <strong className="text-[#174B4A]">
+                              {formatStayDate(arrival)} – {formatStayDate(departure)} ({nights} đêm) · {guests} khách
                             </strong>
-                          </p>
-                        )}
-
-                        <div>
-                          <label htmlFor="stay-guests" className="block text-xs font-bold text-[#1C2928]">
-                            Số khách <span className="text-[#E02D4D]">*</span>
-                          </label>
-                          <input
-                            id="stay-guests"
-                            className={INPUT_CLASS}
-                            required
-                            min={1}
-                            max={2147483647}
-                            type="number"
-                            name="guests"
-                            defaultValue={2}
-                          />
-                        </div>
-
-                        <div>
-                          <label htmlFor="stay-contact-name" className="block text-xs font-bold text-[#1C2928]">
-                            Họ và tên <span className="text-[#E02D4D]">*</span>
-                          </label>
-                          <input
-                            id="stay-contact-name"
-                            className={INPUT_CLASS}
-                            name="contactName"
-                            required
-                            maxLength={150}
-                            defaultValue={session.context?.fullName ?? ''}
-                            placeholder="Nhập họ tên của bạn"
-                          />
-                        </div>
-
-                        <div>
-                          <label htmlFor="stay-contact" className="block text-xs font-bold text-[#1C2928]">
-                            Email hoặc số điện thoại <span className="text-[#E02D4D]">*</span>
-                          </label>
-                          <input
-                            id="stay-contact"
-                            className={INPUT_CLASS}
-                            name="contact"
-                            required
-                            maxLength={254}
-                            defaultValue={session.context?.email ?? ''}
-                            placeholder="Nhập email hoặc số điện thoại liên hệ"
-                          />
-                        </div>
-
-                        <div>
-                          <label htmlFor="stay-note" className="block text-xs font-bold text-[#1C2928]">
-                            Ghi chú tùy chọn
-                          </label>
-                          <textarea
-                            id="stay-note"
-                            className={`${INPUT_CLASS} min-h-[84px] resize-y`}
-                            name="note"
-                            maxLength={1000}
-                            placeholder="Ví dụ: Giờ nhận phòng dự kiến, yêu cầu tư vấn phòng phù hợp..."
-                          />
-                        </div>
+                          </div>
+                        ) : null}
 
                         <DirectExchangeNotice />
+
+                        {submitError ? (
+                          <p role="alert" className="rounded-xl border border-[#FECDD3] bg-[#FDECEF] px-3.5 py-2.5 text-xs font-semibold text-[#991B1B]">
+                            {submitError}
+                          </p>
+                        ) : null}
 
                         <button type="submit" className={`${BTN_PRIMARY} w-full py-3`} disabled={busy}>
                           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -1082,13 +1298,14 @@ function StayRequestListContent({ requestId, itineraryId, embedded, session, onB
                 type="button"
                 onClick={() => setStatusFilter(key)}
                 aria-pressed={statusFilter === key}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                   statusFilter === key
                     ? 'border-[#174B4A] bg-[#174B4A] text-white'
                     : 'border-[#DCE2DD] bg-white text-[#5B6E69] hover:border-[#174B4A] hover:text-[#174B4A]'
                 }`}
               >
                 {label}
+                {statusFilter === key && items ? ` (${items.length})` : ''}
               </button>
             ))}
           </div>
@@ -1110,9 +1327,15 @@ function StayRequestListContent({ requestId, itineraryId, embedded, session, onB
         <ul className="space-y-4">
           {items?.map((item) => {
             const nights = countStayNights(item.arrival, item.departure);
+            const address = stayLocationText(item.facilityAddress);
+            const mapsHref = stayMapsHref({
+              latitude: item.facilityLatitude,
+              longitude: item.facilityLongitude,
+              address: item.facilityAddress,
+            });
             return (
-              <li key={item.id} className={`${SURFACE_CARD} space-y-4 p-5 sm:p-6`}>
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EEF1ED] pb-3.5">
+              <li key={item.id} className={`${SURFACE_CARD} space-y-3 p-4 sm:p-5`}>
+                <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-[#EEF1ED] pb-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-bold text-[#5B6E69]">#{item.id}</span>
@@ -1121,6 +1344,26 @@ function StayRequestListContent({ requestId, itineraryId, embedded, session, onB
                     <h2 className="mt-1.5 font-display text-lg font-bold text-[#1C2928]">
                       {item.facilityName}
                     </h2>
+                    {(address || mapsHref) && (
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5B6E69]">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                            location_on
+                          </span>
+                          <span>{address ?? 'Vị trí cơ sở'}</span>
+                        </span>
+                        {mapsHref && (
+                          <a
+                            href={mapsHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-[#174B4A] underline underline-offset-2 hover:text-[#103B39]"
+                          >
+                            Mở Google Maps
+                          </a>
+                        )}
+                      </p>
+                    )}
                   </div>
                   <div className="text-left sm:text-right">
                     <p className="text-xs font-semibold text-[#5B6E69]">Ngày nhận / trả dự kiến</p>
@@ -1159,25 +1402,32 @@ function StayRequestListContent({ requestId, itineraryId, embedded, session, onB
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#EEF1ED] bg-[#FBF9F4] p-3.5 text-xs sm:grid-cols-2">
-                  <div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-[#EEF1ED] bg-[#FBF9F4] px-3.5 py-2.5 text-xs">
+                  <span>
                     <span className="font-semibold text-[#5B6E69]">Người liên hệ: </span>
                     <span className="font-bold text-[#1C2928]">{item.contactName}</span>
-                  </div>
-                  <div>
+                  </span>
+                  <span>
                     <span className="font-semibold text-[#5B6E69]">Kênh liên hệ: </span>
                     <span className="font-mono font-semibold text-[#1C2928]">{item.contact}</span>
-                  </div>
+                  </span>
                   {item.note && (
-                    <div className="sm:col-span-2">
+                    <p className="w-full pt-0.5 text-xs">
                       <span className="font-semibold text-[#5B6E69]">Ghi chú: </span>
                       <span className="whitespace-pre-wrap text-[#1C2928]">{item.note}</span>
-                    </div>
+                    </p>
                   )}
                 </div>
 
                 {item.offer ? (
-                  <TravelerOfferCard offer={item.offer} facilityName={item.facilityName} onChanged={() => { reload(); onBookingChange?.(); }} />
+                  <TravelerOfferCard
+                    offer={item.offer}
+                    facilityName={item.facilityName}
+                    facilityAddress={item.facilityAddress}
+                    facilityLatitude={item.facilityLatitude}
+                    facilityLongitude={item.facilityLongitude}
+                    onChanged={() => { reload(); onBookingChange?.(); }}
+                  />
                 ) : (
                   <DirectExchangeNotice />
                 )}
