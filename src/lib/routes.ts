@@ -96,6 +96,7 @@ export const ROUTES = {
     auditLogs: '/admin/audit-logs',
     tourReviews: '/admin/tours/reviews',
     tourReview: (id: string) => `/admin/tours/reviews/${id}`,
+    tourMarketPrices: '/admin/tours/market-prices',
     createPoi: '/admin/catalogue/points-of-interest/new',
     editPoi: (id: string | number) => `/admin/catalogue/points-of-interest/${encodeURIComponent(String(id))}/edit`,
     activeTrips: '/admin/trips/active',

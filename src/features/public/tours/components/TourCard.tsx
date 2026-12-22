@@ -1,6 +1,8 @@
 import Link from 'next/link';
 
+import type { TourMarketPriceSummaryDto } from '../types/marketPrice';
 import type { TourSearchItemDto } from '../types/tour';
+import { describeMarketBadge } from '../utils/tourMarketComparison';
 import { formatDateDisplay, formatVndPrice } from '../utils/tourQuery';
 import { devTourSearchCopy } from '../resources/en';
 import { TourThumbnail } from './TourThumbnail';
@@ -12,8 +14,8 @@ interface TourCardProps {
   copy?: TourCardCopy;
   /** TM-249: how well the tour matches the signed-in Traveler, in percent. */
   matchingScore?: number;
-  /** TM-249: a box to choose the tour for the price comparison. */
-  compare?: { selected: boolean; disabled: boolean; onToggle: () => void };
+  /** Market price comparison against external tour sellers (Klook, Traveloka, iVIVU...). */
+  marketPrice?: { summary?: TourMarketPriceSummaryDto; onCompare: () => void };
 }
 
 export interface TourCardCopy {
@@ -99,7 +101,7 @@ export function getTourAvailabilityPresentation(
   };
 }
 
-export function TourCard({ tour, searchContextQuery, aggregateRating, copy = legacyCopy, matchingScore, compare }: TourCardProps) {
+export function TourCard({ tour, searchContextQuery, aggregateRating, copy = legacyCopy, matchingScore, marketPrice }: TourCardProps) {
   const detailHref = `/tours/${encodeURIComponent(tour.tourId)}${
     searchContextQuery ? `?${searchContextQuery}` : ''
   }`;
@@ -111,6 +113,7 @@ export function TourCard({ tour, searchContextQuery, aggregateRating, copy = leg
   );
 
   const matchPercent = matchingScore === undefined ? null : String(Number(matchingScore.toFixed(2)));
+  const marketBadge = marketPrice ? describeMarketBadge(marketPrice.summary) : null;
 
   return (
     <article
@@ -185,18 +188,38 @@ export function TourCard({ tour, searchContextQuery, aggregateRating, copy = leg
 
         {aggregateRating !== undefined && <p className="mb-3 text-sm text-slate-600">{aggregateRating === null ? (copy.ratingUnknown ?? devTourSearchCopy.ratingUnknown) : `${copy.rating ?? devTourSearchCopy.rating}: ${aggregateRating.toFixed(1)} / 5`}</p>}
 
-        {compare && (
-          <label className="mb-3 inline-flex w-fit cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
-            <input
-              type="checkbox"
-              checked={compare.selected}
-              disabled={compare.disabled && !compare.selected}
-              onChange={compare.onToggle}
-              aria-label={copy.compareAria ? copy.compareAria(tour.title) : `So sánh tour ${tour.title}`}
-              className="h-4 w-4 cursor-pointer accent-teal-700 disabled:cursor-not-allowed"
-            />
-            <span>{copy.compareLabel ?? 'So sánh'}</span>
-          </label>
+        {marketPrice && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            {marketBadge ? (
+              <span
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                  marketBadge.tone === 'cheaper'
+                    ? 'border-[#C2D6CC] bg-[#E8F0EA] text-[#103B39]'
+                    : marketBadge.tone === 'similar'
+                    ? 'border-slate-200 bg-slate-50 text-slate-700'
+                    : 'border-amber-200 bg-[#FEF3E2] text-[#995436]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                  compare_arrows
+                </span>
+                <span>{marketBadge.label}</span>
+              </span>
+            ) : (
+              <span className="text-[11px] font-medium text-slate-500">Đối chiếu giá nơi khác</span>
+            )}
+            <button
+              type="button"
+              onClick={marketPrice.onCompare}
+              aria-label={copy.compareAria ? copy.compareAria(tour.title) : `So sánh giá tour ${tour.title} với nơi khác`}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 py-1 text-[11px] font-bold text-[#103B39] transition hover:border-[#103B39] hover:bg-[#103B39] hover:text-white"
+            >
+              <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                price_check
+              </span>
+              <span>{copy.compareLabel ?? 'So sánh giá'}</span>
+            </button>
+          </div>
         )}
 
         {/* Price & CTA */}

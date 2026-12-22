@@ -9,6 +9,8 @@ import { AuthStorage } from '@/features/auth/session/authSession';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { getTourCategories, getTourRecommendations, isTourDemoAllowedInCurrentEnv, refreshTourRecommendations, searchTours } from '../services/tourApi';
+import { getTourMarketPriceSummaries } from '../services/tourMarketPriceApi';
+import type { TourMarketPriceSummaryDto } from '../types/marketPrice';
 import { TourApiError, type PagedToursResponseDto, type TourCategoryDto, type TourRecommendationsResponseDto, type TourSearchItemDto, type TourSearchState } from '../types/tour';
 import { buildBackendTourQuery, formatVndPrice, parseTourSearchState, toPublicUrlParams, validateTourFilters } from '../utils/tourQuery';
 import { getTourCategoryLabel } from '../utils/tourCategoryLabels';
@@ -16,13 +18,10 @@ import { DevExploreToursPage } from './DevExploreToursPage';
 import { PublicTourFilterBar } from './PublicTourFilterBar';
 import { TourCard } from './TourCard';
 import { TourEditorialHero } from './TourEditorialHero';
+import { TourMarketComparisonModal } from './TourMarketComparisonModal';
 import { TourPagination } from './TourPagination';
 import { TourRecommendationsSection } from './TourRecommendationsSection';
 import { TourRecommendationsGuestPrompt } from './TourRecommendationsGuestPrompt';
-import { PriceCompareDialog } from '@/features/price-comparison/PriceCompareDialog';
-import { PriceCompareTray } from '@/features/price-comparison/PriceCompareTray';
-import { useCompareSelection } from '@/features/price-comparison/useCompareSelection';
-import { buildTourComparison } from '../utils/tourCompare';
 import { TourListSkeleton } from './TourStates';
 import { publicSearchCopy, resolveSearchLocale, searchLocaleKey, searchValidationCopy, type SearchLocale } from '../resources/publicSearch';
 import { consumeTourRecommendationsStale } from '../utils/recommendationSync';
@@ -71,8 +70,11 @@ function PublicExploreToursPage() {
   const [categories, setCategories] = useState<TourCategoryDto[]>([]);
   const [categoryError, setCategoryError] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-  const compare = useCompareSelection<TourSearchItemDto>();
-  const [compareOpen, setCompareOpen] = useState(false);
+  const [marketSummariesState, setMarketSummariesState] = useState<{
+    key: string;
+    map: Record<string, TourMarketPriceSummaryDto>;
+  }>({ key: '', map: {} });
+  const [comparingTour, setComparingTour] = useState<TourSearchItemDto | null>(null);
   const [matchScores, setMatchScores] = useState<Record<string, number>>({});
   const cycle = `${queryKey}:${version}`;
   const current = result?.key === cycle ? result : null;
@@ -176,6 +178,33 @@ function PublicExploreToursPage() {
     getTourCategories(controller.signal).then((items) => { setCategories(items); setCategoryError(false); }).catch(() => setCategoryError(true));
     return () => controller.abort();
   }, [version]);
+
+  const displayedTourIds = useMemo(
+    () => (displayed?.data.items ?? []).map((item) => item.tourId),
+    [displayed],
+  );
+  const summariesKey = isDemo ? '' : displayedTourIds.join(',');
+  const marketSummaries = useMemo(
+    () => (summariesKey && marketSummariesState.key === summariesKey ? marketSummariesState.map : {}),
+    [summariesKey, marketSummariesState],
+  );
+
+  useEffect(() => {
+    if (!summariesKey) return;
+    let active = true;
+    const controller = new AbortController();
+    getTourMarketPriceSummaries(displayedTourIds, controller.signal)
+      .then((summaries) => {
+        if (active) setMarketSummariesState({ key: summariesKey, map: summaries });
+      })
+      .catch(() => {
+        /* graceful fallback */
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [displayedTourIds, summariesKey]);
 
   function clearFilters(next?: TourSearchState) {
     const keyword = (filters.keyword ?? '').trim();
@@ -400,10 +429,9 @@ function PublicExploreToursPage() {
                         aggregateRating={tour.aggregateRating ?? null}
                         searchContextQuery={detailParams.toString()}
                         matchingScore={matchScores[tour.tourId]}
-                        compare={{
-                          selected: compare.isSelected(tour.tourId),
-                          disabled: compare.isFull,
-                          onToggle: () => compare.toggle(tour.tourId, tour),
+                        marketPrice={{
+                          summary: marketSummaries[tour.tourId],
+                          onCompare: () => setComparingTour(tour),
                         }}
                       />
                     ))}
@@ -421,15 +449,16 @@ function PublicExploreToursPage() {
         </div>
 
       </main>
-      <PriceCompareTray
-        count={compare.count}
-        noun="tour"
-        onOpen={() => setCompareOpen(true)}
-        onClear={() => { compare.clear(); setCompareOpen(false); }}
+      <TourMarketComparisonModal
+        tour={comparingTour}
+        isDemo={isDemo}
+        detailHref={
+          comparingTour
+            ? `/tours/${encodeURIComponent(comparingTour.tourId)}${detailParams.toString() ? `?${detailParams.toString()}` : ''}#section-price-comparison`
+            : undefined
+        }
+        onClose={() => setComparingTour(null)}
       />
-      {compareOpen && compare.count >= 2 ? (
-        <PriceCompareDialog title="So sánh tour" {...buildTourComparison(compare.items)} onClose={() => setCompareOpen(false)} />
-      ) : null}
     </div>
   );
 }

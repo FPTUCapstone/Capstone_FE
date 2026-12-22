@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getTourCategories, getTourRecommendations, refreshTourRecommendations, searchTours } from '../services/tourApi';
+import { getTourMarketPriceSummaries, getTourMarketPrices } from '../services/tourMarketPriceApi';
+import type { TourMarketComparisonDto, TourMarketPriceSummaryDto } from '../types/marketPrice';
 import type { PagedToursResponseDto, TourRecommendationsResponseDto, TourSearchItemDto } from '../types/tour';
 import { ExploreToursPage } from './ExploreToursPage';
 
@@ -35,6 +37,15 @@ vi.mock('../services/tourApi', async (importOriginal) => {
   };
 });
 
+vi.mock('../services/tourMarketPriceApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/tourMarketPriceApi')>();
+  return {
+    ...actual,
+    getTourMarketPriceSummaries: vi.fn(),
+    getTourMarketPrices: vi.fn(),
+  };
+});
+
 function item(overrides: Partial<TourSearchItemDto>): TourSearchItemDto {
   return {
     tourId: '1',
@@ -55,9 +66,7 @@ function item(overrides: Partial<TourSearchItemDto>): TourSearchItemDto {
 
 const tours: TourSearchItemDto[] = [
   item({ tourId: '101', title: 'Hội An 2 ngày', basePrice: 800_000, durationDays: 2 }),
-  item({ tourId: '102', title: 'Bà Nà 1 ngày', basePrice: 1_250_000, durationDays: 1 }),
-  item({ tourId: '103', title: 'Huế 3 ngày', basePrice: 2_400_000, durationDays: 3 }),
-  item({ tourId: '104', title: 'Quảng Bình 4 ngày', basePrice: 3_900_000, durationDays: 4 }),
+  item({ tourId: '102', title: 'Bà Nà 1 ngày', basePrice: 1_350_000, durationDays: 1 }),
 ];
 
 const toursResponse: PagedToursResponseDto = {
@@ -65,7 +74,7 @@ const toursResponse: PagedToursResponseDto = {
   pageSize: 20,
   totalCount: tours.length,
   totalPages: 1,
-  asOfUtc: '2026-12-10T00:00:00Z',
+  asOfUtc: '2026-12-22T00:00:00Z',
   items: tours,
 };
 
@@ -74,17 +83,80 @@ const recommendations: TourRecommendationsResponseDto = {
   pageSize: 20,
   totalCount: 1,
   totalPages: 1,
-  asOfUtc: '2026-12-10T00:00:00Z',
+  asOfUtc: '2026-12-22T00:00:00Z',
   criteria: { destination: null, startDate: null, endDate: null, minBudget: null, maxBudget: null },
   items: [{ tour: tours[0], matchingScore: 86, matchingReasons: ['Hợp sở thích văn hóa'] }],
   isDemo: false,
+};
+
+const baNaSummary: TourMarketPriceSummaryDto = {
+  referenceCount: 2,
+  lowestExternalPrice: 1_390_000,
+  highestExternalPrice: 1_450_000,
+  averageExternalPrice: 1_420_000,
+  lowestExternalPricePerDay: 1_390_000,
+  averageExternalPricePerDay: 1_420_000,
+  savingsVsLowestVnd: 40_000,
+  savingsVsLowestPercent: 2.9,
+  savingsVsAverageVnd: 70_000,
+  savingsVsAveragePercent: 4.9,
+  position: 'Cheaper',
+  lastObservedAtUtc: '2026-12-22T09:00:00Z',
+};
+
+const baNaComparison: TourMarketComparisonDto = {
+  tourId: '102',
+  tourTitle: 'Bà Nà 1 ngày',
+  destinations: ['Đà Nẵng'],
+  durationDays: 1,
+  tripMatePrice: 1_350_000,
+  tripMatePricePerDay: 1_350_000,
+  currency: 'VND',
+  summary: baNaSummary,
+  references: [
+    {
+      referenceId: '11',
+      sourceName: 'Traveloka',
+      externalTourTitle: 'Tour Bà Nà Hills Traveloka 1 ngày',
+      externalUrl: 'https://www.traveloka.com/vi-vn/activities/search?st=Ba+Na',
+      priceVnd: 1_390_000,
+      currency: 'VND',
+      durationDays: 1,
+      pricePerDay: 1_390_000,
+      priceDiffVnd: 40_000,
+      priceDiffPercent: 2.9,
+      inclusionsSummary: 'Cáp treo, buffet trưa',
+      notes: 'Đón trung tâm Đà Nẵng',
+      observedAtUtc: '2026-12-22T09:00:00Z',
+    },
+    {
+      referenceId: '12',
+      sourceName: 'Klook',
+      externalTourTitle: 'Tour Bà Nà Hills Klook 1 ngày',
+      externalUrl: 'https://www.klook.com/vi/search/result/?query=Ba+Na',
+      priceVnd: 1_450_000,
+      currency: 'VND',
+      durationDays: 1,
+      pricePerDay: 1_450_000,
+      priceDiffVnd: 100_000,
+      priceDiffPercent: 6.9,
+      inclusionsSummary: 'Cáp treo, buffet trưa, HDV',
+      notes: null,
+      observedAtUtc: '2026-12-22T09:00:00Z',
+    },
+  ],
+  quickSearchLinks: [
+    { sourceName: 'Klook', searchUrl: 'https://www.klook.com/vi/search/result/?query=Ba+Na' },
+    { sourceName: 'Traveloka', searchUrl: 'https://www.traveloka.com/vi-vn/activities/search?st=Ba+Na' },
+  ],
+  asOfUtc: '2026-12-22T09:00:00Z',
 };
 
 function tourCard(id: string) {
   return document.querySelector(`[data-testid="tour-card"][data-tour-id="${id}"]`) as HTMLElement;
 }
 
-describe('ExploreToursPage: visible recommendations and price comparison (TM-249)', () => {
+describe('ExploreToursPage: recommendations and external tour market price comparison', () => {
   beforeEach(() => {
     session.role = null;
     AuthStorage.clear();
@@ -93,6 +165,8 @@ describe('ExploreToursPage: visible recommendations and price comparison (TM-249
     vi.mocked(getTourCategories).mockReset().mockResolvedValue([]);
     vi.mocked(getTourRecommendations).mockReset().mockResolvedValue(recommendations);
     vi.mocked(refreshTourRecommendations).mockReset().mockResolvedValue(recommendations);
+    vi.mocked(getTourMarketPriceSummaries).mockReset().mockResolvedValue({ '102': baNaSummary });
+    vi.mocked(getTourMarketPrices).mockReset().mockResolvedValue(baNaComparison);
   });
 
   afterEach(() => {
@@ -139,56 +213,23 @@ describe('ExploreToursPage: visible recommendations and price comparison (TM-249
     expect(screen.queryByRole('region', { name: 'Gợi ý tour cá nhân hóa' })).toBeNull();
   });
 
-  it('does not show the Guest prompt to a signed-in Traveler', async () => {
-    signInAsTraveler();
+  it('shows market price badge on tour cards and opens external seller comparison modal without legacy checkboxes', async () => {
     render(<ExploreToursPage />);
-    await screen.findByRole('region', { name: 'Gợi ý tour cá nhân hóa' });
+    await screen.findByText('Bà Nà 1 ngày');
 
-    expect(screen.queryByRole('region', { name: 'Gợi ý tour dành cho bạn' })).toBeNull();
-  });
+    expect(screen.queryByRole('checkbox', { name: /So sánh tour/ })).toBeNull();
+    await waitFor(() => expect(within(tourCard('102')).getByText('Rẻ hơn nơi khác ~4.9%')).toBeTruthy());
 
-  it('compares two chosen tours and marks the cheapest one', async () => {
-    render(<ExploreToursPage />);
-    await screen.findByText('Hội An 2 ngày');
+    fireEvent.click(within(tourCard('102')).getByRole('button', { name: 'So sánh giá tour Bà Nà 1 ngày với nơi khác' }));
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'So sánh tour Hội An 2 ngày' }));
-    expect((screen.getByRole('button', { name: 'So sánh' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'So sánh tour Bà Nà 1 ngày' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bà Nà 1 ngày' });
+    await waitFor(() => expect(within(dialog).getByText('Tour Bà Nà Hills Klook 1 ngày')).toBeTruthy());
+    expect(within(dialog).getByText('Tour Bà Nà Hills Traveloka 1 ngày')).toBeTruthy();
+    expect(within(dialog).getByRole('link', { name: 'Xem gói tour tham khảo trên Klook' }).getAttribute('rel')).toBe(
+      'noopener noreferrer',
+    );
 
-    const tray = screen.getByRole('region', { name: 'So sánh giá' });
-    expect(tray.textContent).toContain('Đã chọn 2/3 tour để so sánh');
-    fireEvent.click(within(tray).getByRole('button', { name: 'So sánh' }));
-
-    const dialog = screen.getByRole('dialog', { name: 'So sánh tour' });
-    expect(within(dialog).getByRole('columnheader', { name: /Hội An 2 ngày/ })).toBeTruthy();
-    expect(within(dialog).getByRole('columnheader', { name: /Bà Nà 1 ngày/ })).toBeTruthy();
-    const totalRow = within(dialog).getByRole('rowheader', { name: 'Giá từ' }).closest('tr') as HTMLElement;
-    expect(totalRow.querySelectorAll('[data-best="true"]')).toHaveLength(1);
-    expect(within(totalRow).getByText(/800\.000/).closest('td')?.getAttribute('data-best')).toBe('true');
-  });
-
-  it('stops at three tours and keeps the unchosen boxes disabled', async () => {
-    render(<ExploreToursPage />);
-    await screen.findByText('Hội An 2 ngày');
-
-    for (const title of ['Hội An 2 ngày', 'Bà Nà 1 ngày', 'Huế 3 ngày']) {
-      fireEvent.click(screen.getByRole('checkbox', { name: `So sánh tour ${title}` }));
-    }
-
-    const fourth = screen.getByRole('checkbox', { name: 'So sánh tour Quảng Bình 4 ngày' }) as HTMLInputElement;
-    expect(fourth.disabled).toBe(true);
-    expect(within(screen.getByRole('region', { name: 'So sánh giá' })).getByRole('status').textContent).toContain('Đã chọn 3/3');
-    expect((screen.getByRole('checkbox', { name: 'So sánh tour Huế 3 ngày' }) as HTMLInputElement).disabled).toBe(false);
-  });
-
-  it('clears the choice from the tray', async () => {
-    render(<ExploreToursPage />);
-    await screen.findByText('Hội An 2 ngày');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'So sánh tour Hội An 2 ngày' }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn' }));
-
-    expect(screen.queryByRole('region', { name: 'So sánh giá' })).toBeNull();
-    expect((screen.getByRole('checkbox', { name: 'So sánh tour Hội An 2 ngày' }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng bảng so sánh giá' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

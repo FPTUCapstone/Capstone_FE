@@ -4,8 +4,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+import type { TourMarketComparisonDto } from '../types/marketPrice';
 import type { TourDetailDto, TourScheduleDto } from '../types/tour';
+import { getTourMarketPrices } from '../services/tourMarketPriceApi';
 import { describeCancellationRules } from '../services/tourDetailResponse';
+import { TourMarketComparisonPanel } from './TourMarketComparisonPanel';
 import {
   APPLIED_CANCELLATION_POLICY_LINES,
   APPLIED_CANCELLATION_SUMMARY,
@@ -55,6 +58,12 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [marketAttempt, setMarketAttempt] = useState(0);
+  const [marketState, setMarketState] = useState<
+    | { key: string; status: 'success'; data: TourMarketComparisonDto }
+    | { key: string; status: 'error'; error: string }
+    | null
+  >(null);
   const selectedSchedule: TourScheduleDto | undefined = tour.schedules.find(
     (s) => s.scheduleId === selectedScheduleId,
   );
@@ -70,6 +79,40 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
   // Real bookings always follow the BR-135 policy (see APPLIED_CANCELLATION_POLICY_LINES); the
   // operator's template is only shown for demo fixtures, which have no Backend booking behind them.
   const isRealTour = tour.schedules.some((schedule) => schedule.bookable !== undefined);
+  const isNumericTourId = /^\d{1,19}$/.test(tour.tourId);
+  const shouldFetchMarket = isRealTour && isNumericTourId;
+  const marketCycleKey = shouldFetchMarket ? `${tour.tourId}:${marketAttempt}` : '';
+
+  useEffect(() => {
+    if (!marketCycleKey) return;
+
+    const controller = new AbortController();
+
+    getTourMarketPrices(tour.tourId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setMarketState({ key: marketCycleKey, status: 'success', data });
+        }
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setMarketState({
+          key: marketCycleKey,
+          status: 'error',
+          error:
+            err instanceof Error && err.message
+              ? err.message
+              : 'Không thể tải dữ liệu so sánh giá với các nơi bán tour khác.',
+        });
+      });
+
+    return () => controller.abort();
+  }, [tour.tourId, marketCycleKey]);
+
+  const activeMarketState = marketCycleKey && marketState?.key === marketCycleKey ? marketState : null;
+  const marketComparison = activeMarketState?.status === 'success' ? activeMarketState.data : null;
+  const marketError = activeMarketState?.status === 'error' ? activeMarketState.error : null;
+  const marketLoading = Boolean(marketCycleKey) && activeMarketState === null;
   const cancellationLines = isRealTour
     ? [...APPLIED_CANCELLATION_POLICY_LINES]
     : tour.cancellationRules ? describeCancellationRules(tour.cancellationRules) : [];
@@ -577,6 +620,12 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
           Bao gồm
         </a>
         <a
+          href="#section-price-comparison"
+          className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold text-[#174B4A] transition hover:bg-[#E8F0EA]"
+        >
+          So sánh giá
+        </a>
+        <a
           href="#section-policy"
           className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold text-[#1C2928] transition hover:bg-[#E8F0EA] hover:text-[#174B4A]"
         >
@@ -730,6 +779,38 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
             </div>
           </section>
 
+          {/* Section 3.5: External Market Price Comparison */}
+          <section
+            id="section-price-comparison"
+            aria-labelledby="heading-price-comparison"
+            className="scroll-mt-28 rounded-2xl border border-[#DCE2DD] bg-white p-6 shadow-2xs sm:p-8"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="heading-price-comparison" className="text-lg font-bold text-[#1C2928] sm:text-xl">
+                  So Sánh Giá Với Các Nơi Bán Tour Khác
+                </h2>
+                <p className="mt-0.5 text-xs text-[#5B6E69]">
+                  Đối chiếu giá tour trên TripMate với các gói tương đương từ Klook, Traveloka, iVIVU, GetYourGuide và các hãng lữ hành khác.
+                </p>
+              </div>
+            </div>
+
+            <TourMarketComparisonPanel
+              tourTitle={marketComparison?.tourTitle ?? tour.title}
+              destinations={marketComparison?.destinations ?? tour.destinations}
+              durationDays={marketComparison?.durationDays ?? tour.durationDays}
+              tripMatePrice={selectedSchedule?.price ?? marketComparison?.tripMatePrice ?? tour.basePrice}
+              tripMatePriceLabel={selectedSchedule ? 'Giá lịch đang chọn trên TripMate' : 'Giá từ trên TripMate'}
+              tripMateInclusions={tour.inclusions}
+              references={marketComparison?.references ?? []}
+              quickSearchLinks={marketComparison?.quickSearchLinks}
+              loading={marketLoading}
+              error={marketError}
+              onRetry={() => setMarketAttempt((value) => value + 1)}
+            />
+          </section>
+
           {/* Section 4: Cancellation Policy & Deposit */}
           <section
             id="section-policy"
@@ -872,6 +953,19 @@ export function TourDetailView({ tour, onBackToResults, isAuthenticated, userCon
                   Đặt cọc {tour.depositPercent}% · Tất toán trước {tour.balanceDueDaysBeforeDeparture} ngày
                 </p>
               )}
+              <a
+                href="#section-price-comparison"
+                className="mt-2.5 inline-flex items-center gap-1 text-xs font-bold text-[#174B4A] underline-offset-2 hover:underline"
+              >
+                <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                  compare_arrows
+                </span>
+                <span>
+                  {marketComparison && marketComparison.summary.referenceCount > 0
+                    ? `So sánh với ${marketComparison.summary.referenceCount} nơi bán tour khác`
+                    : 'So sánh giá với các nơi bán tour khác'}
+                </span>
+              </a>
             </div>
 
             {/* Schedule Selector */}
