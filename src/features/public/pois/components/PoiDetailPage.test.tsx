@@ -301,6 +301,18 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByText('Giờ mở cửa chưa được xác minh')).toBeNull();
   });
 
+  it('labels estimated opening hours only when the backend says so (UC-52 batch C)', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, openingHoursStatus: 'Estimated' });
+    const view = render(<PoiDetailPage id="42" />);
+    expect(await screen.findByText(/Giờ mở cửa ước tính/)).toBeTruthy();
+    view.unmount();
+
+    vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, openingHoursStatus: 'Verified' });
+    render(<PoiDetailPage id="42" />);
+    await screen.findByRole('heading', { name: 'Ngũ Hành Sơn' });
+    expect(screen.queryByText(/Giờ mở cửa ước tính/)).toBeNull();
+  });
+
   it('shows the Vietnamese label for an English catalogue category and says "danh mục"', async () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, categoryName: 'Theme park' });
     render(<PoiDetailPage id="42" />);

@@ -32,6 +32,8 @@ export interface SelectablePoi extends GeoPoint {
   todayCloseTime?: string | null;
   /** True when the POI is explicitly closed today. */
   isClosedToday?: boolean | null;
+  /** Estimated = a TripMate planning window, not published hours (UC-52 batch C). */
+  openingHoursStatus?: 'Verified' | 'Estimated';
 }
 
 export interface AddressCandidate {
@@ -141,6 +143,7 @@ export async function searchSelectablePoisPage(
       todayOpenTime: typeof item.todayOpenTime === 'string' ? item.todayOpenTime : null,
       todayCloseTime: typeof item.todayCloseTime === 'string' ? item.todayCloseTime : null,
       isClosedToday: typeof item.isClosedToday === 'boolean' ? item.isClosedToday : null,
+      ...(item.openingHoursStatus === 'Estimated' ? { openingHoursStatus: 'Estimated' as const } : {}),
     }];
   });
   const totalCount =

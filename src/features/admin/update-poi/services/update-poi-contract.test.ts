@@ -33,9 +33,19 @@ describe('update-poi contract', () => {
         { dayOfWeek: 1, openTime: null, closeTime: null, isClosed: true },
       ],
       tagIds: [1, 4], expectedUpdatedAtUtc: UPDATED_AT_VERBATIM, confirmDuplicate: false, referenceSnapshotToken: null,
+      openingHoursStatus: 'Verified',
     });
     expect(request).not.toHaveProperty('id');
     expect(request).not.toHaveProperty('status');
+  });
+
+  it('round-trips the opening hours status and treats an older backend without it as Verified', () => {
+    const estimated = detailToForm({ ...detail, openingHoursStatus: 'Estimated' });
+    expect(estimated.opening_hours_status).toBe('Estimated');
+    expect(toUpdatePoiRequest(estimated, detail.updatedAtUtc, none).openingHoursStatus).toBe('Estimated');
+    const legacy: AdminPoiDetail = { ...detail };
+    delete legacy.openingHoursStatus;
+    expect(detailToForm(legacy).opening_hours_status).toBe('Verified');
   });
 
   it('keeps non-zero seconds in times instead of silently truncating them', () => {

@@ -40,7 +40,7 @@ export function validateCommercialReference(price: string, source: string): stri
 }
 
 export function createEmptyPoiForm(): PoiFormData {
-  return { name: '', category_id: '', description: '', address: '', latitude: '', longitude: '', environment_setting: 'Outdoor', avg_visit_duration_minutes: '', has_shelter: false, tags: [], operating_schedule: [] };
+  return { name: '', category_id: '', description: '', address: '', latitude: '', longitude: '', environment_setting: 'Outdoor', avg_visit_duration_minutes: '', has_shelter: false, tags: [], operating_schedule: [], opening_hours_status: 'Verified' };
 }
 
 export function validatePoiForm(data: PoiFormData): ValidationErrors {
@@ -77,13 +77,14 @@ export function toCreatePoiRequest(data: PoiFormData, confirmDuplicate = false):
     averageVisitDurationMinutes: isBlank(data.avg_visit_duration_minutes) ? null : Number(data.avg_visit_duration_minutes),
     hasShelter: data.has_shelter, tagIds: [...data.tags],
     openingHours: data.operating_schedule.map(h => ({ dayOfWeek: h.day_of_week, openTime: h.is_open ? timeOnly(h.open_time) : null, closeTime: h.is_open ? timeOnly(h.close_time) : null, isClosed: !h.is_open })),
+    openingHoursStatus: data.opening_hours_status ?? 'Verified',
     confirmDuplicate,
   };
 }
 
 export function mapPoiErrors(errors: Record<string, string[]>, data: PoiFormData): ValidationErrors {
   const mapped: ValidationErrors = {};
-  const names: Record<string, string> = { categoryId: 'category_id', indoorOutdoor: 'environment_setting', averageVisitDurationMinutes: 'avg_visit_duration_minutes', hasShelter: 'has_shelter', tagIds: 'tags', openingHours: 'operating_schedule' };
+  const names: Record<string, string> = { categoryId: 'category_id', indoorOutdoor: 'environment_setting', averageVisitDurationMinutes: 'avg_visit_duration_minutes', hasShelter: 'has_shelter', tagIds: 'tags', openingHours: 'operating_schedule', openingHoursStatus: 'opening_hours_status' };
   for (const [rawKey, messages] of Object.entries(errors)) {
     const key = rawKey.replace(/^\$\./, '');
     const nested = /^openingHours\[(\d+)\]/.exec(key);
