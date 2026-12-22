@@ -54,9 +54,10 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 async function openComposer() {
   render(<ProviderStays />);
+  await screen.findByText('Trần Ngọc Mai');
+  // A single Sent inquiry opens the form by itself, and its submit button shares the opener's name.
   const existing = screen.queryByRole('form', { name: 'Báo giá cho khách' });
   if (existing) return existing;
-  await screen.findByText('Trần Ngọc Mai');
   const openBtn =
     screen.queryByRole('button', { name: 'Gửi báo giá' }) ??
     screen.queryByRole('button', { name: 'Cập nhật báo giá' });
@@ -121,7 +122,7 @@ describe('TM-231 S5 offers on stay inquiries', () => {
   it('auto-selects a single room, shows online payment policy, and warns when payOS channel is not ready', async () => {
     rooms = [room({ paymentPolicy: 'Full', paymentChannelReady: false })];
     const form = await openComposer();
-    const select = within(form).getByLabelText(/Loại phòng/) as HTMLSelectElement;
+    const select = await within(form).findByLabelText<HTMLSelectElement>(/Loại phòng/);
     await waitFor(() => expect(select.value).toBe('5'));
     expect(within(form).getByText(/Thanh toán trước toàn bộ \(payOS\)/)).toBeDefined();
     expect(within(form).getByRole('alert').textContent).toMatch(/Kênh payOS chưa sẵn sàng/i);
@@ -186,7 +187,7 @@ describe('TM-231 S5 offers on stay inquiries', () => {
     ];
     const form = await openComposer();
     expect(screen.getByText('188 Cửa Đại, Hội An, Việt Nam')).toBeDefined();
-    const select = within(form).getByLabelText(/Loại phòng/) as HTMLSelectElement;
+    const select = await within(form).findByLabelText<HTMLSelectElement>(/Loại phòng/);
     await waitFor(() => expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Deluxe')])));
     const labels = within(select).getAllByRole('option').map((option) => option.textContent ?? '');
     expect(labels.some((label) => label.includes('Suite'))).toBe(false);
