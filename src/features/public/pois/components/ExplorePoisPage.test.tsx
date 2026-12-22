@@ -418,23 +418,75 @@ describe('ExplorePoisPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps manual Hội An recommendations when GPS is in Đà Nẵng', async () => {
+  it('preserves manual Hội An URL when mount-time geolocation auto-runs in Đà Nẵng', async () => {
     session.role = 'Traveler';
     currentSearch = 'city=H%E1%BB%99i+An';
     vi.stubGlobal('navigator', { ...navigator,
+      permissions: { query: async () => ({ state: 'granted' }) },
       geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 16, longitude: 108 } } as GeolocationPosition) },
+    });
+    vi.mocked(fetchNearbyCity).mockResolvedValue(mockCities[0]);
+    render(<ExplorePoisPage />);
+    await screen.findByText(/Đã bật vị trí/);
+    await waitFor(() => expect(vi.mocked(fetchDiscovery).mock.calls.at(-1)?.[0].get('city')).toBe('Hội An'));
+    expect(vi.mocked(fetchDiscovery).mock.calls.at(-1)?.[0].has('maxDistanceKm')).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('jumps city filter from Hội An to Đà Nẵng when user explicitly enables geolocation and keeps GPS on filter reset', async () => {
+    session.role = 'Traveler';
+    currentSearch = 'city=H%E1%BB%99i+An';
+    vi.stubGlobal('navigator', { ...navigator,
+      geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 16.06, longitude: 108.22 } } as GeolocationPosition) },
     });
     vi.mocked(fetchNearbyCity).mockResolvedValue(mockCities[0]);
     render(<ExplorePoisPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Bật định vị' }));
     await screen.findByText(/Đã bật vị trí/);
-    await waitFor(() => expect(vi.mocked(fetchDiscovery).mock.calls.at(-1)?.[0].get('city')).toBe('Hội An'));
-    expect(vi.mocked(fetchDiscovery).mock.calls.at(-1)?.[0].has('maxDistanceKm')).toBe(false);
-    expect(replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/pois?city=%C4%90%C3%A0+N%E1%BA%B5ng'));
     const toolbar = screen.getByRole('region', { name: 'Tìm kiếm và lọc địa điểm' });
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Xóa bộ lọc' }));
     expect(screen.getByRole('button', { name: 'Đã bật vị trí' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Bán kính tìm kiếm' })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('jumps to detected city when clicking Bật định vị after previously selecting Tất cả', async () => {
+    vi.stubGlobal('navigator', { ...navigator,
+      geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 16.06, longitude: 108.22 } } as GeolocationPosition) },
+    });
+    vi.mocked(fetchNearbyCity).mockResolvedValue(mockCities[0]);
+    render(<ExplorePoisPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tất cả' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bật định vị' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/pois?city=%C4%90%C3%A0+N%E1%BA%B5ng'));
+    vi.unstubAllGlobals();
+  });
+
+  it('detects user city when switching to Gần bạn feed', async () => {
+    vi.stubGlobal('navigator', { ...navigator,
+      geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 16.06, longitude: 108.22 } } as GeolocationPosition) },
+    });
+    vi.mocked(fetchNearbyCity).mockResolvedValue(mockCities[0]);
+    render(<ExplorePoisPage />);
+    await screen.findAllByText('Bãi biển Mỹ Khê');
+    fireEvent.click(screen.getByRole('button', { name: 'Gần bạn' }));
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('/pois?feed=nearby&city=%C4%90%C3%A0+N%E1%BA%B5ng&sort=distance'),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it('falls back to loaded cities when fetchNearbyCity fails', async () => {
+    vi.stubGlobal('navigator', { ...navigator,
+      geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 16.06, longitude: 108.22 } } as GeolocationPosition) },
+    });
+    vi.mocked(fetchNearbyCity).mockRejectedValueOnce(new Error('network error'));
+    render(<ExplorePoisPage />);
+    await screen.findByRole('group', { name: 'Thành phố' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bật định vị' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/pois?city=%C4%90%C3%A0+N%E1%BA%B5ng'));
     vi.unstubAllGlobals();
   });
 
