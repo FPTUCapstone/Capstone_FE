@@ -18,6 +18,7 @@ import {
 import { TravelServiceCoverImage } from './TravelServiceCoverImage';
 import { myRequestsHref } from './myRequestsHref';
 import type { TravelServiceTab } from './TravelServicesTabs';
+import { withoutPostcode } from '@/lib/address';
 
 interface TravelServicesQuickDrawerProps {
   initialTab: TravelServiceTab;
@@ -395,7 +396,7 @@ export function TravelServicesQuickDrawer({
                             </div>
 
                             <p className="mt-0.5 truncate text-xs text-[#5B6E69]">
-                              {stay.address || 'Chưa cập nhật địa chỉ'}
+                              {stay.address ? withoutPostcode(stay.address) : 'Chưa cập nhật địa chỉ'}
                             </p>
 
                             {stay.description && (
@@ -507,7 +508,7 @@ export function TravelServicesQuickDrawer({
                           <p className="mt-0.5 truncate text-xs font-medium text-[#5B6E69]">
                             {service.providerName}
                             {service.fulfilmentLocationLabel
-                              ? ` · ${service.fulfilmentLocationLabel}`
+                              ? ` · ${withoutPostcode(service.fulfilmentLocationLabel)}`
                               : ''}
                           </p>
 

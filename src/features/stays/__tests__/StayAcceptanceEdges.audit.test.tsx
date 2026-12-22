@@ -230,9 +230,11 @@ describe('TM-77 Web acceptance probes', () => {
   it('clears the prior inquiry immediately when opening another and keeps it hidden after a 404', async () => {
     let deny!: (error: Error) => void;
     const next = new Promise<never>((_, reject) => { deny = reject; });
-    vi.spyOn(stayApi, 'stayRequest')
-      .mockResolvedValueOnce(inquiry(101))
-      .mockImplementationOnce(() => next);
+    vi.spyOn(stayApi, 'stayRequest').mockImplementation((path) => {
+      if (path === '/api/provider/commercial-services/manage') return Promise.resolve([]);
+      if (path.endsWith('/101')) return Promise.resolve(inquiry(101));
+      return next;
+    });
     const view = render(<ProviderStays requestId={101} />);
     await screen.findByText('traveler-a@example.test');
 

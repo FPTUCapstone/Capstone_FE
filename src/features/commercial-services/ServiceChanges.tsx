@@ -158,17 +158,25 @@ function Summary({ change, options }: { change: Change; options: readonly Change
  * propose a new time, end, count or service. Every answer goes through a confirmation panel that shows the old and new
  * terms, the price difference and the deadline.
  */
+export type ServiceChangesSummary = {
+  hasContent: boolean;
+  pendingForMe: number;
+  totalCount: number;
+};
+
 export function ServiceChanges({
   role,
   id,
   onChanged,
   onReload,
+  onSummaryChange,
   refreshSignal = 0,
 }: {
   role: Role;
   id: number;
   onChanged?: () => void;
   onReload?: () => void;
+  onSummaryChange?: (summary: ServiceChangesSummary) => void;
   refreshSignal?: number | string;
 }) {
   const [view, setView] = useState<View | null>(null);
@@ -185,12 +193,24 @@ export function ServiceChanges({
   const [notice, setNotice] = useState('');
 
   const viewRef = useRef<View | null>(null);
+  const onSummaryRef = useRef(onSummaryChange);
   const editingRef = useRef(false);
   const lastAppliedRevision = useRef(0);
 
   useEffect(() => {
+    onSummaryRef.current = onSummaryChange;
+  }, [onSummaryChange]);
+
+  useEffect(() => {
     viewRef.current = view;
-  }, [view]);
+    if (view && onSummaryRef.current) {
+      onSummaryRef.current({
+        hasContent: Boolean(view.mode) || view.changes.length > 0,
+        pendingForMe: view.changes.filter((entry) => entry.change.status === 'Pending' && entry.change.by !== role).length,
+        totalCount: view.changes.length,
+      });
+    }
+  }, [view, role]);
 
   useEffect(() => {
     editingRef.current = open || Boolean(confirm);

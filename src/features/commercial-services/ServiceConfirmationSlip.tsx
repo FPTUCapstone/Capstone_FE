@@ -1,7 +1,8 @@
 'use client';
 
 import { ReturnTerms } from './ReturnTerms';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { withoutPostcode } from '@/lib/address';
 
 import { ServiceCancellationTerms } from './ServiceCancellationTerms';
 import { cancellationRuleFor } from './serviceTerms';
@@ -60,23 +61,37 @@ export function slipTitle(item: TravelerServiceBookingItem): string {
   return 'Phiếu xác nhận dịch vụ';
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function MetaItem({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
-    <div className="grid gap-0.5 sm:grid-cols-[10rem_1fr] sm:gap-3">
-      <dt className="font-semibold text-[#1C2928]">{label}</dt>
-      <dd className="break-words text-[#3B4E4A]">{children}</dd>
+    <div className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
+      <dt className="text-[11px] font-bold uppercase tracking-wide text-[#5B6E69]">{label}</dt>
+      <dd className="mt-0.5 break-words text-xs font-medium text-[#1C2928]">{children}</dd>
     </div>
   );
 }
 
-export function ServiceConfirmationSlip({ item, useStateData: use }: { item: TravelerServiceBookingItem; useStateData?: import("./ServiceOps").UseState }) {
+export function ServiceConfirmationSlip({
+  item,
+  useStateData: use,
+  embedded = false,
+}: {
+  item: TravelerServiceBookingItem;
+  useStateData?: import('./ServiceOps').UseState;
+  /** Compact padding/border when rendered inside the tabbed request workspace. */
+  embedded?: boolean;
+}) {
   const slipRef = useRef<HTMLElement>(null);
+  const [policyOpen, setPolicyOpen] = useState(false);
   const isVehicle = item.serviceCategory === 'Vehicle';
+  const isHotel = item.serviceCategory === 'Hotel';
   const delivery = use?.stage !== 'Delivery' && use?.delivery;
   const mapsHref = delivery ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(delivery) : serviceMapsHref(item);
-  const place = delivery || item.locationAddress || item.fulfilmentLocationLabel;
+  const rawPlace = delivery || item.locationAddress || item.fulfilmentLocationLabel;
+  const place = rawPlace ? withoutPostcode(rawPlace) : null;
   const { total, paid, stillDueOnline, dueOnSite, deposit } = slipAmounts(item);
   const unpaidOnline = item.status === 'AwaitingPayment' && (item.amountDueOnline ?? 0) > paid;
+  const rule = item.cancellationRule ?? cancellationRuleFor(item.paymentPolicy);
+  const guestCount = use?.guests ?? item.guests;
 
   function print() {
     const root = document.documentElement;
@@ -99,11 +114,21 @@ export function ServiceConfirmationSlip({ item, useStateData: use }: { item: Tra
     <section
       ref={slipRef}
       aria-label={`Phiếu xác nhận ${item.requestCode}`}
-      className="tm-confirmation-slip mt-4 rounded-xl border border-[#C2D6CC] bg-[#F6FAF7] p-4 text-xs"
+      className={`tm-confirmation-slip rounded-xl border border-[#C2D6CC] bg-[#F6FAF7] p-4 text-xs ${
+        embedded ? '' : 'mt-4'
+      }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-extrabold text-[#174B4A]">{slipTitle(item)}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-extrabold text-[#174B4A]">{slipTitle(item)}</h3>
+            {guestCount != null && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#C2D6CC] bg-white px-2 py-0.5 text-[11px] font-bold text-[#174B4A]">
+                <span className="material-symbols-outlined text-[13px]" aria-hidden="true">group</span>
+                {guestCount} khách lưu trú
+              </span>
+            )}
+          </div>
           <p className="mt-0.5 text-[11px] text-[#5B6E69]">
             {item.requestCode} · {SERVICE_BOOKING_STATUS_LABELS[item.status] ?? item.status}
           </p>
@@ -111,30 +136,31 @@ export function ServiceConfirmationSlip({ item, useStateData: use }: { item: Tra
         <button
           type="button"
           onClick={print}
-          className="min-h-9 rounded-lg border border-[#BFC9C3] bg-white px-3 py-1 text-xs font-bold text-[#1C2928] hover:border-[#174B4A] print:hidden"
+          className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#BFC9C3] bg-white px-2.5 py-1 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] print:hidden"
         >
+          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">print</span>
           In / Lưu PDF
         </button>
       </div>
 
       {unpaidOnline ? (
-        <p className="mt-2 rounded-lg bg-[#FEF3E2] px-3 py-2 font-medium text-[#92400E]">
+        <p className="mt-2.5 rounded-lg bg-[#FEF3E2] px-3 py-2 font-medium text-[#92400E]">
           Thanh toán {formatVnd((item.amountDueOnline ?? 0) - paid)} trước hạn để xác nhận đặt chỗ.
         </p>
       ) : null}
 
-      <dl className="mt-3 space-y-2">
-        <Row label="Dịch vụ">
+      <dl className="mt-3 grid grid-cols-1 gap-x-5 gap-y-2.5 rounded-xl border border-[#DCE7E1] bg-white p-3.5 sm:grid-cols-2">
+        <MetaItem label="Dịch vụ">
           {item.serviceName}
           {item.providerName ? ` · ${item.providerName}` : ''}
-        </Row>
-        <Row label={isVehicle ? 'Thời gian thuê' : 'Thời gian'}>
+        </MetaItem>
+        <MetaItem label={isVehicle ? 'Thời gian thuê' : 'Thời gian'}>
           {formatVietnamDateTime(item.startsAt)}
           {item.endsAt ? ` → ${formatVietnamDateTime(item.endsAt)}` : ''}
-          {` · ${item.quantity} ${isVehicle ? 'xe' : item.serviceCategory === 'Hotel' ? 'phòng' : 'khách'}`}
-        </Row>
+          {` · ${item.quantity} ${isVehicle ? 'xe' : isHotel ? 'phòng' : 'khách'}`}
+        </MetaItem>
         {place || mapsHref ? (
-          <Row label={isVehicle ? 'Địa điểm nhận xe' : 'Địa điểm'}>
+          <MetaItem label={isVehicle ? 'Địa điểm nhận xe' : 'Địa điểm'} wide>
             {place ?? 'Xem trên bản đồ'}
             {mapsHref ? (
               <>
@@ -143,21 +169,21 @@ export function ServiceConfirmationSlip({ item, useStateData: use }: { item: Tra
                   href={mapsHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold text-[#174B4A] underline-offset-2 hover:underline print:hidden"
+                  className="inline-flex items-center gap-0.5 font-bold text-[#174B4A] underline underline-offset-2 hover:text-[#103B39] print:hidden"
                 >
                   Mở Google Maps
                 </a>
               </>
             ) : null}
-          </Row>
+          </MetaItem>
         ) : null}
         {!delivery && item.pickupOrArrivalInstructions ? (
-          <Row label={isVehicle ? 'Hướng dẫn nhận xe' : 'Hướng dẫn khi đến'}>
+          <MetaItem label={isVehicle ? 'Hướng dẫn nhận xe' : 'Hướng dẫn khi đến'} wide>
             <span className="whitespace-pre-line">{item.pickupOrArrivalInstructions}</span>
-          </Row>
+          </MetaItem>
         ) : null}
         {item.providerContactPhone || item.providerContactEmail ? (
-          <Row label="Liên hệ nhà cung cấp">
+          <MetaItem label="Liên hệ nhà cung cấp">
             {item.providerContactPhone ? (
               <a href={`tel:${item.providerContactPhone}`} className="font-bold text-[#174B4A] hover:underline">
                 {item.providerContactPhone}
@@ -169,21 +195,21 @@ export function ServiceConfirmationSlip({ item, useStateData: use }: { item: Tra
                 {item.providerContactEmail}
               </a>
             ) : null}
-          </Row>
+          </MetaItem>
         ) : null}
         {item.contactName || item.contactPhone || item.contactEmail ? (
-          <Row label="Người đặt">
+          <MetaItem label="Người đặt">
             {[item.contactName, item.contactPhone, item.contactEmail].filter(Boolean).join(' · ')}
-          </Row>
+          </MetaItem>
         ) : null}
         {item.specialRequest ? (
-          <Row label="Ghi chú của bạn">
+          <MetaItem label="Ghi chú của bạn" wide>
             <span className="whitespace-pre-line">{item.specialRequest}</span>
-          </Row>
+          </MetaItem>
         ) : null}
       </dl>
 
-      <dl className="mt-3 space-y-1.5 border-t border-[#DCE2DD] pt-3">
+      <dl className="mt-2.5 space-y-1.5 rounded-xl border border-[#DCE7E1] bg-white p-3.5">
         <div className="flex justify-between gap-3">
           <dt className="font-semibold text-[#1C2928]">{item.actualAmount != null ? 'Chi phí thực tế' : 'Tổng tiền dự kiến'}</dt>
           <dd className="font-bold text-[#1C2928]">{formatVnd(total)}</dd>
@@ -249,18 +275,42 @@ export function ServiceConfirmationSlip({ item, useStateData: use }: { item: Tra
         )}
       </dl>
 
-      {(use?.guests ?? item.guests) != null && <p className="mt-2">{use?.guests ?? item.guests} khách lưu trú</p>}
-      <ReturnTerms terms={{ securityPerUnit: 0, policy: use?.latePolicy ?? item.latePolicy }} quantity={item.quantity} vehicle={isVehicle}/>
-      <ServiceCancellationTerms
-        className="mt-3"
-        rule={item.cancellationRule ?? cancellationRuleFor(item.paymentPolicy)}
-        providerNote={item.cancellationPolicySummary}
-      />
-      <p className="mt-2 text-[11px] text-[#7C8E89]">
-        {item.termsSavedAtUtc
-          ? `Điều kiện đã chốt lúc ${formatVietnamDateTime(item.termsSavedAtUtc)}. Đối tác sửa dịch vụ sau đó không làm thay đổi đơn này.`
-          : 'Đơn đặt trước khi TripMate lưu điều kiện theo đơn: địa điểm, hướng dẫn và lưu ý hiển thị theo thông tin hiện tại của đối tác.'}
-      </p>
+      <div className="mt-2.5 rounded-xl border border-[#DCE7E1] bg-white px-3.5 py-2.5">
+        <button
+          type="button"
+          aria-expanded={policyOpen}
+          onClick={() => setPolicyOpen((open) => !open)}
+          className="flex w-full cursor-pointer items-center justify-between gap-2 text-left text-xs font-bold text-[#174B4A] print:hidden"
+        >
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">policy</span>
+            <span>Chính sách hủy, trả trễ &amp; lưu ý</span>
+            <span className="font-medium text-[#5B6E69]">
+              · {rule === 'Tiered48h24h' ? 'Hủy từ 48h hoàn 100%' : 'Miễn phí hủy trước giờ hẹn'}
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold">
+            {policyOpen ? 'Thu gọn' : 'Xem chi tiết'}
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              {policyOpen ? 'expand_less' : 'expand_more'}
+            </span>
+          </span>
+        </button>
+
+        <div className={`tm-slip-policy-body space-y-2.5 ${policyOpen ? 'mt-2.5 border-t border-[#EFF2F0] pt-2.5' : 'hidden print:block'}`}>
+          <ReturnTerms terms={{ securityPerUnit: 0, policy: use?.latePolicy ?? item.latePolicy }} quantity={item.quantity} vehicle={isVehicle} />
+          <ServiceCancellationTerms
+            rule={rule}
+            providerNote={item.cancellationPolicySummary}
+          />
+          <p className="text-[11px] text-[#7C8E89]">
+            {item.termsSavedAtUtc
+              ? `Điều kiện đã chốt lúc ${formatVietnamDateTime(item.termsSavedAtUtc)}. Đối tác sửa dịch vụ sau đó không làm thay đổi đơn này.`
+              : 'Đơn đặt trước khi TripMate lưu điều kiện theo đơn: địa điểm, hướng dẫn và lưu ý hiển thị theo thông tin hiện tại của đối tác.'}
+          </p>
+        </div>
+      </div>
+
       <p className="mt-2 text-[11px] text-[#7C8E89]">
         Phiếu xác nhận không phải hóa đơn. Hóa đơn (nếu cần) do nhà cung cấp xuất trực tiếp.
       </p>

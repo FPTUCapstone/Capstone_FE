@@ -41,6 +41,7 @@ import { TravelServiceCoverImage } from './TravelServiceCoverImage';
 import { myRequestsHref } from './myRequestsHref';
 import { serviceAttributeRows } from './serviceAttributes';
 import { TravelServicesTabs, type TravelServiceTab } from './TravelServicesTabs';
+import { withoutPostcode } from '@/lib/address';
 import { errorText } from '@/lib/vietnameseText';
 
 const SURFACE_CARD =
@@ -171,9 +172,9 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
   const [returnLocal, setReturnLocal] = useState('');
   const [diningMinutes, setDiningMinutes] = useState(120);
   const [quantity, setQuantity] = useState(1);
-  const [contactName, setContactName] = useState('');
+  const [contactName, setContactName] = useState(() => (context?.role === 'Traveler' ? context.fullName : '') ?? '');
   const [contactPhone, setContactPhone] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
+  const [contactEmail, setContactEmail] = useState(() => (context?.role === 'Traveler' ? context.email : '') ?? '');
   const [specialRequest, setSpecialRequest] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -267,8 +268,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
     isVehicle && selectedSlot && returnIso ? Date.parse(returnIso) - Date.parse(selectedSlot.startsAt) : null;
   const rentalDurationInvalid =
     rentalDurationMs != null && (rentalDurationMs < 3_600_000 || rentalDurationMs > MAX_RENTAL_HOURS * 3_600_000);
-  const quantityStep = isVehicle ? 3 : 2;
-  const contactStep = quantityStep + 1;
+  const prefilledFromSession = Boolean(context?.role === 'Traveler' && (context.fullName || context.email));
 
   function selectSlot(slot: CommercialServiceSlot) {
     setSelectedSlot(slot);
@@ -280,11 +280,15 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
     }
   }
 
-  function appendQuickNote(tag: string) {
+  function toggleQuickNote(tag: string) {
     setSpecialRequest((prev) => {
-      if (prev.includes(tag)) return prev;
-      const next = prev.trim() ? `${prev.trim()}; ${tag}` : tag;
-      return next.slice(0, 1000);
+      const parts = prev
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const exists = parts.includes(tag);
+      const next = exists ? parts.filter((part) => part !== tag) : [...parts, tag];
+      return next.join('; ').slice(0, 1000);
     });
   }
 
@@ -412,21 +416,40 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
 
                   <h1 className="mt-2 text-2xl font-extrabold text-[#1C2928]">{detail.name}</h1>
 
-                  {detail.fulfilmentLocationLabel ? (
-                    <p className="mt-2 flex items-center gap-1.5 text-sm text-[#5B6E69]">
-                      <span className="material-symbols-outlined text-[18px] text-[#174B4A]" aria-hidden="true">
-                        location_on
-                      </span>
-                      {detail.fulfilmentLocationLabel}
-                    </p>
-                  ) : null}
+                  {detail.fulfilmentLocationLabel ? (() => {
+                    const cleanPlace = withoutPostcode(detail.fulfilmentLocationLabel);
+                    const mapsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanPlace)}`;
+                    return (
+                      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5B6E69]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[18px] text-[#174B4A]" aria-hidden="true">
+                            location_on
+                          </span>
+                          <span>{cleanPlace}</span>
+                        </span>
+                        <a
+                          href={mapsHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-[#174B4A] underline underline-offset-2 hover:text-[#103B39]"
+                        >
+                          Mở Google Maps
+                        </a>
+                      </p>
+                    );
+                  })() : null}
 
-                  <div className="mt-4 flex flex-wrap items-baseline gap-2 border-y border-[#EFF2F0] py-4">
-                    <span className="text-2xl font-extrabold text-[#174B4A]">
-                      {formatVnd(detail.priceAmount)}
-                    </span>
-                    <span className="text-sm font-semibold text-[#5B6E69]">
-                      {PRICE_UNIT_LABELS[detail.priceUnit] ?? ''}
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-y border-[#EFF2F0] py-4">
+                    <div className="flex flex-wrap items-baseline gap-1.5">
+                      <span className="text-2xl font-extrabold text-[#174B4A]">
+                        {formatVnd(detail.priceAmount)}
+                      </span>
+                      <span className="text-sm font-semibold text-[#5B6E69]">
+                        {PRICE_UNIT_LABELS[detail.priceUnit] ?? ''}
+                      </span>
+                    </div>
+                    <span className="rounded-full border border-[#C2D6CC] bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-bold text-[#174B4A]">
+                      {isDeposit ? 'Thanh toán trước một phần qua payOS' : isPrepaid ? 'Thanh toán trước toàn bộ qua payOS' : 'Thanh toán tại chỗ'}
                     </span>
                     <span className="ml-auto text-xs font-semibold text-[#5B6E69]">
                       {detail.priceIncludesTax ? 'Đã bao gồm thuế' : 'Chưa bao gồm thuế/phí phát sinh'}
@@ -486,6 +509,9 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                   rule={cancellationRuleFor(detail.paymentPolicy)}
                   providerNote={detail.cancellationPolicySummary}
                 />
+                {isPrepaid ? (
+                  <p className="text-xs leading-relaxed text-[#5B6E69]">{SERVICE_REFUND_POLICY_NOTICE}</p>
+                ) : null}
                 {(detail.providerContactPhone || detail.providerContactEmail) ? (
                   <div className="border-t border-[#EFF2F0] pt-3 text-xs text-[#5B6E69]">
                     Liên hệ nhà cung cấp:{' '}
@@ -499,32 +525,63 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
 
             {/* Right column: Booking Request Form */}
             <aside className="lg:col-span-5">
-              <div className={`${SURFACE_CARD} sticky top-24 p-6`}>
+              <div className={`${SURFACE_CARD} p-5 sm:p-6 lg:sticky lg:top-20`}>
                 {receipt ? (
-                  <div className="space-y-4 text-center">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E6F7F0] text-[#065F46]">
-                      <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                        check_circle
+                  <div className="space-y-4">
+                    <div className="text-center">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E6F7F0] text-[#065F46]">
+                        <span className="material-symbols-outlined text-[26px]" aria-hidden="true">
+                          check_circle
+                        </span>
+                      </div>
+                      <h2 className="mt-2.5 text-lg font-extrabold text-[#1C2928]">
+                        Đã gửi yêu cầu {receipt.requestCode}
+                      </h2>
+                      <span className="mt-2 inline-flex rounded-full border border-[#FDE68A] bg-[#FEF3E2] px-3 py-1 text-xs font-bold text-[#92400E]">
+                        {responseDeadline
+                          ? `Đối tác trả lời trước ${formatVietnamDateTime(responseDeadline)}`
+                          : 'Chờ đối tác trả lời'}
                       </span>
                     </div>
-                    <h2 className="text-xl font-extrabold text-[#1C2928]">
-                      Đã gửi yêu cầu {receipt.requestCode}
-                    </h2>
-                    <span className="inline-flex rounded-full border border-[#FDE68A] bg-[#FEF3E2] px-3 py-1 text-xs font-bold text-[#92400E]">
-                      {responseDeadline
-                        ? `Đối tác trả lời trước ${formatVietnamDateTime(responseDeadline)}`
-                        : 'Chờ đối tác trả lời'}
-                    </span>
-                    <div className="rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] p-4 text-sm">
-                      <p className="text-xs font-semibold text-[#5B6E69]">
-                        {isDeposit ? 'Tổng giá dự kiến' : isPrepaid ? 'Cần thanh toán sau khi được xác nhận' : isVehicle ? 'Giá thuê dự kiến' : 'Ngân sách ăn uống dự kiến'}
-                      </p>
-                      <p className="mt-1 text-lg font-extrabold text-[#174B4A]">
-                        {formatVnd(receipt.estimatedAmount)}
-                      </p>
+
+                    <div className="space-y-2 rounded-xl border border-[#C2D6CC] bg-[#E8F0EA]/70 p-4 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <span className="font-semibold text-[#5B6E69]">Dịch vụ</span>
+                        <span className="text-right font-bold text-[#1C2928]">{detail.name}</span>
+                      </div>
+                      {selectedSlot ? (
+                        <div className="flex justify-between gap-2">
+                          <span className="font-semibold text-[#5B6E69]">Thời gian</span>
+                          <span className="text-right font-bold text-[#1C2928]">
+                            {formatVietnamDateTime(selectedSlot.startsAt)}
+                            {isVehicle && returnIso ? ` → ${formatVietnamDateTime(returnIso)}` : ''}
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="flex justify-between gap-2">
+                        <span className="font-semibold text-[#5B6E69]">{isVehicle ? 'Số lượng xe' : 'Số khách'}</span>
+                        <span className="font-bold text-[#1C2928]">{quantity}</span>
+                      </div>
+                      {detail.fulfilmentLocationLabel ? (
+                        <div className="flex justify-between gap-2">
+                          <span className="font-semibold text-[#5B6E69]">Địa điểm</span>
+                          <span className="text-right font-medium text-[#1C2928]">
+                            {withoutPostcode(detail.fulfilmentLocationLabel)}
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="flex items-baseline justify-between gap-2 border-t border-[#C2D6CC] pt-2">
+                        <span className="font-semibold text-[#3B4E4A]">
+                          {isDeposit ? 'Tổng giá dự kiến' : isPrepaid ? 'Cần thanh toán sau khi xác nhận' : isVehicle ? 'Giá thuê dự kiến' : 'Ngân sách ăn uống dự kiến'}
+                        </span>
+                        <span className="text-base font-extrabold text-[#174B4A]">
+                          {formatVnd(receipt.estimatedAmount)}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#5B6E69]">{servicePaymentNotice(detail)}</p>
-                    <div className="flex flex-col gap-2 pt-2">
+
+                    <p className="text-center text-xs leading-relaxed text-[#5B6E69]">{servicePaymentNotice(detail)}</p>
+                    <div className="flex flex-col gap-2 pt-1">
                       <Link
                         href={myRequestsHref(activeTab, itineraryId)}
                         className={BTN_PRIMARY}
@@ -534,11 +591,22 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                       {itineraryId ? (
                         <Link
                           href={`/itinerary/${itineraryId}`}
-                          className="rounded-xl border border-[#BFC9C3] bg-white px-4 py-2.5 text-sm font-bold text-[#1C2928] hover:border-[#174B4A]"
+                          className="rounded-xl border border-[#BFC9C3] bg-white px-4 py-2.5 text-center text-sm font-bold text-[#1C2928] hover:border-[#174B4A]"
                         >
                           Quay lại lịch trình #{itineraryId}
                         </Link>
                       ) : null}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReceipt(null);
+                          setSubmitError('');
+                          void loadAvailability(detail.id);
+                        }}
+                        className="rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-xs font-bold text-[#5B6E69] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+                      >
+                        Gửi thêm yêu cầu khác
+                      </button>
                     </div>
                   </div>
                 ) : closedReason ? (
@@ -581,22 +649,20 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                   </div>
                 ) : (
                   <form onSubmit={onSubmit} className="space-y-4">
-                    <div>
-                      <h2 className="text-lg font-extrabold text-[#1C2928]">
-                        {isVehicle ? 'Gửi yêu cầu thuê xe' : 'Gửi yêu cầu đặt bàn'}
-                      </h2>
+                    <div className="border-b border-[#EFF2F0] pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-lg font-extrabold text-[#1C2928]">
+                          {isVehicle ? 'Gửi yêu cầu thuê xe' : 'Gửi yêu cầu đặt bàn'}
+                        </h2>
+                        {itineraryId ? (
+                          <span className="rounded-full border border-[#C2D6CC] bg-[#E8F0EA] px-2.5 py-0.5 text-[11px] font-bold text-[#174B4A]">
+                            Lịch trình #{itineraryId}
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
                         {servicePaymentNotice(detail)}
                       </p>
-                      <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#C2D6CC] bg-[#E8F0EA] px-3 py-1 text-[11px] font-bold text-[#174B4A]">
-                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                          {isPrepaid ? 'credit_card' : 'storefront'}
-                        </span>
-                        {isDeposit ? 'Thanh toán trước một phần qua payOS' : isPrepaid ? 'Thanh toán trước toàn bộ qua payOS' : 'Thanh toán tại chỗ'}
-                      </p>
-                      {isPrepaid ? (
-                        <p className="mt-2 text-[11px] leading-relaxed text-[#5B6E69]">{SERVICE_REFUND_POLICY_NOTICE}</p>
-                      ) : null}
                     </div>
 
                     {sessionStatus === 'unauthenticated' ? (
@@ -713,15 +779,20 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                           )}
                         </div>
 
-                        {/* Step 2 (vehicle only): Return date & time */}
-                        {isVehicle ? (
+                        {/* Step 2: Duration / return time & Quantity */}
+                        {selectedSlot ? (
                           <div className="space-y-3 border-t border-[#EFF2F0] pt-4">
-                            <StepHeading step={2} title="Chọn thời gian trả xe" hint="Thuê tối thiểu 1 giờ, tối đa 30 ngày." />
-                            {!selectedSlot ? (
-                              <p className="rounded-xl border border-dashed border-[#DCE2DD] bg-[#F7F8F6] px-3.5 py-3 text-xs text-[#5B6E69]">
-                                Chọn giờ nhận xe ở bước 1 để đặt thời gian trả xe.
-                              </p>
-                            ) : (
+                            <StepHeading
+                              step={2}
+                              title={isVehicle ? 'Thời lượng & số lượng xe' : 'Thời gian dùng bữa & số khách'}
+                              hint={
+                                isVehicle
+                                  ? `Thuê từ 1 giờ đến 30 ngày · Tối đa ${selectedSlot.remainingQuantity} xe.`
+                                  : `Còn tối đa ${selectedSlot.remainingQuantity} khách/chỗ · Giữ bàn thêm 15 phút.`
+                              }
+                            />
+
+                            {isVehicle ? (
                               <>
                                 <div className="flex flex-wrap gap-1.5">
                                   {VEHICLE_DURATION_PRESETS.map((preset) => {
@@ -732,7 +803,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                                         type="button"
                                         aria-pressed={isActive}
                                         onClick={() => setReturnLocal(addHoursToLocalInput(selectedSlot.startsAt, preset.hours))}
-                                        className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition ${
                                           isActive
                                             ? 'border-[#174B4A] bg-[#174B4A] text-white'
                                             : 'border-[#DCE2DD] bg-white text-[#1C2928] hover:border-[#174B4A] hover:text-[#174B4A]'
@@ -744,41 +815,31 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                                   })}
                                 </div>
 
-                                <div>
-                                  <label htmlFor="return-time" className="text-xs font-semibold text-[#1C2928]">
-                                    Hoặc chọn giờ trả cụ thể
-                                  </label>
-                                  <input
-                                    id="return-time"
-                                    type="datetime-local"
-                                    required
-                                    value={returnLocal}
-                                    min={addHoursToLocalInput(selectedSlot.startsAt, 1)}
-                                    max={addHoursToLocalInput(selectedSlot.startsAt, MAX_RENTAL_HOURS)}
-                                    onChange={(e) => setReturnLocal(e.target.value)}
-                                    aria-invalid={rentalDurationInvalid || undefined}
-                                    className={INPUT_CLASS}
-                                  />
-                                </div>
-
-                                <div className="rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-3.5">
-                                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
-                                    <div>
-                                      <p className="font-semibold text-[#5B6E69]">Nhận xe</p>
-                                      <p className="font-extrabold text-[#1C2928]">{formatVietnamDateTime(selectedSlot.startsAt)}</p>
-                                    </div>
-                                    <span className="material-symbols-outlined text-[18px] text-[#174B4A]" aria-hidden="true">
-                                      arrow_forward
-                                    </span>
-                                    <div className="text-right">
-                                      <p className="font-semibold text-[#5B6E69]">Trả xe</p>
-                                      <p className="font-extrabold text-[#1C2928]">
-                                        {returnIso ? formatVietnamDateTime(returnIso) : '—'}
-                                      </p>
-                                    </div>
+                                <div className="grid gap-2.5 rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] p-3 sm:grid-cols-2">
+                                  <div>
+                                    <span className="text-[11px] font-semibold text-[#5B6E69]">Nhận xe</span>
+                                    <p className="mt-1 text-xs font-extrabold text-[#1C2928]">
+                                      {formatVietnamDateTime(selectedSlot.startsAt)}
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <label htmlFor="return-time" className="text-[11px] font-semibold text-[#1C2928]">
+                                      Trả xe (chọn nhanh hoặc chỉnh giờ)
+                                    </label>
+                                    <input
+                                      id="return-time"
+                                      type="datetime-local"
+                                      required
+                                      value={returnLocal}
+                                      min={addHoursToLocalInput(selectedSlot.startsAt, 1)}
+                                      max={addHoursToLocalInput(selectedSlot.startsAt, MAX_RENTAL_HOURS)}
+                                      onChange={(e) => setReturnLocal(e.target.value)}
+                                      aria-invalid={rentalDurationInvalid || undefined}
+                                      className="mt-1 block w-full rounded-lg border border-[#BFC9C3] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C2928] focus:border-[#174B4A] focus:outline-none"
+                                    />
                                   </div>
                                   <p
-                                    className={`mt-2 border-t border-[#EFF2F0] pt-2 text-[11px] font-semibold ${
+                                    className={`border-t border-[#EFF2F0] pt-2 text-[11px] font-semibold sm:col-span-2 ${
                                       rentalDurationInvalid ? 'text-[#991B1B]' : 'text-[#5B6E69]'
                                     }`}
                                   >
@@ -792,49 +853,33 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                                   </p>
                                 </div>
                               </>
-                            )}
-                          </div>
-                        ) : null}
+                            ) : isRestaurant ? (
+                              <fieldset className="space-y-1.5">
+                                <legend className="sr-only">Thời gian dùng bữa dự kiến</legend>
+                                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Thời gian dùng bữa dự kiến">
+                                  {RESTAURANT_DURATIONS.map((option) => (
+                                    <button
+                                      key={option.minutes}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={diningMinutes === option.minutes}
+                                      onClick={() => setDiningMinutes(option.minutes)}
+                                      className={`min-h-9 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                                        diningMinutes === option.minutes
+                                          ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                          : 'border-[#BFC9C3] bg-white text-[#1C2928] hover:bg-[#F1F5F3]'
+                                      }`}
+                                    >
+                                      {option.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </fieldset>
+                            ) : null}
 
-                        {isRestaurant && selectedSlot ? (
-                          <fieldset className="space-y-2 border-t border-[#EFF2F0] pt-4">
-                            <legend className="text-xs font-bold text-[#1C2928]">Thời gian dùng bữa dự kiến</legend>
-                            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Thời gian dùng bữa dự kiến">
-                              {RESTAURANT_DURATIONS.map((option) => (
-                                <button
-                                  key={option.minutes}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={diningMinutes === option.minutes}
-                                  onClick={() => setDiningMinutes(option.minutes)}
-                                  className={`min-h-10 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                                    diningMinutes === option.minutes
-                                      ? 'border-[#174B4A] bg-[#174B4A] text-white'
-                                      : 'border-[#BFC9C3] bg-white text-[#1C2928] hover:bg-[#F1F5F3]'
-                                  }`}
-                                >
-                                  {option.label}
-                                </button>
-                              ))}
-                            </div>
-                            <p className="text-[11px] leading-relaxed text-[#5B6E69]">
-                              Nhà hàng giữ bàn trong khoảng thời gian này. Nếu đến muộn, bàn được giữ thêm 15 phút sau giờ hẹn.
-                              Ghi chú như phòng riêng, bàn cửa sổ là yêu cầu ưu tiên, cần nhà hàng xác nhận.
-                            </p>
-                          </fieldset>
-                        ) : null}
-
-                        {/* Quantity stepper */}
-                        {selectedSlot ? (
-                          <div className="space-y-3 border-t border-[#EFF2F0] pt-4">
-                            <StepHeading
-                              step={quantityStep}
-                              title={isVehicle ? 'Số lượng xe' : 'Số lượng khách'}
-                              hint={`Còn trống tối đa ${selectedSlot.remainingQuantity} ${isVehicle ? 'xe' : 'khách/chỗ'} cho khung giờ này.`}
-                            />
-                            <div className="flex items-center justify-between rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-4 py-2.5">
-                              <span className="text-xs font-semibold text-[#5B6E69]">
-                                {isVehicle ? 'Xe cần thuê' : 'Khách'}
+                            <div className="flex items-center justify-between rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-4 py-2">
+                              <span className="text-xs font-semibold text-[#1C2928]">
+                                {isVehicle ? 'Số lượng xe' : 'Số lượng khách'}
                               </span>
                               <div className="flex items-center gap-3">
                                 <button
@@ -842,7 +887,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                                   aria-label="Giảm số lượng"
                                   disabled={quantity <= 1}
                                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
+                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
                                 >
                                   −
                                 </button>
@@ -856,18 +901,33 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                                   onClick={() =>
                                     setQuantity((q) => Math.min(selectedSlot.remainingQuantity, q + 1))
                                   }
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
+                                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#BFC9C3] bg-white font-bold text-[#1C2928] disabled:opacity-40"
                                 >
                                   +
                                 </button>
                               </div>
                             </div>
                           </div>
-                        ) : null}
+                        ) : (
+                          <div className="space-y-2 border-t border-[#EFF2F0] pt-4">
+                            <StepHeading
+                              step={2}
+                              title={isVehicle ? 'Thời lượng & số lượng xe' : 'Thời gian dùng bữa & số khách'}
+                              hint="Chọn ngày và khung giờ ở bước 1 để thiết lập."
+                            />
+                          </div>
+                        )}
 
-                        {/* Contact fields */}
+                        {/* Step 3: Contact fields */}
                         <div className="space-y-3 border-t border-[#EFF2F0] pt-4">
-                          <StepHeading step={contactStep} title="Thông tin liên hệ" hint="Nhà cung cấp dùng thông tin này để xác nhận yêu cầu." />
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <StepHeading step={3} title="Thông tin liên hệ" hint="Nhà cung cấp dùng để xác nhận yêu cầu." />
+                            {prefilledFromSession ? (
+                              <span className="rounded-full bg-[#E8F0EA] px-2 py-0.5 text-[10px] font-bold text-[#174B4A]">
+                                Lấy từ tài khoản
+                              </span>
+                            ) : null}
+                          </div>
                           <div>
                             <label htmlFor="contact-name" className="text-xs font-semibold text-[#1C2928]">
                               Họ và tên *
@@ -917,21 +977,30 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                           <div>
                             <label htmlFor="special-request" className="text-xs font-semibold text-[#1C2928]">
                               {isVehicle
-                                ? 'Yêu cầu bổ sung (mũ bảo hiểm, áo mưa...)'
-                                : 'Ghi chú ăn uống (dị ứng, ăn chay, phòng riêng...)'}
+                                ? 'Yêu cầu bổ sung (không bắt buộc)'
+                                : 'Ghi chú ưu tiên khi đặt bàn (không bắt buộc)'}
                             </label>
                             {isRestaurant || isVehicle ? (
                               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                {(isVehicle ? VEHICLE_QUICK_NOTES : RESTAURANT_QUICK_NOTES).map((tag) => (
-                                  <button
-                                    key={tag}
-                                    type="button"
-                                    onClick={() => appendQuickNote(tag)}
-                                    className="rounded-full border border-[#C2D6CC] bg-[#E8F0EA] px-2.5 py-1 text-[11px] font-semibold text-[#174B4A] hover:bg-[#DAE8DF]"
-                                  >
-                                    + {tag}
-                                  </button>
-                                ))}
+                                {(isVehicle ? VEHICLE_QUICK_NOTES : RESTAURANT_QUICK_NOTES).map((tag) => {
+                                  const selected = specialRequest.includes(tag);
+                                  return (
+                                    <button
+                                      key={tag}
+                                      type="button"
+                                      aria-pressed={selected}
+                                      onClick={() => toggleQuickNote(tag)}
+                                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                        selected
+                                          ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                                          : 'border-[#C2D6CC] bg-[#E8F0EA] text-[#174B4A] hover:bg-[#DAE8DF]'
+                                      }`}
+                                    >
+                                      {selected ? '✓ ' : '+ '}
+                                      {tag}
+                                    </button>
+                                  );
+                                })}
                               </div>
                             ) : null}
                             <textarea
@@ -940,6 +1009,11 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                               maxLength={1000}
                               value={specialRequest}
                               onChange={(e) => setSpecialRequest(e.target.value)}
+                              placeholder={
+                                isVehicle
+                                  ? 'Ví dụ: Thêm mũ bảo hiểm trẻ em, nhận xe đúng giờ...'
+                                  : 'Ví dụ: Bàn gần cửa sổ, dị ứng hải sản (cần nhà hàng xác nhận)...'
+                              }
                               className={INPUT_CLASS}
                             />
                           </div>

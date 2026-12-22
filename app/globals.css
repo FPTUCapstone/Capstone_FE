@@ -1204,4 +1204,7 @@ textarea {
     border: 0;
     background: #fff;
   }
+  html[data-print-slip] .tm-confirmation-slip[data-printing] .tm-slip-policy-body {
+    display: block !important;
+  }
 }

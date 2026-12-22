@@ -502,3 +502,95 @@ describe('Traveler Web: opening a booking from a notification (TM-253 review §4
     expect(screen.getByTestId('changes-signal').textContent).toBe('1');
   });
 });
+
+describe('Traveler Web: split tabs, compact multi-card list, and clean addresses', () => {
+  it('splits confirmation slip, service ops, and changes into tabs with live ops attention shortcut', async () => {
+    const stay = item({
+      id: 240,
+      requestCode: 'SR-240',
+      status: 'Confirmed',
+      serviceCategory: 'Hotel',
+      hasServiceUse: true,
+      locationAddress: '137 Nguyễn Du, Hải Châu, Đà Nẵng 550000, Việt Nam',
+      cancellationPolicySummary: 'Nhận phòng từ 14:00.',
+    });
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([stay]);
+    vi.mocked(commercialServiceRequest).mockResolvedValue([
+      {
+        id: 240,
+        name: stay.serviceName,
+        version: 'v1',
+        actions: ['agree', 'dispute'],
+        state: { stage: 'Condition', entries: [], balance: 3300000, security: 500000 },
+      },
+    ]);
+
+    render(<TravelerServiceRequestsPage tab="stays" />);
+
+    const slip = await screen.findByRole('region', { name: 'Phiếu xác nhận SR-240' });
+    expect(slip.textContent).toContain('137 Nguyễn Du, Hải Châu, Đà Nẵng, Việt Nam');
+    expect(slip.textContent).not.toContain('550000');
+
+    const tablist = screen.getByRole('tablist', { name: 'Chi tiết SR-240' });
+    const opsTab = within(tablist).getByRole('tab', { name: /Biên bản dịch vụ/ });
+    const changesTab = within(tablist).getByRole('tab', { name: /Thay đổi đơn/ });
+
+    // Policy details toggle cleanly on demand
+    const policyToggle = within(slip).getByRole('button', { name: /Chính sách hủy, trả trễ & lưu ý/ });
+    expect(policyToggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(policyToggle);
+    expect(policyToggle.getAttribute('aria-expanded')).toBe('true');
+
+    // Switching tabs via attention shortcut waits for ServiceOps load and reveals Biên bản dịch vụ
+    expect(slip.parentElement?.className).not.toContain('hidden');
+    fireEvent.click(await screen.findByRole('button', { name: /Mở Biên bản dịch vụ/ }));
+    expect(opsTab.textContent).toContain('Cần xử lý');
+    expect(opsTab.getAttribute('aria-selected')).toBe('true');
+    expect(slip.parentElement?.className).toContain('hidden');
+
+    fireEvent.click(changesTab);
+    expect(changesTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('changes-signal')).toBeDefined();
+  });
+
+  it('keeps secondary cards collapsed when multiple bookings exist and filters by status', async () => {
+    const focused = item({
+      id: 242,
+      requestCode: 'SR-242',
+      status: 'AwaitingPayment',
+      serviceCategory: 'Hotel',
+      amountDueOnline: 2600000,
+      estimatedAmount: 2600000,
+      paymentPolicy: 'Full',
+      canCancel: true,
+    });
+    const second = item({
+      id: 240,
+      requestCode: 'SR-240',
+      status: 'Confirmed',
+      serviceCategory: 'Hotel',
+      hasServiceUse: true,
+    });
+    vi.mocked(getTravelerServiceBooking).mockResolvedValue(focused);
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([focused, second]);
+    vi.mocked(commercialServiceRequest).mockResolvedValue([
+      { id: 240, name: second.serviceName, version: 'v1', actions: [], state: { stage: 'Ready', entries: [], balance: 0, security: 0 } },
+    ]);
+
+    render(<TravelerServiceRequestsPage tab="stays" focusBookingId={242} />);
+
+    // Focused SR-242 is expanded, SR-240 is collapsed by default
+    expect(await screen.findByRole('region', { name: 'Phiếu xác nhận SR-242' })).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Phiếu xác nhận SR-240' })).toBeNull();
+
+    const secondCard = document.getElementById('service-booking-240')!;
+    fireEvent.click(within(secondCard).getByRole('button', { name: /Xem phiếu & chi tiết/ }));
+    expect(await within(secondCard).findByRole('region', { name: 'Phiếu xác nhận SR-240' })).toBeDefined();
+
+    // Filter chips narrow visible cards cleanly
+    const filterGroup = screen.getByRole('group', { name: 'Lọc trạng thái đơn' });
+    fireEvent.click(within(filterGroup).getByRole('button', { name: /Đã xác nhận/ }));
+    expect(document.getElementById('service-booking-242')).toBeNull();
+    expect(document.getElementById('service-booking-240')).not.toBeNull();
+  });
+});

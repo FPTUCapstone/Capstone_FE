@@ -88,4 +88,33 @@ describe('Service detail explains why a listed service cannot be booked', () => 
     expect(screen.queryByText('transmission')).toBeNull();
     expect(screen.queryByText('licenseRequired')).toBeNull();
   });
+
+  it('prefills traveler contact from session, cleans location postcode with Maps link, and toggles quick notes', async () => {
+    vi.mocked(getCommercialServiceDetail).mockResolvedValue(
+      detail({ fulfilmentLocationLabel: '12 Bạch Đằng, Hải Châu, Đà Nẵng 550000, Việt Nam' }),
+    );
+    const futureIso = new Date(Date.now() + 5 * 3_600_000).toISOString();
+    vi.mocked(getCommercialServiceAvailability).mockResolvedValue([
+      { startsAt: futureIso, quantity: 3, remainingQuantity: 3 },
+    ]);
+
+    render(<CommercialServiceDetailBooking serviceId={5} />);
+
+    expect(await screen.findByText('12 Bạch Đằng, Hải Châu, Đà Nẵng, Việt Nam')).toBeDefined();
+    expect(screen.queryByText(/550000/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Mở Google Maps' }).getAttribute('href')).toContain(
+      encodeURIComponent('12 Bạch Đằng, Hải Châu, Đà Nẵng, Việt Nam'),
+    );
+
+    expect((document.getElementById('contact-name') as HTMLInputElement).value).toBe('Mai');
+    expect((document.getElementById('contact-email') as HTMLInputElement).value).toBe('mai@x.vn');
+
+    const helmetChip = screen.getByRole('button', { name: /Thêm mũ bảo hiểm/ });
+    const noteBox = document.getElementById('special-request') as HTMLTextAreaElement;
+    const { fireEvent } = await import('@testing-library/react');
+    fireEvent.click(helmetChip);
+    expect(noteBox.value).toContain('Thêm mũ bảo hiểm');
+    fireEvent.click(helmetChip);
+    expect(noteBox.value).not.toContain('Thêm mũ bảo hiểm');
+  });
 });

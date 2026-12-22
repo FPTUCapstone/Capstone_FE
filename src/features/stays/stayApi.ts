@@ -1,4 +1,5 @@
 import { vietnameseText } from '@/lib/vietnameseText';
+import { withoutPostcode } from '@/lib/address';
 import { AuthStorage } from '@/features/auth/session/authSession';
 import { getApiBase } from '@/lib/apiBase';
 import { myRequestsHref } from '@/features/commercial-services/myRequestsHref';
@@ -35,6 +36,8 @@ export interface ServiceOffer {
   depositPercent: number | null;
   amountDueOnline: number;
   returnTerms?: import('../commercial-services/ReturnTerms').Terms;
+  fulfilmentLocationLabel?: string | null;
+  pickupOrArrivalInstructions?: string | null;
 }
 
 export interface StayInquiry {
@@ -52,6 +55,52 @@ export interface StayInquiry {
   reply: string | null;
   canUseStartPoint?: boolean;
   offer?: ServiceOffer | null;
+  facilityAddress?: string | null;
+  facilityLatitude?: number | null;
+  facilityLongitude?: number | null;
+}
+
+export function stayLocationText(
+  facilityAddress?: string | null,
+  fulfilmentLocationLabel?: string | null,
+): string | null {
+  const addr = facilityAddress?.trim() ? withoutPostcode(facilityAddress.trim()) : '';
+  const label = fulfilmentLocationLabel?.trim() ?? '';
+  if (!addr && !label) return null;
+  if (!label) return addr;
+  if (!addr) return label;
+  const addrLower = addr.toLowerCase();
+  const labelLower = label.toLowerCase();
+  if (addrLower.includes(labelLower)) return addr;
+  if (labelLower.includes(addrLower)) return label;
+  return `${label} · ${addr}`;
+}
+
+export function stayMapsHref({
+  latitude,
+  longitude,
+  address,
+  fulfilmentLocationLabel,
+}: {
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
+  fulfilmentLocationLabel?: string | null;
+}): string | null {
+  if (
+    typeof latitude === 'number' &&
+    typeof longitude === 'number' &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 &&
+    Math.abs(longitude) <= 180 &&
+    (latitude !== 0 || longitude !== 0)
+  ) {
+    return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+  }
+  const place = address?.trim() ? withoutPostcode(address.trim()) : fulfilmentLocationLabel?.trim() ?? '';
+  if (!place) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 }
 
 export const stayOfferStatus: Record<ServiceOfferStatus, string> = {
