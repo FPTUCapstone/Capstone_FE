@@ -1284,8 +1284,11 @@ export function ProviderServicesManager() {
 
             <div>
               <label htmlFor="service-cancellation" className="block text-xs font-bold text-[#1C2928]">
-                Chính sách hủy
+                Lưu ý cho khách
               </label>
+              <p className="mt-0.5 text-[11px] text-[#5B6E69]">
+                Mức hoàn tiền khi hủy do TripMate áp dụng theo bảng hủy; phần này không thay đổi mức hoàn.
+              </p>
               <input
                 id="service-cancellation"
                 type="text"
@@ -1294,7 +1297,7 @@ export function ProviderServicesManager() {
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, cancellationPolicySummary: e.target.value }))
                 }
-                placeholder={'VD: Miễn phí hủy trước 12 giờ'}
+                placeholder={'VD: Mang GPLX bản gốc; quầy mở 7:00–21:00'}
                 disabled={saving}
                 className={INPUT_CLASS}
               />
@@ -1342,7 +1345,7 @@ export function ProviderServicesManager() {
         </form>
 
         {/* TM-231 S2: only an existing service has a payment policy to change. */}
-        {editingId !== null && <PaymentPolicyPanel serviceId={editingId} />}
+        {editingId !== null && <PaymentPolicyPanel serviceId={editingId} category={category} />}
       </div>
     </section>
   );

@@ -12,6 +12,15 @@ const info = (over: Partial<PaymentPolicyInfo> = {}): PaymentPolicyInfo => ({
 
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(PaymentPolicyService.get).mockResolvedValue(info()); });
 
+describe('PaymentPolicyPanel for a restaurant (TM-253 D1)', () => {
+  it('offers pay-at-venue only and explains why', async () => {
+    render(<PaymentPolicyPanel serviceId={7} category="Restaurant" />);
+    expect(await screen.findByRole('radio', { name: /Thanh toán tại chỗ/ })).toBeDefined();
+    expect(screen.queryByRole('radio', { name: /Thanh toán trước toàn bộ/ })).toBeNull();
+    expect(screen.getByText(/Nhà hàng chỉ nhận thanh toán tại nhà hàng/)).toBeDefined();
+  });
+});
+
 describe('PaymentPolicyPanel (TM-231 S2)', () => {
   it('loads the policy of the given service and shows both choices with pay-at-venue selected', async () => {
     render(<PaymentPolicyPanel serviceId={7} />);

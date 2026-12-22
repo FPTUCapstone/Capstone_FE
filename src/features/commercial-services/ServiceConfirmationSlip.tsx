@@ -3,6 +3,9 @@
 import { ReturnTerms } from './ReturnTerms';
 import { useRef } from 'react';
 
+import { ServiceCancellationTerms } from './ServiceCancellationTerms';
+import { cancellationRuleFor } from './serviceTerms';
+
 import {
   formatVietnamDateTime,
   formatVnd,
@@ -248,11 +251,16 @@ export function ServiceConfirmationSlip({ item, useStateData: use }: { item: Tra
 
       {(use?.guests ?? item.guests) != null && <p className="mt-2">{use?.guests ?? item.guests} khách lưu trú</p>}
       <ReturnTerms terms={{ securityPerUnit: 0, policy: use?.latePolicy ?? item.latePolicy }} quantity={item.quantity} vehicle={isVehicle}/>
-      {item.cancellationPolicySummary ? (
-        <p className="mt-3 text-[#5B6E69]">
-          <strong className="text-[#1C2928]">Chính sách hủy:</strong> {item.cancellationPolicySummary}
-        </p>
-      ) : null}
+      <ServiceCancellationTerms
+        className="mt-3"
+        rule={item.cancellationRule ?? cancellationRuleFor(item.paymentPolicy)}
+        providerNote={item.cancellationPolicySummary}
+      />
+      <p className="mt-2 text-[11px] text-[#7C8E89]">
+        {item.termsSavedAtUtc
+          ? `Điều kiện đã chốt lúc ${formatVietnamDateTime(item.termsSavedAtUtc)}. Đối tác sửa dịch vụ sau đó không làm thay đổi đơn này.`
+          : 'Đơn đặt trước khi TripMate lưu điều kiện theo đơn: địa điểm, hướng dẫn và lưu ý hiển thị theo thông tin hiện tại của đối tác.'}
+      </p>
       <p className="mt-2 text-[11px] text-[#7C8E89]">
         Phiếu xác nhận không phải hóa đơn. Hóa đơn (nếu cần) do nhà cung cấp xuất trực tiếp.
       </p>

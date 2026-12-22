@@ -14,12 +14,14 @@ const BUTTON =
  * TM-231 S2: how travelers pay for one service. Only pay-at-venue and full prepayment can be chosen; the percentage
  * deposit is retired and is shown read-only when an old service still carries it.
  */
-export function PaymentPolicyPanel({ serviceId }: { serviceId: number }) {
+export function PaymentPolicyPanel({ serviceId, category }: { serviceId: number; category?: string }) {
   // A new key resets every piece of state when another service is edited.
-  return <PaymentPolicyPanelBody key={serviceId} serviceId={serviceId} />;
+  return <PaymentPolicyPanelBody key={serviceId} serviceId={serviceId} category={category} />;
 }
 
-function PaymentPolicyPanelBody({ serviceId }: { serviceId: number }) {
+function PaymentPolicyPanelBody({ serviceId, category }: { serviceId: number; category?: string }) {
+  // TM-253 (D1): a restaurant price is an estimate settled on the bill, so it is paid at the venue only.
+  const restaurant = category === 'Restaurant';
   const [info, setInfo] = useState<PaymentPolicyInfo | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,7 +63,7 @@ function PaymentPolicyPanelBody({ serviceId }: { serviceId: number }) {
     } finally { setSaving(false); }
   }
 
-  const options: { value: Choice; label: string; hint: string }[] = [
+  const allOptions: { value: Choice; label: string; hint: string }[] = [
     {
       value: 'PayAtVenue',
       label: 'Thanh toán tại chỗ',
@@ -73,6 +75,7 @@ function PaymentPolicyPanelBody({ serviceId }: { serviceId: number }) {
       hint: 'Khách thanh toán trực tuyến vào kênh payOS của bạn sau khi bạn chấp nhận yêu cầu.',
     },
   ];
+  const options = restaurant ? allOptions.filter((option) => option.value === 'PayAtVenue') : allOptions;
   const unchanged = !!info && info.paymentPolicy !== 'Deposit' && choice === info.paymentPolicy;
 
   return (
@@ -107,7 +110,12 @@ function PaymentPolicyPanelBody({ serviceId }: { serviceId: number }) {
               );
             })}
           </fieldset>
-          {!info.onlinePaymentAvailable && (
+          {restaurant && (
+            <p className="text-xs text-[#5B6E69]">
+              {'Nhà hàng chỉ nhận thanh toán tại nhà hàng: giá đặt bàn là ngân sách ước tính, khách trả theo hóa đơn thực tế.'}
+            </p>
+          )}
+          {!restaurant && !info.onlinePaymentAvailable && (
             <p className="text-xs text-[#5B6E69]">
               {'Kênh thanh toán của bạn chưa sẵn sàng nên chưa thể bật thanh toán trước. '}
               <Link href={ROUTES.provider.paymentSettings} className="font-bold text-[#174B4A] underline">{'Kết nối kênh thanh toán'}</Link>

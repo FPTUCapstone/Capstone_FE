@@ -73,6 +73,9 @@ export interface CommercialServiceSlot {
 
 export interface SubmitCommercialBookingPayload {
   expectedTerms?: string;
+  /** TM-253 (D3): the unit price and unit the traveler saw; the server refuses the request if they changed. */
+  expectedPriceAmount?: number;
+  expectedPriceUnit?: string;
   serviceId: number;
   startsAt: string;
   endsAt?: string | null;
@@ -152,6 +155,12 @@ export interface TravelerServiceBookingItem {
   contactPhone?: string | null;
   contactEmail?: string | null;
   specialRequest?: string | null;
+  /**
+   * TM-253 (D3): when the booking's terms were frozen. Null for a booking made before that release, whose slip still
+   * shows the provider's current details.
+   */
+  termsSavedAtUtc?: string | null;
+  cancellationRule?: import('./serviceTerms').ServiceCancellationRule | null;
 }
 
 export class CommercialServiceApiError extends Error {
@@ -172,7 +181,7 @@ export const SERVICE_BOOKING_STATUS_LABELS: Record<string, string> = {
   PaymentExpired: 'Hết hạn thanh toán',
   Confirmed: 'Đã xác nhận',
   Rejected: 'Đã từ chối',
-  Expired: 'Đã hết hạn (quá 24h)',
+  Expired: 'Đã hết hạn (đối tác chưa trả lời kịp)',
   Cancelled: 'Đã hủy',
   Completed: 'Đã hoàn tất',
   NoShow: 'Không đến',
@@ -186,13 +195,13 @@ export const PRICE_UNIT_LABELS: Record<string, string> = {
 };
 
 export const VEHICLE_DIRECT_PAYMENT_NOTICE =
-  'Yêu cầu thuê xe cần nhà cung cấp xác nhận trong 24 giờ. Bạn thanh toán tiền thuê và đặt cọc (nếu có) trực tiếp khi nhận xe. Vui lòng mang theo GPLX & CCCD hợp lệ.';
+  'Nhà cung cấp trả lời trước giờ nhận xe ít nhất 30 phút. Bạn thanh toán tiền thuê và tiền bảo đảm (nếu có) trực tiếp khi nhận xe. Vui lòng mang theo GPLX & CCCD hợp lệ.';
 
 export const RESTAURANT_DIRECT_PAYMENT_NOTICE =
-  'Nhà hàng sẽ xác nhận giữ bàn trong 24 giờ. Mức giá hiển thị chỉ là ngân sách ước tính — bạn thanh toán theo hóa đơn thực tế tại nhà hàng.';
+  'Nhà hàng trả lời trước giờ hẹn ít nhất 30 phút. Mức giá hiển thị chỉ là ngân sách ước tính — bạn thanh toán theo hóa đơn thực tế tại nhà hàng.';
 
 export const FULL_PREPAYMENT_NOTICE =
-  'Nhà cung cấp xác nhận trong 24 giờ. Sau khi được xác nhận, bạn thanh toán trực tuyến toàn bộ số tiền qua payOS trước hạn để giữ chỗ.';
+  'Nhà cung cấp trả lời trước giờ bắt đầu ít nhất 30 phút. Sau khi được xác nhận, bạn thanh toán trực tuyến toàn bộ số tiền qua payOS trước hạn để giữ chỗ.';
 
 export const SERVICE_REFUND_POLICY_NOTICE =
   'Hủy sau khi thanh toán: trước giờ bắt đầu từ 48 giờ hoàn 100%, từ 24 đến dưới 48 giờ hoàn 50%, dưới 24 giờ không hoàn. Nhà cung cấp hủy thì hoàn 100%.';
@@ -337,6 +346,8 @@ const SERVICE_BOOKING_ERRORS: Record<string, string> = {
   MSG71: 'Khung giờ hoặc số lượng vừa thay đổi. Hệ thống đã làm mới lịch trống, vui lòng chọn lại.',
   MSG75: 'Dịch vụ hiện tạm ngừng nhận yêu cầu đặt mới.',
   MSG76: 'Khung giờ đã qua. Vui lòng chọn thời gian trong tương lai.',
+  'ServiceBooking.TooSoon': 'Vui lòng đặt trước giờ sử dụng ít nhất 1 giờ để đối tác kịp xác nhận.',
+  'ServiceBooking.PriceChanged': 'Giá dịch vụ vừa thay đổi. Hệ thống đã tải lại giá mới, vui lòng xem lại trước khi gửi.',
   'ServiceBooking.ChannelNotReady': 'Nhà cung cấp chưa sẵn sàng nhận thanh toán trực tuyến. Vui lòng liên hệ nhà cung cấp hoặc thử lại sau.',
   'ServiceBooking.AmountTooSmall': 'Số tiền thanh toán trực tuyến tối thiểu là 2.000 VND.',
   'ServiceBooking.DuplicateActiveRequest': 'Bạn đã có một yêu cầu đang xử lý cho dịch vụ và khung giờ này. Xem trong Yêu cầu của tôi.',

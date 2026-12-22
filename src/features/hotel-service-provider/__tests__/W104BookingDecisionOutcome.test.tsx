@@ -25,6 +25,23 @@ const renderView = () => render(<ToastProvider><BookingDecisionOutcomeView id="9
 
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking }); });
 
+describe('Provider cancellation follows the server (TM-253)', () => {
+  it('hides the cancel action when the server says the booking cannot be cancelled', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
+      ...testBooking, status: 'Confirmed', useStage: 'Ready', canCancel: false });
+    renderView();
+    await screen.findByText('Change booking');
+    expect(screen.queryByRole('button', { name: 'Hủy yêu cầu này' })).toBeNull();
+  });
+
+  it('offers the cancel action when the server allows it', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
+      ...testBooking, status: 'Confirmed', useStage: 'Ready', canCancel: true });
+    renderView();
+    expect(await screen.findByRole('button', { name: 'Hủy yêu cầu này' })).toBeDefined();
+  });
+});
+
 describe('UC79–80 request decisions and outcomes', () => {
   it('reloads the final booking and drops change actions when settlement closes', async () => {
     vi.mocked(ProviderBookingService.getBookingRequestById)
