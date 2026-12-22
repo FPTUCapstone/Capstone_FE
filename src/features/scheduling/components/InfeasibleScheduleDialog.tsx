@@ -21,6 +21,16 @@ function vietnamClock(instant: string): string {
   }).format(new Date(instant));
 }
 
+const VIETNAMESE_WEEKDAYS = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+
+/** "Thứ 4, Thứ 5, Chủ nhật": Monday first, Sunday last, as Vietnamese calendars read. */
+function openDaysLabel(days: readonly number[]): string {
+  return [...new Set(days)]
+    .sort((a, b) => (a === 0 ? 7 : a) - (b === 0 ? 7 : b))
+    .map((day) => VIETNAMESE_WEEKDAYS[day])
+    .join(', ');
+}
+
 function reasonLabel(item: BlockedPlaceDto): string {
   switch (item.reason) {
     case 'ClosedAtArrival':
@@ -28,7 +38,9 @@ function reasonLabel(item: BlockedPlaceDto): string {
         ? `Đóng cửa lúc ${item.closesAt} (không kịp giờ tham quan)`
         : 'Địa điểm đã đóng cửa vào khung giờ dự kiến đến';
     case 'ClosedThatDay':
-      return 'Đóng cửa cả ngày bạn đã chọn';
+      return item.openDays && item.openDays.length > 0
+        ? `Đóng cửa ngày bạn chọn · Mở cửa: ${openDaysLabel(item.openDays)}`
+        : 'Đóng cửa cả ngày bạn đã chọn';
     case 'ExceedsEndTime':
       return 'Không kịp khung giờ kết thúc đã chọn';
     case 'ExceedsBudget':
@@ -56,6 +68,7 @@ export function InfeasibleScheduleDialog({
   onDropPois,
   onScheduleTomorrow,
   onStartEarlier,
+  onStartLater,
   onRaiseBudget,
   onClose,
 }: {
@@ -68,6 +81,8 @@ export function InfeasibleScheduleDialog({
   onDropPois: (dropIds: ReadonlySet<number>) => void;
   onScheduleTomorrow: () => void;
   onStartEarlier?: (option: PlanOptionDto) => void;
+  /** UC-10 D5: the same window length, started when the chosen places are open. */
+  onStartLater?: (option: PlanOptionDto) => void;
   onRaiseBudget?: (budgetVnd: number) => void;
   onClose: () => void;
 }) {
@@ -110,6 +125,7 @@ export function InfeasibleScheduleDialog({
 
   const blockedPlaces = feasibility?.blockedPlaces ?? [];
   const earlier = feasibility?.options.find((opt) => opt.kind === 'StartEarlier' && opt.startAtUtc);
+  const later = feasibility?.options.find((opt) => opt.kind === 'StartLater' && opt.startAtUtc);
   const raisedBudget = feasibility?.options.find((opt) => opt.kind === 'IncreaseBudget')?.budgetVnd ?? null;
   const anotherDayCannotHelp =
     raisedBudget !== null ||
@@ -220,6 +236,17 @@ export function InfeasibleScheduleDialog({
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
             >
               Bắt đầu sớm hơn ({vietnamClock(earlier.startAtUtc)}) &amp; tạo lại
+            </button>
+          )}
+
+          {later && onStartLater && (
+            <button
+              type="button"
+              data-testid="infeasible-start-later-button"
+              onClick={() => onStartLater(later)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:bg-[#E8F0EA]"
+            >
+              Bắt đầu muộn hơn ({vietnamClock(later.startAtUtc)}) &amp; tạo lại
             </button>
           )}
 
