@@ -46,6 +46,35 @@ describe('fetchRoadLeg (Mapbox Directions per leg)', () => {
     expect(url.searchParams.get('access_token')).toBe('pk.test');
   });
 
+  it('falls back to driving geometry when walking returns 200 NoRoute and caches under the walking key', async () => {
+    const walkingLeg: RoadLegInput = { ...leg, key: 'walking:108.309409,16.112383;108.277882,16.100205', profile: 'walking' };
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ code: 'NoRoute', routes: [] }) })
+      .mockResolvedValueOnce(directions(roadLine));
+
+    const result = await fetchRoadLeg(walkingLeg, 'pk.test');
+
+    expect(result).toEqual(roadLine);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toContain('/directions/v5/mapbox/walking/');
+    expect(fetchMock.mock.calls[1][0]).toContain('/directions/v5/mapbox/driving/');
+    // Cached under walking key on repeat call
+    expect(await fetchRoadLeg({ ...walkingLeg }, 'pk.test')).toEqual(roadLine);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['HTTP 403', () => fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({}) })],
+    ['network failure', () => fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))],
+  ])('does not fall back to driving for walking on %s', async (_name, arrange) => {
+    arrange();
+    const walkingLeg: RoadLegInput = { ...leg, key: 'walking:108.2,16.05;108.22,16.06', profile: 'walking' };
+
+    await expect(fetchRoadLeg(walkingLeg, 'pk.test')).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('/directions/v5/mapbox/walking/');
+  });
+
   it.each([
     ['an HTTP error (restricted token, too long, rate limit)', () => fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({}) })],
     ['a network failure', () => fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))],

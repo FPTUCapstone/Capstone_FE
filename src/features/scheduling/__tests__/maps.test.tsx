@@ -526,15 +526,26 @@ describe('Web maps (Review 2, D9)', () => {
       expect(width14(line.paint['line-width'])).toBeGreaterThan(width14(road.paint['line-width']));
     });
 
-    it('draws a leg that could not be routed with its two ends', async () => {
+    it('draws a leg that could not be routed with its two ends and dashed selected style', async () => {
       fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
       const { rerender } = render(<MapboxItineraryMap {...props} />);
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
       await waitFor(() => expect(lastData('itinerary-route').geometry.coordinates).toHaveLength(2));
+      paintCalls().length = 0;
 
       rerender(<MapboxItineraryMap {...props} selectedLegId={LEG} />);
 
       expect(selectedData()[0].geometry.coordinates).toEqual(legPoints);
+      expect(paintCalls()).toContainEqual(['itinerary-selected-line', 'line-dasharray', [2, 1.5]]);
+    });
+
+    it('keeps a routed selected leg solid (clears dasharray)', async () => {
+      const { rerender } = await drawnWithRoads();
+      paintCalls().length = 0;
+
+      rerender(<MapboxItineraryMap {...props} selectedLegId={LEG} />);
+
+      expect(paintCalls()).toContainEqual(['itinerary-selected-line', 'line-dasharray', undefined]);
     });
 
     it('dims every other leg while one is selected and restores them afterwards', async () => {
