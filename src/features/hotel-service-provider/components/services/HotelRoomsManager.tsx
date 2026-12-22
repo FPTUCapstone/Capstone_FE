@@ -2,7 +2,7 @@
 
 import { LateFeeFields, feeFields, validateLateFeeFields } from './LateFeeFields';
 
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { VndAmountInput } from '@/components/ui/VndAmountInput';
 import { formatVndInputValue, validateVndAmount } from '@/lib/vndInput';
 import { formatVnd } from '../../utils/formatters';
@@ -34,8 +34,13 @@ interface LinkedPoi { poiId: number; name: string }
 const MAX_PRICE = 999_999_999;
 const MAX_ROOMS = 10_000;
 const FIELD = 'mt-1.5 block w-full rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2.5 text-sm text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/10 disabled:opacity-60';
+const FILTER_FIELD = 'mt-1 block w-full rounded-xl border border-[#BFC9C3] bg-white px-3 py-2 text-xs font-medium text-[#1C2928] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/15';
 const MONEY_FIELD = 'block w-full rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2.5 text-sm text-[#1C2928] placeholder:text-[#7C8E89] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/10 disabled:opacity-60';
 const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#174B4A] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#103B39] disabled:cursor-not-allowed disabled:opacity-60';
+
+function normalizeSearchText(value: string): string {
+  return value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+}
 
 interface FormState {
   fees: ReturnType<typeof feeFields>; security: string;
@@ -63,6 +68,8 @@ const fromRoom = (room: HotelRoom, fallbackPoi?: number): FormState => ({
 export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; initialRooms: HotelRoom[] }) {
   const [rooms, setRooms] = useState(initialRooms);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [selectedPoiId, setSelectedPoiId] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [form, setForm] = useState<FormState>(() => blank(pois[0]?.poiId));
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -75,13 +82,86 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
         facility: 'Cơ sở lưu trú', name: 'Tên loại phòng', description: 'Mô tả', price: 'Giá mỗi đêm (VND)', rooms: 'Số phòng',
         roomsHint: 'Số phòng tối đa của loại này; một yêu cầu không thể đặt vượt số này.', status: 'Trạng thái bán', on: 'Đang bán', off: 'Tạm ngưng bán',
         tax: 'Giá đã gồm thuế', roomType: 'Hạng phòng', beds: 'Số giường', cancellation: 'Lưu ý cho khách (không thay đổi mức hoàn tiền)', perNight: '/ đêm', roomsUnit: 'phòng',
-        create: 'Tạo loại phòng', save: 'Lưu loại phòng', saving: 'Đang lưu…', edit: 'Chỉnh sửa', newRoom: 'Thêm loại phòng mới',
+        create: 'Tạo loại phòng', save: 'Lưu loại phòng', saving: 'Đang lưu…', edit: 'Chỉnh sửa', editing: 'Đang chỉnh sửa', newRoom: 'Thêm loại phòng mới',
         noPoi: 'Tài khoản chưa có cơ sở lưu trú liên kết. Vui lòng liên hệ TripMate để được liên kết cơ sở.',
         needName: 'Vui lòng nhập tên loại phòng.',
         needRooms: `Số phòng phải là số nguyên từ 1 đến ${MAX_ROOMS.toLocaleString('vi-VN')}.`, needBeds: 'Số giường phải là số nguyên từ 1 trở lên.',
         saveFail: 'Không thể lưu loại phòng. Vui lòng kiểm tra lại thông tin.', created: (n: string) => `Đã tạo loại phòng "${n}". Bạn có thể đặt chính sách thanh toán bên dưới.`,
         updated: (n: string) => `Đã cập nhật loại phòng "${n}".`,
       };
+
+  const poiNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const poi of pois) map.set(poi.poiId, poi.name);
+    for (const room of rooms) {
+      if (room.poiId != null && room.poiName?.trim() && !map.has(room.poiId)) {
+        map.set(room.poiId, room.poiName.trim());
+      }
+    }
+    return map;
+  }, [pois, rooms]);
+
+  const facilityOptions = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const room of rooms) {
+      if (room.poiId != null) counts.set(room.poiId, (counts.get(room.poiId) ?? 0) + 1);
+    }
+    const seen = new Set<number>();
+    const options: Array<{ poiId: number; name: string; count: number }> = [];
+    for (const poi of pois) {
+      seen.add(poi.poiId);
+      options.push({ poiId: poi.poiId, name: poi.name, count: counts.get(poi.poiId) ?? 0 });
+    }
+    for (const [poiId, count] of counts.entries()) {
+      if (!seen.has(poiId)) {
+        options.push({ poiId, name: poiNameById.get(poiId) ?? `Cơ sở #${poiId}`, count });
+      }
+    }
+    return options;
+  }, [pois, rooms, poiNameById]);
+
+  const showFacilityFilter = facilityOptions.length > 1;
+  const normalizedSearch = normalizeSearchText(searchQuery);
+  const hasActiveFilter = selectedPoiId !== 'all' || normalizedSearch !== '';
+
+  const filteredRooms = useMemo(() => {
+    return rooms.filter((room) => {
+      if (selectedPoiId !== 'all' && String(room.poiId ?? '') !== selectedPoiId) return false;
+      if (!normalizedSearch) return true;
+      const facilityName = room.poiName?.trim() || (room.poiId != null ? poiNameById.get(room.poiId) ?? '' : '');
+      return normalizeSearchText(room.name).includes(normalizedSearch)
+        || normalizeSearchText(facilityName).includes(normalizedSearch);
+    });
+  }, [rooms, selectedPoiId, normalizedSearch, poiNameById]);
+
+  const editingRoom = useMemo(
+    () => (editingId === null ? null : rooms.find((room) => room.id === editingId) ?? null),
+    [rooms, editingId],
+  );
+
+  function resolveFacilityName(room: HotelRoom): string | null {
+    return room.poiName?.trim() || (room.poiId != null ? poiNameById.get(room.poiId) ?? null : null);
+  }
+
+  function defaultCreatePoiId(): number | undefined {
+    if (selectedPoiId !== 'all') {
+      const matched = pois.find((poi) => String(poi.poiId) === selectedPoiId);
+      if (matched) return matched.poiId;
+    }
+    return pois[0]?.poiId;
+  }
+
+  function selectFacilityFilter(nextPoiId: string) {
+    setSelectedPoiId(nextPoiId);
+    if (editingId === null && nextPoiId !== 'all' && pois.some((poi) => String(poi.poiId) === nextPoiId)) {
+      setForm((current) => ({ ...current, poiId: nextPoiId }));
+    }
+  }
+
+  function clearFilters() {
+    setSelectedPoiId('all');
+    setSearchQuery('');
+  }
 
   const priceValidation = validateVndAmount(form.price, {
     label: 'Giá mỗi đêm',
@@ -114,7 +194,7 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
     : null;
 
   function startCreate() {
-    setEditingId(null); setForm(blank(pois[0]?.poiId)); setSubmitted(false); setError(''); setNotice('');
+    setEditingId(null); setForm(blank(defaultCreatePoiId())); setSubmitted(false); setError(''); setNotice('');
   }
   function startEdit(room: HotelRoom) {
     setEditingId(room.id); setForm(fromRoom(room, pois[0]?.poiId)); setSubmitted(false); setError(''); setNotice('');
@@ -171,6 +251,20 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
       }
       const saved = (await response.json()) as HotelRoom;
       setRooms((current) => (isEdit ? current.map((item) => (item.id === saved.id ? saved : item)) : [saved, ...current]));
+      if (!isEdit) {
+        if (selectedPoiId !== 'all' && saved.poiId != null && String(saved.poiId) !== selectedPoiId) {
+          setSelectedPoiId(String(saved.poiId));
+        }
+        if (normalizedSearch) {
+          const savedFacility = saved.poiName?.trim() || (saved.poiId != null ? poiNameById.get(saved.poiId) ?? '' : '');
+          if (
+            !normalizeSearchText(saved.name).includes(normalizedSearch)
+            && !normalizeSearchText(savedFacility).includes(normalizedSearch)
+          ) {
+            setSearchQuery('');
+          }
+        }
+      }
       setEditingId(saved.id);
       setForm(fromRoom(saved, pois[0]?.poiId));
       setSubmitted(false);
@@ -183,38 +277,212 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
   return (
     <section className="space-y-5" aria-labelledby="hotel-rooms-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="hotel-rooms-title" className="text-lg font-extrabold text-[#1C2928]">{t.title}</h2>
-        {editingId !== null && <button type="button" onClick={startCreate} className="rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928]">{t.newRoom}</button>}
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 id="hotel-rooms-title" className="text-lg font-extrabold text-[#1C2928]">{t.title}</h2>
+          <span className="text-xs font-semibold text-[#5B6E69]">({rooms.length} loại phòng)</span>
+        </div>
+        {editingId !== null && (
+          <button
+            type="button"
+            onClick={startCreate}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+            <span>{t.newRoom}</span>
+          </button>
+        )}
       </div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">
+        <div className="space-y-3 lg:col-span-2">
+          {(showFacilityFilter || rooms.length > 0) && (
+            <div className="space-y-2.5 rounded-2xl border border-[#DCE2DD] bg-[#FBF9F4] p-3.5">
+              {showFacilityFilter && (
+                <div>
+                  <label htmlFor="hotel-room-filter-poi" className="block text-[11px] font-bold uppercase tracking-wide text-[#5B6E69]">
+                    Lọc theo cơ sở lưu trú
+                  </label>
+                  <select
+                    id="hotel-room-filter-poi"
+                    className={FILTER_FIELD}
+                    value={selectedPoiId}
+                    onChange={(event) => selectFacilityFilter(event.target.value)}
+                  >
+                    <option value="all">Tất cả cơ sở ({rooms.length})</option>
+                    {facilityOptions.map((option) => (
+                      <option key={option.poiId} value={String(option.poiId)}>
+                        {option.name} ({option.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {rooms.length > 0 && (
+                <div>
+                  <label htmlFor="hotel-room-search" className="sr-only">Tìm kiếm loại phòng</label>
+                  <div className="relative">
+                    <span
+                      className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-[#5B6E69]"
+                      aria-hidden="true"
+                    >
+                      search
+                    </span>
+                    <input
+                      id="hotel-room-search"
+                      type="search"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder={showFacilityFilter ? 'Tìm theo tên loại phòng hoặc cơ sở…' : 'Tìm theo tên loại phòng…'}
+                      className="block w-full rounded-xl border border-[#BFC9C3] bg-white py-2 pl-9 pr-3 text-xs font-medium text-[#1C2928] placeholder:text-[#7C8E89] focus:border-[#174B4A] focus:outline-none focus:ring-2 focus:ring-[#174B4A]/15"
+                    />
+                  </div>
+                </div>
+              )}
+              {hasActiveFilter && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+                  <span className="font-semibold text-[#5B6E69]">
+                    Đang hiển thị {filteredRooms.length} / {rooms.length} loại phòng
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="font-bold text-[#174B4A] hover:underline"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {rooms.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#BFC9C3] bg-white p-6 text-center">
               <h3 className="text-sm font-bold text-[#1C2928]">{t.empty}</h3>
               <p className="mt-1 text-xs text-[#5B6E69]">{t.emptyHint}</p>
             </div>
+          ) : filteredRooms.length === 0 ? (
+            <div className="space-y-3 rounded-2xl border border-dashed border-[#BFC9C3] bg-white p-6 text-center">
+              <h3 className="text-sm font-bold text-[#1C2928]">
+                {selectedPoiId !== 'all' && !normalizedSearch
+                  ? 'Cơ sở này chưa có loại phòng nào'
+                  : 'Không tìm thấy loại phòng phù hợp'}
+              </h3>
+              <p className="text-xs text-[#5B6E69]">
+                {selectedPoiId !== 'all' && !normalizedSearch
+                  ? 'Bạn có thể tạo loại phòng mới ở biểu mẫu bên cạnh hoặc chuyển sang xem toàn bộ cơ sở.'
+                  : 'Thử từ khóa khác hoặc bỏ bộ lọc để xem toàn bộ danh sách loại phòng.'}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-1.5 text-xs font-bold text-[#174B4A] transition hover:border-[#174B4A] hover:bg-[#E8F0EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
+                >
+                  {selectedPoiId !== 'all' ? 'Xem tất cả cơ sở' : 'Xóa từ khóa tìm kiếm'}
+                </button>
+                {editingId !== null && selectedPoiId !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={startCreate}
+                    className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-xl bg-[#174B4A] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#103B39] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174B4A]/30"
+                  >
+                    Tạo phòng cho cơ sở này
+                  </button>
+                )}
+              </div>
+            </div>
           ) : (
-            <ul aria-label={t.list} className="space-y-3">
-              {rooms.map((room) => (
-                <li key={room.id} className={`rounded-2xl border bg-white p-4 ${editingId === room.id ? 'border-[#174B4A] ring-2 ring-[#174B4A]/15' : 'border-[#DCE2DD]'}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-[#1C2928]">{room.name}</p>
-                      <p className="mt-0.5 text-xs text-[#5B6E69]">{formatVnd(room.priceAmount)} {t.perNight}</p>
+            <ul aria-label={t.list} className="space-y-3 lg:max-h-[760px] lg:overflow-y-auto lg:pr-1">
+              {filteredRooms.map((room) => {
+                const isEditing = editingId === room.id;
+                const facilityName = resolveFacilityName(room);
+                return (
+                  <li
+                    key={room.id}
+                    className={`rounded-2xl border p-4 transition ${
+                      isEditing
+                        ? 'border-[#174B4A] bg-[#F4FAF7] ring-2 ring-[#174B4A]/15'
+                        : 'border-[#DCE2DD] bg-white hover:border-[#BFC9C3]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-extrabold text-[#1C2928]" title={room.name}>
+                          {room.name}
+                        </p>
+                        {facilityName && (
+                          <p
+                            className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-lg border border-[#DCE2DD] bg-[#FBF9F4] px-2 py-0.5 text-[11px] font-semibold text-[#174B4A]"
+                            title={facilityName}
+                          >
+                            <span className="material-symbols-outlined shrink-0 text-[13px]" aria-hidden="true">
+                              hotel
+                            </span>
+                            <span className="truncate">{facilityName}</span>
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                          room.availabilityStatus === 'Available'
+                            ? 'border-[#A7F3D0] bg-[#E6F7F0] text-[#065F46]'
+                            : 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
+                        }`}
+                      >
+                        {room.availabilityStatus === 'Available' ? t.on : t.off}
+                      </span>
                     </div>
-                    <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${room.availabilityStatus === 'Available' ? 'border-[#A7F3D0] bg-[#E6F7F0] text-[#065F46]' : 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'}`}>
-                      {room.availabilityStatus === 'Available' ? t.on : t.off}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs text-[#5B6E69]">{room.capacity ?? 0} {t.roomsUnit}</p>
-                  <button type="button" aria-label={`${t.edit} ${room.name}`} onClick={() => startEdit(room)} className="mt-3 rounded-lg border border-[#BFC9C3] px-3 py-1.5 text-xs font-bold text-[#174B4A]">{t.edit}</button>
-                </li>
-              ))}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                      <span className="font-bold text-[#174B4A]">
+                        {formatVnd(room.priceAmount)} {t.perNight}
+                      </span>
+                      <span className="text-[#5B6E69]">· {room.capacity ?? 0} {t.roomsUnit}</span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`${t.edit} ${room.name}`}
+                      onClick={() => startEdit(room)}
+                      className={`mt-3 inline-flex min-h-9 items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                        isEditing
+                          ? 'border-[#174B4A] bg-[#174B4A] text-white'
+                          : 'border-[#BFC9C3] bg-white text-[#174B4A] hover:border-[#174B4A] hover:bg-[#E8F0EA]'
+                      }`}
+                    >
+                      {isEditing ? t.editing : t.edit}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
         <div className="space-y-5 lg:col-span-3">
           <form aria-label={t.formName} noValidate onSubmit={(event) => void submit(event)} className="space-y-4 rounded-2xl border border-[#DCE2DD] bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDF1EE] pb-3.5">
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold text-[#1C2928]">
+                  {editingRoom ? 'Chỉnh sửa loại phòng' : 'Tạo loại phòng mới'}
+                </h3>
+                {editingRoom ? (
+                  <p className="mt-1 text-xs text-[#5B6E69]">
+                    <span className="font-semibold text-[#1C2928]">{editingRoom.name}</span>
+                    {resolveFacilityName(editingRoom) ? ` · ${resolveFacilityName(editingRoom)}` : ''}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-[#5B6E69]">
+                    Loại phòng dùng để lập báo giá khi du khách gửi yêu cầu lưu trú.
+                  </p>
+                )}
+              </div>
+              {editingRoom && (
+                <a
+                  href={`#payment-policy-${editingRoom.id}`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] px-3 py-1.5 text-[11px] font-bold text-[#174B4A] transition hover:bg-[#DAE8DF]"
+                >
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">payments</span>
+                  <span>Chính sách thanh toán</span>
+                </a>
+              )}
+            </div>
             {pois.length === 0 && <p className="rounded-xl bg-[#FEF3E2] px-4 py-3 text-xs font-semibold text-[#92400E]">{t.noPoi}</p>}
             {pois.length > 1 && (
               <div>
@@ -310,7 +578,23 @@ export function HotelRoomsManager({ pois, initialRooms }: { pois: LinkedPoi[]; i
               </button>
             </div>
           </form>
-          {editingId !== null && <PaymentPolicyPanel serviceId={editingId} />}
+          {editingId !== null ? (
+            <PaymentPolicyPanel serviceId={editingId} />
+          ) : (
+            <section className="rounded-2xl border border-dashed border-[#C2D6CC] bg-[#FBF9F4] p-5">
+              <div className="flex items-start gap-3">
+                <span className="material-symbols-outlined mt-0.5 shrink-0 text-[20px] text-[#174B4A]" aria-hidden="true">
+                  payments
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#1C2928]">Thanh toán cho từng loại phòng</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5B6E69]">
+                    Chính sách thanh toán (Thanh toán tại chỗ hoặc Thanh toán trước toàn bộ qua payOS) sẽ hiển thị ở đây sau khi bạn tạo loại phòng mới hoặc bấm Chỉnh sửa một loại phòng ở danh sách bên trái.
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </section>
