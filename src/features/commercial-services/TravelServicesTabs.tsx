@@ -11,7 +11,7 @@ export type TravelServiceTab = MyRequestsTab;
 interface TravelServicesTabsProps {
   active: TravelServiceTab;
   itineraryId?: number;
-  /** On /services/requests the inner page already shows category tabs, so highlight "Yêu cầu của tôi" instead. */
+  /** On /services/requests the inner page owns the category tabs, so show a single back-to-catalog link and highlight "Yêu cầu của tôi". */
   mode?: 'catalog' | 'requests';
 }
 
@@ -55,30 +55,44 @@ export function TravelServicesTabs({ active, itineraryId, mode = 'catalog' }: Tr
     },
   ];
 
+  const activeTab = tabs.find((t) => t.key === active) ?? tabs[0];
+
   return (
     <div className="border-b border-[#DCE2DD] bg-[#FBF9F4]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <nav aria-label="Danh mục dịch vụ du lịch" className="flex flex-wrap items-center gap-2">
-          {tabs.map((tab) => {
-            const isActive = mode === 'catalog' && active === tab.key;
-            return (
-              <Link
-                key={tab.key}
-                href={tab.href}
-                aria-current={isActive ? 'page' : undefined}
-                className={
-                  isActive
-                    ? 'inline-flex items-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2 text-sm font-bold text-white shadow-2xs transition'
-                    : 'inline-flex items-center gap-2 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-sm font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]'
-                }
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  {tab.icon}
-                </span>
-                <span>{tab.label}</span>
-              </Link>
-            );
-          })}
+          {mode === 'requests' ? (
+            <Link
+              href={activeTab.href}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                arrow_back
+              </span>
+              <span>Danh mục dịch vụ</span>
+            </Link>
+          ) : (
+            tabs.map((tab) => {
+              const isActive = active === tab.key;
+              return (
+                <Link
+                  key={tab.key}
+                  href={tab.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={
+                    isActive
+                      ? 'inline-flex items-center gap-2 rounded-xl bg-[#174B4A] px-4 py-2 text-sm font-bold text-white shadow-2xs transition'
+                      : 'inline-flex items-center gap-2 rounded-xl border border-[#DCE2DD] bg-white px-4 py-2 text-sm font-semibold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]'
+                  }
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    {tab.icon}
+                  </span>
+                  <span>{tab.label}</span>
+                </Link>
+              );
+            })
+          )}
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
