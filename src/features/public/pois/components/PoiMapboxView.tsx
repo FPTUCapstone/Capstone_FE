@@ -25,6 +25,9 @@ export interface PoiMapboxViewProps {
   onSearchArea?: (latitude: number, longitude: number, radiusKm: number) => void;
   onSelectPoi: (id: number) => void;
   onOpenDetail?: (poi: PoiSummary) => void;
+  userLocation?: { latitude: number; longitude: number } | null;
+  locating?: boolean;
+  onLocateUser?: () => void;
 }
 
 function isValidCoordinate(lat: number, lng: number): boolean {
@@ -95,6 +98,34 @@ function buildMarkerContent(
   return { container, pinBody };
 }
 
+function buildUserLocationMarker(): HTMLDivElement {
+  const root = document.createElement('div');
+  root.className = 'poi-user-location-marker pointer-events-none relative flex h-6 w-6 items-center justify-center';
+  root.setAttribute('data-testid', 'map-user-location-marker');
+  root.setAttribute('role', 'img');
+  root.setAttribute('aria-label', 'Vị trí của bạn');
+  root.title = 'Vị trí của bạn';
+  root.style.zIndex = '35';
+
+  const pulse = document.createElement('span');
+  pulse.className = 'absolute h-6 w-6 animate-ping rounded-full bg-[#2563EB]/35';
+  pulse.setAttribute('aria-hidden', 'true');
+
+  const halo = document.createElement('span');
+  halo.className = 'absolute h-5 w-5 rounded-full bg-[#2563EB]/20';
+  halo.setAttribute('aria-hidden', 'true');
+
+  const dot = document.createElement('span');
+  dot.className = 'relative h-3.5 w-3.5 rounded-full border-2 border-white bg-[#2563EB] shadow-[0_0_0_2px_rgba(37,99,235,0.28)]';
+  dot.setAttribute('aria-hidden', 'true');
+
+  root.appendChild(pulse);
+  root.appendChild(halo);
+  root.appendChild(dot);
+
+  return root;
+}
+
 interface MarkerRecord {
   marker: mapboxgl.Marker;
   pinBody: HTMLDivElement;
@@ -102,10 +133,12 @@ interface MarkerRecord {
   rank: number | undefined;
 }
 
-export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, favorites, hoveredId, onHover, onSearchArea, rankOffset, onUnavailable, now = null }: PoiMapboxViewProps) {
+export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, favorites, hoveredId, onHover, onSearchArea, rankOffset, onUnavailable, now = null, userLocation = null, locating = false, onLocateUser }: PoiMapboxViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<Map<number, MarkerRecord>>(new Map());
+  const userMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const pendingFlyToUserRef = useRef(false);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [dismissedId, setDismissedId] = useState<number | null>(null);
   const [movedItems, setMovedItems] = useState<PoiSummary[] | null>(null);
@@ -255,6 +288,8 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
         clearTimeout(t2);
         markers.forEach((record) => record.marker.remove());
         markers.clear();
+        userMarkerRef.current?.remove();
+        userMarkerRef.current = null;
         map.remove();
         mapRef.current = null;
         setMapLoaded(false);
@@ -449,6 +484,43 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
     }
   }, [effectiveSelectedId, validItems, mapLoaded]);
 
+  const hasValidUserLocation = Boolean(
+    userLocation && isValidCoordinate(userLocation.latitude, userLocation.longitude),
+  );
+
+  // Synchronize user's current location marker with Explore origin state
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    if (!userLocation || !isValidCoordinate(userLocation.latitude, userLocation.longitude)) {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      return;
+    }
+
+    const lngLat: [number, number] = [userLocation.longitude, userLocation.latitude];
+    if (userMarkerRef.current) {
+      userMarkerRef.current.setLngLat(lngLat);
+    } else {
+      const element = buildUserLocationMarker();
+      userMarkerRef.current = new mapboxgl.Marker({ element })
+        .setLngLat(lngLat)
+        .addTo(map);
+    }
+
+    if (pendingFlyToUserRef.current) {
+      pendingFlyToUserRef.current = false;
+      programmaticMoveRef.current = true;
+      map.flyTo({
+        center: lngLat,
+        zoom: Math.max(map.getZoom(), 14),
+        essential: true,
+        duration: 800,
+      });
+    }
+  }, [userLocation?.latitude, userLocation?.longitude, mapLoaded]);
+
   return (
     <section
       data-lenis-prevent="true"
@@ -500,6 +572,49 @@ export function PoiMapboxView({ items, selectedId, onSelectPoi, onOpenDetail, fa
             <path strokeLinecap="round" strokeLinejoin="round" d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" />
           </svg>
           <span>Tìm trong khu vực này</span>
+        </button>
+      ) : null}
+      {!mapError && mapLoaded && (onLocateUser || hasValidUserLocation) ? (
+        <button
+          type="button"
+          disabled={locating}
+          aria-label="Vị trí của tôi"
+          aria-pressed={hasValidUserLocation}
+          title={hasValidUserLocation ? 'Di chuyển đến vị trí của tôi' : 'Bật định vị vị trí của tôi'}
+          onClick={() => {
+            if (hasValidUserLocation && userLocation && mapRef.current) {
+              programmaticMoveRef.current = true;
+              mapRef.current.flyTo({
+                center: [userLocation.longitude, userLocation.latitude],
+                zoom: Math.max(mapRef.current.getZoom(), 14),
+                essential: true,
+                duration: 800,
+              });
+            } else if (onLocateUser) {
+              pendingFlyToUserRef.current = true;
+              onLocateUser();
+            }
+          }}
+          className={`absolute right-[10px] top-[108px] z-20 inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-md border bg-white shadow-[0_0_0_2px_rgba(0,0,0,0.1)] transition disabled:cursor-wait disabled:opacity-70 ${
+            hasValidUserLocation
+              ? 'border-[#2563EB]/40 text-[#2563EB] hover:bg-[#EFF6FF]'
+              : 'border-[#DCE2DD] text-[#103B39] hover:bg-[#E8F0EA]'
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`h-4 w-4 ${locating ? 'animate-pulse' : ''}`}
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3.5" fill={hasValidUserLocation ? 'currentColor' : 'none'} />
+            <circle cx="12" cy="12" r="7.5" />
+            <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22" />
+          </svg>
         </button>
       ) : null}
       {/* Empty Coordinates / Empty Filter State */}

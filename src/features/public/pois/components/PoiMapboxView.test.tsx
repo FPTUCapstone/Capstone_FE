@@ -309,4 +309,65 @@ describe('PoiMapboxView', () => {
     expect(previewCard.textContent).toContain('"><svg onload="window.__svgInjected=true">Địa Chỉ Độc');
     expect(markerEl.getAttribute('aria-label')).toContain('<img src="x" onerror="window.__xssInjected=true">Tên Độc Hại');
   });
+
+  it('renders and removes the user location marker when userLocation changes', () => {
+    const { rerender } = render(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        onSelectPoi={vi.fn()}
+        userLocation={{ latitude: 16.0544, longitude: 108.2022 }}
+      />,
+    );
+
+    const userMarker = markerElements.find((el) => el.getAttribute('data-testid') === 'map-user-location-marker');
+    expect(userMarker).toBeTruthy();
+    expect(userMarker?.getAttribute('aria-label')).toBe('Vị trí của bạn');
+    expect(mockMarkerSetLngLat).toHaveBeenCalledWith([108.2022, 16.0544]);
+
+    mockMarkerRemove.mockClear();
+    rerender(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        onSelectPoi={vi.fn()}
+        userLocation={null}
+      />,
+    );
+    expect(mockMarkerRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it('triggers onLocateUser when clicking Vị trí của tôi without userLocation and flies to user when available', () => {
+    const onLocateUser = vi.fn();
+    const { rerender } = render(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        onSelectPoi={vi.fn()}
+        userLocation={null}
+        onLocateUser={onLocateUser}
+      />,
+    );
+
+    const locateBtn = screen.getByRole('button', { name: 'Vị trí của tôi' });
+    fireEvent.click(locateBtn);
+    expect(onLocateUser).toHaveBeenCalledTimes(1);
+
+    mockFlyTo.mockClear();
+    rerender(
+      <PoiMapboxView
+        items={mockItems}
+        selectedId={101}
+        onSelectPoi={vi.fn()}
+        userLocation={{ latitude: 16.0544, longitude: 108.2022 }}
+        onLocateUser={onLocateUser}
+      />,
+    );
+    expect(mockFlyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [108.2022, 16.0544] }));
+
+    mockFlyTo.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Vị trí của tôi' }));
+    expect(onLocateUser).toHaveBeenCalledTimes(1);
+    expect(mockFlyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [108.2022, 16.0544] }));
+  });
 });

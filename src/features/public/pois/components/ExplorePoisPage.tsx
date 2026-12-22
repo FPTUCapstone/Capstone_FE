@@ -79,6 +79,35 @@ function isDesktop() {
 type ViewMode = 'list' | 'map';
 
 const countFormatter = new Intl.NumberFormat('vi-VN');
+const MAX_NEARBY_CITY_DISTANCE_KM = 40;
+
+function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const radians = Math.PI / 180;
+  const radLat1 = lat1 * radians;
+  const radLat2 = lat2 * radians;
+  const dLat = radLat2 - radLat1;
+  const dLon = (lon2 - lon1) * radians;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(radLat1) * Math.cos(radLat2) * Math.sin(dLon / 2) ** 2;
+  return 6371.0088 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, a))));
+}
+
+function findNearestCityOption(
+  cities: PoiCityOption[],
+  latitude: number,
+  longitude: number,
+): PoiCityOption | null {
+  let best: PoiCityOption | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const option of cities) {
+    const distance = haversineDistanceKm(latitude, longitude, option.centerLatitude, option.centerLongitude);
+    if (distance > MAX_NEARBY_CITY_DISTANCE_KM) continue;
+    if (distance < bestDistance || (distance === bestDistance && best && option.city.localeCompare(best.city) < 0)) {
+      best = option;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
 
 const CITY_PROMPT = 'Chọn một thành phố để ưu tiên địa điểm theo sở thích.';
 
@@ -132,7 +161,6 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
   } | null>(null);
   const data = result?.scope === scope && !loginRequired ? result.page : null;
   const fallback = Boolean(data && result?.fallback);
-  const nearbyRequested = useRef(false);
   const [categories, setCategories] = useState<PoiCategoryOption[]>(() =>
     POI_CATEGORY_PREVIEW_ENABLED ? [...POI_CATEGORY_PREVIEW_FIXTURES] : [],
   );
@@ -160,6 +188,9 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
   const toolbar = useRef<HTMLElement>(null);
   const pagination = useRef<HTMLDivElement>(null);
   const manualCity = useRef(Boolean(filters.city));
+  const citiesRef = useRef<PoiCityOption[]>([]);
+  const areaRef = useRef<PoiOrigin | null>(null);
+  const detectedCityRef = useRef<string | null>(null);
   const locationRequest = useRef<AbortController | null>(null);
   const pageCache = useRef(new Map<string, { value: PagedPois; expires: number }>());
   const onFavoriteSaved = useCallback(() => {
@@ -420,8 +451,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
       return;
     }
     if (feed === 'nearby' && !hasOrigin) {
-      nearbyRequested.current = true;
-      requestLocation();
+      requestLocation({ explicit: true, focusNearby: true });
       return;
     }
     if (feed === 'personalized' && !filters.city) {
@@ -436,8 +466,21 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     } else if (feed === 'favorites') {
       setLocationMessage(null);
     }
-    if (feed === 'nearby') setArea(null);
-    updateFilters({ feed, style: undefined, sort: feed === 'nearby' ? 'distance' : 'popular' });
+    if (feed === 'nearby') {
+      setArea(null);
+      areaRef.current = null;
+      const targetCity = detectedCityRef.current
+        ?? findNearestCityOption(citiesRef.current, origin.latitude!, origin.longitude!)?.city
+        ?? null;
+      updateFilters({
+        feed,
+        style: undefined,
+        sort: 'distance',
+        ...(targetCity && targetCity !== filters.city ? { city: targetCity } : {}),
+      });
+      return;
+    }
+    updateFilters({ feed, style: undefined, sort: 'popular' });
   }
 
   function submitSearch(value: string) {
@@ -462,6 +505,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     locationRequest.current?.abort();
     setLocating(false);
     setOrigin({});
+    detectedCityRef.current = null;
     setLocationMessage(null);
     try { sessionStorage.setItem('poi-gps-off', '1'); } catch { /* Session storage disabled. */ }
     if (filters.sort === 'distance') updateFilters({ sort: DEFAULT_POI_SORT, feed: savedOnly ? 'favorites' : undefined });
@@ -469,22 +513,56 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
 
   const latestFilters = useRef(filters);
   useEffect(() => { latestFilters.current = filters; }, [filters]);
-  function applyNearby(city: PoiCityOption | null) {
-    if (manualCity.current || latestFilters.current.city || latestFilters.current.feed === 'favorites') return;
+  useEffect(() => { citiesRef.current = cities; }, [cities]);
+  useEffect(() => { areaRef.current = area; }, [area]);
+
+  function applyNearby(city: PoiCityOption | null, options: { explicit: boolean; focusNearby?: boolean }) {
+    if (manualCity.current || latestFilters.current.feed === 'favorites') return;
+    if (!options.explicit && latestFilters.current.city) return;
+    detectedCityRef.current = city?.city ?? null;
     if (!city) {
       setLocationMessage('Vị trí nằm ngoài khu vực hỗ trợ. Bạn vẫn có thể chọn điểm đến bên dưới.');
+      if (options.focusNearby) {
+        const nextState: PoiSearchState = {
+          ...latestFilters.current,
+          feed: 'nearby',
+          sort: 'distance',
+          style: undefined,
+          page: 1,
+        };
+        const nextQuery = toPublicUrlParams(nextState).toString();
+        if (nextQuery !== toPublicUrlParams(latestFilters.current).toString()) {
+          setLoading(true);
+          router.replace('/pois?' + nextQuery);
+        }
+      }
       return;
     }
     setLocationMessage(null);
-    router.replace('/pois?' + toPublicUrlParams({ ...latestFilters.current, city: city.city, page: 1 }));
+    const cityChanged = city.city !== latestFilters.current.city;
+    const nextState: PoiSearchState = {
+      ...latestFilters.current,
+      city: city.city,
+      ...(cityChanged ? { style: undefined } : {}),
+      ...(options.focusNearby ? { feed: 'nearby', sort: 'distance', style: undefined } : {}),
+      page: 1,
+    };
+    const nextQuery = toPublicUrlParams(nextState).toString();
+    if (nextQuery !== toPublicUrlParams(latestFilters.current).toString()) {
+      setLoading(true);
+      router.replace('/pois?' + nextQuery);
+    }
   }
 
-  function requestLocation() {
-    const near = nearbyRequested.current;
-    nearbyRequested.current = false;
+  function requestLocation({ explicit = true, focusNearby = false }: { explicit?: boolean; focusNearby?: boolean } = {}) {
     if (!navigator.geolocation) {
       setLocationMessage('Trình duyệt không hỗ trợ định vị. Bạn vẫn có thể khám phá toàn bộ địa điểm.');
       return;
+    }
+    if (explicit) {
+      manualCity.current = false;
+      setArea(null);
+      areaRef.current = null;
     }
     locationRequest.current?.abort();
     const controller = new AbortController();
@@ -495,27 +573,37 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     navigator.geolocation.getCurrentPosition(
       ({ coords: { latitude, longitude } }) => {
         if (signal.aborted) return;
-        setLocating(false);
         try { sessionStorage.removeItem('poi-gps-off'); } catch { /* Session storage disabled. */ }
         const position = { latitude, longitude, maxDistanceKm: returnTo.current?.radius };
         setLocationMessage(null);
-        if (near && latestFilters.current === filters) {
+        const shouldDetectCity = !savedOnly && (
+          explicit
+            ? !manualCity.current
+            : (!manualCity.current && !latestFilters.current.city && !areaRef.current)
+        );
+        if (!shouldDetectCity) {
+          setLocating(false);
           setOrigin(position);
-          setArea(null);
-          updateFilters({ feed: 'nearby', sort: 'distance', style: undefined });
-          return;
-        }
-        if (manualCity.current || filters.city || area || savedOnly) {
-          setOrigin(position);
+          if (focusNearby) {
+            setArea(null);
+            areaRef.current = null;
+            updateFilters({ feed: 'nearby', sort: 'distance', style: undefined });
+          }
           return;
         }
         fetchNearbyCity(latitude, longitude, signal).then(city => {
           if (signal.aborted) return;
+          setLocating(false);
           setOrigin(position);
-          applyNearby(city);
+          applyNearby(city, { explicit, focusNearby });
         }).catch(() => {
           if (signal.aborted) return;
+          setLocating(false);
           setOrigin(position);
+          const fallbackCity = findNearestCityOption(citiesRef.current, latitude, longitude);
+          if (fallbackCity || focusNearby) {
+            applyNearby(fallbackCity, { explicit, focusNearby });
+          }
         });
       },
       () => {
@@ -523,11 +611,11 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
         setLocating(false);
         setLocationMessage('Quyền vị trí đang tắt. Bạn vẫn có thể duyệt địa điểm bình thường.');
       },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );
   }
 
-  const locateOnMount = useEffectEvent(requestLocation);
+  const locateOnMount = useEffectEvent(() => requestLocation({ explicit: false }));
   useEffect(() => {
     let active = true;
     let optOut = false;
@@ -769,8 +857,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                     if (hasOrigin) {
                       disableLocation();
                     } else {
-                      setArea(null);
-                      requestLocation();
+                      requestLocation({ explicit: true });
                     }
                   }}
                   className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-sm font-bold transition disabled:cursor-wait disabled:opacity-70 ${
@@ -1085,6 +1172,9 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                       hoveredId={hoveredId}
                       onHover={setHoveredId}
                       favorites={favorites}
+                      userLocation={hasOrigin ? { latitude: origin.latitude!, longitude: origin.longitude! } : null}
+                      locating={locating}
+                      onLocateUser={() => requestLocation({ explicit: true })}
                       onSearchArea={(latitude, longitude, maxDistanceKm) => {
                         manualCity.current = true;
                         setLocationMessage(null);
