@@ -330,6 +330,32 @@ describe('TM-248 POI city and recommendation parsing', () => {
     expect(parsePoiDetail(base).openingHoursStatus).toBeUndefined();
   });
 
+  it('reads the lunch breaks, the upcoming special days and the break state (UC-52 batch D)', () => {
+    const base = {
+      id: 1, name: 'Bảo tàng', description: null, status: 'Active', categoryId: 1, categoryName: 'Museum',
+      latitude: 16, longitude: 108, address: null, indoorOutdoor: 'Indoor', averageVisitDurationMinutes: 60,
+      hasShelter: true, scenicScore: null, photoRating: null, averageRating: null, reviewCount: 0, isOpenNow: false,
+      openingHours: [], photos: [], tags: [], createdAtUtc: '2026-12-01T00:00:00Z', updatedAtUtc: '2026-12-01T00:00:00Z',
+    };
+
+    const detail = parsePoiDetail({
+      ...base,
+      isOnBreakNow: true,
+      openingBreaks: [{ dayOfWeek: 2, breakStart: '11:30:00', breakEnd: '13:30:00' }, { dayOfWeek: 3 }],
+      upcomingOpeningExceptions: [
+        { date: '2027-02-06', isClosed: true, openTime: null, closeTime: null, note: ' Tết ' },
+        { date: '2027-02-07', isClosed: false, openTime: null, closeTime: null, note: null },
+      ],
+    });
+
+    expect(detail.isOnBreakNow).toBe(true);
+    expect(detail.openingBreaks).toEqual([{ dayOfWeek: 2, breakStart: '11:30:00', breakEnd: '13:30:00' }]);
+    expect(detail.upcomingOpeningExceptions).toEqual([
+      { date: '2027-02-06', isClosed: true, openTime: null, closeTime: null, note: 'Tết' },
+    ]);
+    expect(parsePoiDetail(base).openingBreaks).toBeUndefined();
+  });
+
   it('requests the city list through the same-origin proxy', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

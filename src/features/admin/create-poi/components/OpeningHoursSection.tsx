@@ -28,6 +28,8 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
       open_time: monday.open_time,
       close_time: monday.close_time,
       is_open: monday.is_open,
+      break_start: monday.break_start,
+      break_end: monday.break_end,
     }));
     onChange('operating_schedule', updated);
   };
@@ -149,6 +151,28 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
             >
               {day.is_open ? 'Mở cửa' : 'Đóng cửa'}
             </button>
+            {day.is_open ? (
+              <div className="flex w-full flex-wrap items-center gap-1.5 pl-10 sm:pl-12 text-[11px] text-[#5B6E69]">
+                <span>Nghỉ trưa (nếu có):</span>
+                <input
+                  type="time"
+                  aria-label={`${WEEKDAYS[day.day_of_week] ?? day.day_name} nghỉ trưa từ`}
+                  disabled={disabled}
+                  value={day.break_start ?? ''}
+                  onChange={(e) => handleDayChange(idx, { break_start: e.target.value })}
+                  className="h-7 w-20 rounded-lg border border-[#DCE2DD] bg-white px-1.5 text-center font-mono text-xs text-[#1C2928] outline-none focus:border-[#174B4A] focus:ring-1 focus:ring-[#174B4A] disabled:opacity-50"
+                />
+                <span>-</span>
+                <input
+                  type="time"
+                  aria-label={`${WEEKDAYS[day.day_of_week] ?? day.day_name} nghỉ trưa đến`}
+                  disabled={disabled}
+                  value={day.break_end ?? ''}
+                  onChange={(e) => handleDayChange(idx, { break_end: e.target.value })}
+                  className="h-7 w-20 rounded-lg border border-[#DCE2DD] bg-white px-1.5 text-center font-mono text-xs text-[#1C2928] outline-none focus:border-[#174B4A] focus:ring-1 focus:ring-[#174B4A] disabled:opacity-50"
+                />
+              </div>
+            ) : null}
             {errors[`operating_schedule.${day.day_of_week}`] ? (
               <p id={`poi-hours-${idx}-error`} className="w-full text-xs text-red-600 mt-1">{errors[`operating_schedule.${day.day_of_week}`]}</p>
             ) : null}

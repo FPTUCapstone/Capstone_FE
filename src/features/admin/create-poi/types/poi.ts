@@ -9,6 +9,9 @@ export interface OperatingScheduleDay {
   open_time: string;
   close_time: string;
   is_open: boolean;
+  /** Lunch break of an open day (UC-52 batch D); both empty means none. */
+  break_start?: string;
+  break_end?: string;
 }
 
 export interface PoiFormData {
@@ -62,6 +65,13 @@ export interface PoiOpeningHour {
   isClosed: boolean;
 }
 
+/** The lunch break of one weekday (UC-52 batch D). */
+export interface PoiOpeningBreak {
+  dayOfWeek: number;
+  breakStart: string;
+  breakEnd: string;
+}
+
 export interface CreatePoiRequest {
   name: string;
   categoryId: number;
@@ -78,6 +88,7 @@ export interface CreatePoiRequest {
   estimatedVisitCost?: number;
   commercialSourceUrl?: string;
   openingHoursStatus?: OpeningHoursStatus;
+  openingBreaks?: PoiOpeningBreak[];
 }
 
 export interface PoiResponse extends Omit<CreatePoiRequest, 'confirmDuplicate' | 'averageVisitDurationMinutes'> {

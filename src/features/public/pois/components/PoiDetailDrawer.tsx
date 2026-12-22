@@ -34,11 +34,16 @@ function getVietnamDayOfWeek(date: Date): number {
   return WEEKDAY_MAP[short] ?? date.getDay();
 }
 
-function formatOpeningHourRange(entry: PoiOpeningHour | undefined): string {
+function formatOpeningHourRange(
+  entry: PoiOpeningHour | undefined,
+  pause?: { breakStart: string; breakEnd: string },
+): string {
   if (!entry) return 'Chưa cập nhật';
   if (entry.isClosed) return 'Đóng cửa';
   if (!entry.openTime || !entry.closeTime) return 'Chưa rõ giờ';
-  return `${entry.openTime.slice(0, 5)} – ${entry.closeTime.slice(0, 5)}`;
+  return pause
+    ? `${entry.openTime.slice(0, 5)} – ${pause.breakStart.slice(0, 5)}, ${pause.breakEnd.slice(0, 5)} – ${entry.closeTime.slice(0, 5)}`
+    : `${entry.openTime.slice(0, 5)} – ${entry.closeTime.slice(0, 5)}`;
 }
 import { PoiImage } from './PoiImage';
 import { PoiQuickFavorite } from './PoiQuickFavorite';
@@ -329,11 +334,22 @@ export function PoiDetailDrawer({ poi, now = null, favorites, itinerary, onClose
                       return (
                         <div key={dayOfWeek} className={`flex items-center justify-between py-2 ${isToday ? 'font-bold text-[#103B39]' : 'text-[#4A5D58]'}`}>
                           <dt>{label}{isToday ? ' (Hôm nay)' : ''}</dt>
-                          <dd className="tabular-nums">{formatOpeningHourRange(entry)}</dd>
+                          <dd className="tabular-nums">
+                            {formatOpeningHourRange(entry, detail.openingBreaks?.find((pause) => pause.dayOfWeek === dayOfWeek))}
+                          </dd>
                         </div>
                       );
                     })}
                   </dl>
+                  {detail.upcomingOpeningExceptions?.length ? (
+                    <p className="mt-2 text-[11px] font-semibold text-[#7A3E34]">
+                      Lịch nghỉ đặc biệt:{' '}
+                      {detail.upcomingOpeningExceptions
+                        .slice(0, 3)
+                        .map((day) => `${day.date.split('-').reverse().join('/')} ${day.isClosed ? 'đóng cửa' : `${day.openTime?.slice(0, 5)}–${day.closeTime?.slice(0, 5)}`}`)
+                        .join('; ')}
+                    </p>
+                  ) : null}
                 </section>
               ) : null}
 

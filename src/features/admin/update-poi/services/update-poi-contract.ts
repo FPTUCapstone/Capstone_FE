@@ -1,11 +1,16 @@
 import type { PoiFormData, ValidationErrors } from '@/features/admin/create-poi/types/poi';
-import { validatePoiForm } from '@/features/admin/create-poi/services/poi-contract';
+import { toOpeningBreaks, validatePoiForm } from '@/features/admin/create-poi/services/poi-contract';
 import type { AdminPoiDetail, UpdatePoiConfirmations, UpdatePoiRequest } from '../types/update-poi';
 
 const DAY_NAMES = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 const timeOnly = (value: string) => (value.length === 5 ? `${value}:00` : value);
 // Browser <input type="time"> shows HH:mm; keep seconds only when they carry information.
 const toInputTime = (value: string | null) => (value ? (value.endsWith(':00') && value.length === 8 ? value.slice(0, 5) : value) : '');
+
+function breakOf(detail: AdminPoiDetail, dayOfWeek: number): { break_start?: string; break_end?: string } {
+  const pause = detail.openingBreaks?.find((item) => item.dayOfWeek === dayOfWeek);
+  return pause ? { break_start: toInputTime(pause.breakStart), break_end: toInputTime(pause.breakEnd) } : {};
+}
 
 export function detailToForm(detail: AdminPoiDetail): PoiFormData {
   return {
@@ -25,6 +30,7 @@ export function detailToForm(detail: AdminPoiDetail): PoiFormData {
       is_open: !hour.isClosed,
       open_time: toInputTime(hour.openTime),
       close_time: toInputTime(hour.closeTime),
+      ...breakOf(detail, hour.dayOfWeek),
     })),
     opening_hours_status: detail.openingHoursStatus ?? 'Verified',
   };
@@ -58,6 +64,7 @@ const FIELD_MAP: Record<string, string> = {
   tagids: 'tags',
   openinghours: 'operating_schedule',
   openinghoursstatus: 'opening_hours_status',
+  openingbreaks: 'operating_schedule',
   expectedupdatedatutc: 'expectedUpdatedAtUtc',
   photos: 'photos',
   retainedphotoids: 'photos',
@@ -136,5 +143,6 @@ export function toUpdatePoiRequest(
     confirmDuplicate: confirmations.confirmDuplicate,
     referenceSnapshotToken: confirmations.referenceSnapshotToken,
     ...(data.opening_hours_status ? { openingHoursStatus: data.opening_hours_status } : {}),
+    openingBreaks: toOpeningBreaks(data.operating_schedule),
   };
 }

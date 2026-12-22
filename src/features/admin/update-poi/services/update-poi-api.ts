@@ -1,4 +1,12 @@
-import type { AdminPoiDetail, UpdatePoiContactRequest, UpdatePoiRequest, UpdatePoiResult, UpdatePoiVisitTipsRequest } from '../types/update-poi';
+import type {
+  AdminPoiDetail,
+  PoiOpeningException,
+  UpdatePoiContactRequest,
+  UpdatePoiRequest,
+  UpdatePoiResult,
+  UpdatePoiVisitTipsRequest,
+  UpsertPoiOpeningExceptionRequest,
+} from '../types/update-poi';
 
 export type UpdatePoiErrorKind =
   | 'validation' | 'unauthenticated' | 'forbidden' | 'poiNotFound' | 'referenceNotFound'
@@ -53,6 +61,9 @@ function classify(status: number, body: unknown): UpdatePoiApiError {
   if (status === 403) return make('forbidden');
   if (status === 400) {
     const error = make('validation');
+    if (code === 'Poi.InvalidOpeningException') {
+      error.message = 'Không thể thêm, sửa hoặc xóa ngày nghỉ đặc biệt đã qua.';
+    }
     if (code === 'Poi.InvalidPhoto') {
       error.message = 'Ảnh địa điểm không hợp lệ. Vui lòng kiểm tra định dạng thực tế, dung lượng và số lượng ảnh.';
       error.errors.photos = [error.message];
@@ -122,6 +133,47 @@ function isDetail(value: unknown): value is AdminPoiDetail {
     && record(links) && typeof links.hasProviderLink === 'boolean' && count(links.commercialServiceCount)
     && record(refs) && count(refs.activeItinerariesCount) && count(refs.activeRoutesCount)
     && count(refs.openCommercialBookingsCount) && typeof refs.referenceSnapshotToken === 'string';
+}
+
+const isTime = (value: unknown): value is string | null => value === null || (typeof value === 'string' && /^\d{2}:\d{2}(:\d{2})?$/.test(value));
+
+function parseOpeningExceptions(body: unknown): PoiOpeningException[] {
+  if (!record(body) || !Array.isArray(body.items)) throw new UpdatePoiApiError('unconfirmed', 200);
+  return body.items.flatMap((item: unknown) => record(item)
+    && typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)
+    && typeof item.isClosed === 'boolean' && isTime(item.openTime) && isTime(item.closeTime)
+    ? [{
+      date: item.date,
+      isClosed: item.isClosed,
+      openTime: item.openTime,
+      closeTime: item.closeTime,
+      note: typeof item.note === 'string' ? item.note : null,
+    }]
+    : []);
+}
+
+const exceptionsPath = (id: string) => `/api/admin/pois/${encodeURIComponent(id)}/opening-exceptions`;
+
+/** Special days from today on (UC-52 batch D). */
+export async function loadOpeningExceptions(id: string, signal?: AbortSignal): Promise<PoiOpeningException[]> {
+  return parseOpeningExceptions(await call(exceptionsPath(id), { signal }));
+}
+
+export async function saveOpeningException(
+  id: string,
+  date: string,
+  request: UpsertPoiOpeningExceptionRequest,
+): Promise<PoiOpeningException[]> {
+  const body = await call(`${exceptionsPath(id)}/${encodeURIComponent(date)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  return parseOpeningExceptions(body);
+}
+
+export async function deleteOpeningException(id: string, date: string): Promise<PoiOpeningException[]> {
+  return parseOpeningExceptions(await call(`${exceptionsPath(id)}/${encodeURIComponent(date)}`, { method: 'DELETE' }));
 }
 
 export async function loadPoiDetail(id: string, signal?: AbortSignal): Promise<AdminPoiDetail> {

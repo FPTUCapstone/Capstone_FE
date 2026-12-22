@@ -301,6 +301,24 @@ describe('PoiDetailPage', () => {
     expect(screen.queryByText('Giờ mở cửa chưa được xác minh')).toBeNull();
   });
 
+  it('shows the lunch break, the break state and the upcoming special days (UC-52 batch D)', async () => {
+    vi.mocked(fetchPoiDetail).mockResolvedValue({
+      ...mockDetail,
+      isOpenNow: false,
+      isOnBreakNow: true,
+      openingHours: [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, openTime: '07:30:00', closeTime: '17:00:00', isClosed: false })),
+      openingBreaks: [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, breakStart: '11:30:00', breakEnd: '13:30:00' })),
+      upcomingOpeningExceptions: [{ date: '2027-02-06', isClosed: true, openTime: null, closeTime: null, note: 'Tết' }],
+    });
+    render(<PoiDetailPage id="42" />);
+
+    expect(await screen.findByText('◐ Đang nghỉ trưa')).toBeTruthy();
+    expect(screen.getAllByText('07:30–11:30, 13:30–17:00').length).toBe(7);
+    expect(screen.getByText('Lịch nghỉ đặc biệt')).toBeTruthy();
+    expect(screen.getByText('06/02/2027')).toBeTruthy();
+    expect(screen.getByText(/Đóng cửa · Tết/)).toBeTruthy();
+  });
+
   it('labels estimated opening hours only when the backend says so (UC-52 batch C)', async () => {
     vi.mocked(fetchPoiDetail).mockResolvedValue({ ...mockDetail, openingHoursStatus: 'Estimated' });
     const view = render(<PoiDetailPage id="42" />);

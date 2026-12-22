@@ -1,4 +1,4 @@
-import type { EnvironmentSetting, OpeningHoursStatus, PoiOpeningHour } from '@/features/admin/create-poi/types/poi';
+import type { EnvironmentSetting, OpeningHoursStatus, PoiOpeningBreak, PoiOpeningHour } from '@/features/admin/create-poi/types/poi';
 
 export interface PoiReferences {
   activeItinerariesCount: number;
@@ -46,6 +46,25 @@ export interface AdminPoiDetail {
   visitTips?: string | null;
   /** Published hours or a TripMate estimate; absent on older backends (treated as Verified). */
   openingHoursStatus?: OpeningHoursStatus;
+  /** Weekday lunch breaks (UC-52 batch D); absent on older backends. */
+  openingBreaks?: PoiOpeningBreak[];
+}
+
+/** A special day of a POI: closed, or open with its own hours (UC-52 batch D). */
+export interface PoiOpeningException {
+  /** yyyy-MM-dd, Vietnam calendar. */
+  date: string;
+  isClosed: boolean;
+  openTime: string | null;
+  closeTime: string | null;
+  note: string | null;
+}
+
+export interface UpsertPoiOpeningExceptionRequest {
+  isClosed: boolean;
+  openTime: string | null;
+  closeTime: string | null;
+  note: string | null;
 }
 
 export interface UpdatePoiVisitTipsRequest {
@@ -79,6 +98,8 @@ export interface UpdatePoiRequest {
   referenceSnapshotToken: string | null;
   /** Omitted keeps the stored status. */
   openingHoursStatus?: OpeningHoursStatus;
+  /** Replaces every weekday break; omitted keeps those that still fit the hours. */
+  openingBreaks?: PoiOpeningBreak[];
 }
 
 export interface UpdatePoiResult {
