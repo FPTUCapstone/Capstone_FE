@@ -50,8 +50,8 @@ function inquiry(id: number, facilityName: string, o: ServiceOffer | null): Stay
 }
 
 const inquiries: StayInquiry[] = [
-  inquiry(1, 'Khách sạn A', offer({ id: 11, totalPrice: 2_000_000, quantity: 1 })),
-  inquiry(2, 'Khách sạn B', offer({ id: 12, serviceName: 'Phòng Family', totalPrice: 1_600_000, quantity: 2, endsAtUtc: '2026-12-21T00:00:00Z' })),
+  { ...inquiry(1, 'Khách sạn A', offer({ id: 11, totalPrice: 2_000_000, quantity: 1, fulfilmentLocationLabel: 'Lễ tân tầng 1' })), facilityAddress: '12 Bạch Đằng, Đà Nẵng' },
+  { ...inquiry(2, 'Khách sạn B', offer({ id: 12, serviceName: 'Phòng Family', totalPrice: 1_600_000, quantity: 2, endsAtUtc: '2026-12-21T00:00:00Z' })), facilityAddress: '88 Võ Nguyên Giáp, Đà Nẵng' },
   inquiry(3, 'Khách sạn C', null),
   inquiry(4, 'Khách sạn D', offer({ id: 14, status: 'Expired' })),
   inquiry(5, 'Khách sạn E', offer({ id: 15, totalPrice: 5_000_000, quantity: 1, endsAtUtc: '2026-12-23T00:00:00Z' })),
@@ -89,6 +89,9 @@ describe('Traveler stay requests: comparing hotel offers (TM-249)', () => {
     const dialog = screen.getByRole('dialog', { name: 'So sánh báo giá khách sạn' });
     expect(within(dialog).getByRole('columnheader', { name: /Khách sạn A/ })).toBeTruthy();
     expect(within(dialog).getByRole('columnheader', { name: /Khách sạn B/ })).toBeTruthy();
+    expect(within(dialog).getByRole('rowheader', { name: 'Địa điểm' })).toBeTruthy();
+    expect(within(dialog).getByText('Lễ tân tầng 1 · 12 Bạch Đằng, Đà Nẵng')).toBeTruthy();
+    expect(within(dialog).getByText('88 Võ Nguyên Giáp, Đà Nẵng')).toBeTruthy();
     const perNight = within(dialog).getByRole('rowheader', { name: 'Giá mỗi phòng mỗi đêm' }).closest('tr') as HTMLElement;
     // A: 2,000,000 / 1 room / 2 nights = 1,000,000. B: 1,600,000 / 2 rooms / 1 night = 800,000, the lower one.
     const best = perNight.querySelector('[data-best="true"]') as HTMLElement;

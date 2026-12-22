@@ -8,14 +8,31 @@ import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog';
 import { formatDateTime, formatVnd } from '@/features/hotel-service-provider/utils/formatters';
 import { ROUTES } from '@/lib/routes';
 
-import { acceptStayOffer, stayOfferStatus, travelerOfferErrorText, type ServiceOffer } from './stayApi';
+import {
+  acceptStayOffer,
+  stayLocationText,
+  stayMapsHref,
+  stayOfferStatus,
+  travelerOfferErrorText,
+  type ServiceOffer,
+} from './stayApi';
 
 const TRAVELER_STATUS = { ...stayOfferStatus, Accepted: 'Bạn đã chấp nhận' };
 
 /** TM-231 SB-13: the hotel's current offer as the traveler sees it, with the accept action while it is open. */
-export function TravelerOfferCard({ offer, facilityName, onChanged }: {
+export function TravelerOfferCard({
+  offer,
+  facilityName,
+  facilityAddress,
+  facilityLatitude,
+  facilityLongitude,
+  onChanged,
+}: {
   offer: ServiceOffer;
   facilityName: string;
+  facilityAddress?: string | null;
+  facilityLatitude?: number | null;
+  facilityLongitude?: number | null;
   /** Called after an accept, and after a refusal because the offer may have been replaced or closed. */
   onChanged: () => void;
 }) {
@@ -23,6 +40,13 @@ export function TravelerOfferCard({ offer, facilityName, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const prepaid = offer.amountDueOnline > 0;
+  const place = stayLocationText(facilityAddress, offer.fulfilmentLocationLabel);
+  const mapsHref = stayMapsHref({
+    latitude: facilityLatitude,
+    longitude: facilityLongitude,
+    address: facilityAddress,
+    fulfilmentLocationLabel: offer.fulfilmentLocationLabel,
+  });
 
   async function accept() {
     if (busy) return;
@@ -53,6 +77,30 @@ export function TravelerOfferCard({ offer, facilityName, onChanged }: {
         <div><dt className="font-semibold text-[#5B6E69]">Tổng giá</dt><dd className="font-bold text-[#1C2928]">{formatVnd(offer.totalPrice)}</dd></div>
         <div><dt className="font-semibold text-[#5B6E69]">Nhận phòng – trả phòng</dt><dd className="font-bold text-[#1C2928]">{formatDateTime(offer.startsAtUtc)} – {formatDateTime(offer.endsAtUtc)}</dd></div>
         <div><dt className="font-semibold text-[#5B6E69]">Thanh toán</dt><dd className="font-bold text-[#1C2928]">{prepaid ? `Trực tuyến ${formatVnd(offer.amountDueOnline)} sau khi chấp nhận` : 'Thanh toán tại chỗ'}</dd></div>
+        {(place || mapsHref) && (
+          <div className="sm:col-span-2">
+            <dt className="font-semibold text-[#5B6E69]">Địa điểm nhận phòng</dt>
+            <dd className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#1C2928]">
+              <span>{place ?? 'Xem trên bản đồ'}</span>
+              {mapsHref && (
+                <a
+                  href={mapsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 font-bold text-[#174B4A] underline underline-offset-2 hover:text-[#103B39]"
+                >
+                  Mở Google Maps
+                </a>
+              )}
+            </dd>
+          </div>
+        )}
+        {offer.pickupOrArrivalInstructions && (
+          <div className="sm:col-span-2">
+            <dt className="font-semibold text-[#5B6E69]">Hướng dẫn khi đến</dt>
+            <dd className="whitespace-pre-wrap text-[#1C2928]">{offer.pickupOrArrivalInstructions}</dd>
+          </div>
+        )}
         {offer.status === 'Open' && <div className="sm:col-span-2"><dt className="font-semibold text-[#5B6E69]">Hiệu lực</dt><dd className="font-bold text-[#1C2928]">Đến {formatDateTime(offer.expiresAtUtc)}</dd></div>}
         {offer.note && <div className="sm:col-span-2"><dt className="font-semibold text-[#5B6E69]">Ghi chú</dt><dd className="whitespace-pre-wrap text-[#1C2928]">{offer.note}</dd></div>}
       </dl>
@@ -82,6 +130,7 @@ export function TravelerOfferCard({ offer, facilityName, onChanged }: {
         >
           <ReturnTerms terms={offer.returnTerms} quantity={offer.quantity}/>
           <p>{offer.quantity} phòng {offer.serviceName}, tổng {formatVnd(offer.totalPrice)}.</p>
+          {place && <p>Địa điểm nhận phòng: {place}.</p>}
           <p>
             {prepaid
               ? `Sau khi chấp nhận, bạn thanh toán trực tuyến ${formatVnd(offer.amountDueOnline)} trong vòng 24 giờ (và trước giờ nhận phòng) để giữ phòng.`

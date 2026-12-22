@@ -47,4 +47,27 @@ describe('Traveler Web: accepting a hotel offer (TM-231 SB-13)', () => {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it('shows check-in location, Google Maps link and arrival instructions on the quote and accept dialog', () => {
+    render(
+      <TravelerOfferCard
+        offer={offer({
+          fulfilmentLocationLabel: 'Quầy lễ tân tầng 1',
+          pickupOrArrivalInstructions: 'Nhận phòng từ 14:00, mang CCCD.',
+        })}
+        facilityName="Biển Xanh"
+        facilityAddress="123 Võ Nguyên Giáp, Đà Nẵng, 550000, Việt Nam"
+        facilityLatitude={16.0544}
+        facilityLongitude={108.2422}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Quầy lễ tân tầng 1 · 123 Võ Nguyên Giáp, Đà Nẵng, Việt Nam/)).toBeDefined();
+    expect(screen.getByText('Nhận phòng từ 14:00, mang CCCD.')).toBeDefined();
+    const mapLink = screen.getByRole('link', { name: 'Mở Google Maps' });
+    expect(mapLink.getAttribute('href')).toBe('https://www.google.com/maps/search/?api=1&query=16.0544,108.2422');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chấp nhận báo giá' }));
+    expect(screen.getByText(/Địa điểm nhận phòng: Quầy lễ tân tầng 1 · 123 Võ Nguyên Giáp, Đà Nẵng, Việt Nam/)).toBeDefined();
+  });
 });

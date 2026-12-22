@@ -2,7 +2,7 @@ import { cheapestIndexes } from '@/features/price-comparison/compareHelpers';
 import type { CompareColumn, CompareRow } from '@/features/price-comparison/PriceCompareDialog';
 import { formatDateTime, formatVnd } from '@/features/hotel-service-provider/utils/formatters';
 
-import type { ServiceOffer, StayInquiry } from './stayApi';
+import { stayLocationText, type ServiceOffer, type StayInquiry } from './stayApi';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -35,6 +35,13 @@ export function buildStayOfferComparison(chosen: StayInquiry[]): StayOfferCompar
   const perRoomNight = offers.map((offer) =>
     Math.round(offer.totalPrice / Math.max(1, offer.quantity) / countOfferNights(offer)));
 
+  const locations = inquiries.map((item) =>
+    stayLocationText(item.facilityAddress, item.offer.fulfilmentLocationLabel),
+  );
+  const locationRow: CompareRow[] = locations.some(Boolean)
+    ? [{ label: 'Địa điểm', values: locations.map((loc) => loc ?? '—') }]
+    : [];
+
   return {
     columns: inquiries.map((item) => ({
       id: String(item.id),
@@ -42,6 +49,7 @@ export function buildStayOfferComparison(chosen: StayInquiry[]): StayOfferCompar
       subtitle: item.offer.serviceName,
     })),
     rows: [
+      ...locationRow,
       {
         label: 'Tổng giá',
         values: offers.map((offer) => formatVnd(offer.totalPrice)),

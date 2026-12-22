@@ -7,6 +7,7 @@ import {
   countStayNights,
   formatStayDate,
   STAY_DIRECT_EXCHANGE_NOTICE,
+  stayLocationText,
   stayRequest,
   stayStatus,
   type StayFacility,
@@ -27,7 +28,31 @@ const BTN_DANGER =
 const BTN_SECONDARY =
   'inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A] disabled:opacity-50';
 
-function OperatorStatusBadge({ status }: { status: StayInquiry['status'] }) {
+const QUICK_DECLINE_REASONS = [
+  'Hết phòng ngày khách chọn',
+  'Không đủ số phòng yêu cầu',
+  'Tạm ngưng nhận khách dịp này',
+] as const;
+
+type ResponseMode = 'quote' | 'reply' | 'decline';
+
+function OperatorStatusBadge({
+  status,
+  offerAccepted,
+}: {
+  status: StayInquiry['status'];
+  offerAccepted?: boolean;
+}) {
+  if (offerAccepted) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#E6F7F0] px-2.5 py-1 text-[11px] font-bold text-[#065F46]">
+        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+          verified
+        </span>
+        Khách đã chấp nhận
+      </span>
+    );
+  }
   if (status === 'Replied') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#E6F7F0] px-2.5 py-1 text-[11px] font-bold text-[#065F46]">
@@ -332,20 +357,56 @@ function ListingEditor({
 
 function InquiryReply({
   initial,
+  defaultExpanded = false,
   onUpdated,
 }: {
   initial: StayInquiry;
+  defaultExpanded?: boolean;
   onUpdated?: (updated: StayInquiry) => void;
 }) {
   const [inquiry, setInquiry] = useState(initial);
   const [replyText, setReplyText] = useState('');
+  const [declineReason, setDeclineReason] = useState('');
   const [busyAction, setBusyAction] = useState<'reply' | 'decline' | null>(null);
   const [error, setError] = useState('');
-  const [composing, setComposing] = useState(false);
+  const [copiedContact, setCopiedContact] = useState(false);
+
+  const hasAcceptedOffer = inquiry.offer?.status === 'Accepted';
+  const hasOpenOffer = inquiry.offer?.status === 'Open';
+  const canSendQuote = inquiry.status !== 'Declined' && !hasAcceptedOffer;
+  const canSendTextReply = inquiry.status === 'Sent';
+  const canDecline = inquiry.status !== 'Declined' && !hasAcceptedOffer;
+
+  const [panelMode, setPanelMode] = useState<ResponseMode | null>(() =>
+    defaultExpanded && inquiry.status === 'Sent' ? 'quote' : null,
+  );
+  const [quoteMounted, setQuoteMounted] = useState(() => defaultExpanded && inquiry.status === 'Sent');
   const nights = countStayNights(inquiry.arrival, inquiry.departure);
 
+  function openPanel(mode: ResponseMode) {
+    setError('');
+    if (mode === 'quote') setQuoteMounted(true);
+    setPanelMode(mode);
+  }
+
+  function closePanel() {
+    setError('');
+    setPanelMode(null);
+    setQuoteMounted(false);
+  }
+
+  async function copyContact() {
+    try {
+      await navigator.clipboard.writeText(inquiry.contact);
+      setCopiedContact(true);
+      window.setTimeout(() => setCopiedContact(false), 1800);
+    } catch {
+      // Clipboard API may be blocked in non-HTTPS contexts.
+    }
+  }
+
   async function submitDecision(declined: boolean) {
-    const trimmed = replyText.trim();
+    const trimmed = (declined ? declineReason : replyText).trim();
     if (!trimmed) {
       setError(
         declined
@@ -362,14 +423,30 @@ function InquiryReply({
         body: JSON.stringify({ reply: trimmed, declined }),
       });
       setInquiry(updated);
-      setReplyText('');
+      if (declined) {
+        setDeclineReason('');
+      } else {
+        setReplyText('');
+      }
+      setPanelMode(null);
       onUpdated?.(updated);
     } catch (reason) {
-      setError(errorText(reason, 'Không gửi được phản hồi. Vui lòng thử lại.'));
+      setError(errorText(reason, declined ? 'Không từ chối được yêu cầu. Vui lòng thử lại.' : 'Không gửi được phản hồi. Vui lòng thử lại.'));
     } finally {
       setBusyAction(null);
     }
   }
+
+  const activeMode: ResponseMode | null =
+    panelMode === 'reply' && !canSendTextReply
+      ? canSendQuote
+        ? 'quote'
+        : null
+      : panelMode === 'quote' && !canSendQuote
+        ? null
+        : panelMode === 'decline' && !canDecline
+          ? null
+          : panelMode;
 
   return (
     <article className={`${CARD_CLASS} space-y-4`}>
@@ -377,11 +454,19 @@ function InquiryReply({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-bold text-[#5B6E69]">#{inquiry.id}</span>
-            <OperatorStatusBadge status={inquiry.status} />
+            <OperatorStatusBadge status={inquiry.status} offerAccepted={hasAcceptedOffer} />
           </div>
           <h3 className="mt-1.5 font-display text-lg font-bold text-[#1C2928]">
             {inquiry.facilityName}
           </h3>
+          {stayLocationText(inquiry.facilityAddress) && (
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-[#5B6E69]">
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                location_on
+              </span>
+              <span>{stayLocationText(inquiry.facilityAddress)}</span>
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-[#DCE2DD] bg-[#FBF9F4] px-3.5 py-2 text-xs">
           <p className="font-semibold text-[#5B6E69]">Ngày ở dự kiến · Số khách</p>
@@ -393,123 +478,342 @@ function InquiryReply({
       </div>
 
       {/* Guest Contact & Notes */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#EEF1ED] bg-[#FBF9F4] p-4 text-sm sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#EEF1ED] bg-[#FBF9F4] p-3.5 text-sm sm:grid-cols-2">
         <div>
-          <p className="text-xs font-semibold text-[#5B6E69]">Khách hàng</p>
+          <p className="text-[11px] font-semibold text-[#5B6E69]">Khách hàng</p>
           <p className="mt-0.5 font-bold text-[#1C2928]">{inquiry.contactName}</p>
         </div>
         <div>
-          <p className="text-xs font-semibold text-[#5B6E69]">Thông tin liên hệ</p>
-          <p className="mt-0.5 break-all font-mono text-xs font-bold text-[#1C2928]">{inquiry.contact}</p>
+          <p className="text-[11px] font-semibold text-[#5B6E69]">Thông tin liên hệ</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <p className="break-all font-mono text-xs font-bold text-[#1C2928]">{inquiry.contact}</p>
+            <button
+              type="button"
+              onClick={() => void copyContact()}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#DCE2DD] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5B6E69] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+              aria-label={`Sao chép liên hệ của ${inquiry.contactName}`}
+            >
+              <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+                {copiedContact ? 'check' : 'content_copy'}
+              </span>
+              {copiedContact ? 'Đã chép' : 'Sao chép'}
+            </button>
+          </div>
         </div>
-        <div className="sm:col-span-2">
-          <p className="text-xs font-semibold text-[#5B6E69]">Ghi chú của khách</p>
-          <p className="mt-0.5 whitespace-pre-wrap text-sm text-[#1C2928]">
-            {inquiry.note || 'Không có ghi chú'}
-          </p>
-        </div>
+        {inquiry.note ? (
+          <div className="border-t border-[#E6EBE7] pt-2.5 sm:col-span-2">
+            <p className="text-[11px] font-semibold text-[#5B6E69]">Ghi chú của khách</p>
+            <p className="mt-0.5 whitespace-pre-wrap text-sm text-[#1C2928]">{inquiry.note}</p>
+          </div>
+        ) : null}
       </div>
 
-      {inquiry.status === 'Sent' ? (
-        <div className="space-y-3 border-t border-[#EEF1ED] pt-3.5">
-          <div>
-            <label htmlFor={`op-reply-${inquiry.id}`} className="block text-xs font-bold text-[#1C2928]">
-              Nội dung phản hồi hoặc lý do từ chối <span className="text-[#E02D4D]">*</span>
-            </label>
-            <textarea
-              id={`op-reply-${inquiry.id}`}
-              className={`${TEXTAREA_CLASS} min-h-[96px]`}
-              maxLength={1000}
-              value={replyText}
-              onChange={(event) => {
-                setReplyText(event.target.value);
-                if (error) setError('');
-              }}
-              placeholder="Nhập thông tin tư vấn phòng trống, giá tham khảo và cách liên hệ trực tiếp, hoặc lý do từ chối..."
-            />
-          </div>
-
-          <div className="flex items-start gap-2 rounded-xl border border-[#EECAB7] bg-[#FDF2EC] px-3 py-2.5 text-xs text-[#995436]">
-            <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">
-              forum
-            </span>
-            <span>{STAY_DIRECT_EXCHANGE_NOTICE}</span>
-          </div>
-
-          {error && (
-            <p role="alert" className="text-xs font-semibold text-[#991B1B]">
-              {error}
-            </p>
-          )}
-
-          {/* Two distinct primary actions: "Gửi phản hồi" and "Từ chối yêu cầu" */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              className={BTN_PRIMARY}
-              disabled={busyAction !== null}
-              onClick={() => void submitDecision(false)}
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                send
-              </span>
-              {busyAction === 'reply' ? 'Đang gửi phản hồi…' : 'Gửi phản hồi'}
-            </button>
-            <button
-              type="button"
-              className={BTN_DANGER}
-              disabled={busyAction !== null}
-              onClick={() => void submitDecision(true)}
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                cancel
-              </span>
-              {busyAction === 'decline' ? 'Đang từ chối…' : 'Từ chối yêu cầu'}
-            </button>
-          </div>
-        </div>
-      ) : inquiry.status === 'Replied' && inquiry.reply ? (
-        <div className="rounded-xl border border-[#A7F3D0] bg-[#F4FAF7] p-4">
+      {/* Sent text reply or decline reason */}
+      {inquiry.status === 'Replied' && inquiry.reply ? (
+        <div className="rounded-xl border border-[#A7F3D0] bg-[#F4FAF7] px-4 py-3">
           <p className="text-xs font-bold text-[#065F46]">Phản hồi đã gửi tới khách</p>
           <p className="mt-1 whitespace-pre-wrap text-sm text-[#1C2928]">{inquiry.reply}</p>
         </div>
-      ) : inquiry.reply ? (
-        <div className="rounded-xl border border-[#FECDD3] bg-[#FDECEF] p-4">
+      ) : inquiry.status === 'Declined' && inquiry.reply ? (
+        <div className="rounded-xl border border-[#FECDD3] bg-[#FDECEF] px-4 py-3">
           <p className="text-xs font-bold text-[#991B1B]">Đã từ chối yêu cầu</p>
           <p className="mt-1 whitespace-pre-wrap text-sm text-[#7F1D1D]">{inquiry.reply}</p>
         </div>
       ) : null}
 
-      {/* TM-231 S5: a priced offer; sending one answers the inquiry and replaces any open offer */}
-      {inquiry.status !== 'Declined' && (
+      {/* Current offer card (always visible once sent) */}
+      {inquiry.offer && (
+        <OfferCard
+          offer={inquiry.offer}
+          facilityAddress={inquiry.facilityAddress}
+          facilityLatitude={inquiry.facilityLatitude}
+          facilityLongitude={inquiry.facilityLongitude}
+          onChanged={(offer) => {
+            const updated = { ...inquiry, offer };
+            setInquiry(updated);
+            onUpdated?.(updated);
+          }}
+        />
+      )}
+
+      {/* Unified response bar / panel */}
+      {(canSendQuote || canDecline) && (
         <div className="space-y-3 border-t border-[#EEF1ED] pt-3.5">
-          {inquiry.offer && (
-            <OfferCard
-              offer={inquiry.offer}
-              onChanged={(offer) => {
-                const updated = { ...inquiry, offer };
-                setInquiry(updated);
-                onUpdated?.(updated);
-              }}
-            />
-          )}
-          {composing ? (
-            <OfferComposer
-              inquiry={inquiry}
-              replacesOpenOffer={inquiry.offer?.status === 'Open'}
-              onClose={() => setComposing(false)}
-              onSent={(offer) => {
-                const updated: StayInquiry = { ...inquiry, status: 'Replied', offer };
-                setInquiry(updated);
-                setComposing(false);
-                onUpdated?.(updated);
-              }}
-            />
+          {activeMode === null ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {canSendQuote && (
+                <button
+                  type="button"
+                  className={BTN_PRIMARY}
+                  onClick={() => openPanel('quote')}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    request_quote
+                  </span>
+                  {hasOpenOffer ? 'Cập nhật báo giá' : 'Gửi báo giá'}
+                </button>
+              )}
+              {canSendTextReply && (
+                <button
+                  type="button"
+                  className={BTN_SECONDARY}
+                  onClick={() => openPanel('reply')}
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    chat
+                  </span>
+                  Nhắn tư vấn
+                </button>
+              )}
+              {canDecline && (
+                <button
+                  type="button"
+                  className={BTN_DANGER}
+                  onClick={() => openPanel('decline')}
+                >
+                  <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                    cancel
+                  </span>
+                  Từ chối
+                </button>
+              )}
+            </div>
           ) : (
-            <button type="button" className={BTN_SECONDARY} onClick={() => setComposing(true)}>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">request_quote</span>
-              Soạn báo giá
-            </button>
+            <div className="space-y-3">
+              {/* Segmented mode switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Chọn cách xử lý yêu cầu"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#DCE2DD] bg-[#F7F5EF] p-1"
+                >
+                  {canSendQuote && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeMode === 'quote'}
+                      onClick={() => openPanel('quote')}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        activeMode === 'quote'
+                          ? 'bg-[#174B4A] text-white shadow-xs'
+                          : 'text-[#5B6E69] hover:text-[#1C2928]'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        request_quote
+                      </span>
+                      Báo giá phòng
+                    </button>
+                  )}
+                  {canSendTextReply && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeMode === 'reply'}
+                      onClick={() => openPanel('reply')}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        activeMode === 'reply'
+                          ? 'bg-[#174B4A] text-white shadow-xs'
+                          : 'text-[#5B6E69] hover:text-[#1C2928]'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        chat
+                      </span>
+                      Nhắn tư vấn
+                    </button>
+                  )}
+                  {canDecline && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeMode === 'decline'}
+                      onClick={() => openPanel('decline')}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        activeMode === 'decline'
+                          ? 'bg-[#991B1B] text-white shadow-xs'
+                          : 'text-[#991B1B] hover:bg-[#FDECEF]'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        cancel
+                      </span>
+                      Từ chối
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={closePanel}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#5B6E69] transition hover:bg-[#F1F5F3] hover:text-[#1C2928] disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    expand_less
+                  </span>
+                  Thu gọn
+                </button>
+              </div>
+
+              {canSendQuote && quoteMounted && (
+                <div className={activeMode === 'quote' ? '' : 'hidden'} hidden={activeMode !== 'quote'}>
+                  <OfferComposer
+                    inquiry={inquiry}
+                    replacesOpenOffer={hasOpenOffer}
+                    initialOffer={hasOpenOffer ? inquiry.offer : null}
+                    onClose={closePanel}
+                    onSent={(offer) => {
+                      const updated: StayInquiry = { ...inquiry, status: 'Replied', offer };
+                      setInquiry(updated);
+                      closePanel();
+                      onUpdated?.(updated);
+                    }}
+                  />
+                </div>
+              )}
+
+              {activeMode === 'reply' && (
+                <div className="space-y-3 rounded-xl border border-[#DCE2DD] bg-white p-4">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor={`op-reply-${inquiry.id}`} className="block text-xs font-bold text-[#1C2928]">
+                        Nội dung tư vấn cho khách <span className="text-[#E02D4D]">*</span>
+                      </label>
+                      <span className="font-mono text-[11px] text-[#7C8E89]">{replyText.length}/1000</span>
+                    </div>
+                    <textarea
+                      id={`op-reply-${inquiry.id}`}
+                      className={`${TEXTAREA_CLASS} min-h-[88px]`}
+                      maxLength={1000}
+                      value={replyText}
+                      disabled={busyAction !== null}
+                      onChange={(event) => {
+                        setReplyText(event.target.value);
+                        if (error) setError('');
+                      }}
+                      placeholder="Nhập thông tin tư vấn phòng trống, khung giờ nhận phòng hoặc cách liên hệ trực tiếp..."
+                    />
+                  </div>
+                  <div className="flex items-start gap-2 rounded-xl border border-[#EECAB7] bg-[#FDF2EC] px-3 py-2 text-xs text-[#995436]">
+                    <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">
+                      forum
+                    </span>
+                    <span>{STAY_DIRECT_EXCHANGE_NOTICE}</span>
+                  </div>
+                  {error && (
+                    <p role="alert" className="text-xs font-semibold text-[#991B1B]">
+                      {error}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      className={BTN_PRIMARY}
+                      disabled={busyAction !== null}
+                      onClick={() => void submitDecision(false)}
+                    >
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        send
+                      </span>
+                      {busyAction === 'reply' ? 'Đang gửi phản hồi…' : 'Gửi phản hồi'}
+                    </button>
+                    <button
+                      type="button"
+                      className={BTN_SECONDARY}
+                      disabled={busyAction !== null}
+                      onClick={() => {
+                        setError('');
+                        setPanelMode(null);
+                      }}
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeMode === 'decline' && (
+                <div className="space-y-3 rounded-xl border border-[#FECDD3] bg-[#FFF8F9] p-4">
+                  {hasOpenOffer && (
+                    <p className="rounded-xl border border-[#FDE68A] bg-[#FEF3E2] px-3 py-2 text-xs font-semibold text-[#92400E]">
+                      Báo giá đang hiệu lực sẽ tự động được rút khi bạn từ chối yêu cầu này.
+                    </p>
+                  )}
+                  <div>
+                    <p className="text-[11px] font-bold text-[#5B6E69]">Chọn nhanh lý do:</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {QUICK_DECLINE_REASONS.map((reason) => (
+                        <button
+                          key={reason}
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => {
+                            setDeclineReason(reason);
+                            if (error) setError('');
+                          }}
+                          className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                            declineReason === reason
+                              ? 'border-[#991B1B] bg-[#FDECEF] text-[#991B1B]'
+                              : 'border-[#DCE2DD] bg-white text-[#5B6E69] hover:border-[#991B1B] hover:text-[#991B1B]'
+                          }`}
+                        >
+                          {reason}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor={`op-decline-${inquiry.id}`} className="block text-xs font-bold text-[#1C2928]">
+                        Lý do từ chối <span className="text-[#E02D4D]">*</span>
+                      </label>
+                      <span className="font-mono text-[11px] text-[#7C8E89]">{declineReason.length}/1000</span>
+                    </div>
+                    <textarea
+                      id={`op-decline-${inquiry.id}`}
+                      className={`${TEXTAREA_CLASS} min-h-[84px]`}
+                      maxLength={1000}
+                      value={declineReason}
+                      disabled={busyAction !== null}
+                      onChange={(event) => {
+                        setDeclineReason(event.target.value);
+                        if (error) setError('');
+                      }}
+                      placeholder="Nhập lý do để khách biết và chủ động chọn phương án khác..."
+                    />
+                  </div>
+                  {error && (
+                    <p role="alert" className="text-xs font-semibold text-[#991B1B]">
+                      {error}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      className={BTN_DANGER}
+                      disabled={busyAction !== null}
+                      onClick={() => void submitDecision(true)}
+                    >
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        cancel
+                      </span>
+                      {busyAction === 'decline' ? 'Đang từ chối…' : 'Từ chối yêu cầu'}
+                    </button>
+                    <button
+                      type="button"
+                      className={BTN_SECONDARY}
+                      disabled={busyAction !== null}
+                      onClick={() => {
+                        setError('');
+                        setPanelMode(null);
+                      }}
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -658,6 +962,7 @@ function ProviderStaysContent({ requestId }: { requestId?: number }) {
               <InquiryReply
                 key={inquiry.id}
                 initial={inquiry}
+                defaultExpanded={requestId !== undefined || (inquiries.items?.length === 1 && inquiry.status === 'Sent')}
                 onUpdated={(updated) => {
                   if (statusFilter === 'all' || statusFilter === updated.status) {
                     inquiries.replace(updated);
