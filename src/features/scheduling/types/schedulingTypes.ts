@@ -967,13 +967,21 @@ export function parsePreTripCheckResponse(body: unknown): PreTripCheckDto | null
   };
 }
 
-export type PlanOptionKind = 'ShorterVisits' | 'EndLater' | 'StartEarlier' | 'DropPlaces' | 'IncreaseBudget';
+export type PlanOptionKind =
+  | 'ShorterVisits'
+  | 'EndLater'
+  | 'StartEarlier'
+  | 'DropPlaces'
+  | 'IncreaseBudget'
+  | 'StartLater';
 
 export interface BlockedPlaceDto {
   poiId: number;
   poiName: string;
   reason: string;
   closesAt: string | null;
+  /** UC-10 D5: the days a place closed that day opens (0 = Sunday); null for any other reason. */
+  openDays?: number[] | null;
 }
 
 export interface PlanOptionDto {
@@ -996,7 +1004,14 @@ export interface PlanFeasibilityDto {
 
 function normalizeOptionKind(value: unknown): PlanOptionKind | null {
   if (typeof value === 'number') {
-    const ordered: readonly PlanOptionKind[] = ['ShorterVisits', 'EndLater', 'StartEarlier', 'DropPlaces', 'IncreaseBudget'];
+    const ordered: readonly PlanOptionKind[] = [
+      'ShorterVisits',
+      'EndLater',
+      'StartEarlier',
+      'DropPlaces',
+      'IncreaseBudget',
+      'StartLater',
+    ];
     return ordered[value] ?? null;
   }
   const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -1016,6 +1031,9 @@ function normalizeOptionKind(value: unknown): PlanOptionKind | null {
     case 'increasebudget':
     case 'increase_budget':
       return 'IncreaseBudget';
+    case 'startlater':
+    case 'start_later':
+      return 'StartLater';
     default:
       return null;
   }
@@ -1033,6 +1051,9 @@ export function parsePlanFeasibilityResponse(body: unknown): PlanFeasibilityDto 
       poiName: isString(item.poiName) ? item.poiName.trim() : '',
       reason: isString(item.reason) ? item.reason.trim() : '',
       closesAt: isString(item.closesAt) ? item.closesAt.trim() : null,
+      openDays: Array.isArray(item.openDays)
+        ? item.openDays.filter((day): day is number => isNumber(day) && Number.isInteger(day) && day >= 0 && day <= 6)
+        : null,
     });
   }
   const options: PlanOptionDto[] = [];

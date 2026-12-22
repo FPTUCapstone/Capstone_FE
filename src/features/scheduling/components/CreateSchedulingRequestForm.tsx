@@ -2299,6 +2299,7 @@ export function CreateSchedulingRequestForm({
           onDropPois={handleDropInfeasiblePois}
           onScheduleTomorrow={handleScheduleTomorrow}
           onStartEarlier={handleStartEarlier}
+          onStartLater={handleStartEarlier}
           onRaiseBudget={handleRaiseBudget}
           onClose={() => {
             setInfeasibleDialog(null);
