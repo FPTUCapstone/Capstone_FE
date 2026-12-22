@@ -54,4 +54,15 @@ describe('SettlementDetailsCard (SRS §3.8.5.1 settlement summary card)', () => 
 
     expect(screen.getByText('Giảm giá đã áp dụng').nextSibling?.textContent).toBe('0 ₫');
   });
+
+  it('displays the unsettled held amount when net sales minus commission exceeds settled payout', () => {
+    render(
+      <SettlementDetailsCard
+        summary={{ ...summary, netAmount: 1000000 }}
+      />
+    );
+
+    expect(screen.getByText('Đang giữ / Chưa đối soát')).toBeDefined();
+    expect(screen.getByText('2.640.000 ₫')).toBeDefined();
+  });
 });

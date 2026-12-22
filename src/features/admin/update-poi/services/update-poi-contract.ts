@@ -26,6 +26,7 @@ export function detailToForm(detail: AdminPoiDetail): PoiFormData {
       open_time: toInputTime(hour.openTime),
       close_time: toInputTime(hour.closeTime),
     })),
+    opening_hours_status: detail.openingHoursStatus ?? 'Verified',
   };
 }
 
@@ -56,6 +57,7 @@ const FIELD_MAP: Record<string, string> = {
   hasshelter: 'has_shelter',
   tagids: 'tags',
   openinghours: 'operating_schedule',
+  openinghoursstatus: 'opening_hours_status',
   expectedupdatedatutc: 'expectedUpdatedAtUtc',
   photos: 'photos',
   retainedphotoids: 'photos',
@@ -65,7 +67,7 @@ const FIELD_LABELS: Record<string, string> = {
   name: 'Tên địa điểm', category_id: 'Danh mục', address: 'Địa chỉ', description: 'Mô tả',
   latitude: 'Vĩ độ', longitude: 'Kinh độ', environment_setting: 'Không gian',
   avg_visit_duration_minutes: 'Thời gian tham quan', has_shelter: 'Thông tin nơi trú',
-  tags: 'Thẻ', operating_schedule: 'Giờ mở cửa', photos: 'Ảnh địa điểm',
+  tags: 'Thẻ', operating_schedule: 'Giờ mở cửa', opening_hours_status: 'Nguồn giờ mở cửa', photos: 'Ảnh địa điểm',
   expectedUpdatedAtUtc: 'Phiên bản dữ liệu',
 };
 
@@ -133,5 +135,6 @@ export function toUpdatePoiRequest(
     expectedUpdatedAtUtc,
     confirmDuplicate: confirmations.confirmDuplicate,
     referenceSnapshotToken: confirmations.referenceSnapshotToken,
+    ...(data.opening_hours_status ? { openingHoursStatus: data.opening_hours_status } : {}),
   };
 }

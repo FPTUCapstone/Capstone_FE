@@ -52,6 +52,7 @@ import { TravelerOfferCard } from './TravelerOfferCard';
 import { buildStayOfferComparison } from './stayOfferCompare';
 import { useStayPages } from './useStayPages';
 import { errorText } from '@/lib/vietnameseText';
+import { withoutPostcode } from '@/lib/address';
 import { resolvePoiCoverImage } from '@/lib/poiPhotoFallback';
 import { DistanceBadge, NearbyRadiusChips } from '@/features/commercial-services/NearbyLocationUi';
 import {
@@ -187,6 +188,14 @@ function StayPhotoHeader({
   );
 }
 
+function staysCatalogPath(term: string, status: 'all' | 'open' | 'closed', beforeId?: number): string {
+  const params = new URLSearchParams({ query: term });
+  if (status === 'open') params.set('acceptingRequests', 'true');
+  else if (status === 'closed') params.set('acceptingRequests', 'false');
+  if (beforeId !== undefined) params.set('beforeId', String(beforeId));
+  return `/stays?${params}`;
+}
+
 export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryId?: number; initialStatus?: 'all' | 'open' }) {
   const [query, setQuery] = useState('');
   const [term, setTerm] = useState('');
@@ -202,13 +211,15 @@ export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryI
   const searchVersion = useRef(0);
   const locateVersion = useRef(0);
 
+  const serverStatus = origin ? 'all' : statusFilter;
+
   useEffect(() => {
     const controller = new AbortController();
     const version = ++searchVersion.current;
     // With a location the whole catalog is needed to find the nearest stays; otherwise page by 30.
     const load = origin
       ? fetchStaysForNearby(term, controller.signal).then((result) => ({ ...result, nextId: undefined }))
-      : stayRequest<StayFacility[]>(`/stays?query=${encodeURIComponent(term)}`, { signal: controller.signal })
+      : stayRequest<StayFacility[]>(staysCatalogPath(term, serverStatus), { signal: controller.signal })
         .then((result) => ({
           items: result,
           truncated: false,
@@ -229,7 +240,7 @@ export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryI
         }
       });
     return () => controller.abort();
-  }, [term, origin]);
+  }, [term, origin, serverStatus]);
 
   const ranked = useMemo<RankedStay[]>(
     () => (origin ? rankStaysByDistance(items, origin) : items.map((facility) => ({ facility, distanceKm: null }))),
@@ -278,7 +289,7 @@ export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryI
     setError('');
     try {
       const result = await stayRequest<StayFacility[]>(
-        `/stays?query=${encodeURIComponent(term)}&beforeId=${nextId}`,
+        staysCatalogPath(term, serverStatus, nextId),
       );
       if (version !== searchVersion.current) return;
       setItems((current) => [...current, ...result]);
@@ -287,6 +298,17 @@ export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryI
       if (version === searchVersion.current && reason instanceof Error) setError(errorText(reason, 'Không thể xử lý yêu cầu lưu trú. Vui lòng thử lại.'));
     } finally {
       if (version === searchVersion.current) setLoading(false);
+    }
+  }
+
+  function selectStatus(next: 'all' | 'open' | 'closed') {
+    if (next === statusFilter) return;
+    setStatusFilter(next);
+    if (!origin) {
+      setItems([]);
+      setNextId(undefined);
+      setLoading(true);
+      setError('');
     }
   }
 
@@ -343,7 +365,7 @@ export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryI
               ['closed', 'Chưa mở nhận yêu cầu'],
             ] as const
           ).map(([key, label]) => (
-            <TravelServiceFilterChip key={key} pressed={statusFilter === key} onClick={() => setStatusFilter(key)}>
+            <TravelServiceFilterChip key={key} pressed={statusFilter === key} onClick={() => selectStatus(key)}>
               {label}
             </TravelServiceFilterChip>
           ))}
@@ -353,9 +375,17 @@ export function StayCatalog({ itineraryId, initialStatus = 'all' }: { itineraryI
             type="button"
             onClick={() => {
               setQuery('');
-              setStatusFilter('all');
               setRadius('all');
-              search('');
+              const termChanged = term !== '';
+              const statusWillRefetch = !origin && statusFilter !== 'all';
+              setStatusFilter('all');
+              if (termChanged || statusWillRefetch) {
+                setItems([]);
+                setNextId(undefined);
+                setLoading(true);
+                setError('');
+              }
+              if (termChanged) setTerm('');
             }}
             className="font-bold text-[#174B4A] hover:underline"
           >
@@ -1397,7 +1427,7 @@ function ItineraryStaysContent({
                           {item.name}
                         </Link>
                         {item.address && (
-                          <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5B6E69]">{item.address}</p>
+                          <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5B6E69]">{withoutPostcode(item.address)}</p>
                         )}
                       </div>
                       <AcceptingBadge accepting={item.acceptingRequests} />

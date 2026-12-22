@@ -65,6 +65,7 @@ function booking(value: unknown): BookingRequestItem {
     refundAmount: money(data.refundAmount),
     refundReference: text(data.refundReference),
     useStage: text(data.useStage),
+    canCancel: typeof data.canCancel === 'boolean' ? data.canCancel : undefined,
     serviceCategory: text(data.serviceCategory),
     refundReported: money(data.refundReported),
     refundDisputedAt: text(data.refundDisputedAt),

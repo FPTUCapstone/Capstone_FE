@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OperatorTourListView } from './OperatorTourListView';
 import type { TourPackageDto } from '../types/tourLifecycle';
 
@@ -142,7 +142,7 @@ describe('OperatorTourListView', () => {
     ];
     render(<OperatorTourListView tours={toursWithLiveApproved} />);
 
-    const publishedTab = screen.getByRole('button', { name: /Đang mở bán/i });
+    const publishedTab = screen.getByRole('button', { name: /Đã công khai/i });
     const approvedTab = screen.getByRole('button', { name: /Đã duyệt/i });
     expect(publishedTab.textContent).toContain('2');
     expect(approvedTab.textContent).toContain('1');
@@ -168,4 +168,71 @@ describe('OperatorTourListView', () => {
       '/partner/bookings?tourId=tour-approved-1&demo=1',
     );
   });
+
+  it('delegates tab, search, and page controls in serverPagination mode', () => {
+    const onPageChange = vi.fn();
+    const onFilterChange = vi.fn();
+    const onSearchChange = vi.fn();
+
+    render(
+      <OperatorTourListView
+        tours={[mockTours[0]]}
+        serverPagination={{
+          page: 1,
+          pageSize: 20,
+          totalCount: 45,
+          totalPages: 3,
+          filter: 'ALL',
+          search: '',
+          statusCounts: {
+            ALL: 45, Draft: 10, Pending: 5, Approved: 5, Published: 20, Inactive: 3, Rejected: 2,
+          },
+          onPageChange,
+          onFilterChange,
+          onSearchChange,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Hiển thị 1–20 / 45 gói tour')).toBeTruthy();
+    expect(screen.getByText('Trang 1 / 3')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    expect(onPageChange).toHaveBeenCalledWith(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Đã công khai/i }));
+    expect(onFilterChange).toHaveBeenCalledWith('Published');
+
+    fireEvent.click(screen.getByRole('button', { name: /Chưa có đợt mới/i }));
+    expect(onFilterChange).toHaveBeenCalledWith('no-upcoming');
+
+    fireEvent.change(screen.getByLabelText('Tìm kiếm gói tour'), { target: { value: 'Hội An' } });
+    expect(onSearchChange).toHaveBeenCalledWith('Hội An');
+  });
+});
+
+it('filters public tours with explicitly zero upcoming departures and avoids claiming positive count means open sales', () => {
+  const tours: TourPackageDto[] = [
+    { ...mockTours[1], status: 'Published', upcomingDepartureCount: 0 },
+    { ...mockTours[0], status: 'Published', upcomingDepartureCount: 2 },
+    { ...mockTours[2], status: 'Published' },
+  ];
+  render(<OperatorTourListView tours={tours} initialFilter="no-upcoming" />);
+  expect(screen.getByText('Chưa có đợt khởi hành mới')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Thêm đợt' }).getAttribute('href')).toBe('/partner/tours/tour-approved-1/edit?action=add-departure');
+  expect(screen.queryByText(tours[1].title)).toBeNull();
+  expect(screen.queryByText(tours[2].title)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Tất cả/ }));
+  expect(screen.getByText('2 đợt khởi hành sắp tới')).toBeTruthy();
+  expect(screen.getByText('Chưa có thông tin lịch khởi hành')).toBeTruthy();
+});
+
+it('links Approved and Published tour titles to read-only detail page and shows rejection reason for Rejected tours', () => {
+  const tours: TourPackageDto[] = [
+    { ...mockTours[1], id: 'tour-pub-1', status: 'Published', title: 'Tour Công Khai' },
+    { ...mockTours[0], id: 'tour-rej-1', status: 'Rejected', title: 'Tour Bị Từ Chối', rejectionReason: 'Thiếu thông tin điểm đón' },
+  ];
+  render(<OperatorTourListView tours={tours} isDemo={false} />);
+  expect(screen.getByRole('link', { name: 'Tour Công Khai' }).getAttribute('href')).toBe('/partner/tours/tour-pub-1');
+  expect(screen.getByText('Lý do: Thiếu thông tin điểm đón')).toBeTruthy();
 });

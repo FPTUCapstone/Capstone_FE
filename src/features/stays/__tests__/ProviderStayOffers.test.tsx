@@ -102,9 +102,12 @@ describe('TM-231 S5 offers on stay inquiries', () => {
 
   it.each([
     ['no room chosen', { room: '', qty: '1', price: '1000000' }, /chọn phòng/i],
+    ['empty price', { room: '5', qty: '1', price: '' }, /nhập tổng giá/i],
     ['price zero', { room: '5', qty: '1', price: '0' }, /giá/i],
-    ['price with decimals', { room: '5', qty: '1', price: '1000000.5' }, /giá/i],
-    ['price above the maximum', { room: '5', qty: '1', price: '10000000000' }, /giá/i],
+    ['negative price', { room: '5', qty: '1', price: '-500000' }, /âm/i],
+    ['price with decimals', { room: '5', qty: '1', price: '1000000.5' }, /nguyên VND/i],
+    ['price with mixed separators', { room: '5', qty: '1', price: '1.000,000' }, /không hợp lệ/i],
+    ['price above the maximum', { room: '5', qty: '1', price: '10000000000' }, /tối đa/i],
     ['rooms above capacity', { room: '5', qty: '4', price: '1000000' }, /tối đa 3 phòng/i],
     ['rooms zero', { room: '5', qty: '0', price: '1000000' }, /số phòng/i],
   ])('blocks an offer with %s before sending', async (_name, values, message) => {
@@ -158,6 +161,28 @@ describe('TM-231 S5 offers on stay inquiries', () => {
     render(<ProviderStays />);
     fireEvent.click(await screen.findByRole('button', { name: 'Soạn báo giá' }));
     expect(await screen.findByText(/thay thế báo giá đang hiệu lực/i)).toBeDefined();
+  });
+
+  it('formats Vietnamese VND input (dots, commas, currency suffix) and lets the hotel apply the suggested room total', async () => {
+    onPost = (url) => (url.endsWith('/offers') ? { body: offer({ totalPrice: 2400000 }) } : undefined);
+    const form = await openComposer();
+    await waitFor(() => expect(within(form).getByRole('option', { name: /Deluxe/ })).toBeDefined());
+
+    fill(form, { room: '5', qty: '1' });
+    expect(within(form).getByText(/Gợi ý theo đơn giá phòng/i).textContent).toContain('2.400.000');
+    fireEvent.click(within(form).getByRole('button', { name: 'Áp dụng' }));
+    const priceInput = within(form).getByLabelText(/Tổng giá/) as HTMLInputElement;
+    expect(priceInput.value).toBe('2.400.000');
+
+    // Manual formatted input with Vietnamese dot separators and trailing currency symbol
+    fireEvent.change(priceInput, { target: { value: '3.650.500 ₫' } });
+    expect(priceInput.value).toBe('3.650.500');
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Gửi báo giá' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.url === '/api/provider/stays/inquiries/148/offers')?.body)
+        .toEqual({ serviceId: 5, quantity: 1, totalPrice: 3650500 })
+    );
   });
 
   describe('offer card', () => {

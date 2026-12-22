@@ -5,7 +5,10 @@ vi.mock('./commercialServiceApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./commercialServiceApi')>()),
   commercialServiceRequest: vi.fn(),
 }));
-vi.mock('@/features/hotel-service-provider/services/workflowClient', () => ({ workflowRequest: vi.fn() }));
+vi.mock('@/features/hotel-service-provider/services/workflowClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/hotel-service-provider/services/workflowClient')>()),
+  workflowRequest: vi.fn(),
+}));
 
 import { commercialServiceRequest } from './commercialServiceApi';
 import { workflowRequest } from '@/features/hotel-service-provider/services/workflowClient';
@@ -18,6 +21,16 @@ const row = (s: UseState, actions: string[]) => ({ id: 42, name: 'Bàn 6 ngườ
 
 beforeEach(() => vi.resetAllMocks());
 afterEach(() => cleanup());
+
+it('shows the agreed security balance and an itemised automatic fee on a stay', async () => {
+  const stay = state({ restaurant: false, stage: 'Condition', security: 300000, deduction: 150000,
+    lateFee: 100000, latePolicy: { perHour: 50000, graceMinutes: 15, cap: 150000 }, guests: 2, bill: 150000 });
+  vi.mocked(commercialServiceRequest).mockResolvedValue([row(stay, ['agree', 'dispute'])]);
+  render(<ServiceOps role="traveler" id={42} />);
+  expect(await screen.findByText(/2 khách lưu trú/)).toBeDefined();
+  expect(screen.getByText(/Phí trả trễ tự động/).textContent).toContain('100.000');
+  expect(screen.getByText(/Hoàn bảo đảm/).textContent).toContain('150.000');
+});
 
 describe('Restaurant service record', () => {
   it('explains the table hold and offers only the provider steps the backend allows', async () => {
@@ -99,5 +112,98 @@ describe('Not-served report for stays and rentals', () => {
     render(<ServiceOps role="admin" />);
     expect(await screen.findByText(/Báo chưa được phục vụ/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Lỗi đối tác: hủy và hoàn tiền' })).toBeDefined();
+  });
+
+  it('reloads authoritative state after a conflict or lost response on submit', async () => {
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce([row(state({ restaurant: false, vehicle: true, stage: 'Receipt' }), ['receive', 'dispute'])])
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce([{
+        ...row(state({ restaurant: false, vehicle: true, stage: 'Active' }), []),
+        version: 'v2',
+      }]);
+    render(<ServiceOps role="traveler" id={42} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đã nhận và thanh toán đúng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận ghi nhận' }));
+    expect(await screen.findByText('Đang sử dụng')).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toContain('Chưa ghi nhận');
+    expect(screen.queryByRole('button', { name: 'Đã nhận và thanh toán đúng' })).toBeNull();
+    expect(commercialServiceRequest).toHaveBeenCalledTimes(3);
+  });
+
+  it('formats VND deduction input and blocks values exceeding the security limit', async () => {
+    vi.mocked(workflowRequest)
+      .mockResolvedValueOnce([row(state({ restaurant: false, vehicle: true, stage: 'Active', security: 500000 }), ['finish'])])
+      .mockResolvedValueOnce([row(state({ restaurant: false, vehicle: true, stage: 'Condition', security: 500000, deduction: 150500 }), [])]);
+    render(<ServiceOps role="provider" id={42} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lập biên bản trả xe' }));
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Tình trạng khi trả/i }), {
+      target: { value: 'Xước nhẹ chắn bùn trước khi bàn giao lại' },
+    });
+    const amountInput = screen.getByLabelText(/Khấu trừ tối đa/i) as HTMLInputElement;
+    const saveButton = screen.getByRole('button', { name: 'Xác nhận ghi nhận' }) as HTMLButtonElement;
+
+    fireEvent.change(amountInput, { target: { value: '600.000' } });
+    expect(amountInput.value).toBe('600.000');
+    expect(saveButton.disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toMatch(/tối đa là 500\.000 VND/i);
+
+    fireEvent.change(amountInput, { target: { value: '150.500' } });
+    expect(amountInput.value).toBe('150.500');
+    expect(saveButton.disabled).toBe(false);
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalledTimes(2));
+    const [, init] = vi.mocked(workflowRequest).mock.calls[1];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ action: 'finish', amount: 150500 });
+  });
+});
+
+describe('ServiceOps lifecycle stepper, next-step guidance, and sync', () => {
+  it('shows hotel check-in progress stepper, exact early check-in guidance from startsAt, and refreshes parent via onReload', async () => {
+    const onReload = vi.fn();
+    const stayReady = {
+      ...row(state({ restaurant: false, stage: 'Ready', balance: 3300000, security: 500000, guests: 2 }), []),
+      startsAt: '2026-12-23T07:00:00Z',
+      endsAt: '2026-12-26T05:00:00Z',
+    };
+    vi.mocked(workflowRequest).mockResolvedValue([stayReady]);
+
+    render(<ServiceOps role="provider" id={42} onReload={onReload} />);
+
+    const stepper = await screen.findByRole('list', { name: 'Tiến trình biên bản dịch vụ' });
+    expect(stepper.textContent).toContain('Nhận phòng');
+    expect(stepper.textContent).toContain('Trả tiền bảo đảm');
+    expect(stepper.textContent).toContain('Hoàn tất');
+    expect(screen.getByText(/00:00 ngày 23\/12\/2026/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tải lại trạng thái/ }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(workflowRequest).toHaveBeenCalledTimes(2));
+  });
+
+  it('tells the traveler no extra action is needed before check-in and updates in place on refreshSignal', async () => {
+    const stayReady = {
+      ...row(state({ restaurant: false, stage: 'Ready', balance: 650000, security: 300000, guests: 2 }), []),
+      version: 'v1',
+      startsAt: '2026-12-23T07:00:00Z',
+    };
+    const stayUpdated = {
+      ...row(state({ restaurant: false, stage: 'Ready', balance: 3300000, security: 500000, guests: 2 }), []),
+      version: 'v2',
+      name: 'Phòng Deluxe Hướng Sông Hàn',
+      startsAt: '2026-12-23T07:00:00Z',
+    };
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce([stayReady])
+      .mockResolvedValueOnce([stayUpdated]);
+
+    const { rerender } = render(<ServiceOps role="traveler" id={42} refreshSignal={0} />);
+    expect(await screen.findByText(/chưa cần thao tác gì thêm lúc này/)).toBeDefined();
+
+    rerender(<ServiceOps role="traveler" id={42} refreshSignal={1} />);
+    expect(await screen.findByText(/Phòng Deluxe Hướng Sông Hàn/)).toBeDefined();
+    expect(screen.getByText(/3\.800\.000/)).toBeDefined();
   });
 });

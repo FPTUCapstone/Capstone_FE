@@ -54,6 +54,15 @@ describe('PayoutSettlementHistoryScreen', () => {
     expect(screen.getByText('SIM-TRX-001')).toBeTruthy();
   });
 
+  it('displays bookingCode instead of raw bookingId when provided by the API', async () => {
+    vi.mocked(fetchOperatorPayoutSettlementHistory).mockResolvedValueOnce(
+      response([{ ...ownRow, bookingCode: 'BK-20261215-0055' }]),
+    );
+    render(<PayoutSettlementHistoryScreen />);
+    expect(await screen.findByText('BK-20261215-0055')).toBeTruthy();
+    expect(screen.queryByText('55')).toBeNull();
+  });
+
   it('filters out a row for a different operator even if one were ever returned (defence-in-depth)', async () => {
     vi.mocked(fetchOperatorPayoutSettlementHistory).mockResolvedValue(response([ownRow, otherOperatorRow]));
     render(<PayoutSettlementHistoryScreen />);

@@ -85,3 +85,26 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
 export function complaintStatusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status;
 }
+
+export function complaintStatusClass(status: string): string {
+  switch (status) {
+    case 'Approved':
+    case 'Resolved':
+      return 'border-[#CBE0D4] bg-[#E8F0EA] text-[#103B39]';
+    case 'Declined':
+    case 'Rejected':
+      return 'border-rose-200 bg-rose-50 text-rose-800';
+    case 'Expired':
+      return 'border-slate-200 bg-slate-100 text-slate-700';
+    default:
+      return 'border-[#F2D8B3] bg-[#FBF3E8] text-[#8F5419]';
+  }
+}
+
+/** Parse Vietnamese integer VND input (e.g. "500000", "500.000", "500 000") strictly without misreading dots as decimals. */
+export function parseVndInput(raw: string): number {
+  const cleaned = raw.trim().replace(/\s+/g, '');
+  if (/^\d+$/.test(cleaned)) return Number(cleaned);
+  if (/^\d{1,3}(?:\.\d{3})+$/.test(cleaned)) return Number(cleaned.replaceAll('.', ''));
+  return Number.NaN;
+}

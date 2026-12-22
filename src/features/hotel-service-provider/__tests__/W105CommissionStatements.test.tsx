@@ -156,4 +156,62 @@ describe('Screen W105: Commission Statements (Service Provider Workspace, UC-82)
     expect(fetchRequest.mock.calls[2][0]).toBe('/api/provider/statements/71/report-payment');
     expect(JSON.parse(fetchRequest.mock.calls[2][1].body)).toEqual({ bankTransferReference: 'WIRE-71' });
   });
+
+  it('paginates provider statements across pages and displays server global KPI summary', async () => {
+    const fetchSpy = vi.spyOn(ProviderStatementService, 'fetchStatements')
+      .mockResolvedValueOnce({
+        items: [{
+          id: '101', statementCode: 'STMT-PAGE-1', providerId: 1, providerName: 'Provider',
+          period: '12/2026', periodStartDate: '2026-12-01', periodEndDate: '2026-12-31', completedCount: 2,
+          totalRevenue: 1000000, commissionAmount: 100000, dueDate: '2027-01-05', status: 'Issued',
+        }],
+        totalCount: 25,
+        pageNumber: 1,
+        pageSize: 20,
+        totalPages: 2,
+        summary: {
+          dueTotal: 550000,
+          overdueCount: 1,
+          issuedCount: 2,
+          reportedTotal: 200000,
+          reportedCount: 1,
+          paidTotal: 900000,
+          paidCount: 21,
+        },
+      })
+      .mockResolvedValueOnce({
+        items: [{
+          id: '102', statementCode: 'STMT-PAGE-2', providerId: 1, providerName: 'Provider',
+          period: '11/2026', periodStartDate: '2026-11-01', periodEndDate: '2026-11-30', completedCount: 1,
+          totalRevenue: 500000, commissionAmount: 50000, dueDate: '2026-12-05', status: 'Paid',
+        }],
+        totalCount: 25,
+        pageNumber: 2,
+        pageSize: 20,
+        totalPages: 2,
+        summary: {
+          dueTotal: 550000,
+          overdueCount: 1,
+          issuedCount: 2,
+          reportedTotal: 200000,
+          reportedCount: 1,
+          paidTotal: 900000,
+          paidCount: 21,
+        },
+      });
+    vi.spyOn(ProviderStatementService, 'getStatementById').mockResolvedValue(null);
+
+    renderComponent();
+
+    await screen.findByText('STMT-PAGE-1');
+    expect(screen.getByText('25 kỳ quyết toán')).toBeDefined();
+    expect(screen.getByText(/Trang 1 \/ 2/i)).toBeDefined();
+    expect(screen.getByText(/21 kỳ đã xác nhận thanh toán/i)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+
+    await screen.findByText('STMT-PAGE-2');
+    expect(fetchSpy).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, pageSize: 20 }));
+    expect(screen.getByText(/Trang 2 \/ 2/i)).toBeDefined();
+  });
 });

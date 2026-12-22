@@ -17,6 +17,7 @@ import { calculateDistanceKm } from '../utils/schedulingGeometry';
 import {
   AddressCandidate,
   createAddressSession,
+  DA_NANG_BBOX,
   GeoPoint,
   isAddressSearchAvailable,
   PlaceSearchError,
@@ -86,10 +87,11 @@ export function buildPoiHoursBadge(
 
   const openMin = parseHmMinutes(poi.todayOpenTime);
   const closeLabel = fmt5(poi.todayCloseTime!);
+  const estimated = poi.openingHoursStatus === 'Estimated' ? ' (ước tính)' : '';
   const rangeLabel =
-    openMin !== null && poi.todayOpenTime
+    (openMin !== null && poi.todayOpenTime
       ? `${fmt5(poi.todayOpenTime)}–${closeLabel}`
-      : `Đóng ${closeLabel}`;
+      : `Đóng ${closeLabel}`) + estimated;
 
   const wStart = parseHmMinutes(plannedStartTime);
   const wEnd = parseHmMinutes(plannedEndTime);
@@ -221,6 +223,8 @@ interface PlacePickerDialogProps {
   initialQuery?: string;
   /** Addresses (Mapbox) are offered only for the starting point; other fields need catalog places. */
   allowAddresses: boolean;
+  /** Shown under "no place found" after the user typed a search (e.g. why an address finds nothing). */
+  emptyHint?: string;
   /** Enables the integrated "Cơ sở lưu trú" quick-pick tab (used for Starting Point). */
   allowStays?: boolean;
   /** Restricts the dialog to partner stays only (no tab switcher; used for multi-day lodging). */
@@ -244,14 +248,19 @@ interface PlacePickerDialogProps {
   initialTab?: PlacePickerTab;
   /** Optional custom loader for stays (defaults to live stayRequest API). */
   loadStays?: (query: string) => Promise<StayFacility[]>;
-  /** Ranks and limits catalog places around this point (e.g. must-see places within the radius). */
+  /** Ranks catalog places around this point and shows how far each one is. */
   near?: GeoPoint | null;
+  /** Leaves out places farther than this from `near`; no limit when null. */
   radiusKm?: number | null;
+  /** What `near` is, for the header ('điểm xuất phát' when omitted). */
+  distanceFromLabel?: string;
   /** Leave restaurants out (must-see places, Review 2 D2). */
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
   /** The trip's hours per day; entries that are not "HH:mm" are ignored. */
   plannedDays?: readonly PlannedDayHours[];
+  /** The trip day ("YYYY-MM-DD"): opening hours are that day's instead of today's (DN-01). */
+  visitDate?: string;
   /** Places already on the list: marked, and not pickable again except as a new main place. */
   chosenPoiIds?: readonly number[];
   onSelect: (place: PickedPlace) => void;
@@ -263,6 +272,7 @@ export function PlacePickerDialog({
   title,
   initialQuery,
   allowAddresses,
+  emptyHint,
   allowStays = false,
   staysOnly = false,
   stayActionLabel,
@@ -279,9 +289,11 @@ export function PlacePickerDialog({
   loadStays,
   near,
   radiusKm,
+  distanceFromLabel = 'điểm xuất phát',
   excludeFoodAndDrink = false,
   excludeAccommodation = false,
   plannedDays = [],
+  visitDate,
   chosenPoiIds = [],
   onSelect,
   onConfirmFavorites,
@@ -391,9 +403,10 @@ export function PlacePickerDialog({
         radiusKm,
         ...(excludeFoodAndDrink ? { excludeFoodAndDrink: true } : {}),
         ...(excludeAccommodation ? { excludeAccommodation: true } : {}),
+        ...(visitDate ? { visitDate } : {}),
       }),
       showAddresses
-        ? suggestAddresses(q, sessionRef.current, near)
+        ? suggestAddresses(q, sessionRef.current, near, DA_NANG_BBOX)
         : Promise.resolve<AddressCandidate[]>([]),
     ]);
     if (generation !== searchGeneration.current) return;
@@ -456,6 +469,7 @@ export function PlacePickerDialog({
         pageSize: FAVORITES_PAGE_SIZE,
         ...(excludeFoodAndDrink ? { excludeFoodAndDrink: true } : {}),
         ...(excludeAccommodation ? { excludeAccommodation: true } : {}),
+        ...(visitDate ? { visitDate } : {}),
       });
       if (generation !== favoritesGeneration.current) return;
       setFavoritesPage(pageToLoad);
@@ -1245,7 +1259,7 @@ export function PlacePickerDialog({
               </div>
             )}
             {(places.some((p) => hoursBadgeOf(p) !== null) ||
-              (radiusKm && near) ||
+              near ||
               tripHoursLabel !== null) && (
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-[#EEF1EE] py-2">
                 <div className="flex items-center gap-1.5">
@@ -1282,7 +1296,13 @@ export function PlacePickerDialog({
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-[#5B6E69]">
-                  {radiusKm && near ? <span>Tìm trong {Math.round(radiusKm)} km quanh điểm xuất phát</span> : null}
+                  {near ? (
+                    <span>
+                      {radiusKm
+                        ? `Tìm trong ${Math.round(radiusKm)} km quanh ${distanceFromLabel}`
+                        : `Không giới hạn khoảng cách · số km tính từ ${distanceFromLabel}`}
+                    </span>
+                  ) : null}
                   {tripHoursLabel ? (
                     <span>
                       Lịch: <strong className="text-[#174B4A]">{tripHoursLabel}</strong>
@@ -1347,7 +1367,12 @@ export function PlacePickerDialog({
                           })
                         : places;
                       if (filteredPlaces.length === 0) {
-                        return <p className="py-4 text-center text-xs text-slate-500">Không có địa điểm phù hợp.</p>;
+                        return (
+                          <div className="py-4 text-center text-xs text-slate-500">
+                            <p>Không có địa điểm phù hợp.</p>
+                            {emptyHint && query.trim() !== '' && <p className="mt-1">{emptyHint}</p>}
+                          </div>
+                        );
                       }
                       return (
                         <ul className="divide-y divide-[#EEF1EE]">

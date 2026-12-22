@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AddPoiToItinerary } from './AddPoiToItinerary';
@@ -66,7 +66,7 @@ describe('AddPoiToItinerary (P1-TM58-1: block finished/cancelled itineraries)', 
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('still allows saving an Active, manageable itinerary (no regression)', async () => {
+  it('still allows saving an Active, manageable itinerary once the traveler confirms', async () => {
     vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValue({
       items: [summary({ itineraryId: 7, title: 'Chuyến đi hợp lệ', status: 'Active' })],
       page: 1, pageSize: 20, totalCount: 1,
@@ -82,8 +82,9 @@ describe('AddPoiToItinerary (P1-TM58-1: block finished/cancelled itineraries)', 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm vào lịch trình' }));
     fireEvent.change(await screen.findByRole('combobox', { name: 'Chọn lịch trình' }), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu địa điểm' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sửa lịch đã chốt?' })).getByRole('button', { name: 'Lưu thay đổi' }));
 
-    expect(await screen.findByText('Đã thêm địa điểm.')).toBeTruthy();
+    expect(await screen.findByText(/Đã thêm địa điểm\./)).toBeTruthy();
     expect(save).toHaveBeenCalledWith(7, [{ poiId: 42 }], { accessToken: undefined, requireCurrentVersion: true });
   });
 
@@ -126,9 +127,87 @@ describe('AddPoiToItinerary (P1-TM58-1: block finished/cancelled itineraries)', 
       target: { value: '16' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu địa điểm' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sửa lịch đã chốt?' })).getByRole('button', { name: 'Lưu thay đổi' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Ngày 1');
     expect(screen.queryByText('Đã thêm địa điểm.')).toBeNull();
+  });
+});
+
+describe('AddPoiToItinerary — asks before saving into an accepted itinerary (QA-11)', () => {
+  const WARNING =
+    'Lịch trình này đã được chấp nhận. Lưu thay đổi thì lịch trở về bản nháp và bạn cần chấp nhận lại.';
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function openWith(status: 'Active' | 'Draft', items: unknown[] = []) {
+    vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValue({
+      items: [summary({ itineraryId: 7, title: 'Chuyến đi', status })],
+      page: 1, pageSize: 20, totalCount: 1,
+    });
+    const detail = {
+      itineraryId: 7, schedulingRequestId: 1, canManage: true, isNavigationInProgress: false,
+      status, items,
+    } as unknown as ItineraryDetailResult;
+    vi.spyOn(schedulingApi, 'getItineraryById').mockResolvedValue(detail);
+    const save = vi.spyOn(schedulingApi, 'updateItineraryStops').mockResolvedValue({ ...detail, itineraryId: 8, status: 'Draft' });
+
+    render(<AddPoiToItinerary poiId={42} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào lịch trình' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Chọn lịch trình' }), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu địa điểm' }));
+    return save;
+  }
+
+  it('shows the confirmation and saves nothing while it is open', async () => {
+    const save = await openWith('Active');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa lịch đã chốt?' });
+    expect(within(dialog).getByText(WARNING)).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing when the traveler cancels, and keeps the choice', async () => {
+    const save = await openWith('Active');
+
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sửa lịch đã chốt?' })).getByRole('button', { name: 'Hủy' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    expect((screen.getByRole('combobox', { name: 'Chọn lịch trình' }) as HTMLSelectElement).value).toBe('7');
+    expect(screen.getByRole('button', { name: 'Lưu địa điểm' })).toBeTruthy();
+  });
+
+  it('saves once on confirm and says the plan is a draft again, with a link to it', async () => {
+    const save = await openWith('Active');
+
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sửa lịch đã chốt?' })).getByRole('button', { name: 'Lưu thay đổi' }));
+
+    const notice = await screen.findByRole('status');
+    expect(notice.textContent).toContain('Đã thêm địa điểm. Lịch trình đã về bản nháp, hãy mở để chấp nhận lại.');
+    expect(within(notice).getByRole('link', { name: 'Xem lịch trình đã cập nhật' }).getAttribute('href')).toBe('/itinerary/8');
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(7, [{ poiId: 42 }], { accessToken: undefined, requireCurrentVersion: true });
+  });
+
+  it('saves a draft without asking and keeps the plain message', async () => {
+    const save = await openWith('Draft');
+
+    const notice = await screen.findByRole('status');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(notice.textContent).toContain('Đã thêm địa điểm.');
+    expect(notice.textContent).not.toContain('bản nháp');
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask when the place is already in the itinerary', async () => {
+    const save = await openWith('Active', [{ kind: 'Visit', poiId: 42 }]);
+
+    expect(await screen.findByText('Địa điểm này đã có trong lịch trình.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(save).not.toHaveBeenCalled();
   });
 });

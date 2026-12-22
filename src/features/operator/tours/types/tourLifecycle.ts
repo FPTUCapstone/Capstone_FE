@@ -58,8 +58,10 @@ export interface TourDepartureSchedule {
   adultPrice?: number;
   childPrice?: number | null;
   infantPrice?: number | null;
-  /** YYYY-MM-DD, strictly before the departure date; '' = no deadline. */
+  /** YYYY-MM-DD; omitted or cleared uses the automatic 72-hour cutoff. */
   registrationDeadlineDate?: string;
+  /** HH:mm in Vietnam; a custom date without a time closes at 00:00 local time. */
+  registrationDeadlineTime?: string;
   meetingLatitude?: number | null;
   meetingLongitude?: number | null;
   isCompleted?: boolean;

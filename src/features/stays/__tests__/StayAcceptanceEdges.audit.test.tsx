@@ -324,6 +324,15 @@ describe('TM-77 Web acceptance probes', () => {
       .toBe('/plan?stayPoiId=367');
   });
 
+  it('lists stay suggestions without the postal code in the address (QA-22)', async () => {
+    vi.spyOn(stayApi, 'stayRequest')
+      .mockResolvedValueOnce([{ ...facility, address: '5 Trần Phú, Hải Châu, Đà Nẵng, 550000, Việt Nam' }])
+      .mockResolvedValueOnce([]);
+    render(<ItineraryStays itineraryId={9} defaultExpanded />);
+    expect(await screen.findByText('5 Trần Phú, Hải Châu, Đà Nẵng, Việt Nam')).toBeDefined();
+    expect(screen.queryByText(/550000/)).toBeNull();
+  });
+
   it('removes private request content from the itinerary after logout', async () => {
     vi.spyOn(stayApi, 'stayRequest').mockResolvedValueOnce([]).mockResolvedValueOnce([inquiry(101)]);
     render(<ItineraryStays itineraryId={9} />);

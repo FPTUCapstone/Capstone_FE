@@ -1,8 +1,12 @@
 'use client';
 
+import { ReturnTerms, readPolicy } from './ReturnTerms';
+
 import Link from 'next/link';
 import { serviceHref, type CatalogNavigation } from './catalogNavigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ServiceCancellationTerms } from './ServiceCancellationTerms';
+import { cancellationRuleFor, isRequestableStart, responseDeadlineFor } from './serviceTerms';
 
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import {
@@ -162,6 +166,8 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
 
   const [selectedDateKey, setSelectedDateKey] = useState('');
   const [selectedSlot, setSelectedSlot] = useState<CommercialServiceSlot | null>(null);
+  // TM-253 (D4): the deadline a request for the picked time would get, worked out when the time is picked.
+  const [responseDeadline, setResponseDeadline] = useState<string | null>(null);
   const [returnLocal, setReturnLocal] = useState('');
   const [diningMinutes, setDiningMinutes] = useState(120);
   const [quantity, setQuantity] = useState(1);
@@ -177,13 +183,15 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
     setSlotsLoading(true);
     try {
       const list = await getCommercialServiceAvailability(id, signal);
-      const openSlots = list.filter((s) => s.remainingQuantity > 0);
+      // TM-253 (D4): a request must start at least an hour from now, so earlier slots are not offered.
+      const openSlots = list.filter((s) => s.remainingQuantity > 0 && isRequestableStart(s.startsAt));
       setSlots(openSlots);
       const firstDate = openSlots[0] ? formatVietnamDateKey(openSlots[0].startsAt) : '';
       setSelectedDateKey((curr) =>
         curr && openSlots.some((s) => formatVietnamDateKey(s.startsAt) === curr) ? curr : firstDate
       );
       setSelectedSlot(null);
+      setResponseDeadline(null);
     } catch (err) {
       const reason = availabilityClosedReason(err);
       if (reason) setClosedReason(reason);
@@ -264,6 +272,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
 
   function selectSlot(slot: CommercialServiceSlot) {
     setSelectedSlot(slot);
+    setResponseDeadline(responseDeadlineFor(slot.startsAt).toISOString());
     setQuantity((q) => Math.min(Math.max(1, q), slot.remainingQuantity));
     setSubmitError('');
     if (isVehicle) {
@@ -314,6 +323,10 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
         context.userId ?? context.email ?? 'traveler',
         {
           serviceId: detail.id,
+          expectedPriceAmount: detail.priceAmount,
+          expectedPriceUnit: detail.priceUnit,
+          ...(isVehicle ? { expectedTerms: [detail.refundableDepositAmount ?? 0, detail.attributes?.lateFeePerHour ?? 0,
+            detail.attributes?.lateGraceMinutes ?? 0, detail.attributes?.lateFeeCap ?? 0].join('-') } : {}),
           startsAt: selectedSlot.startsAt,
           endsAt: isVehicle
             ? returnIso
@@ -332,7 +345,12 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
     } catch (err) {
       const apiErr = err instanceof CommercialServiceApiError ? err : null;
       setSubmitError(errorText(err, 'Không thể gửi yêu cầu.'));
-      if (apiErr && (apiErr.status === 409 || apiErr.errorCode === 'MSG70' || apiErr.errorCode === 'MSG71' || apiErr.errorCode === 'MSG75')) {
+      if (apiErr?.errorCode === 'ServiceBooking.PriceChanged') {
+        // TM-253 (D3): show the new price before the traveler sends again.
+        setDetail(await getCommercialServiceDetail(detail.id).catch(() => detail));
+      }
+      if (apiErr && (apiErr.status === 409 || apiErr.errorCode === 'MSG70' || apiErr.errorCode === 'MSG71'
+        || apiErr.errorCode === 'MSG75' || apiErr.errorCode === 'ServiceBooking.TooSoon')) {
         if (apiErr.errorCode === 'MSG75') setClosedReason('closed');
         await loadAvailability(detail.id);
       }
@@ -445,6 +463,7 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                 <h2 className="text-base font-extrabold text-[#1C2928]">
                   {isVehicle ? 'Hướng dẫn nhận xe & điều khoản' : 'Lưu ý khi đến nhà hàng & chính sách hủy'}
                 </h2>
+                {isVehicle && <ReturnTerms terms={{ securityPerUnit: 0, policy: readPolicy(detail.attributes) }} quantity={quantity} vehicle/>}
                 {isVehicle && detail.refundableDepositAmount != null ? (
                   <div className="rounded-xl border border-[#EECAB7] bg-[#FDF2EC] p-3.5 text-sm text-[#995436]">
                     <p className="font-bold">
@@ -463,14 +482,10 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                     <p className="mt-1 text-sm text-[#3B4E4A]">{detail.pickupOrArrivalInstructions}</p>
                   </div>
                 ) : null}
-                {detail.cancellationPolicySummary ? (
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-[#5B6E69]">
-                      Chính sách hủy / thay đổi
-                    </h3>
-                    <p className="mt-1 text-sm text-[#3B4E4A]">{detail.cancellationPolicySummary}</p>
-                  </div>
-                ) : null}
+                <ServiceCancellationTerms
+                  rule={cancellationRuleFor(detail.paymentPolicy)}
+                  providerNote={detail.cancellationPolicySummary}
+                />
                 {(detail.providerContactPhone || detail.providerContactEmail) ? (
                   <div className="border-t border-[#EFF2F0] pt-3 text-xs text-[#5B6E69]">
                     Liên hệ nhà cung cấp:{' '}
@@ -496,7 +511,9 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                       Đã gửi yêu cầu {receipt.requestCode}
                     </h2>
                     <span className="inline-flex rounded-full border border-[#FDE68A] bg-[#FEF3E2] px-3 py-1 text-xs font-bold text-[#92400E]">
-                      Chờ nhà cung cấp xác nhận (tối đa 24 giờ)
+                      {responseDeadline
+                        ? `Đối tác trả lời trước ${formatVietnamDateTime(responseDeadline)}`
+                        : 'Chờ đối tác trả lời'}
                     </span>
                     <div className="rounded-xl border border-[#C2D6CC] bg-[#E8F0EA] p-4 text-sm">
                       <p className="text-xs font-semibold text-[#5B6E69]">
@@ -979,6 +996,12 @@ function CommercialServiceDetailBookingContent({ serviceId, itineraryId, session
                               </div>
                             ) : null}
                           </div>
+                        ) : null}
+
+                        {responseDeadline ? (
+                          <p className="text-[11px] leading-relaxed text-[#5B6E69]">
+                            Đối tác trả lời trước {formatVietnamDateTime(responseDeadline)}. Quá hạn này yêu cầu tự hết hạn.
+                          </p>
                         ) : null}
 
                         {submitError ? (

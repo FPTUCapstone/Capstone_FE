@@ -34,6 +34,7 @@ import { ScheduleEmergencyActionModal } from '../emergency/components/ScheduleEm
 import type { EmergencyTourActionResponse } from '../emergency/types';
 import { useTourCatalogues } from './useTourCatalogues';
 import { useTourItineraryWarnings } from './useTourItineraryWarnings';
+import { resolveScheduleTiming } from '../utils/departureTiming';
 import { getCancellationPolicyDisplay } from '../utils/cancellationPolicyLabels';
 import { OPERATOR_TOUR_ROUTES, withTourDemoMode } from '../routes';
 import {
@@ -41,6 +42,7 @@ import {
   discardDraftVersion,
   getOperatorTourById,
   getFirstScheduledDepartureStartAtUtc,
+  getSelectableTourPois,
   OperatorTourValidationError,
   saveDraftVersion,
   submitDraftVersion,
@@ -139,9 +141,9 @@ function formatTourStatusLabel(status: TourLifecycleStatus, publishedAtUtc?: str
     case 'PendingReview':
       return 'Bản nháp chờ duyệt';
     case 'Approved':
-      return isLivePublishedTour(status, publishedAtUtc) ? 'Đang mở bán' : 'Đã duyệt';
+      return isLivePublishedTour(status, publishedAtUtc) ? 'Đã công khai' : 'Đã duyệt';
     case 'Published':
-      return 'Đang mở bán';
+      return 'Đã công khai';
     case 'Rejected':
       return 'Bị từ chối';
     case 'Inactive':
@@ -198,6 +200,7 @@ export function UpdateTourPackageView({
   initialOpenAddDeparture = false,
 }: UpdateTourPackageViewProps) {
   const router = useRouter();
+  const [renderNow] = useState(Date.now);
   const [tour, setTour] = useState<TourPackageDto>(initialTour);
   // A published/approved tour uses a draft version for in-place changes (TM-82 / UC-36),
   // while still supporting direct departure reopening and superseding v(N+1) creation.
@@ -994,7 +997,7 @@ export function UpdateTourPackageView({
               </span>
               <div className="leading-relaxed">
                 <strong>Gói tour này đang hoạt động và có {totalSoldSlots} chỗ đã xác nhận đặt chỗ.</strong>{' '}
-                Gói tour đang mở bán không được sửa trực tiếp. Để mở bán thêm ngày đi mới mà giữ nguyên dữ liệu cũ, hãy dùng nút <strong>Mở bán đợt mới</strong>. Mọi thay đổi được lưu vào <strong>bản nháp riêng</strong> hoặc nhân bản thành <strong>phiên bản nháp mới (v{tour.version + 1})</strong> trước khi xét duyệt lại.
+                Gói tour đã duyệt không được sửa trực tiếp. Để mở bán thêm ngày đi mới mà giữ nguyên dữ liệu cũ, hãy dùng nút <strong>Mở bán đợt mới</strong>. Mọi thay đổi được lưu vào <strong>bản nháp riêng</strong> hoặc nhân bản thành <strong>phiên bản nháp mới (v{tour.version + 1})</strong> trước khi xét duyệt lại.
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1379,7 +1382,7 @@ export function UpdateTourPackageView({
                               {!isReadOnly && <button type="button" aria-label={`Xóa điểm dừng ${aIdx + 1}`} onClick={() => handleRemoveActivity(dIdx, aIdx)} className="grid h-8 w-8 place-items-center rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700"><span className="material-symbols-outlined text-[19px]">delete</span></button>}
                             </div>
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                              <div className="md:col-span-5"><label className="block text-[11px] font-semibold text-slate-600">Điểm dừng <span className="text-rose-500" aria-hidden="true">*</span></label><div className="mt-1">{isReadOnly ? <p className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700">{act.poiName}</p> : isDemo ? <input type="text" value={act.poiName} onChange={(e) => updateActivityField(dIdx, aIdx, { poiName: e.target.value })} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" /> : <PoiSelect options={catalogues.pois} value={act.poiId} currentName={act.poiName} onChange={(poi) => updateActivityField(dIdx, aIdx, { poiId: poi?.id, poiName: poi?.name ?? '' })} />}</div></div>
+                              <div className="md:col-span-5"><label className="block text-[11px] font-semibold text-slate-600">Điểm dừng <span className="text-rose-500" aria-hidden="true">*</span></label><div className="mt-1">{isReadOnly ? <p className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700">{act.poiName}</p> : isDemo ? <input type="text" value={act.poiName} onChange={(e) => updateActivityField(dIdx, aIdx, { poiName: e.target.value })} className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs" /> : <PoiSelect options={catalogues.pois} value={act.poiId} currentName={act.poiName} onSearch={!isDemo ? getSelectableTourPois : undefined} onChange={(poi) => updateActivityField(dIdx, aIdx, { poiId: poi?.id, poiName: poi?.name ?? '' })} />}</div></div>
                               <div className="md:col-span-2"><label className="block text-[11px] font-semibold text-slate-600">Giờ bắt đầu <span className="text-rose-500" aria-hidden="true">*</span></label>{isReadOnly ? <p className="mt-1 flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-700">{act.time}</p> : <select aria-label={`Giờ bắt đầu điểm dừng ${aIdx + 1}`} value={act.time} onChange={(event) => updateActivityField(dIdx, aIdx, { time: event.target.value })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs">{!START_TIME_OPTIONS.includes(act.time) && <option value={act.time}>{act.time}</option>}{START_TIME_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}</select>}</div>
                               <div className="md:col-span-2"><label className="block text-[11px] font-semibold text-slate-600">Lưu lại (phút) <span className="text-rose-500" aria-hidden="true">*</span></label>{isReadOnly ? <p className="mt-1 flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-700">{act.stayDurationMinutes} phút</p> : <input aria-label={`Thời lượng điểm dừng ${aIdx + 1}`} type="number" min="1" value={act.stayDurationMinutes} onChange={(event) => updateActivityField(dIdx, aIdx, { stayDurationMinutes: Number(event.target.value) })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-2.5 text-xs" />}</div>
                               <div className="md:col-span-3">
@@ -1510,6 +1513,15 @@ export function UpdateTourPackageView({
               )}
               {(isApproved ? upcomingSchedules : schedules).map((sch) => {
                 const sIdx = schedules.findIndex((item) => item.id === sch.id);
+                const liveSchedule = isLivePublishedTour(tour.status, tour.publishedAtUtc)
+                  ? tour.schedules.find((item) => item.id === sch.id)
+                  : undefined;
+                const deadline = liveSchedule ? resolveScheduleTiming(liveSchedule, timeZoneId).effectiveDeadlineAtUtc : null;
+                const registrationStatus = !liveSchedule ? null
+                  : !deadline ? 'Chưa có thông tin hạn đăng ký'
+                  : Date.parse(deadline) <= renderNow ? 'Đã đóng đăng ký'
+                  : liveSchedule.reservedCapacity >= liveSchedule.totalCapacity ? 'Hết chỗ'
+                  : 'Còn chỗ · Chưa đến hạn đóng đăng ký';
                 return (
                   <div key={sch.id} className="rounded-xl border border-slate-200 p-3 bg-slate-50 text-xs space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -1558,6 +1570,9 @@ export function UpdateTourPackageView({
                         )}
                       </div>
                     </div>
+                    {registrationStatus && (
+                      <p className="font-semibold text-slate-700">{registrationStatus}</p>
+                    )}
                     {isApproved && sch.reservedCapacity > 0 && !sch.id.startsWith('new-version-schedule-') && (
                       <p className="rounded-lg bg-white p-2 text-[10px] text-slate-600">
                         Đợt này đã có khách đặt nên không đổi được ngày giờ khởi hành. Muốn dời lịch, hãy
@@ -1766,7 +1781,7 @@ export function UpdateTourPackageView({
                       : item.status === 'Approved'
                         ? 'Đã duyệt'
                         : item.status === 'Published'
-                          ? 'Đang mở bán'
+                          ? 'Đã công khai'
                           : item.status === 'Rejected'
                             ? 'Bị từ chối'
                             : 'Đã lưu trữ';

@@ -325,6 +325,9 @@ describe('TM-248 POI city and recommendation parsing', () => {
     expect(parsePoiDetail({ ...base, isVerified: false }).isVerified).toBe(false);
     expect(parsePoiDetail({ ...base, isVerified: true }).isVerified).toBe(true);
     expect(parsePoiDetail(base).isVerified).toBeUndefined();
+    expect(parsePoiDetail({ ...base, openingHoursStatus: 'Estimated' }).openingHoursStatus).toBe('Estimated');
+    expect(parsePoiDetail({ ...base, openingHoursStatus: 'Maybe' }).openingHoursStatus).toBeUndefined();
+    expect(parsePoiDetail(base).openingHoursStatus).toBeUndefined();
   });
 
   it('requests the city list through the same-origin proxy', async () => {

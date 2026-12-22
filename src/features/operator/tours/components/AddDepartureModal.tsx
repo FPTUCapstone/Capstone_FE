@@ -9,6 +9,7 @@ import {
 } from '../services/operatorTourService';
 import type { TourDepartureSchedule, TourPackageDto } from '../types/tourLifecycle';
 import { DepartureTermsFields } from './TourExtraFields';
+import { DEFAULT_DEPARTURE_TIME, DEFAULT_RETURN_TIME } from '../utils/departureTiming';
 
 interface AddDepartureModalProps {
   open: boolean;
@@ -84,8 +85,8 @@ function AddDepartureModalContent({
     adultPrice: lastActiveSchedule?.adultPrice ?? tour.basePrice,
     childPrice: lastActiveSchedule?.childPrice ?? (tour.childPrice ?? null),
     infantPrice: lastActiveSchedule?.infantPrice ?? null,
-    registrationDeadlineDate:
-      addDaysYmd(initialDeparture, -2) >= addDaysYmd(today, 1) ? addDaysYmd(initialDeparture, -2) : addDaysYmd(today, 1),
+    departureTime: DEFAULT_DEPARTURE_TIME,
+    returnTime: DEFAULT_RETURN_TIME,
     meetingPoint: lastMeetingPoint,
     meetingLatitude: null,
     meetingLongitude: null,
@@ -115,12 +116,15 @@ function AddDepartureModalContent({
       tourId: tour.id,
       departureDate: schedule.departureDate,
       returnDate: schedule.returnDate,
+      departureTime: schedule.departureTime,
+      returnTime: schedule.returnTime,
       totalCapacity: schedule.totalCapacity,
       minimumCapacity: schedule.minimumCapacity,
       adultPrice: schedule.adultPrice,
       childPrice: schedule.childPrice,
       infantPrice: schedule.infantPrice,
       registrationDeadlineDate: schedule.registrationDeadlineDate,
+      registrationDeadlineTime: schedule.registrationDeadlineTime,
       meetingPoint: schedule.meetingPoint,
       meetingLatitude: schedule.meetingLatitude,
       meetingLongitude: schedule.meetingLongitude,

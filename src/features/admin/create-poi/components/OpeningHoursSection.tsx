@@ -1,4 +1,9 @@
-import type { OperatingScheduleDay, PoiFormData, ValidationErrors } from '../types/poi';
+import type { OpeningHoursStatus, OperatingScheduleDay, PoiFormData, ValidationErrors } from '../types/poi';
+
+const STATUS_OPTIONS: { value: OpeningHoursStatus; label: string; hint: string }[] = [
+  { value: 'Verified', label: 'Đã xác minh', hint: 'Giờ do địa điểm hoặc nguồn chính thức công bố.' },
+  { value: 'Estimated', label: 'Ước tính', hint: 'Khung giờ TripMate tự đặt, ví dụ cầu hay bãi biển mở tự do.' },
+];
 
 const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
@@ -55,6 +60,43 @@ export function OpeningHoursSection({ formData, errors, onChange, disabled }: Op
         <span>Thêm giờ mở cửa (không bắt buộc)</span>
       </label>
       {errors.operating_schedule ? <p className="text-xs text-red-600 mb-3">{errors.operating_schedule}</p> : null}
+
+      {formData.operating_schedule.length > 0 ? (
+        <fieldset className="mb-3" aria-describedby={errors.opening_hours_status ? 'poi-hours-status-error' : undefined}>
+          <legend className="text-xs font-semibold text-[#1C2928] mb-1.5">Nguồn giờ mở cửa</legend>
+          <div className="flex flex-wrap gap-2">
+            {STATUS_OPTIONS.map(option => (
+              <label
+                key={option.value}
+                className={`flex-1 min-w-[180px] cursor-pointer rounded-xl border p-2.5 text-xs ${
+                  (formData.opening_hours_status ?? 'Verified') === option.value
+                    ? 'border-[#174B4A] bg-[#E8F0EA]'
+                    : 'border-[#DCE2DD] bg-white'
+                }`}
+              >
+                <span className="flex items-center gap-2 font-semibold text-[#1C2928]">
+                  <input
+                    type="radio"
+                    name="opening_hours_status"
+                    value={option.value}
+                    disabled={disabled}
+                    checked={(formData.opening_hours_status ?? 'Verified') === option.value}
+                    aria-label={option.label}
+                    aria-describedby={`poi-hours-status-${option.value}-hint`}
+                    onChange={() => onChange('opening_hours_status', option.value)}
+                    className="text-[#174B4A] focus:ring-[#174B4A]"
+                  />
+                  {option.label}
+                </span>
+                <span id={`poi-hours-status-${option.value}-hint`} className="mt-1 block text-[11px] text-[#5B6E69]">{option.hint}</span>
+              </label>
+            ))}
+          </div>
+          {errors.opening_hours_status ? (
+            <p id="poi-hours-status-error" className="text-xs text-red-600 mt-1">{errors.opening_hours_status}</p>
+          ) : null}
+        </fieldset>
+      ) : null}
 
       {/* Schedule Day Rows */}
       <div className="space-y-2">

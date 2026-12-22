@@ -1,4 +1,4 @@
-import type { EnvironmentSetting, PoiOpeningHour } from '@/features/admin/create-poi/types/poi';
+import type { EnvironmentSetting, OpeningHoursStatus, PoiOpeningHour } from '@/features/admin/create-poi/types/poi';
 
 export interface PoiReferences {
   activeItinerariesCount: number;
@@ -44,6 +44,8 @@ export interface AdminPoiDetail {
   suggestedGoogleMapsUrl?: string | null;
   /** Practical visiting tips (line breaks as \n); absent on older backends. */
   visitTips?: string | null;
+  /** Published hours or a TripMate estimate; absent on older backends (treated as Verified). */
+  openingHoursStatus?: OpeningHoursStatus;
 }
 
 export interface UpdatePoiVisitTipsRequest {
@@ -75,6 +77,8 @@ export interface UpdatePoiRequest {
   expectedUpdatedAtUtc: string;
   confirmDuplicate: boolean;
   referenceSnapshotToken: string | null;
+  /** Omitted keeps the stored status. */
+  openingHoursStatus?: OpeningHoursStatus;
 }
 
 export interface UpdatePoiResult {

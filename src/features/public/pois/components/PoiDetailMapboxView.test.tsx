@@ -147,7 +147,7 @@ describe('PoiDetailMapboxView', () => {
     expect(mockMapRemove).toHaveBeenCalled();
   });
 
-  describe('directions', () => {
+  describe('distance to the POI', () => {
     const origin = { coords: { latitude: 16.0678, longitude: 108.2208 } };
     const line: [number, number][] = [[108.2208, 16.0678], [108.23, 16.063], [108.2435, 16.0597]];
 
@@ -163,26 +163,27 @@ describe('PoiDetailMapboxView', () => {
       <PoiDetailMapboxView latitude={16.0597} longitude={108.2435} name="Bãi biển Mỹ Khê" directionsStartSignal={signal} />
     );
 
-    it('offers directions under a working map', () => {
+    it('offers the distance under a working map, with no live guidance', () => {
       render(renderMap());
 
-      expect(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Xem khoảng cách từ vị trí của tôi' })).toBeTruthy();
+      expect(screen.queryByText(/dẫn đường/i)).toBeNull();
     });
 
-    it('hides directions when the map cannot be shown', () => {
+    it('hides the distance when the map cannot be shown', () => {
       delete process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
       render(renderMap());
 
-      expect(screen.queryByRole('button', { name: 'Chỉ đường từ vị trí của tôi' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Xem khoảng cách từ vị trí của tôi' })).toBeNull();
     });
 
     it('draws the route, marks the traveler and fits both in view', async () => {
       render(renderMap());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xem khoảng cách từ vị trí của tôi' }));
 
       await waitFor(() => expect(mockAddSource).toHaveBeenCalled());
-      expect(fetchPoiRoute.mock.calls[0][1]).toEqual([108.2435, 16.0597]);
+      expect(fetchPoiRoute.mock.calls.map((call) => call[1])).toEqual([[108.2435, 16.0597], [108.2435, 16.0597]]);
       expect(mockAddSource).toHaveBeenCalledWith('poi-route', {
         type: 'geojson',
         data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } },
@@ -192,12 +193,12 @@ describe('PoiDetailMapboxView', () => {
       expect(mockFitBounds).toHaveBeenCalledTimes(1);
     });
 
-    it('redraws in place when the mode changes', async () => {
+    it('redraws in place when another travel mode is picked', async () => {
       render(renderMap());
-      fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xem khoảng cách từ vị trí của tôi' }));
       await waitFor(() => expect(mockAddSource).toHaveBeenCalledTimes(1));
 
-      fireEvent.click(screen.getByRole('radio', { name: 'Ô tô' }));
+      fireEvent.click(screen.getByRole('radio', { name: /^Đi bộ/ }));
 
       await waitFor(() => expect(mockSetData).toHaveBeenCalled());
       expect(mockAddSource).toHaveBeenCalledTimes(1);
@@ -205,7 +206,7 @@ describe('PoiDetailMapboxView', () => {
 
     it('removes the route and the traveler marker when cleared', async () => {
       render(renderMap());
-      fireEvent.click(screen.getByRole('button', { name: 'Chỉ đường từ vị trí của tôi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xem khoảng cách từ vị trí của tôi' }));
       await screen.findByRole('button', { name: 'Xóa tuyến' });
       const removedBefore = mockMarkerRemove.mock.calls.length;
 
@@ -216,13 +217,13 @@ describe('PoiDetailMapboxView', () => {
       expect(mockMarkerRemove.mock.calls.length).toBe(removedBefore + 1);
     });
 
-    it('starts when the page-level "Chỉ đường" button asks', async () => {
+    it('starts when the page-level "Xem khoảng cách" button asks', async () => {
       const { rerender } = render(renderMap(0));
       expect(fetchPoiRoute).not.toHaveBeenCalled();
 
       rerender(renderMap(1));
 
-      await waitFor(() => expect(fetchPoiRoute).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(fetchPoiRoute).toHaveBeenCalledTimes(2));
     });
   });
 });

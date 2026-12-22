@@ -10,17 +10,61 @@ import { ProviderBookingService } from '../services/providerBookingService';
 
 import { testBooking } from './testBooking';
 import { WorkflowError } from '../services/workflowClient';
+import { notifyServiceBookingRefresh } from '@/features/commercial-services/serviceBookingSync';
 
 vi.mock('../services/providerBookingService', () => ({ ProviderBookingService: { getBookingRequestById: vi.fn(), submitDecision: vi.fn(), recordOutcome: vi.fn(), cancelBooking: vi.fn(), confirmRefund: vi.fn() } }));
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('@/features/commercial-services/ServiceOps', () => ({
+  ServiceOps: ({ onChange, onReload, refreshSignal }: { onChange: (row: unknown) => void; onReload?: () => void; refreshSignal?: number | string }) => (
+    <div>
+      <span data-testid="provider-ops-signal">{String(refreshSignal ?? '')}</span>
+      <button onClick={() => onChange({ version: 'v2', state: { stage: 'Closed' } })}>Close record</button>
+      <button onClick={onReload}>Reload ops</button>
+    </div>
+  ),
+}));
+vi.mock('@/features/commercial-services/ServiceChanges', () => ({
+  ServiceChanges: ({ refreshSignal }: { refreshSignal?: number | string }) => (
+    <div>
+      <p>Change booking</p>
+      <span data-testid="provider-changes-signal">{String(refreshSignal ?? '')}</span>
+    </div>
+  ),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => navigation }));
 
 const renderView = () => render(<ToastProvider><BookingDecisionOutcomeView id="9" /></ToastProvider>);
 
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking }); });
 
+describe('Provider cancellation follows the server (TM-253)', () => {
+  it('hides the cancel action when the server says the booking cannot be cancelled', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
+      ...testBooking, status: 'Confirmed', useStage: 'Ready', canCancel: false });
+    renderView();
+    await screen.findByText('Change booking');
+    expect(screen.queryByRole('button', { name: 'Hủy yêu cầu này' })).toBeNull();
+  });
+
+  it('offers the cancel action when the server allows it', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
+      ...testBooking, status: 'Confirmed', useStage: 'Ready', canCancel: true });
+    renderView();
+    expect(await screen.findByRole('button', { name: 'Hủy yêu cầu này' })).toBeDefined();
+  });
+});
+
 describe('UC79–80 request decisions and outcomes', () => {
+  it('reloads the final booking and drops change actions when settlement closes', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById)
+      .mockResolvedValueOnce({ ...testBooking, status: 'Confirmed', useStage: 'Payment' })
+      .mockResolvedValue({ ...testBooking, status: 'Completed', useStage: 'Closed' });
+    renderView();
+    fireEvent.click(await screen.findByText('Close record'));
+    await waitFor(() => expect(ProviderBookingService.getBookingRequestById).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Change booking')).toBeNull());
+  });
   it('allows a no-show before checkout without offering completion or a charge', async () => {
     vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({
       ...testBooking, status: 'Confirmed', noShowAvailableAtUtc: '2020-01-02T05:00:00Z',
@@ -58,7 +102,7 @@ describe('UC79–80 request decisions and outcomes', () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 
-  it.each(['10000000000', '123.456'])('rejects unsupported actual amount %s before sending an outcome', async amount => {
+  it.each(['10000000000', '123.45', '0', '-1000'])('rejects unsupported actual amount %s before sending an outcome', async amount => {
     vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking, status: 'Confirmed' });
     renderView();
     await screen.findByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i });
@@ -66,7 +110,35 @@ describe('UC79–80 request decisions and outcomes', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(ProviderBookingService.recordOutcome).not.toHaveBeenCalled();
-    expect(screen.getByText(/nằm ngoài phạm vi cho phép/i)).toBeDefined();
+    expect(screen.getByRole('alert')).toBeDefined();
+  });
+
+  it('formats Vietnamese VND input for actual amount and submits the exact integer', async () => {
+    vi.mocked(ProviderBookingService.getBookingRequestById).mockResolvedValue({ ...testBooking, status: 'Confirmed' });
+    vi.mocked(ProviderBookingService.recordOutcome).mockResolvedValue({
+      ...testBooking,
+      status: 'Completed',
+      actualAmount: 123456,
+      commissionAmount: 12345,
+    });
+    renderView();
+    await screen.findByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i });
+    const amountInput = screen.getByLabelText(/Tổng số tiền thực tế đã thu/i) as HTMLInputElement;
+    expect(amountInput.value).toBe('100.000');
+
+    fireEvent.change(amountInput, { target: { value: '123.456' } });
+    expect(amountInput.value).toBe('123.456');
+
+    fireEvent.click(screen.getByRole('button', { name: /Đánh dấu Hoàn thành dịch vụ/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận hoàn thành/i }));
+
+    await waitFor(() =>
+      expect(ProviderBookingService.recordOutcome).toHaveBeenCalledWith('9', {
+        outcome: 'Completed',
+        actualAmount: 123456,
+        rowVersion: testBooking.rowVersion,
+      })
+    );
   });
 
   it('closes manual outcomes at the automatic-completion deadline', async () => {
@@ -352,5 +424,39 @@ describe('TM-231 acceptance F2: money received for a booking that could not be c
     const panel = within((await screen.findByRole('heading', { name: 'Thanh toán trực tuyến' })).closest('section')!);
     expect(panel.getByText('Đã thu · chờ hoàn tiền')).toBeDefined();
     expect(panel.queryByText('Chưa thanh toán')).toBeNull();
+  });
+});
+
+describe('Provider W104 realtime sync and service-record clarity', () => {
+  it('reloads the booking when a realtime refresh arrives and clarifies service-record completion', async () => {
+    load({
+      ...testBooking,
+      id: '9',
+      status: 'Confirmed',
+      serviceCategory: 'Hotel',
+      serviceName: 'Phòng Deluxe Hướng Sông Hàn',
+      serviceOption: 'Phòng Deluxe Hướng Sông Hàn',
+      quantity: 1,
+      useStage: 'Ready',
+      noShowAvailableAtUtc: '2099-12-24T05:00:00Z',
+    });
+    renderView();
+    await screen.findByText('Change booking');
+
+    // Does not repeat identical serviceName and serviceOption in the hero subtitle and uses Hotel unit.
+    const heroSubtitle = screen.getByText(/1 phòng/).closest('p');
+    expect(heroSubtitle?.textContent).toContain('Phòng Deluxe Hướng Sông Hàn · 1 phòng');
+    expect(heroSubtitle?.textContent).not.toContain('Phòng Deluxe Hướng Sông Hàn · Phòng Deluxe Hướng Sông Hàn');
+
+    // Clarifies that completion runs through Biên bản dịch vụ when useStage is present.
+    expect(screen.getByText(/hoàn tất tự động thông qua quy trình Biên bản dịch vụ/i)).toBeDefined();
+
+    // Realtime notification hint triggers a reload and propagates signal to ServiceOps/ServiceChanges.
+    const beforeSignal = screen.getByTestId('provider-changes-signal').textContent;
+    await act(async () => {
+      notifyServiceBookingRefresh(9, 'notification-realtime');
+    });
+    await waitFor(() => expect(ProviderBookingService.getBookingRequestById).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('provider-changes-signal').textContent).not.toBe(beforeSignal);
   });
 });

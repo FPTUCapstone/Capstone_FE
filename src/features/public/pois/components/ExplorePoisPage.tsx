@@ -17,7 +17,13 @@ import { usePoiFavorites } from './usePoiFavorites';
 import { useQuickAddItinerary } from './useQuickAddItinerary';
 import { PoiItineraryBar } from './PoiItineraryBar';
 import { PoiDetailDrawer } from './PoiDetailDrawer';
-import { fetchDiscovery, fetchNearbyCity, fetchPoiCategories, fetchPoiCities, fetchPois } from '../services/poiApi';
+import {
+  fetchDiscovery,
+  fetchNearbyCity,
+  fetchPoiCategories,
+  fetchPoiCities,
+  fetchPois,
+} from '../services/poiApi';
 import {
   PoiApiError,
   type PagedPois,
@@ -74,6 +80,8 @@ type ViewMode = 'list' | 'map';
 
 const countFormatter = new Intl.NumberFormat('vi-VN');
 
+const CITY_PROMPT = 'Chọn một thành phố để ưu tiên địa điểm theo sở thích.';
+
 function resultHeading(data: PagedPois, filters: PoiSearchState, feed: PoiFeed, area: boolean) {
   const count = countFormatter.format(data.totalCount);
   const city = filters.city ? ' tại ' + filters.city : '';
@@ -112,6 +120,8 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
   const loginRequired = savedOnly && !token && sessionStatus !== 'restoring';
   const owner = token ? String(sessionContext?.userId) : 'public';
   const scope = owner + ':' + (savedOnly ? 'favorites' : personalized ? 'personalized' : 'public');
+  // Guests see "Dành cho bạn" as an invitation to sign in; other signed-in roles have no personal feed.
+  const showPersonalizedFeed = isTraveler || sessionStatus === 'unauthenticated';
   const [result, setResult] = useState<{
     scope: string;
     page: PagedPois;
@@ -336,6 +346,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     const MIN_SCROLLABLE_FOR_COMPACT = 260;
     const scroll = () => {
       const y = window.scrollY;
+      if (y <= EXIT_COMPACT_Y && window.innerWidth >= 1024) setPanelOpen(false);
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       setCompact((prev) => {
         if (prev) return y > EXIT_COMPACT_Y;
@@ -403,14 +414,20 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
   }
 
   function chooseFeed(feed: PoiFeed) {
+    if (feed === 'personalized' && !token) {
+      const returnUrl = `${ROUTES.pois}?${toPublicUrlParams({ ...filters, feed: 'personalized', style: undefined, page: 1 })}`;
+      router.push(withReturnUrl(ROUTES.signIn, returnUrl));
+      return;
+    }
     if (feed === 'nearby' && !hasOrigin) {
       nearbyRequested.current = true;
       requestLocation();
       return;
     }
     if (feed === 'personalized' && !filters.city) {
-      setPanelOpen(true);
-      setLocationMessage('Chọn một thành phố để ưu tiên địa điểm theo sở thích.');
+      // The full desktop toolbar already exposes the city tabs beside the inline filters.
+      setPanelOpen(compact || window.innerWidth < 1024);
+      setLocationMessage(CITY_PROMPT);
       toolbar.current?.scrollIntoView?.({ block: 'start' });
       return;
     }
@@ -549,9 +566,10 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
     ? 'Từ khóa tìm kiếm không được vượt quá 200 ký tự.'
     : null;
 
-  const effectiveSelectedId = (selectedPoiId !== null && data?.items.some((p) => p.id === selectedPoiId))
+  const visibleItems = data?.items ?? [];
+  const effectiveSelectedId = (selectedPoiId !== null && visibleItems.some((p) => p.id === selectedPoiId))
     ? selectedPoiId
-    : (data?.items[0]?.id ?? null);
+    : (visibleItems[0]?.id ?? null);
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#1C2928]" lang="vi">
@@ -583,7 +601,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
               </nav>
             }
           />
-          {locationMessage ? (
+          {locationMessage && !(filters.city && locationMessage === CITY_PROMPT) ? (
             <div className="mb-4 rounded-xl border border-[#B2D6C4] bg-[#E8F0EA] px-4 py-2.5 text-sm font-semibold text-[#103B39]" role="status">
               {locationMessage}
             </div>
@@ -958,7 +976,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
         </section>
 
         <div className="mx-auto max-w-[1440px] px-4 pb-6 pt-1 sm:px-6 lg:px-8">
-          <PoiDiscoveryBar active={currentFeed} onChange={chooseFeed} traveler={isTraveler} />
+          <PoiDiscoveryBar active={currentFeed} onChange={chooseFeed} showPersonalized={showPersonalizedFeed} />
           {!loginRequired && <div className="mt-4 flex rounded-xl border border-[#DCE2DD] bg-[#EDEAE1] p-1 lg:hidden" aria-label="Chế độ hiển thị">
             {(['list', 'map'] as const).map((mode) => (
               <button
@@ -1008,7 +1026,13 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
               )}
               {currentFeed === 'personalized' && data && !noProfile && (
                 <p className="mb-4 text-sm text-[#5B6E69]">
-                  {data.personalizedCount ? `${countFormatter.format(data.personalizedCount)} địa điểm phù hợp được xếp trước.` : 'Chưa tìm thấy địa điểm khớp sở thích. Các kết quả được xếp theo độ nổi bật.'}
+                  {data.personalizedCount ? (
+                    <strong className="font-bold text-[#1C2928]">
+                      {`${countFormatter.format(data.personalizedCount)} địa điểm phù hợp được xếp trước.`}
+                    </strong>
+                  ) : (
+                    'Chưa tìm thấy địa điểm khớp sở thích. Các kết quả được xếp theo độ nổi bật.'
+                  )}
                 </p>
               )}
               {!loginRequired && loading && !data ? <PoiListSkeleton /> : null}
@@ -1021,9 +1045,9 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                   setOrigin({ ...origin, maxDistanceKm: Math.min(50, origin.maxDistanceKm! * 2) });
                   updateFilters({});
                 } : undefined} /> : null}
-              {data && data.items.length > 0 ? (
+              {data && visibleItems.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-                  {data.items.map((poi, index) => (
+                  {visibleItems.map((poi, index) => (
                     <PoiCard
                       key={poi.id}
                       poi={poi}
@@ -1052,7 +1076,7 @@ export function ExplorePoisPage({ initialPage }: { initialPage?: Promise<PagedPo
                 {desktop || viewMode === 'map' ? (
                   loading && !data ? <MapPlaceholder /> : (
                     <PoiMapboxView
-                      items={data?.items ?? []}
+                      items={visibleItems}
                       now={now}
                       rankOffset={showRank ? rankOffset : undefined}
                       selectedId={effectiveSelectedId}

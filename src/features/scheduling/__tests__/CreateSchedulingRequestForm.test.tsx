@@ -401,6 +401,58 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       ).toBe(false);
     });
 
+    it('finds must-see places at any distance, whatever the radius slider says', async () => {
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      fireEvent.change(document.getElementById('radius-slider') as HTMLInputElement, {
+        target: { value: '2' },
+      });
+      openOptionalSection();
+      vi.mocked(placeSearchApi.searchSelectablePois).mockClear();
+
+      fireEvent.click(screen.getByRole('button', { name: /Thêm địa điểm muốn ghé/ }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Tìm' }));
+      await flush();
+
+      expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          radiusKm: null,
+          near: expect.objectContaining({ latitude: CHAM_MUSEUM.latitude }),
+        }),
+      );
+      expect(within(dialog).queryByText(/Tìm trong/)).toBeNull();
+      expect(
+        within(dialog).getByText('Không giới hạn khoảng cách · số km tính từ khu vực khám phá'),
+      ).toBeDefined();
+    });
+
+    it('says the radius only limits suggested places, not the ones the traveler picks', () => {
+      render(<CreateSchedulingRequestForm />);
+
+      const slider = screen.getByLabelText(/Bán kính tìm kiếm điểm tham quan xung quanh/);
+      const hint = document.getElementById(slider.getAttribute('aria-describedby') ?? '');
+      expect(hint?.textContent).toBe(
+        'Chỉ áp dụng cho điểm TripMate tự gợi ý. Địa điểm bạn tự chọn không bị giới hạn khoảng cách.',
+      );
+    });
+
+    it('keeps 100 km around the start point for the exploration area picker (QA-12)', async () => {
+      render(<CreateSchedulingRequestForm />);
+      await chooseStartAndArea();
+      vi.mocked(placeSearchApi.searchSelectablePois).mockClear();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Khu vực khám phá:/ }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Tìm' }));
+      await flush();
+
+      expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ radiusKm: 100 }),
+      );
+      expect(within(dialog).getByText('Tìm trong 100 km quanh điểm xuất phát')).toBeDefined();
+    });
+
     it('sends the chosen coordinates, finish POI and must-see places', async () => {
       const createSpy = vi
         .spyOn(schedulingApi, 'createSchedulingRequest')
@@ -686,6 +738,45 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(createSpy.mock.calls[1][0].startAt).toContain('T08:00:00+07:00');
     });
 
+    it('offers the next day from the time the chosen place opens, not 08:00 (QA-05a)', async () => {
+      const NIGHT_MARKET = { ...CHAM_MUSEUM, id: 10009, name: 'Chợ đêm Sơn Trà', todayOpenTime: '17:00:00', todayCloseTime: '23:00:00' };
+      const searchPage = vi.mocked(placeSearchApi.searchSelectablePoisPage);
+      const search = vi.mocked(placeSearchApi.searchSelectablePois);
+      const originalPage = searchPage.getMockImplementation();
+      const original = search.getMockImplementation();
+      searchPage.mockImplementation(async () => ({ items: [NIGHT_MARKET], totalCount: 1, hiddenFavoriteCount: 0 }));
+      search.mockImplementation(async () => [NIGHT_MARKET]);
+      try {
+        const createSpy = vi
+          .spyOn(schedulingApi, 'createSchedulingRequest')
+          .mockRejectedValueOnce({
+            status: 422,
+            code: 'planning.constraints_infeasible',
+            message: 'Địa điểm đã đóng cửa.',
+          })
+          .mockResolvedValueOnce(mockSuccessResponse);
+        vi.spyOn(schedulingApi, 'previewSchedulingRequest').mockResolvedValueOnce({
+          feasible: false, requiredMinutes: null, blockedPlaces: [], options: [],
+        });
+
+        render(<CreateSchedulingRequestForm />);
+        fireEvent.click(screen.getByRole('button', { name: /Dùng vị trí hiện tại/ }));
+        await flush();
+        await pickPlace(/^Khu vực khám phá:/, NIGHT_MARKET.name);
+
+        fireEvent.click(screen.getByRole('button', { name: /Tạo lịch trình tối ưu/i }));
+        expect(await screen.findByTestId('infeasible-schedule-dialog')).toBeDefined();
+        expect(screen.getByTestId('infeasible-tomorrow-button').textContent).toMatch(/17:00/);
+
+        fireEvent.click(screen.getByTestId('infeasible-tomorrow-button'));
+        await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2), { timeout: 4000 });
+        expect(createSpy.mock.calls[1][0].startAt).toContain('T17:00:00+07:00');
+      } finally {
+        if (originalPage) searchPage.mockImplementation(originalPage);
+        if (original) search.mockImplementation(original);
+      }
+    });
+
     it('dropping the only place clears the area and does not create again', async () => {
       const createSpy = vi.spyOn(schedulingApi, 'createSchedulingRequest').mockRejectedValueOnce({
         status: 422,
@@ -788,7 +879,7 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
       expect(screen.queryByRole('button', { name: /Tăng thời lượng lên \d+ giờ/i })).toBeNull();
     });
 
-    it('allows a search radius up to 100 km for the request while must-see search has no radius limit', async () => {
+    it('sends a search radius up to 100 km without applying it to the must-see search', async () => {
       const createSpy = vi
         .spyOn(schedulingApi, 'createSchedulingRequest')
         .mockResolvedValueOnce(mockSuccessResponse);
@@ -1226,6 +1317,21 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     });
   });
 
+  it.each([
+    ['100.5', /phải là số nguyên VNĐ/i],
+    ['9999999999999', /tối đa 9\.999\.999\.999 VNĐ/i],
+  ])('shows an inline budget error for %s before submitting (QA-09)', async (value, message) => {
+    render(<CreateSchedulingRequestForm />);
+    await chooseStartAndArea();
+
+    openOptionalSection();
+    fireEvent.change(screen.getByLabelText(/Ngân sách dự kiến/i), { target: { value } });
+
+    expect(screen.getByText(message)).toBeDefined();
+    // An invalid amount is not echoed in the summary chips.
+    expect(screen.queryByText(/Ngân sách 9\.999/)).toBeNull();
+  });
+
   it('scrolls to and focuses the first invalid field after validation fails', async () => {
     const scrollIntoView = vi.fn();
     const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
@@ -1326,7 +1432,8 @@ describe('CreateSchedulingRequestForm (UC-10)', () => {
     expect(searchInput.value).toBe('Sơn Trà');
     await waitFor(() => {
       expect(vi.mocked(placeSearchApi.searchSelectablePois)).toHaveBeenCalledWith(
-        expect.objectContaining({ query: 'Sơn Trà' }),
+        // DN-01: the places' hours are those of the trip day, tomorrow by default.
+        expect.objectContaining({ query: 'Sơn Trà', visitDate: getVietnamTomorrowDateString() }),
       );
     });
   });
@@ -1464,5 +1571,53 @@ describe('CreateSchedulingRequestForm pending explanation handoff (UC-10)', () =
     } finally {
       vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([CHAM_MUSEUM, MY_KHE]);
     }
+  });
+});
+
+describe('CreateSchedulingRequestForm — end-point search hint (QA-08)', () => {
+  const END_HINT =
+    'Điểm kết thúc cần là địa điểm có trong TripMate. Địa chỉ tự do hiện chỉ hỗ trợ ở Điểm xuất phát.';
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([CHAM_MUSEUM, MY_KHE]);
+  });
+
+  async function searchWithNoResult(dialog: HTMLElement) {
+    vi.mocked(placeSearchApi.searchSelectablePois).mockResolvedValue([]);
+    fireEvent.change(within(dialog).getByRole('searchbox'), {
+      target: { value: 'Sân bay Quốc tế Đà Nẵng' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tìm' }));
+    await flush();
+  }
+
+  it('shows the hint in the end-point picker after a search with no result', async () => {
+    render(<CreateSchedulingRequestForm />);
+    await chooseStartAndArea();
+    fireEvent.click(screen.getByLabelText(/Quay về điểm xuất phát khi kết thúc hành trình/));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Điểm kết thúc:/ }));
+    const dialog = screen.getByRole('dialog');
+    await searchWithNoResult(dialog);
+
+    expect(within(dialog).getByText(END_HINT)).toBeDefined();
+  });
+
+  it('does not show the hint in the start-point picker', async () => {
+    render(<CreateSchedulingRequestForm />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Chọn điểm xuất phát/i }));
+    const dialog = screen.getByRole('dialog');
+    await searchWithNoResult(dialog);
+
+    expect(within(dialog).queryByText(END_HINT)).toBeNull();
   });
 });

@@ -57,6 +57,8 @@ export interface BookingRequestItem {
   refundAmount?: number;
   refundReference?: string;
   useStage?: string;
+  /** TM-253: the server's answer to "can the provider cancel now"; absent from older backends. */
+  canCancel?: boolean;
   /** Restaurant records close through the service record (seat, bill, no-show after the hold time). */
   serviceCategory?: string;
   refundReported?: number;
@@ -167,6 +169,16 @@ export interface StatementItem {
   confirmedAt?: string;
   confirmedByStaffId?: number;
   breakdown?: CompletedBookingBreakdown[];
+}
+
+export interface ProviderStatementSummary {
+  dueTotal: number;
+  overdueCount: number;
+  issuedCount: number;
+  reportedTotal: number;
+  reportedCount: number;
+  paidTotal: number;
+  paidCount: number;
 }
 
 export interface StatementFilterParams {

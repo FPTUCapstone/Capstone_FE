@@ -46,7 +46,7 @@ const TABS: { key: TravelServiceTab; label: string; icon: string; placeholder: s
     label: 'Thuê xe',
     icon: 'two_wheeler',
     placeholder: 'Tìm xe máy, ô tô tự lái, đơn vị cho thuê…',
-    hint: 'Thanh toán trực tiếp khi nhận xe · Nhà cung cấp xác nhận trong 24 giờ.',
+    hint: 'Thanh toán trực tiếp khi nhận xe · Nhà cung cấp trả lời trước giờ nhận xe.',
   },
   {
     key: 'Restaurant',

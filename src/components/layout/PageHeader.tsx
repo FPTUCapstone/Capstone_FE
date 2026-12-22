@@ -39,24 +39,25 @@ export function PageHeader({
   className = '',
 }: PageHeaderProps) {
   const Heading = as;
-  const hasTopRow = Boolean(backLink || (breadcrumbs && breadcrumbs.length > 0) || eyebrow);
 
   return (
     <header
       className={`${bordered ? 'border-b border-[#DCE2DD] pb-4' : ''} ${className}`.trim()}
     >
-      {hasTopRow ? (
-        <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          {backLink ? (
-            <Link
-              href={backLink.href}
-              className="inline-flex items-center gap-1 font-semibold text-[#174B4A] transition hover:text-[#103B39] hover:underline"
-            >
-              <span aria-hidden="true">←</span>
-              <span>{backLink.label}</span>
-            </Link>
-          ) : null}
+      {backLink ? (
+        <div className="mb-2 text-xs">
+          <Link
+            href={backLink.href}
+            className="inline-flex items-center gap-1 font-semibold text-[#174B4A] transition hover:text-[#103B39] hover:underline"
+          >
+            <span aria-hidden="true">←</span>
+            <span>{backLink.label}</span>
+          </Link>
+        </div>
+      ) : null}
 
+      {breadcrumbs && breadcrumbs.length > 0 || eyebrow ? (
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           {breadcrumbs && breadcrumbs.length > 0 ? (
             <nav aria-label={breadcrumbAriaLabel} className="flex flex-wrap items-center gap-1.5 font-semibold text-[#5B6E69]">
               {breadcrumbs.map((crumb, index) => {

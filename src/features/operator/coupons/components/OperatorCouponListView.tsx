@@ -21,13 +21,31 @@ import { OperatorCouponStatusBadge } from './OperatorCouponStatusBadge';
 import { DeactivateCouponDialog } from './DeactivateCouponDialog';
 import { couponVi } from '../resources/vi';
 
+export type CouponFilterTab = 'ALL' | CouponStatus;
+
+export interface OperatorCouponServerPaginationProps {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  status: CouponFilterTab;
+  search: string;
+  tabCounts: Record<CouponFilterTab, number>;
+  totalRedemptions: number;
+  isLoading?: boolean;
+  onPageChange: (page: number) => void;
+  onStatusChange: (status: CouponFilterTab) => void;
+  onSearchChange: (search: string) => void;
+}
+
 interface OperatorCouponListViewProps {
   coupons: CouponDto[];
   currentUserId?: number | string;
   onCouponUpdated?: (updated: CouponDto) => void;
+  serverPagination?: OperatorCouponServerPaginationProps;
 }
 
-type FilterTab = 'ALL' | CouponStatus;
+type FilterTab = CouponFilterTab;
 
 const VALID_STATUSES: FilterTab[] = ['ALL', 'Active', 'Scheduled', 'Inactive', 'Expired'];
 
@@ -55,6 +73,7 @@ export function OperatorCouponListView({
   coupons,
   currentUserId,
   onCouponUpdated,
+  serverPagination,
 }: OperatorCouponListViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -68,9 +87,9 @@ export function OperatorCouponListView({
   const initialPageParam = parseInt(searchParams?.get('page') || '1', 10);
   const initialPage = Number.isFinite(initialPageParam) && initialPageParam > 0 ? initialPageParam : 1;
 
-  const [activeTab, setActiveTab] = useState<FilterTab>(initialStatus);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState<number>(initialPage);
+  const [localActiveTab, setLocalActiveTab] = useState<FilterTab>(initialStatus);
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const [localCurrentPage, setLocalCurrentPage] = useState<number>(initialPage);
 
   // Quick lifecycle dialog state
   const [dialogCoupon, setDialogCoupon] = useState<CouponDto | null>(null);
@@ -79,7 +98,14 @@ export function OperatorCouponListView({
   const [actionNotice, setActionNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const [renderNow] = useState(() => Date.now());
 
+  const isServerPaginated = Boolean(serverPagination);
+  const activeTab = serverPagination ? serverPagination.status : localActiveTab;
+  const searchQuery = serverPagination ? serverPagination.search : localSearchQuery;
+
   const tabCounts = useMemo(() => {
+    if (serverPagination) {
+      return serverPagination.tabCounts;
+    }
     const counts: Record<FilterTab, number> = {
       ALL: coupons.length,
       Active: 0,
@@ -91,26 +117,32 @@ export function OperatorCouponListView({
       counts[c.status] = (counts[c.status] || 0) + 1;
     }
     return counts;
-  }, [coupons]);
+  }, [coupons, serverPagination]);
 
   const filteredCoupons = useMemo(() => {
+    if (isServerPaginated) return coupons;
     const query = searchQuery.trim().toLowerCase();
     return coupons.filter((c) => {
       if (activeTab !== 'ALL' && c.status !== activeTab) return false;
       if (query && !`${c.couponCode} ${c.name}`.toLowerCase().includes(query)) return false;
       return true;
     });
-  }, [coupons, activeTab, searchQuery]);
+  }, [coupons, activeTab, searchQuery, isServerPaginated]);
 
-  const totalItems = filteredCoupons.length;
-  const pageSize = OPERATOR_COUPON_DEFAULT_PAGE_SIZE;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
+  const totalItems = serverPagination ? serverPagination.totalCount : filteredCoupons.length;
+  const pageSize = serverPagination ? serverPagination.pageSize : OPERATOR_COUPON_DEFAULT_PAGE_SIZE;
+  const totalPages = serverPagination
+    ? Math.max(1, serverPagination.totalPages)
+    : Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = serverPagination
+    ? Math.min(Math.max(1, serverPagination.page), totalPages)
+    : Math.min(localCurrentPage, totalPages);
 
   const paginatedCoupons = useMemo(() => {
+    if (isServerPaginated) return coupons;
     const startIndex = (safePage - 1) * pageSize;
     return filteredCoupons.slice(startIndex, startIndex + pageSize);
-  }, [filteredCoupons, safePage, pageSize]);
+  }, [coupons, filteredCoupons, safePage, pageSize, isServerPaginated]);
 
   const startIndexDisplay = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const endIndexDisplay = Math.min(safePage * pageSize, totalItems);
@@ -124,19 +156,31 @@ export function OperatorCouponListView({
   };
 
   const handleTabChange = (tab: FilterTab) => {
-    setActiveTab(tab);
-    setCurrentPage(1);
+    if (serverPagination) {
+      serverPagination.onStatusChange(tab);
+    } else {
+      setLocalActiveTab(tab);
+      setLocalCurrentPage(1);
+    }
     updateUrl(1, tab);
   };
 
   const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    setCurrentPage(1);
+    if (serverPagination) {
+      serverPagination.onSearchChange(value);
+    } else {
+      setLocalSearchQuery(value);
+      setLocalCurrentPage(1);
+    }
   };
 
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > totalPages) return;
-    setCurrentPage(newPage);
+    if (serverPagination) {
+      serverPagination.onPageChange(newPage);
+    } else {
+      setLocalCurrentPage(newPage);
+    }
     updateUrl(newPage, activeTab);
   };
 
@@ -167,11 +211,18 @@ export function OperatorCouponListView({
   };
 
   const stats = useMemo(() => {
+    if (serverPagination) {
+      return {
+        total: serverPagination.tabCounts.ALL,
+        active: serverPagination.tabCounts.Active,
+        totalRedemptions: serverPagination.totalRedemptions,
+      };
+    }
     const total = coupons.length;
     const active = coupons.filter((c) => c.status === 'Active').length;
     const totalRedemptions = coupons.reduce((sum, c) => sum + (c.usageCount || 0), 0);
     return { total, active, totalRedemptions };
-  }, [coupons]);
+  }, [coupons, serverPagination]);
 
   const currentListUrl = buildCouponListUrl({
     page: safePage,
@@ -357,6 +408,7 @@ export function OperatorCouponListView({
                     const expired =
                       coupon.status === 'Expired' ||
                       (coupon.validToUtc ? Date.parse(coupon.validToUtc) <= renderNow : isCouponExpired(coupon.validTo));
+                    const exhausted = coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit;
 
                     return (
                       <tr key={coupon.id} className="hover:bg-[#FAF9F5]/80 transition">
@@ -434,6 +486,9 @@ export function OperatorCouponListView({
 
                         <td className="px-5 py-4">
                           <OperatorCouponStatusBadge status={coupon.status} />
+                          {coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit && (
+                            <p className="mt-1 max-w-48 text-[11px] text-amber-800">{couponVi.dialog.exhaustedNotice}</p>
+                          )}
                         </td>
 
                         <td className="px-5 py-4 text-right whitespace-nowrap">
@@ -462,13 +517,19 @@ export function OperatorCouponListView({
                             {canQuickToggle && !expired && coupon.status === 'Inactive' && (
                               <button
                                 type="button"
+                                disabled={exhausted}
                                 aria-label={couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)}
-                                title={couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)}
+                                title={
+                                  exhausted
+                                    ? 'Mã đã dùng hết lượt. Vui lòng bấm Sửa để tăng giới hạn lượt dùng trước khi kích hoạt lại.'
+                                    : couponVi.list.table.quickActivateAria.replace('{code}', coupon.couponCode)
+                                }
                                 onClick={() => {
+                                  if (exhausted) return;
                                   setDialogAction('activate');
                                   setDialogCoupon(coupon);
                                 }}
-                                className="inline-flex items-center justify-center rounded-lg border border-[#B6E7D3] bg-[#E5F6EF] p-1.5 text-[#0E7A56] hover:bg-emerald-100 transition"
+                                className="inline-flex items-center justify-center rounded-lg border border-[#B6E7D3] bg-[#E5F6EF] p-1.5 text-[#0E7A56] hover:bg-emerald-100 transition disabled:cursor-not-allowed disabled:opacity-45"
                               >
                                 <span className="material-symbols-outlined text-[16px]">play_circle</span>
                               </button>
@@ -536,6 +597,9 @@ export function OperatorCouponListView({
                       </div>
                     </div>
 
+                    {coupon.usageLimit !== null && coupon.usageCount >= coupon.usageLimit && (
+                      <p className="text-[11px] text-amber-800">{couponVi.dialog.exhaustedNotice}</p>
+                    )}
                     <div className="flex items-center justify-between border-t border-[#F0EFEA] pt-2">
                       <span className="text-[11px] text-[#5B6E69]">
                         {coupon.appliesToAllTours
@@ -606,6 +670,7 @@ export function OperatorCouponListView({
           action={dialogAction}
           couponCode={dialogCoupon.couponCode}
           usageCount={dialogCoupon.usageCount}
+          usageLimit={dialogCoupon.usageLimit}
           loading={dialogLoading}
           onClose={() => setDialogCoupon(null)}
           onConfirm={handleConfirmQuickStatus}

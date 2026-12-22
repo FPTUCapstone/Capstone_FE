@@ -19,6 +19,7 @@ export function OperatorContractPage() {
   const isWorkspace = context?.onboardingState === undefined || context?.onboardingState === 'Active';
   const [contract, setContract] = useState<OperatorContract | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notIssued, setNotIssued] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [signerName, setSignerName] = useState('');
@@ -44,24 +45,34 @@ export function OperatorContractPage() {
   const refreshedSignedContract = useRef<string | null>(null);
 
   const apply = useCallback((next: OperatorContract) => {
+    setNotIssued(false);
     setContract(next); setSignerName(next.signerName); setSignerTitle(next.signerTitle); setSignerCapacity(next.signerCapacity);
     setSignature(null); setConfirmedName(''); setAccepted(false); setChallenge(null); setOtp('');
     operationKey.current = null; setResetEpoch((value) => value + 1);
   }, []);
+  const handleLoadError = useCallback((reason: unknown) => {
+    if (reason instanceof OperatorContractError && reason.status === 404) {
+      setNotIssued(true);
+      setError('');
+      return;
+    }
+    setNotIssued(false);
+    setError(message(reason));
+  }, []);
   const load = useCallback(async (signal?: AbortSignal) => {
     const generation = ++loadGeneration.current;
     try { const next = await getCurrentContract(signal); if (!signal?.aborted && generation === loadGeneration.current) apply(next); }
-    catch (reason) { if (!signal?.aborted && generation === loadGeneration.current) setError(message(reason)); }
+    catch (reason) { if (!signal?.aborted && generation === loadGeneration.current) handleLoadError(reason); }
     finally { if (!signal?.aborted && generation === loadGeneration.current) setLoading(false); }
-  }, [apply]);
+  }, [apply, handleLoadError]);
   useEffect(() => {
     const controller = new AbortController(); const generation = ++loadGeneration.current;
     void getCurrentContract(controller.signal)
       .then((next) => { if (!controller.signal.aborted && generation === loadGeneration.current) apply(next); })
-      .catch((reason) => { if (!controller.signal.aborted && generation === loadGeneration.current) setError(message(reason)); })
+      .catch((reason) => { if (!controller.signal.aborted && generation === loadGeneration.current) handleLoadError(reason); })
       .finally(() => { if (!controller.signal.aborted && generation === loadGeneration.current) setLoading(false); });
     return () => controller.abort();
-  }, [apply]);
+  }, [apply, handleLoadError]);
 
   useEffect(() => {
     if (contract?.documentState !== 'Processing' || pollPaused) return;
@@ -163,13 +174,26 @@ export function OperatorContractPage() {
     } catch (reason) { await recover(reason, true); }
     finally { lock.current = false; setBusy(false); }
   }
-  function reload() { setError(''); pollCount.current = 0; setPollPaused(false); void load(); }
+  function reload() { setNotIssued(false); setError(''); pollCount.current = 0; setPollPaused(false); void load(); }
 
   const pageContent = (
     <div className="space-y-6">
       {loading && <p role="status">Đang tải hợp đồng…</p>}
+      {!loading && !contract && notIssued && (
+        <section className="rounded-2xl border border-[#DCE2DD] bg-white p-6 text-center shadow-xs sm:p-8">
+          <span className="material-symbols-outlined mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F7F5EF] text-[26px] text-[#5B6E69]" aria-hidden="true">
+            description
+          </span>
+          <h2 className="mt-3 text-base font-bold text-[#1C2928]">
+            Chưa có hợp đồng được phát hành cho tài khoản này.
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#5B6E69]">
+            Tài khoản đối tác của bạn đang hoạt động hoặc chưa có hợp đồng mới cần ký. Khi quản trị viên phát hành hợp đồng, tài liệu sẽ hiển thị tại đây.
+          </p>
+        </section>
+      )}
       {error && <div role="alert" className="rounded-xl border border-error bg-white p-4 text-error">{error}</div>}
-      {!loading && !contract && <ActionButton variant="outline" onClick={reload}>Thử lại</ActionButton>}
+      {!loading && !contract && !notIssued && <ActionButton variant="outline" onClick={reload}>Thử lại</ActionButton>}
       {contract && <>
         <section className="rounded-2xl border border-brand-border bg-white p-5 sm:p-7">
           <p className="text-sm text-brand-textSecondary">{contract.companyName} · Phiên bản {contract.templateVersion}</p>
@@ -217,7 +241,10 @@ export function OperatorContractPage() {
   if (isWorkspace) {
     return (
       <PartnerWorkspaceLayout activeTab="contract" operatorName={context?.fullName ?? undefined}>
-        <PageContentContainer>{pageContent}</PageContentContainer>
+        <PageContentContainer>
+          <h1 className="mb-6 text-2xl font-bold text-brand-textPrimary">Hợp đồng đối tác</h1>
+          {pageContent}
+        </PageContentContainer>
       </PartnerWorkspaceLayout>
     );
   }

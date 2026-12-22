@@ -14,6 +14,7 @@ import {
   formatTourWarningMessage,
   getOperatorTourById,
   getOperatorTours,
+  getOperatorToursPage,
   OperatorTourValidationError,
   removeTourImage,
   reorderTourImages,
@@ -187,6 +188,11 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     expect(body.destinationIds).toEqual([1, 2]);
     expect(body.cancellationPolicyTemplateId).toBe(7);
     expect(body).not.toHaveProperty('destination');
+    expect(body.schedules[0]).toMatchObject({
+      startAtUtc: '2026-11-20T01:00:00.000Z',
+      endAtUtc: '2026-11-20T10:30:00.000Z',
+      registrationDeadlineAtUtc: '2026-11-17T01:00:00.000Z',
+    });
   });
 
   it('refuses to call the backend without a catalogue destination', async () => {
@@ -310,7 +316,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
       childPrice: null,
       adultPrice: 1300000,
       infantPrice: 100000,
-      registrationDeadlineAtUtc: '2026-11-10T00:00:00.000Z',
+      registrationDeadlineAtUtc: '2026-11-09T17:00:00.000Z',
     });
     expect(body.highlights).toBe('Cable car');
     expect(body.timeZoneId).toBe('Asia/Ho_Chi_Minh');
@@ -450,6 +456,11 @@ describe('operatorTourService against the UC-35 backend contract', () => {
     const postCall = fetchMock.mock.calls[2] as [string, RequestInit];
     expect(postCall[0]).toBe('http://api.test/api/v1/operator/tours/42/departures');
     expect((postCall[1].headers as Record<string, string>)['Idempotency-Key']).toBe('dep-key-1');
+    expect(JSON.parse(postCall[1].body as string)).toMatchObject({
+      startAtUtc: '2026-11-25T01:00:00.000Z',
+      endAtUtc: '2026-11-25T10:30:00.000Z',
+      registrationDeadlineAtUtc: '2026-11-19T17:00:00.000Z',
+    });
   });
 
   it('rejects duplicate departure date or invalid deadline before calling the backend and blocks Inactive edits', async () => {
@@ -685,7 +696,7 @@ describe('operatorTourService against the UC-35 backend contract', () => {
       ],
       transportMode: 'Car',
       durationDays: 1,
-      firstDepartureStartAtUtc: '2026-11-19T17:00:00.000Z',
+      firstDepartureStartAtUtc: '2026-11-20T01:00:00.000Z',
     });
 
     expect(previewWarnings).toHaveLength(1);
@@ -830,5 +841,60 @@ describe('operatorTourService against the UC-35 backend contract', () => {
       transport: '',
       notes: 'Tham quan tự do và chụp ảnh lưu niệm',
     });
+  });
+
+  it('paginates live published tours with zero upcoming departures for the no-upcoming filter', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        items: [
+          {
+            id: 101,
+            title: 'Tour Thiếu Lịch 1',
+            status: 'Published',
+            basePrice: 500000,
+            durationDays: 1,
+            updatedAtUtc: '2026-10-01T00:00:00Z',
+            nextDepartureAtUtc: null,
+            destination: 'Đà Nẵng',
+            upcomingDepartureCount: 0,
+          },
+          {
+            id: 102,
+            title: 'Tour Đã Có Lịch',
+            status: 'Published',
+            basePrice: 600000,
+            durationDays: 2,
+            updatedAtUtc: '2026-10-01T00:00:00Z',
+            nextDepartureAtUtc: '2026-11-01T00:00:00Z',
+            destination: 'Hội An',
+            upcomingDepartureCount: 3,
+          },
+          {
+            id: 103,
+            title: 'Tour Thiếu Lịch 2',
+            status: 'Approved',
+            publishedAtUtc: '2026-10-01T00:00:00Z',
+            basePrice: 700000,
+            durationDays: 2,
+            updatedAtUtc: '2026-10-01T00:00:00Z',
+            nextDepartureAtUtc: null,
+            destination: 'Huế',
+            upcomingDepartureCount: 0,
+          },
+        ],
+        page: 1,
+        pageSize: 100,
+        totalCount: 3,
+        statusCounts: { all: 5, draft: 1, pending: 1, approved: 0, published: 3, inactive: 0, rejected: 0 },
+      }),
+    );
+
+    const page1 = await getOperatorToursPage({ page: 1, pageSize: 1, filter: 'no-upcoming', allowDemo: false });
+    expect((fetchMock.mock.calls[0] as [string])[0]).toContain('effectiveStatus=Published');
+    expect(page1.data?.items.map((item) => item.id)).toEqual(['101']);
+    expect(page1.data?.totalCount).toBe(2);
+    expect(page1.data?.totalPages).toBe(2);
+    expect(page1.data?.statusCounts['no-upcoming']).toBe(2);
+    expect(page1.data?.statusCounts.Published).toBe(3);
   });
 });

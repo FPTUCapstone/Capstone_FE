@@ -94,4 +94,55 @@ describe('OperatorCouponListView (UC-39)', () => {
     ).toBeDefined();
     expect(screen.getAllByText('CODE25').length).toBeGreaterThan(0);
   });
+
+  it('delegates filtering, search, pagination, and global KPI totals in serverPagination mode', () => {
+    const onPageChange = vi.fn();
+    const onStatusChange = vi.fn();
+    const onSearchChange = vi.fn();
+
+    render(
+      <OperatorCouponListView
+        coupons={[coupons[0]]}
+        serverPagination={{
+          page: 2,
+          pageSize: 20,
+          totalCount: 42,
+          totalPages: 3,
+          status: 'ALL',
+          search: '',
+          tabCounts: { ALL: 42, Active: 18, Scheduled: 6, Inactive: 8, Expired: 10 },
+          totalRedemptions: 350,
+          onPageChange,
+          onStatusChange,
+          onSearchChange,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('350')).toBeDefined();
+    expect(
+      screen.getByText(
+        couponVi.list.pagination.showing.replace('{start}', '21').replace('{end}', '40').replace('{total}', '42')
+      )
+    ).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(couponVi.list.pagination.next, 'i') }));
+    expect(onPageChange).toHaveBeenCalledWith(3);
+
+    fireEvent.click(screen.getByRole('button', { name: couponVi.list.filterTabs.scheduled }));
+    expect(onStatusChange).toHaveBeenCalledWith('Scheduled');
+
+    fireEvent.change(screen.getByLabelText(couponVi.list.searchAriaLabel), { target: { value: 'SUMMER' } });
+    expect(onSearchChange).toHaveBeenCalledWith('SUMMER');
+  });
+});
+
+it('disables quick reactivation and warns when an inactive coupon has no free quota left', () => {
+  render(<OperatorCouponListView coupons={[{ ...coupons[0], status: 'Inactive', usageLimit: 3, usageCount: 3 }]} currentUserId={101} />);
+  expect(screen.getAllByText(/Không còn lượt trống/)).toHaveLength(2);
+  const activateBtn = screen.getByRole('button', {
+    name: couponVi.list.table.quickActivateAria.replace('{code}', coupons[0].couponCode),
+  }) as HTMLButtonElement;
+  expect(activateBtn.disabled).toBe(true);
+  expect(activateBtn.getAttribute('title')).toContain('Sửa để tăng giới hạn lượt dùng');
 });

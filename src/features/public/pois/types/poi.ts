@@ -127,6 +127,8 @@ export interface PoiDetail extends Omit<PoiSummary, 'thumbnailUrl' | 'distanceKm
   updatedAtUtc: string;
   /** false = hours and details are not yet verified by TripMate; absent on older backends. */
   isVerified?: boolean;
+  /** Estimated = a TripMate planning window, not published hours (UC-52 batch C); absent on older backends. */
+  openingHoursStatus?: 'Verified' | 'Estimated';
   /** Public contact details; null when unknown (and absent on older backends). */
   phoneNumber?: string | null;
   websiteUrl?: string | null;

@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { searchSelectablePois, searchSelectablePoisPage } from '../services/placeSearchApi';
+import {
+  DA_NANG_BBOX,
+  searchSelectablePois,
+  searchSelectablePoisPage,
+  suggestAddresses,
+} from '../services/placeSearchApi';
+
+vi.mock('@/lib/mapboxToken', () => ({ getMapboxPublicToken: () => 'pk.test' }));
 
 describe('searchSelectablePois', () => {
   beforeEach(() => {
@@ -72,5 +79,42 @@ describe('searchSelectablePois', () => {
     expect(result.hiddenFavoriteCount).toBe(2);
     expect(result.totalCount).toBe(1);
     expect(result.items).toHaveLength(1);
+  });
+});
+
+describe('trip date and Đà Nẵng bounds (DN-01, DN-04)', () => {
+  beforeEach(() => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [], suggestions: [] }),
+    });
+  });
+
+  const sentParams = () =>
+    new URL(String(vi.mocked(global.fetch).mock.calls[0][0]), 'http://localhost').searchParams;
+
+  it('asks for the opening hours of the visit day', async () => {
+    await searchSelectablePois({ query: 'bảo tàng', visitDate: '2026-12-28' });
+
+    expect(sentParams().get('visitDate')).toBe('2026-12-28');
+  });
+
+  it('sends no visit day when none is given', async () => {
+    await searchSelectablePois({ query: 'bảo tàng' });
+
+    expect(sentParams().has('visitDate')).toBe(false);
+  });
+
+  it('keeps address suggestions inside Đà Nẵng when bounds are given', async () => {
+    await suggestAddresses('Hòa Bắc', 'session', null, DA_NANG_BBOX);
+
+    expect(sentParams().get('bbox')).toBe(DA_NANG_BBOX.join(','));
+  });
+
+  it('searches the whole country without bounds (weather search)', async () => {
+    await suggestAddresses('Huế', 'session');
+
+    expect(sentParams().has('bbox')).toBe(false);
+    expect(sentParams().get('country')).toBe('vn');
   });
 });

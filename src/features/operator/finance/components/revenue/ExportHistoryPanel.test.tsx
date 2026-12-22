@@ -90,4 +90,33 @@ describe('ExportHistoryPanel (UC-45)', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('paginates export history when totalPages > 1 and requests page 2 on Next click', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          id: 11, status: 'Ready', requestedAtUtc: '2026-10-20T03:00:00Z',
+          fileName: 'p1.xlsx', downloadUrl: '/api/operator/revenue/exports/11/download',
+        }],
+        totalCount: 25, page: 1, pageSize: 20, totalPages: 2,
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [{
+          id: 12, status: 'Expired', requestedAtUtc: '2026-10-18T03:00:00Z',
+        }],
+        totalCount: 25, page: 2, pageSize: 20, totalPages: 2,
+      }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<ExportHistoryPanel isDemo={false} refreshToken={0} />);
+
+    expect(await screen.findByText(/Trang 1 \/ 2 · 25 tệp/i)).toBeDefined();
+    screen.getByRole('button', { name: 'Trang sau' }).click();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Trang 2 \/ 2 · 25 tệp/i)).toBeDefined();
+      expect(screen.getByText('Hết hạn')).toBeDefined();
+    });
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('page=2');
+  });
 });

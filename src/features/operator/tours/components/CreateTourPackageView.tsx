@@ -12,6 +12,7 @@ import {
   createTourPackage,
   formatTransportModeLabel,
   getFirstScheduledDepartureStartAtUtc,
+  getSelectableTourPois,
   OperatorTourValidationError,
   validateCreateTourPackage,
   validateTourImage,
@@ -53,6 +54,7 @@ import {
   findLegForStop,
   formatTimeRange,
   getLegTravelMinutes,
+  parseMinutes,
   reflowDayActivities,
   suggestNextStartTime,
 } from '../utils/itineraryTiming';
@@ -341,8 +343,34 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
       event.preventDefault();
       event.returnValue = '';
     };
+    const onLinkClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        !(event.target instanceof Element)
+      ) {
+        return;
+      }
+      const link = event.target.closest<HTMLAnchorElement>('a[href]');
+      if (!link || link.target === '_blank' || link.hasAttribute('download') || link.getAttribute('href')?.startsWith('#')) {
+        return;
+      }
+      if (!window.confirm('Thay đổi gói tour chưa được lưu. Bạn muốn rời trang?')) {
+        event.preventDefault();
+        event.stopPropagation();
+        link.blur();
+      }
+    };
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('click', onLinkClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('click', onLinkClick, true);
+    };
   }, [hasUnsavedChanges, submitting, successMessage]);
 
   useEffect(() => () => {
@@ -1262,6 +1290,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                                 </span>
                                 <span className="shrink-0 whitespace-nowrap rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                                   {act.stayDurationMinutes || 60} phút
+                                  {parseMinutes(act.time) + (act.stayDurationMinutes || 60) > 23 * 60 + 59 ? ' (kẹp đến 23:59)' : ''}
                                 </span>
                                 {transportChip && (
                                   <span className="shrink-0 whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
@@ -1339,6 +1368,7 @@ export function CreateTourPackageView({ isDemo = false }: CreateTourPackageViewP
                                         options={availablePois}
                                         value={act.poiId}
                                         currentName={act.poiName}
+                                        onSearch={!isDemo ? getSelectableTourPois : undefined}
                                         onChange={(poi) => updateActivity(dIdx, aIdx, { poiId: poi?.id, poiName: poi?.name ?? '' })}
                                       />
                                     )}

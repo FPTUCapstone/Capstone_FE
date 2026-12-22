@@ -32,6 +32,8 @@ export interface SelectablePoi extends GeoPoint {
   todayCloseTime?: string | null;
   /** True when the POI is explicitly closed today. */
   isClosedToday?: boolean | null;
+  /** Estimated = a TripMate planning window, not published hours (UC-52 batch C). */
+  openingHoursStatus?: 'Verified' | 'Estimated';
 }
 
 export interface AddressCandidate {
@@ -61,6 +63,8 @@ export interface SelectablePoiSearchParams {
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
   favoritesOnly?: boolean;
+  /** The trip day ("YYYY-MM-DD"): the opening hours returned are that day's, not today's (DN-01). */
+  visitDate?: string;
 }
 
 export interface SelectablePoiSearchResult {
@@ -81,6 +85,7 @@ export async function searchSelectablePoisPage(
   if (params.excludeFoodAndDrink) search.set('excludeFoodAndDrink', 'true');
   if (params.excludeAccommodation) search.set('excludeAccommodation', 'true');
   if (params.favoritesOnly) search.set('favoritesOnly', 'true');
+  if (params.visitDate) search.set('visitDate', params.visitDate);
   if (params.near) {
     search.set('latitude', String(params.near.latitude));
     search.set('longitude', String(params.near.longitude));
@@ -138,6 +143,7 @@ export async function searchSelectablePoisPage(
       todayOpenTime: typeof item.todayOpenTime === 'string' ? item.todayOpenTime : null,
       todayCloseTime: typeof item.todayCloseTime === 'string' ? item.todayCloseTime : null,
       isClosedToday: typeof item.isClosedToday === 'boolean' ? item.isClosedToday : null,
+      ...(item.openingHoursStatus === 'Estimated' ? { openingHoursStatus: 'Estimated' as const } : {}),
     }];
   });
   const totalCount =
@@ -187,10 +193,17 @@ function addressOf(feature: Record<string, unknown>): string | null {
     : `${address.slice(0, separator)}, ${ward}${address.slice(separator)}`;
 }
 
+/**
+ * Đà Nẵng as [west, south, east, north], Quảng Nam included since the 2025 merger: the catalog spans
+ * 15.14–16.19°N, 107.38–108.70°E. Keeps "Hòa Bắc" from finding the one in Lâm Đồng (DN-04).
+ */
+export const DA_NANG_BBOX: readonly [number, number, number, number] = [107.2, 14.95, 108.95, 16.35];
+
 export async function suggestAddresses(
   query: string,
   sessionToken: string,
   near?: GeoPoint | null,
+  bounds?: readonly [number, number, number, number],
 ): Promise<AddressCandidate[]> {
   const token = getMapboxPublicToken();
   if (!token || !query.trim()) return [];
@@ -203,6 +216,7 @@ export async function suggestAddresses(
     limit: '8',
   });
   if (near) search.set('proximity', `${near.longitude},${near.latitude}`);
+  if (bounds) search.set('bbox', bounds.join(','));
 
   let response: Response;
   try {

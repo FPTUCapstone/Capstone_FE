@@ -7,7 +7,11 @@ import {
   downloadRevenueExport,
   getRevenueExportHistory,
 } from '../../services/operatorRevenueService';
-import type { RevenueExportRecord, RevenueExportStatus } from '../../types/revenueLifecycle';
+import {
+  REVENUE_DEFAULT_PAGE_SIZE,
+  type RevenueExportRecord,
+  type RevenueExportStatus,
+} from '../../types/revenueLifecycle';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -32,11 +36,15 @@ export function ExportHistoryPanel({
   refreshToken,
 }: ExportHistoryPanelProps) {
   const [items, setItems] = useState<RevenueExportRecord[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const isMountedRef = useRef(true);
+  const previousRefreshTokenRef = useRef(refreshToken);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -45,8 +53,11 @@ export function ExportHistoryPanel({
     };
   }, []);
 
-  const load = useCallback(async () => {
-    const result = await getRevenueExportHistory({ isDemo, demoActorUserId });
+  const load = useCallback(async (targetPage: number = page) => {
+    const result = await getRevenueExportHistory(
+      { isDemo, demoActorUserId },
+      { page: targetPage, pageSize: REVENUE_DEFAULT_PAGE_SIZE }
+    );
     if (!isMountedRef.current) return;
     // A failed fetch (network error, expired session, 5xx) must never be mistaken for "no
     // exports yet": the backend reports failure via errorMessage with items left empty, so the
@@ -54,23 +65,43 @@ export function ExportHistoryPanel({
     if (result.errorMessage) {
       setLoadError(result.errorMessage);
       setItems([]);
+      setTotalCount(0);
+      setTotalPages(0);
     } else {
       setLoadError(null);
       setItems(result.items);
+      const count = typeof result.totalCount === 'number' ? result.totalCount : result.items.length;
+      const pageSize = typeof result.pageSize === 'number' && result.pageSize > 0
+        ? result.pageSize
+        : REVENUE_DEFAULT_PAGE_SIZE;
+      const pages = typeof result.totalPages === 'number'
+        ? result.totalPages
+        : count === 0
+          ? 0
+          : Math.ceil(count / pageSize);
+      setTotalCount(count);
+      setTotalPages(pages);
     }
     setIsLoading(false);
-  }, [isDemo, demoActorUserId]);
+  }, [isDemo, demoActorUserId, page]);
 
   // refreshToken intentionally forces this effect to re-run even when isDemo/demoActorUserId
   // have not changed, so a just-created export shows up without waiting for the next poll.
   useEffect(() => {
+    const isRefreshBump = previousRefreshTokenRef.current !== refreshToken;
+    previousRefreshTokenRef.current = refreshToken;
+    const effectivePage = isRefreshBump ? 1 : page;
     // Queue the request after the effect has committed. This avoids synchronously cascading a
     // state update from the effect while retaining an immediate refresh on mount/token change.
     const timeoutId = window.setTimeout(() => {
-      void load();
+      if (isRefreshBump && page !== 1) {
+        setPage(1);
+        return;
+      }
+      void load(effectivePage);
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [load, refreshToken]);
+  }, [load, refreshToken, page]);
 
   // Poll only while something is still Queued/Processing; stop as soon as nothing is pending.
   useEffect(() => {
@@ -80,10 +111,10 @@ export function ExportHistoryPanel({
     if (!hasPending) return;
 
     const intervalId = setInterval(() => {
-      void load();
+      void load(page);
     }, POLL_INTERVAL_MS);
     return () => clearInterval(intervalId);
-  }, [items, load]);
+  }, [items, load, page]);
 
   const handleDownload = async (record: RevenueExportRecord) => {
     if (!record.fileName) return;
@@ -111,7 +142,7 @@ export function ExportHistoryPanel({
         </div>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={() => void load(page)}
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[14px]">refresh</span>
@@ -140,7 +171,7 @@ export function ExportHistoryPanel({
           </div>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => void load(page)}
             className="shrink-0 font-semibold underline hover:no-underline"
           >
             {financeEn.exportHistory.refreshBtn}
@@ -213,6 +244,31 @@ export function ExportHistoryPanel({
               })}
             </tbody>
           </table>
+          {totalPages > 1 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
+              <span className="font-medium text-slate-500">
+                Trang {page} / {totalPages} · {totalCount} tệp
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Trang trước
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Trang sau
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

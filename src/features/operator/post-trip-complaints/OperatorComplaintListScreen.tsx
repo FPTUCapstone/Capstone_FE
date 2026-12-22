@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { FeedbackAlert } from '@/components/ui/FeedbackAlert';
 import { ROUTES } from '@/lib/routes';
 import { postTripComplaintVi } from '@/features/complaints/submit/resources/vi';
-import { complaintStatusLabel, formatDateTime, formatVnd, type OperatorComplaintPage } from './operatorPostTripComplaints';
+import { complaintStatusClass, complaintStatusLabel, formatDateTime, formatVnd, type OperatorComplaintPage } from './operatorPostTripComplaints';
 import { fetchOperatorComplaints, OperatorComplaintError } from './operatorPostTripComplaintsService';
 
 export function OperatorComplaintListScreen() {
@@ -41,7 +41,7 @@ export function OperatorComplaintListScreen() {
   };
   const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-5 text-[#1C2928] md:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 py-5 text-[#1C2928] md:px-8">
       <PageHeader
         className="mb-6"
         eyebrow="Khiếu nại sau chuyến đi"
@@ -96,7 +96,7 @@ export function OperatorComplaintListScreen() {
                     <td className="px-4 py-3 text-xs text-[#5B6E69]">{formatDateTime(item.responseDeadlineUtc)}</td>
                     <td className="px-4 py-3 text-right tabular-nums font-bold text-[#1C2928]">{formatVnd(item.refundableAmount)}</td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full border border-[#F2D8B3] bg-[#FBF3E8] px-2.5 py-0.5 text-xs font-bold text-[#8F5419]">{complaintStatusLabel(item.status)}</span>
+                      <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold ${complaintStatusClass(item.status)}`}>{complaintStatusLabel(item.status)}</span>
                     </td>
                     <td className="px-4 py-3">
                       <Link className="font-bold text-[#174B4A] hover:text-[#103B39] hover:underline" href={ROUTES.partner.postTripComplaint(item.complaintId)}>Xem</Link>
@@ -114,6 +114,6 @@ export function OperatorComplaintListScreen() {
           </div>
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

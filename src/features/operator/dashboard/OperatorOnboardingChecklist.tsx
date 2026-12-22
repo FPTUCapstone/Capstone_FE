@@ -53,7 +53,7 @@ export function buildOperatorOnboardingSteps(channelStatus: ChannelStatus, tourS
     {
       id: 'submit-tour',
       title: 'Gửi tour để xét duyệt',
-      description: 'Staff kiểm tra nội dung trước khi tour hiển thị với du khách.',
+      description: 'Đội ngũ kiểm duyệt kiểm tra nội dung trước khi tour hiển thị với du khách.',
       actionLabel: 'Mở danh sách tour',
       href: '/partner/tours',
       done: tourStatuses.some((status) => status !== 'Draft'),

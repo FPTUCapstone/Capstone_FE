@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { subscribeServiceBookingRefresh } from '@/features/commercial-services/serviceBookingSync';
 import { resolveNotificationHref, WorkspaceNotificationBell } from '../WorkspaceNotificationBell';
 import type { NotificationInboxItem } from '../types';
 
@@ -111,5 +112,29 @@ describe('WorkspaceNotificationBell', () => {
     fireEvent.click(screen.getByRole('button', { name: /Bản nháp thay đổi bị từ chối/ }));
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/partner/tours'));
     expect(mocks.markRead).toHaveBeenCalledWith(72);
+  });
+
+  it('broadcasts a booking refresh hint when opening a ServiceBooking notification even if already read', async () => {
+    const listener = vi.fn();
+    const off = subscribeServiceBookingRefresh(listener);
+    try {
+      mocks.items = [
+        baseItem({
+          id: 91,
+          type: 'ServiceBookingRequestUpdated',
+          title: 'Thay đổi đơn đã được chấp nhận',
+          relatedEntityType: 'ServiceBooking',
+          relatedEntityId: 240,
+          isRead: true,
+        }),
+      ];
+      render(<WorkspaceNotificationBell role="Traveler" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+      fireEvent.click(screen.getByRole('button', { name: /Thay đổi đơn đã được chấp nhận/ }));
+      await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/services/requests?booking=240'));
+      expect(listener).toHaveBeenCalledWith({ bookingId: 240, source: 'notification-click' });
+    } finally {
+      off();
+    }
   });
 });

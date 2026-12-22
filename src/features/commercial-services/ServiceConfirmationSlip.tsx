@@ -1,6 +1,10 @@
 'use client';
 
+import { ReturnTerms } from './ReturnTerms';
 import { useRef } from 'react';
+
+import { ServiceCancellationTerms } from './ServiceCancellationTerms';
+import { cancellationRuleFor } from './serviceTerms';
 
 import {
   formatVietnamDateTime,
@@ -37,7 +41,7 @@ export function slipAmounts(item: TravelerServiceBookingItem) {
   const dueOnline = item.amountDueOnline ?? 0;
   // The online part is what must go through payOS, whether it is paid yet or not; it is never also due on site.
   const onlinePart = Math.max(dueOnline, paid);
-  const deposit = item.serviceCategory === 'Vehicle' && (item.refundableDepositAmount ?? 0) > 0
+  const deposit = item.serviceCategory === 'Hotel' ? item.staySecurity ?? 0 : item.serviceCategory === 'Vehicle' && (item.refundableDepositAmount ?? 0) > 0
     ? (item.refundableDepositAmount ?? 0) * item.quantity
     : 0;
   return {
@@ -209,22 +213,54 @@ export function ServiceConfirmationSlip({ item, useStateData: use }: { item: Tra
         {deposit > 0 && item.status !== 'Completed' && (!use || ['Ready','Delivery'].includes(use.stage)) ? (
           <>
           <div className="flex justify-between gap-3 text-[#995436]">
-            <dt>Tiền cọc hoàn lại (trả khi nhận xe, {item.quantity} xe)</dt>
+            <dt>Tiền cọc hoàn lại (trả khi nhận {isVehicle ? 'xe' : 'phòng'}, {item.quantity} {isVehicle ? 'xe' : 'phòng'})</dt>
             <dd className="font-bold">{formatVnd(deposit)}</dd>
           </div>
           <div className="flex justify-between gap-3 border-t border-[#DCE2DD] pt-2 font-bold">
-            <dt>Cần chuẩn bị khi nhận xe</dt>
+            <dt>Cần chuẩn bị khi nhận {isVehicle ? 'xe' : 'phòng'}</dt>
             <dd>{formatVnd(dueOnSite + deposit)}</dd>
           </div>
           </>
         ) : null}
+        {use && use.security > 0 && !['Ready','Delivery','NoShow','Overturned'].includes(use.stage) && (
+          <div className="flex justify-between gap-3">
+            <dt>Bảo đảm theo biên bản nhận {isVehicle ? 'xe' : 'phòng'}</dt>
+            <dd>{formatVnd(use.security)}</dd>
+          </div>
+        )}
+        {use && !!use.lateFee && (
+          <div className="flex justify-between gap-3">
+            <dt>Phí trả trễ trước điều chỉnh</dt>
+            <dd>{formatVnd(use.lateFee)}</dd>
+          </div>
+        )}
+        {use && use.security > 0 && ['Condition','Repay','Refund','Payment','Closed','Resolved'].includes(use.stage) && (
+          <>
+            <div className="flex justify-between gap-3">
+              <dt>{use.stage === 'Condition' ? 'Dự kiến khấu trừ' : 'Khấu trừ từ bảo đảm'}</dt>
+              <dd>{formatVnd(use.deduction)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt>{use.stage === 'Condition' ? 'Dự kiến hoàn' : use.stage === 'Refund' ? 'Tiền hoàn chờ khách xác nhận'
+                : use.entries.some(entry => entry.action === 'received') ? 'Khách đã nhận tiền hoàn' : 'Bảo đảm còn phải hoàn'}</dt>
+              <dd>{formatVnd(use.security - use.deduction)}</dd>
+            </div>
+          </>
+        )}
       </dl>
 
-      {item.cancellationPolicySummary ? (
-        <p className="mt-3 text-[#5B6E69]">
-          <strong className="text-[#1C2928]">Chính sách hủy:</strong> {item.cancellationPolicySummary}
-        </p>
-      ) : null}
+      {(use?.guests ?? item.guests) != null && <p className="mt-2">{use?.guests ?? item.guests} khách lưu trú</p>}
+      <ReturnTerms terms={{ securityPerUnit: 0, policy: use?.latePolicy ?? item.latePolicy }} quantity={item.quantity} vehicle={isVehicle}/>
+      <ServiceCancellationTerms
+        className="mt-3"
+        rule={item.cancellationRule ?? cancellationRuleFor(item.paymentPolicy)}
+        providerNote={item.cancellationPolicySummary}
+      />
+      <p className="mt-2 text-[11px] text-[#7C8E89]">
+        {item.termsSavedAtUtc
+          ? `Điều kiện đã chốt lúc ${formatVietnamDateTime(item.termsSavedAtUtc)}. Đối tác sửa dịch vụ sau đó không làm thay đổi đơn này.`
+          : 'Đơn đặt trước khi TripMate lưu điều kiện theo đơn: địa điểm, hướng dẫn và lưu ý hiển thị theo thông tin hiện tại của đối tác.'}
+      </p>
       <p className="mt-2 text-[11px] text-[#7C8E89]">
         Phiếu xác nhận không phải hóa đơn. Hóa đơn (nếu cần) do nhà cung cấp xuất trực tiếp.
       </p>

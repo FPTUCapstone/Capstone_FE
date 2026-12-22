@@ -224,12 +224,144 @@ function requireCouponRecord(value: unknown): OperatorCouponRecord {
   return value;
 }
 
+export interface OperatorCouponTabCounts {
+  all: number;
+  active: number;
+  scheduled: number;
+  inactive: number;
+  expired: number;
+}
+
+export interface OperatorCouponPageResponse {
+  items: OperatorCouponRecord[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  tabCounts: OperatorCouponTabCounts;
+  totalRedemptions: number;
+}
+
+export interface ListOperatorCouponsPagedParams {
+  status?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  signal?: AbortSignal;
+}
+
+function isTabCounts(value: unknown): value is OperatorCouponTabCounts {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return Number.isSafeInteger(v.all) && Number(v.all) >= 0
+    && Number.isSafeInteger(v.active) && Number(v.active) >= 0
+    && Number.isSafeInteger(v.scheduled) && Number(v.scheduled) >= 0
+    && Number.isSafeInteger(v.inactive) && Number(v.inactive) >= 0
+    && Number.isSafeInteger(v.expired) && Number(v.expired) >= 0;
+}
+
+function deriveRecordStatus(record: OperatorCouponRecord, nowMs: number): 'Active' | 'Scheduled' | 'Inactive' | 'Expired' {
+  if (record.status === 'Expired' || Date.parse(record.validToUtc) <= nowMs) return 'Expired';
+  if (record.status === 'Disabled') return 'Inactive';
+  if (Date.parse(record.validFromUtc) > nowMs) return 'Scheduled';
+  return 'Active';
+}
+
 export async function listOperatorCoupons(signal?: AbortSignal): Promise<OperatorCouponRecord[]> {
   const value = await couponRequest('', { signal });
   if (!Array.isArray(value) || !value.every(isOperatorCouponRecord)) {
     throw new CouponApiError(200, 'INVALID_RESPONSE', 'Danh sách mã ưu đãi trả về chưa đầy đủ. Hãy tải lại rồi thử lại.');
   }
   return value;
+}
+
+export async function listOperatorCouponsPaged(
+  params?: ListOperatorCouponsPagedParams,
+): Promise<OperatorCouponPageResponse> {
+  const page = Math.max(1, params?.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, params?.pageSize ?? 20));
+  const query = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (params?.status && params.status !== 'ALL' && params.status !== 'All') {
+    query.set('status', params.status);
+  }
+  if (params?.search && params.search.trim()) {
+    query.set('search', params.search.trim());
+  }
+
+  try {
+    const value = await couponRequest(`/paged?${query.toString()}`, { signal: params?.signal });
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new CouponApiError(200, 'INVALID_RESPONSE', 'Danh sách mã ưu đãi trả về chưa đầy đủ. Hãy tải lại rồi thử lại.');
+    }
+    const v = value as Record<string, unknown>;
+    if (!Array.isArray(v.items) || !v.items.every(isOperatorCouponRecord)
+      || !Number.isSafeInteger(v.page) || Number(v.page) < 1
+      || !Number.isSafeInteger(v.pageSize) || Number(v.pageSize) < 1
+      || !Number.isSafeInteger(v.totalCount) || Number(v.totalCount) < 0
+      || !Number.isSafeInteger(v.totalPages) || Number(v.totalPages) < 0
+      || !isTabCounts(v.tabCounts)) {
+      throw new CouponApiError(200, 'INVALID_RESPONSE', 'Danh sách mã ưu đãi trả về chưa đầy đủ. Hãy tải lại rồi thử lại.');
+    }
+    const totalRedemptions = Number.isSafeInteger(v.totalRedemptions) && Number(v.totalRedemptions) >= 0
+      ? Number(v.totalRedemptions)
+      : v.items.reduce((sum, item) => sum + item.usedCount, 0);
+    return {
+      items: v.items,
+      page: Number(v.page),
+      pageSize: Number(v.pageSize),
+      totalCount: Number(v.totalCount),
+      totalPages: Number(v.totalPages),
+      tabCounts: v.tabCounts,
+      totalRedemptions,
+    };
+  } catch (error) {
+    // Graceful backward compatibility if the backend does not expose /paged yet.
+    if (error instanceof CouponApiError && error.status === 404) {
+      const all = await listOperatorCoupons(params?.signal);
+      const nowMs = Date.now();
+      const tabCounts: OperatorCouponTabCounts = {
+        all: all.length,
+        active: 0,
+        scheduled: 0,
+        inactive: 0,
+        expired: 0,
+      };
+      let totalRedemptions = 0;
+      for (const item of all) {
+        totalRedemptions += item.usedCount;
+        const derived = deriveRecordStatus(item, nowMs);
+        if (derived === 'Active') tabCounts.active += 1;
+        else if (derived === 'Scheduled') tabCounts.scheduled += 1;
+        else if (derived === 'Inactive') tabCounts.inactive += 1;
+        else tabCounts.expired += 1;
+      }
+      const statusFilter = params?.status && params.status !== 'ALL' && params.status !== 'All'
+        ? params.status
+        : null;
+      const searchTerm = params?.search?.trim().toLowerCase() ?? '';
+      const filtered = all.filter((item) => {
+        if (statusFilter && deriveRecordStatus(item, nowMs) !== statusFilter) return false;
+        if (searchTerm && !`${item.code} ${item.name}`.toLowerCase().includes(searchTerm)) return false;
+        return true;
+      });
+      const totalCount = filtered.length;
+      const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+      const start = (page - 1) * pageSize;
+      return {
+        items: filtered.slice(start, start + pageSize),
+        page,
+        pageSize,
+        totalCount,
+        totalPages,
+        tabCounts,
+        totalRedemptions,
+      };
+    }
+    throw error;
+  }
 }
 
 export async function getOperatorCoupon(id: string, signal?: AbortSignal): Promise<OperatorCouponRecord> {

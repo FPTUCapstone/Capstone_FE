@@ -498,6 +498,18 @@ export function isValidSchedulingResponseDto(data: unknown): data is SchedulingR
 }
 
 /** Shortest trip a Traveler can plan (minutes). */
+/** The most the server accepts for a budget (9,999,999,999.99 VND); the form takes whole VND only (QA-09). */
+export const MAX_BUDGET_VND = 9_999_999_999;
+
+/** What is wrong with a budget the traveler typed, or null when it can be sent. Empty means no limit. */
+export function budgetErrorOf(value: number | ''): string | null {
+  if (value === '') return null;
+  if (!Number.isFinite(value) || value <= 0) return 'Ngân sách dự kiến phải lớn hơn 0 VNĐ.';
+  if (!Number.isInteger(value)) return 'Ngân sách dự kiến phải là số nguyên VNĐ.';
+  if (value > MAX_BUDGET_VND) return 'Ngân sách dự kiến tối đa 9.999.999.999 VNĐ.';
+  return null;
+}
+
 export const MIN_AVAILABLE_MINUTES = 60;
 
 /** Longest trip: planning is single-day only, at most 16 hours. */
@@ -955,13 +967,21 @@ export function parsePreTripCheckResponse(body: unknown): PreTripCheckDto | null
   };
 }
 
-export type PlanOptionKind = 'ShorterVisits' | 'EndLater' | 'StartEarlier' | 'DropPlaces' | 'IncreaseBudget';
+export type PlanOptionKind =
+  | 'ShorterVisits'
+  | 'EndLater'
+  | 'StartEarlier'
+  | 'DropPlaces'
+  | 'IncreaseBudget'
+  | 'StartLater';
 
 export interface BlockedPlaceDto {
   poiId: number;
   poiName: string;
   reason: string;
   closesAt: string | null;
+  /** UC-10 D5: the days a place closed that day opens (0 = Sunday); null for any other reason. */
+  openDays?: number[] | null;
 }
 
 export interface PlanOptionDto {
@@ -984,7 +1004,14 @@ export interface PlanFeasibilityDto {
 
 function normalizeOptionKind(value: unknown): PlanOptionKind | null {
   if (typeof value === 'number') {
-    const ordered: readonly PlanOptionKind[] = ['ShorterVisits', 'EndLater', 'StartEarlier', 'DropPlaces', 'IncreaseBudget'];
+    const ordered: readonly PlanOptionKind[] = [
+      'ShorterVisits',
+      'EndLater',
+      'StartEarlier',
+      'DropPlaces',
+      'IncreaseBudget',
+      'StartLater',
+    ];
     return ordered[value] ?? null;
   }
   const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -1004,6 +1031,9 @@ function normalizeOptionKind(value: unknown): PlanOptionKind | null {
     case 'increasebudget':
     case 'increase_budget':
       return 'IncreaseBudget';
+    case 'startlater':
+    case 'start_later':
+      return 'StartLater';
     default:
       return null;
   }
@@ -1021,6 +1051,9 @@ export function parsePlanFeasibilityResponse(body: unknown): PlanFeasibilityDto 
       poiName: isString(item.poiName) ? item.poiName.trim() : '',
       reason: isString(item.reason) ? item.reason.trim() : '',
       closesAt: isString(item.closesAt) ? item.closesAt.trim() : null,
+      openDays: Array.isArray(item.openDays)
+        ? item.openDays.filter((day): day is number => isNumber(day) && Number.isInteger(day) && day >= 0 && day <= 6)
+        : null,
     });
   }
   const options: PlanOptionDto[] = [];

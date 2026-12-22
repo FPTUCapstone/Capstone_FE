@@ -9,7 +9,13 @@ test('flat BE contract uses real IDs, zero coordinates, trimmed text and TimeOnl
   const data = valid();
   data.environment_setting = 'Mixed'; data.avg_visit_duration_minutes = '90'; data.has_shelter = true;
   assert.deepEqual(validatePoiForm(data), {});
-  assert.deepEqual(toCreatePoiRequest(data), { name: 'A', categoryId: 12, latitude: 0, longitude: 180, address: null, description: null, indoorOutdoor: 'Mixed', averageVisitDurationMinutes: 90, hasShelter: true, tagIds: [41], openingHours: [{ dayOfWeek: 1, openTime: '07:00:00', closeTime: '17:30:00', isClosed: false }], confirmDuplicate: false });
+  assert.deepEqual(toCreatePoiRequest(data), { name: 'A', categoryId: 12, latitude: 0, longitude: 180, address: null, description: null, indoorOutdoor: 'Mixed', averageVisitDurationMinutes: 90, hasShelter: true, tagIds: [41], openingHours: [{ dayOfWeek: 1, openTime: '07:00:00', closeTime: '17:30:00', isClosed: false }], openingHoursStatus: 'Verified', confirmDuplicate: false });
+});
+test('the opening hours status defaults to Verified and sends Estimated as chosen (UC-52 batch C)', () => {
+  assert.equal(createEmptyPoiForm().opening_hours_status, 'Verified');
+  assert.equal(toCreatePoiRequest({ ...valid(), opening_hours_status: undefined }).openingHoursStatus, 'Verified');
+  assert.equal(toCreatePoiRequest({ ...valid(), opening_hours_status: 'Estimated' }).openingHoursStatus, 'Estimated');
+  assert.deepEqual(mapPoiErrors({ openingHoursStatus: ['Opening hours status must be Verified or Estimated.'] }, valid()), { opening_hours_status: 'Opening hours status must be Verified or Estimated.' });
 });
 test('closed days send null times; optional duration blank uses BE default', () => {
   const data = valid(); data.avg_visit_duration_minutes = ''; data.operating_schedule[0].is_open = false;

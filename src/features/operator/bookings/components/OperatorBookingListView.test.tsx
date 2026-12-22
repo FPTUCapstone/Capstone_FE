@@ -350,7 +350,13 @@ describe('OperatorBookingListView (UC-40, UC-41, UC-42 Workspace)', () => {
       expect(within(dialog).getByRole('status', { name: bookingEn.detail.loading })).toBeDefined();
       expect(within(dialog).queryByText(/Danh sách khách/i)).toBeNull();
 
-      release(new Response(JSON.stringify(detailFor('1201', 'BK-20261020-0007')), { status: 200 }));
+      release(new Response(JSON.stringify(detailFor('1201', 'BK-20261020-0007', {
+        schedule: {
+          ...detailExample().schedule,
+          startAtUtc: new Date(Date.now() + 86_400_000).toISOString(),
+          endAtUtc: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+        },
+      })), { status: 200 }));
 
       await waitFor(() => {
         expect(within(screen.getByRole('dialog')).getByText('Nguyen Thi B')).toBeDefined();

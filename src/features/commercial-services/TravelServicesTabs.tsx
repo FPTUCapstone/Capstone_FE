@@ -11,9 +11,11 @@ export type TravelServiceTab = MyRequestsTab;
 interface TravelServicesTabsProps {
   active: TravelServiceTab;
   itineraryId?: number;
+  /** On /services/requests the inner page already shows category tabs, so highlight "Yêu cầu của tôi" instead. */
+  mode?: 'catalog' | 'requests';
 }
 
-export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsProps) {
+export function TravelServicesTabs({ active, itineraryId, mode = 'catalog' }: TravelServicesTabsProps) {
   const authContext = useAuthContext();
   const showTravelerRequests = canAccessTravelerActions(
     authContext ? 'authenticated' : 'unauthenticated',
@@ -58,7 +60,7 @@ export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsPr
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <nav aria-label="Danh mục dịch vụ du lịch" className="flex flex-wrap items-center gap-2">
           {tabs.map((tab) => {
-            const isActive = active === tab.key;
+            const isActive = mode === 'catalog' && active === tab.key;
             return (
               <Link
                 key={tab.key}
@@ -94,7 +96,12 @@ export function TravelServicesTabs({ active, itineraryId }: TravelServicesTabsPr
           {showTravelerRequests && (
             <Link
               href={requestsHref}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]"
+              aria-current={mode === 'requests' ? 'page' : undefined}
+              className={
+                mode === 'requests'
+                  ? 'inline-flex items-center gap-1.5 rounded-xl bg-[#174B4A] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition'
+                  : 'inline-flex items-center gap-1.5 rounded-xl border border-[#BFC9C3] bg-white px-3.5 py-2 text-xs font-bold text-[#1C2928] transition hover:border-[#174B4A] hover:text-[#174B4A]'
+              }
             >
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 receipt_long

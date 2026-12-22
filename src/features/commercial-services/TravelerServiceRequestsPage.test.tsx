@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notifyServiceBookingRefresh } from './serviceBookingSync';
 
 vi.mock('@/features/auth/session/useWebSession', () => ({
   useWebSession: () => ({ status: 'authenticated', context: { userId: 10, role: 'Traveler', fullName: 'Mai', email: 'mai@x.vn', accessToken: 't' } }),
@@ -7,6 +8,14 @@ vi.mock('@/features/auth/session/useWebSession', () => ({
 const routerReplace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: routerReplace, push: vi.fn() }) }));
 vi.mock('./TravelServicesTabs', () => ({ TravelServicesTabs: () => null }));
+vi.mock('./ServiceChanges', () => ({
+  ServiceChanges: ({ onChanged, refreshSignal }: { onChanged?: () => void; refreshSignal?: number | string }) => (
+    <div>
+      <span data-testid="changes-signal">{String(refreshSignal ?? 0)}</span>
+      <button onClick={onChanged}>Apply change</button>
+    </div>
+  ),
+}));
 vi.mock('@/features/stays/TravelerStays', () => ({ StayRequestList: () => <p>Danh sách hỏi phòng</p> }));
 vi.mock('./commercialServiceApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./commercialServiceApi')>()),
@@ -18,7 +27,7 @@ vi.mock('./commercialServiceApi', async (importOriginal) => ({
   createTravelerServicePayment: vi.fn(),
   completeMockServicePayment: vi.fn(),
 }));
-import { commercialServiceRequest, cancelTravelerServiceBooking, completeMockServicePayment, createTravelerServicePayment, getTravelerServiceBooking, listTravelerServiceBookings, resolveServiceCheckout, SERVICE_BOOKING_STATUS_LABELS, syncTravelerServicePayment, type TravelerServiceBookingItem } from './commercialServiceApi';
+import { CommercialServiceApiError, commercialServiceRequest, cancelTravelerServiceBooking, completeMockServicePayment, createTravelerServicePayment, getTravelerServiceBooking, listTravelerServiceBookings, resolveServiceCheckout, SERVICE_BOOKING_STATUS_LABELS, syncTravelerServicePayment, type TravelerServiceBookingItem } from './commercialServiceApi';
 import { TravelerServiceRequestsPage } from './TravelerServiceRequestsPage';
 
 const item = (over: Partial<TravelerServiceBookingItem> = {}): TravelerServiceBookingItem => ({
@@ -396,6 +405,31 @@ describe('Traveler Web: slip title, amounts and missing place (TM-253 review §1
 describe('Traveler Web: opening a booking from a notification (TM-253 review §4)', () => {
   beforeEach(() => routerReplace.mockReset());
 
+  it('replaces the old service record after a guest-only change', async () => {
+    const stay = item({ status: 'Confirmed', serviceCategory: 'Hotel', hasServiceUse: true, guests: 3 });
+    vi.mocked(listTravelerServiceBookings).mockResolvedValueOnce([stay]).mockResolvedValue([{ ...stay, guests: 4 }]);
+    const record = (guests: number) => [{ id: 31, version: String(guests), actions: [],
+      state: { stage: 'Ready', guests, entries: [], balance: 0, security: 0 } }];
+    vi.mocked(commercialServiceRequest).mockResolvedValueOnce(record(3)).mockResolvedValue(record(4));
+    render(<TravelerServiceRequestsPage tab="stays" />);
+    await screen.findAllByText('3 khách lưu trú');
+    fireEvent.click(await screen.findByText('Apply change'));
+    await screen.findAllByText('4 khách lưu trú');
+    await waitFor(() => expect(screen.queryAllByText('3 khách lưu trú')).toHaveLength(0));
+    expect(commercialServiceRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets travelers leave the focused tab and retries an offline notification', async () => {
+    vi.mocked(listTravelerServiceBookings).mockRejectedValueOnce(new TypeError('Offline')).mockResolvedValue([item()]);
+    vi.mocked(getTravelerServiceBooking).mockRejectedValueOnce(new TypeError('Offline')).mockResolvedValue(item());
+    const page = render(<TravelerServiceRequestsPage tab="Vehicle" focusBookingId={31} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lại yêu cầu #31' }));
+    await waitFor(() => expect(getTravelerServiceBooking).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('SR-31')).toBeDefined();
+    page.rerender(<TravelerServiceRequestsPage tab="stays" />);
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+
   it('shows the booking first and highlights it even when it is not on the first page', async () => {
     const other = item({ id: 50, requestCode: 'SR-50' });
     vi.mocked(listTravelerServiceBookings).mockResolvedValue([other]);
@@ -418,9 +452,53 @@ describe('Traveler Web: opening a booking from a notification (TM-253 review §4
 
   it('says the booking was not found when it belongs to someone else', async () => {
     vi.mocked(listTravelerServiceBookings).mockResolvedValue([]);
-    vi.mocked(getTravelerServiceBooking).mockRejectedValue(new Error('Not found'));
+    vi.mocked(getTravelerServiceBooking).mockRejectedValue(new CommercialServiceApiError('Not found', 404));
     render(<TravelerServiceRequestsPage tab="Vehicle" focusBookingId={99} />);
     expect(await screen.findByText(/Không tìm thấy yêu cầu #99/)).toBeDefined();
     expect(screen.queryByText('SR-99')).toBeNull();
+  });
+
+  it('auto-refreshes booking, ServiceOps, and ServiceChanges when a realtime notification arrives for the displayed booking', async () => {
+    const before = item({
+      id: 240,
+      requestCode: 'SR-240',
+      status: 'Confirmed',
+      serviceCategory: 'Hotel',
+      serviceName: 'Phòng Standard Giường Đôi',
+      estimatedAmount: 650000,
+      hasServiceUse: true,
+    });
+    const after = { ...before, serviceName: 'Phòng Deluxe Hướng Sông Hàn', estimatedAmount: 3300000 };
+    vi.mocked(getTravelerServiceBooking).mockResolvedValueOnce(before).mockResolvedValue(after);
+    vi.mocked(listTravelerServiceBookings).mockResolvedValueOnce([before]).mockResolvedValue([after]);
+    vi.mocked(commercialServiceRequest)
+      .mockResolvedValueOnce([{ id: 240, name: before.serviceName, version: 'v1', actions: [], state: { stage: 'Ready', entries: [], balance: 650000, security: 300000 } }])
+      .mockResolvedValue([{ id: 240, name: after.serviceName, version: 'v2', actions: [], state: { stage: 'Ready', entries: [], balance: 3300000, security: 500000 } }]);
+
+    render(<TravelerServiceRequestsPage tab="stays" focusBookingId={240} />);
+    expect(await screen.findByRole('heading', { name: 'Phòng Standard Giường Đôi' })).toBeDefined();
+    expect(screen.getByTestId('changes-signal').textContent).toBe('0');
+
+    await act(async () => {
+      notifyServiceBookingRefresh(240, 'notification-realtime');
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Phòng Deluxe Hướng Sông Hàn' })).toBeDefined();
+    expect(screen.getByTestId('changes-signal').textContent).toBe('1');
+    expect(commercialServiceRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads both booking list and ServiceChanges when clicking manual refresh in ServiceOps', async () => {
+    const stay = item({ id: 240, requestCode: 'SR-240', status: 'Confirmed', serviceCategory: 'Hotel', hasServiceUse: true });
+    vi.mocked(listTravelerServiceBookings).mockResolvedValue([stay]);
+    vi.mocked(commercialServiceRequest).mockResolvedValue([
+      { id: 240, name: 'Phòng Deluxe', version: 'v1', actions: [], state: { stage: 'Ready', entries: [], balance: 3300000, security: 500000 } },
+    ]);
+
+    render(<TravelerServiceRequestsPage tab="stays" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Tải lại trạng thái/ }));
+
+    await waitFor(() => expect(listTravelerServiceBookings).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('changes-signal').textContent).toBe('1');
   });
 });

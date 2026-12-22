@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { TripadvisorAttribution, TripadvisorReviews } from '@/features/public/pois/externalReviews';
+import { withoutPostcode } from '@/lib/address';
 import { formatPriceLabel } from '@/lib/priceLabel';
 import { ROUTES } from '@/lib/routes';
 import { safeHttpsUrl } from '@/lib/safeUrl';
@@ -254,7 +255,7 @@ export function ItinerarySuggestionsDialog({
                             )}
                           </div>
                           {suggestion.address && (
-                            <p className="mt-0.5 truncate text-[12.5px] text-[#5B6E69]">{suggestion.address}</p>
+                            <p className="mt-0.5 truncate text-[12.5px] text-[#5B6E69]">{withoutPostcode(suggestion.address)}</p>
                           )}
                           <p className="mt-1.5 text-xs font-semibold text-[#1C2928]">
                             {formatPriceLabel(suggestion.estimatedCost, suggestion.costKind)}

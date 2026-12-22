@@ -50,7 +50,9 @@ export interface TourRevenueDetailItem {
   bookingsCount: number;
   participantsCount: number;
   grossRevenue: number;
+  discountsGiven?: number;
   refundedAmount: number;
+  netSales?: number;
   commission: number;
   netAmount: number;
 }

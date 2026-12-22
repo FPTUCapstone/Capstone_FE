@@ -7,9 +7,32 @@ import type {
   BeneficiaryBankAccountInput,
 } from '../../types/payoutLifecycle';
 
+const VN_BANKS = [
+  'Vietcombank',
+  'VietinBank',
+  'BIDV',
+  'Agribank',
+  'Techcombank',
+  'MB Bank',
+  'ACB',
+  'VPBank',
+  'Sacombank',
+  'TPBank',
+  'HDBank',
+  'SHB',
+  'VIB',
+  'OCB',
+  'MSB',
+  'SeABank',
+  'Eximbank',
+  'LPBank',
+  'Nam A Bank',
+  'VietABank',
+] as const;
+
 interface BeneficiaryBankCardProps {
   bankInfo: BeneficiaryBankAccountDto;
-  onUpdateBank: (updated: BeneficiaryBankAccountInput) => Promise<boolean>;
+  onUpdateBank: (updated: BeneficiaryBankAccountInput) => Promise<boolean | { success: boolean; message?: string }>;
   isLoading?: boolean;
 }
 
@@ -19,7 +42,7 @@ const EMPTY_DRAFT: BeneficiaryBankAccountInput = {
   accountNumber: '',
 };
 
-export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankCardProps) {
+export function BeneficiaryBankCard({ bankInfo, onUpdateBank, isLoading = false }: BeneficiaryBankCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   // The account number field always starts empty: the server never returns the full number,
   // so there is nothing to prefill it with (UC-46 FE spec: edit form does not prefill it).
@@ -47,18 +70,25 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankC
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!draftBank.accountHolderName.trim() || !draftBank.bankName.trim() || !draftBank.accountNumber.trim()) {
+    const trimmedNumber = draftBank.accountNumber.trim();
+    if (!draftBank.accountHolderName.trim() || !draftBank.bankName.trim() || !trimmedNumber) {
       setErrorMessage(financeEn.messages.MSG01);
+      return;
+    }
+    if (!/^\d{6,25}$/.test(trimmedNumber)) {
+      setErrorMessage('Số tài khoản ngân hàng phải gồm 6–25 chữ số (không chứa khoảng trắng hoặc ký tự đặc biệt).');
       return;
     }
 
     setIsSaving(true);
     try {
-      const success = await onUpdateBank({
+      const outcome = await onUpdateBank({
         bankName: draftBank.bankName.trim(),
         accountHolderName: draftBank.accountHolderName.trim().toUpperCase(),
-        accountNumber: draftBank.accountNumber.trim(),
+        accountNumber: trimmedNumber,
       });
+      const success = typeof outcome === 'boolean' ? outcome : outcome.success;
+      const serverMessage = typeof outcome === 'boolean' ? undefined : outcome.message;
 
       if (success) {
         // Clear the typed account number from component state once saved (UC-46 FE spec:
@@ -66,7 +96,7 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankC
         setDraftBank(EMPTY_DRAFT);
         setIsEditing(false);
       } else {
-        setErrorMessage(financeEn.messages.MSG127);
+        setErrorMessage(serverMessage || financeEn.messages.MSG127);
       }
     } finally {
       setIsSaving(false);
@@ -81,7 +111,7 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankC
           <p className="mt-0.5 text-xs text-slate-500">{financeEn.payouts.bank.subtitle}</p>
         </div>
 
-        {!isEditing && (
+        {!isEditing && !isLoading && (
           <button
             type="button"
             onClick={handleStartEdit}
@@ -119,11 +149,17 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankC
               <input
                 id="bank-name"
                 type="text"
+                list="vn-beneficiary-banks"
                 value={draftBank.bankName}
                 onChange={(e) => setDraftBank((prev) => ({ ...prev, bankName: e.target.value }))}
                 placeholder="Vietcombank"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 transition-colors focus:border-[#174B4A] focus:outline-hidden"
               />
+              <datalist id="vn-beneficiary-banks">
+                {VN_BANKS.map((bank) => (
+                  <option key={bank} value={bank} />
+                ))}
+              </datalist>
             </div>
 
             <div>
@@ -167,6 +203,15 @@ export function BeneficiaryBankCard({ bankInfo, onUpdateBank }: BeneficiaryBankC
             </button>
           </div>
         </form>
+      ) : isLoading ? (
+        <div role="status" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[financeEn.payouts.bank.accountHolder, financeEn.payouts.bank.bankName, financeEn.payouts.bank.accountNumber].map((label) => (
+            <div key={label} className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+              <span className="text-[11px] font-semibold text-slate-400">{label}</span>
+              <p className="mt-1 text-xs font-medium text-slate-400">Đang tải…</p>
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useWebSession } from '@/features/auth/session/useWebSession';
 import { ROUTES } from '@/lib/routes';
@@ -81,21 +82,30 @@ export function OperatorPayoutView() {
     void loadBank();
   }, [loadBank]);
 
-  const handleUpdateBank = async (updated: BeneficiaryBankAccountInput) => {
+  const handleUpdateBank = async (updated: BeneficiaryBankAccountInput): Promise<{ success: boolean; message?: string }> => {
     const result = await updateBeneficiaryBankAccount(updated, { isDemo, demoActorUserId: actorUserId });
     if (result.success) {
       showToast(financeEn.payouts.bank.savedSuccess);
       await loadBank();
-      return true;
+      return { success: true };
     }
-    return false;
+    return { success: false, message: result.message };
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-[#1C2928] tracking-tight">{financeEn.payouts.title}</h1>
-        <p className="mt-1 text-xs text-slate-500">{financeEn.payouts.subtitle}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-[#1C2928] tracking-tight">{financeEn.payouts.title}</h1>
+          <p className="mt-1 text-xs text-slate-500">{financeEn.payouts.subtitle}</p>
+        </div>
+        <Link
+          href={ROUTES.partner.payoutSettlements}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#DCE2DD] bg-white px-3.5 py-2 text-xs font-bold text-[#103B39] transition hover:border-[#174B4A]/40 hover:bg-[#F7F5EF]"
+        >
+          <span>Lịch sử đối soát chi trả</span>
+          <span aria-hidden="true">→</span>
+        </Link>
       </div>
 
       {isDemo && (

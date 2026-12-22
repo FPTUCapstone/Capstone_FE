@@ -105,7 +105,7 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-5 text-[#1C2928] md:px-8">
+    <div className="mx-auto w-full max-w-3xl px-4 py-5 text-[#1C2928] md:px-8">
       <PageHeader
         className="mb-6"
         eyebrow="Quản lý đơn đặt tour"
@@ -166,7 +166,7 @@ export function ConfirmBookingRefundScreen({ refundId }: { refundId: number }) {
           ← Quay lại
         </a>
       </div>
-    </main>
+    </div>
   );
 }
 
