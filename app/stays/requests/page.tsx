@@ -19,7 +19,7 @@ export default async function StayRequestsPage({ searchParams }: { searchParams:
   if (!detailId) redirect(myRequestsHref('stays', tripId));
   return (
     <>
-      <TravelServicesTabs active="stays" itineraryId={tripId} />
+      <TravelServicesTabs active="stays" mode="requests" itineraryId={tripId} />
       <StayRequestList requestId={detailId} itineraryId={tripId} />
     </>
   );
