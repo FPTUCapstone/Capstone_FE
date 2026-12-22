@@ -15,10 +15,12 @@ describe('useWeatherSafetyRealtime', () => {
     state: signalR.HubConnectionState;
   };
   let eventHandlers: Record<string, (event: unknown) => void>;
+  let withUrl: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     eventHandlers = {};
+    withUrl = vi.fn().mockReturnThis();
 
     mockConnection = {
       start: vi.fn().mockResolvedValue(undefined),
@@ -35,7 +37,7 @@ describe('useWeatherSafetyRealtime', () => {
 
     vi.spyOn(signalR, 'HubConnectionBuilder').mockImplementation(function () {
       return {
-        withUrl: vi.fn().mockReturnThis(),
+        withUrl,
         configureLogging: vi.fn().mockReturnThis(),
         withAutomaticReconnect: vi.fn().mockReturnThis(),
         build: vi.fn().mockReturnValue(mockConnection),
@@ -47,6 +49,77 @@ describe('useWeatherSafetyRealtime', () => {
     vi.clearAllTimers();
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['the same-origin proxy', '', '/api/v1', '/hubs/operator-weather-safety'],
+    ['the configured API origin', '', 'https://api.test/api/v1', 'https://api.test/hubs/operator-weather-safety'],
+    ['an explicit hub URL', 'https://web.test/hubs/operator-weather-safety', '/api/v1', 'https://web.test/hubs/operator-weather-safety'],
+  ])('uses long polling through %s', (_name, signalRUrl, apiUrl, expectedUrl) => {
+    vi.stubEnv('NEXT_PUBLIC_SIGNALR_URL', signalRUrl);
+    vi.stubEnv('NEXT_PUBLIC_API_URL', apiUrl);
+
+    renderHook(() => useWeatherSafetyRealtime());
+
+    expect(withUrl).toHaveBeenCalledWith(
+      expectedUrl,
+      expect.objectContaining({ transport: signalR.HttpTransportType.LongPolling }),
+    );
+  });
+
+  it('stays on the web origin in production when no API URL is configured', () => {
+    vi.stubEnv('NEXT_PUBLIC_SIGNALR_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+    vi.stubEnv('NODE_ENV', 'production');
+
+    renderHook(() => useWeatherSafetyRealtime());
+
+    expect(withUrl.mock.calls[0][0]).toBe('/hubs/operator-weather-safety');
+  });
+
+  it('shares one connection between the layout and the page', async () => {
+    const layoutRefresh = vi.fn();
+    const pageRefresh = vi.fn();
+    const layout = renderHook(() => useWeatherSafetyRealtime({ onRefreshHint: layoutRefresh }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const page = renderHook(() => useWeatherSafetyRealtime({ onRefreshHint: pageRefresh }));
+
+    expect(mockConnection.start).toHaveBeenCalledTimes(1);
+    expect(page.result.current.isConnected).toBe(true);
+
+    act(() => {
+      eventHandlers['WeatherSafetyReviewChanged']({ reviewId: 1 });
+      vi.advanceTimersByTime(300);
+    });
+    expect(layoutRefresh).toHaveBeenCalledTimes(1);
+    expect(pageRefresh).toHaveBeenCalledTimes(1);
+
+    page.unmount();
+    expect(mockConnection.stop).not.toHaveBeenCalled();
+    layout.unmount();
+    expect(mockConnection.stop).toHaveBeenCalledTimes(1);
+
+    renderHook(() => useWeatherSafetyRealtime());
+    expect(mockConnection.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('polls for a page that joins after the shared connection has failed', async () => {
+    mockConnection.start.mockRejectedValueOnce(new Error('Connection failed'));
+    renderHook(() => useWeatherSafetyRealtime());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const pageRefresh = vi.fn();
+    renderHook(() => useWeatherSafetyRealtime({ onRefreshHint: pageRefresh }));
+    act(() => {
+      vi.advanceTimersByTime(30000);
+    });
+
+    expect(pageRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('does not start polling when the connection closes after unmount', async () => {
