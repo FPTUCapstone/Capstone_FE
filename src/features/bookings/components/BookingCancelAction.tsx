@@ -12,10 +12,16 @@ const CANCELLABLE_TICKET_STATUSES: readonly TicketStatus[] = ['NotYetActive', 'V
 interface BookingCancelActionProps {
   bookingId: string;
   ticketStatus: TicketStatus;
+  variant?: 'default' | 'outline';
   onCancelled?: (result: BookingCancellationResponse, message: string) => void;
 }
 
-export function BookingCancelAction({ bookingId, ticketStatus, onCancelled }: BookingCancelActionProps) {
+export function BookingCancelAction({
+  bookingId,
+  ticketStatus,
+  variant = 'default',
+  onCancelled,
+}: BookingCancelActionProps) {
   const [open, setOpen] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const [cancelledMessage, setCancelledMessage] = useState<string>(m.cancelled);
@@ -39,9 +45,18 @@ export function BookingCancelAction({ bookingId, ticketStatus, onCancelled }: Bo
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center justify-center rounded-xl bg-rose-700 px-6 py-3 text-xs font-bold text-white shadow-md transition hover:bg-rose-800"
+          className={
+            variant === 'outline'
+              ? 'inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-200 bg-white px-4 text-xs font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50'
+              : 'inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-rose-700 px-6 py-3 text-xs font-bold text-white shadow-md transition hover:bg-rose-800'
+          }
         >
-          {m.title}
+          {variant === 'outline' ? (
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
+              cancel
+            </span>
+          ) : null}
+          <span>{m.title}</span>
         </button>
         </>
       )}
