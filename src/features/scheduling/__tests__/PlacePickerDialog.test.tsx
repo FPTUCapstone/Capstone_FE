@@ -125,7 +125,10 @@ describe('PlacePickerDialog', () => {
         radiusKm: null,
       }),
     );
-    expect(screen.queryByText(/Chỉ hiển thị địa điểm trong bán kính/)).toBeNull();
+    expect(screen.queryByText(/Tìm trong/)).toBeNull();
+    expect(
+      screen.getByText('Không giới hạn khoảng cách · số km tính từ điểm xuất phát'),
+    ).toBeDefined();
     expect(within(section).getAllByText(/^\d+(?:,\d+)?\s*(?:km|m)$/).length).toBe(2);
   });
 
@@ -136,7 +139,7 @@ describe('PlacePickerDialog', () => {
         allowAddresses={false}
         near={defaultNear}
         radiusKm={2}
-        radiusCenterLabel="khu vực khám phá"
+        distanceFromLabel="khu vực khám phá"
         onSelect={vi.fn()}
         onClose={vi.fn()}
       />,

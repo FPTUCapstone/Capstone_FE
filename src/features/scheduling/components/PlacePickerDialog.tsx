@@ -247,11 +247,12 @@ interface PlacePickerDialogProps {
   initialTab?: PlacePickerTab;
   /** Optional custom loader for stays (defaults to live stayRequest API). */
   loadStays?: (query: string) => Promise<StayFacility[]>;
-  /** Ranks and limits catalog places around this point (e.g. must-see places within the radius). */
+  /** Ranks catalog places around this point and shows how far each one is. */
   near?: GeoPoint | null;
+  /** Leaves out places farther than this from `near`; no limit when null. */
   radiusKm?: number | null;
-  /** What the search radius is measured from, for the header ('điểm xuất phát' when omitted). */
-  radiusCenterLabel?: string;
+  /** What `near` is, for the header ('điểm xuất phát' when omitted). */
+  distanceFromLabel?: string;
   /** Leave restaurants out (must-see places, Review 2 D2). */
   excludeFoodAndDrink?: boolean;
   excludeAccommodation?: boolean;
@@ -287,7 +288,7 @@ export function PlacePickerDialog({
   loadStays,
   near,
   radiusKm,
-  radiusCenterLabel = 'điểm xuất phát',
+  distanceFromLabel = 'điểm xuất phát',
   excludeFoodAndDrink = false,
   excludeAccommodation = false,
   plannedDays = [],
@@ -1257,7 +1258,7 @@ export function PlacePickerDialog({
               </div>
             )}
             {(places.some((p) => hoursBadgeOf(p) !== null) ||
-              (radiusKm && near) ||
+              near ||
               tripHoursLabel !== null) && (
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-[#EEF1EE] py-2">
                 <div className="flex items-center gap-1.5">
@@ -1294,7 +1295,13 @@ export function PlacePickerDialog({
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-[#5B6E69]">
-                  {radiusKm && near ? <span>Tìm trong {Math.round(radiusKm)} km quanh {radiusCenterLabel}</span> : null}
+                  {near ? (
+                    <span>
+                      {radiusKm
+                        ? `Tìm trong ${Math.round(radiusKm)} km quanh ${distanceFromLabel}`
+                        : `Không giới hạn khoảng cách · số km tính từ ${distanceFromLabel}`}
+                    </span>
+                  ) : null}
                   {tripHoursLabel ? (
                     <span>
                       Lịch: <strong className="text-[#174B4A]">{tripHoursLabel}</strong>
