@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyItinerariesPage, formatSchedule } from '../components/MyItinerariesPage';
 import * as schedulingApi from '../services/schedulingApi';
 import type { ItinerarySummaryDto } from '../services/schedulingApi';
+import * as chatGroupApi from '@/features/traveler/groups/services/chatGroupApi';
+import * as directChatApi from '@/features/traveler/groups/services/directChatApi';
+import * as itinerarySharesApi from '@/features/traveler/groups/services/itinerarySharesApi';
+import * as travelGroupApi from '@/features/traveler/groups/services/travelGroupApi';
 
 const mocks = vi.hoisted(() => ({ replace: vi.fn() }));
 
@@ -441,6 +445,90 @@ describe('MyItinerariesPage (/itineraries)', () => {
     fireEvent.change(searchInput, { target: { value: '17/12' } });
     expect(screen.getByText('Lịch nháp 17/12')).toBeDefined();
     expect(screen.queryByText('Lịch Đà Nẵng 18/12')).toBeNull();
+  });
+
+  describe('delete and share (DN-04)', () => {
+    const listOf = (items: ItinerarySummaryDto[]) =>
+      vi.spyOn(schedulingApi, 'listMyItineraries').mockResolvedValueOnce({
+        items, page: 1, pageSize: 20, totalCount: items.length,
+      });
+
+    it('offers delete only on the owner\'s single-day drafts', async () => {
+      listOf([
+        trip({ itineraryId: 301, title: 'Nháp của tôi', status: 'Draft' }),
+        trip({ itineraryId: 302, title: 'Nháp được chia sẻ', status: 'Draft', canManage: false }),
+        trip({ itineraryId: 303, title: 'Chuyến đã chốt', status: 'Active' }),
+        trip({ itineraryId: 304, title: 'Ngày 1 chuyến dài', status: 'Draft', tripId: 9, dayNo: 1, dayCount: 2 }),
+      ]);
+
+      render(<MyItinerariesPage />);
+
+      await screen.findByText('Nháp của tôi');
+      expect(screen.getAllByRole('button', { name: /^Xóa bản nháp/ })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Xóa bản nháp Nháp của tôi' })).toBeDefined();
+    });
+
+    it('deletes a draft after confirmation and takes it off the list', async () => {
+      listOf([
+        trip({ itineraryId: 301, title: 'Nháp của tôi', status: 'Draft' }),
+        trip({ itineraryId: 303, title: 'Chuyến đã chốt', status: 'Active' }),
+      ]);
+      const remove = vi.spyOn(schedulingApi, 'deleteDraftItinerary').mockResolvedValueOnce(undefined);
+
+      render(<MyItinerariesPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Xóa bản nháp Nháp của tôi' }));
+      expect(remove).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
+
+      await waitFor(() => expect(screen.queryByText('Nháp của tôi')).toBeNull());
+      expect(remove).toHaveBeenCalledWith(301, { accessToken: 'traveler-token' });
+      expect(screen.getByText('Chuyến đã chốt')).toBeDefined();
+    });
+
+    it('keeps the draft and shows why when the delete is refused', async () => {
+      listOf([trip({ itineraryId: 301, title: 'Nháp của tôi', status: 'Draft' })]);
+      vi.spyOn(schedulingApi, 'deleteDraftItinerary').mockRejectedValueOnce(
+        new schedulingApi.ItineraryHttpError(422, 'Chỉ xóa được bản nháp chưa gắn với chuyến đi.', 'itinerary.invalid_state'),
+      );
+
+      render(<MyItinerariesPage />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Xóa bản nháp Nháp của tôi' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
+
+      expect(await screen.findByText('Chỉ xóa được bản nháp chưa gắn với chuyến đi.')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      expect(screen.getByText('Nháp của tôi')).toBeDefined();
+    });
+
+    it('shares an owned itinerary into a chosen conversation', async () => {
+      listOf([
+        trip({ itineraryId: 301, title: 'Nháp của tôi', status: 'Draft' }),
+        trip({ itineraryId: 302, title: 'Nháp được chia sẻ', status: 'Draft', canManage: false }),
+      ]);
+      vi.spyOn(travelGroupApi, 'fetchGroupConversations').mockResolvedValueOnce({ items: [], nextBeforeGroupId: null });
+      vi.spyOn(chatGroupApi, 'fetchChatGroupConversations').mockResolvedValueOnce({
+        items: [{
+          groupId: 7, groupName: 'Hội đi biển', memberCount: 3, hostUserId: 1,
+          lastMessage: null, lastMessageAtUtc: null, unreadCount: 0,
+        }],
+        nextBeforeGroupId: null,
+      });
+      vi.spyOn(directChatApi, 'fetchDirectConversations').mockRejectedValueOnce(new Error('offline'));
+      const share = vi.spyOn(itinerarySharesApi, 'shareItinerary')
+        .mockResolvedValueOnce({ shareId: '00000000-0000-4000-8000-000000000001', messageId: 5 });
+
+      render(<MyItinerariesPage />);
+      await screen.findByText('Nháp của tôi');
+      expect(screen.getAllByRole('button', { name: /^Chia sẻ / })).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ Nháp của tôi' }));
+      fireEvent.click(await screen.findByLabelText(/Hội đi biển/));
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi bản sao vào cuộc trò chuyện' }));
+
+      expect(await screen.findByText(/Đã gửi bản sao lịch trình vào/)).toBeDefined();
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({
+        itineraryId: 301, conversationKind: 'chat_group', conversationId: 7,
+      }));
+    });
   });
 });
 

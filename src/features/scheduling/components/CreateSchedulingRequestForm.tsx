@@ -2276,6 +2276,8 @@ export function CreateSchedulingRequestForm({
               ? normalizeTripDayHours(tripDayHours, dayCount)
               : [{ startTime, endTime }]
           }
+          // A multi-day trip has several days; the badge then keeps today's hours.
+          visitDate={isMultiDay ? undefined : startDate}
           onSelect={handlePicked}
           onConfirmFavorites={handleConfirmFavorites}
           onClose={() => {
